@@ -3,6 +3,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
+import { VehicleEventResponseDto } from '../../vehicles/dto/vehicle-event-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
@@ -40,6 +41,10 @@ export class FleetService {
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
     });
+  }
+
+  history(id: string): Promise<VehicleEventResponseDto[]> {
+    return this.vehiclesService.getHistory(id);
   }
 
   async update(
