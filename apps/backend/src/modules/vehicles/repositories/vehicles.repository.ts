@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
-import { CreateFleetVehicleInput } from './dto/create-fleet-vehicle.input';
-import { SearchVehiclesQueryDto } from './dto/search-vehicles-query.dto';
-import { Vehicle, VehicleStatus } from './entities/vehicle.entity';
+import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
+import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
+import { Vehicle, VehicleStatus } from '../entities/vehicle.entity';
 
 const VEHICLE_SELECT = [
   'vehicle.id',

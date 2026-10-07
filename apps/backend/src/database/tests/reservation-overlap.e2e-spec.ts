@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, describe, it } from 'node:test';
 import { QueryFailedError } from 'typeorm';
 
-import dataSource from './data-source';
-import { Reservation, ReservationStatus } from '../modules/reservations/entities/reservation.entity';
+import { Reservation, ReservationStatus } from '../../modules/reservations/entities/reservation.entity';
 import {
   FuelType,
   Transmission,
   Vehicle,
   VehicleCategory,
   VehicleStatus,
-} from '../modules/vehicles/entities/vehicle.entity';
+} from '../../modules/vehicles/entities/vehicle.entity';
+import dataSource from '../data-source';
 
 function hasDatabaseErrorCode(error: unknown, code: string): boolean {
   if (!(error instanceof QueryFailedError)) {

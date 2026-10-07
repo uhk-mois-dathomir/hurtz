@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 
 import { ReservationsModule } from '../reservations/reservations.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
-import { AdminController } from './admin.controller';
-import { AdminService } from './admin.service';
+import { AdminController } from './controllers/admin.controller';
+import { AdminService } from './services/admin.service';
 
 @Module({
   imports: [VehiclesModule, ReservationsModule],

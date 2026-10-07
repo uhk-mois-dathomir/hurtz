@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Test } from '@nestjs/testing';
 
-import { ReservationsService } from '../reservations/reservations.service';
-import { VehiclesService } from '../vehicles/vehicles.service';
-import { AdminService } from './admin.service';
+import { ReservationsService } from '../../reservations/services/reservations.service';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { AdminService } from '../services/admin.service';
 
 describe('AdminService', () => {
   it('combines fleet and reservation metrics without loading entity lists', async () => {

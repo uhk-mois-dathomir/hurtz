@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 
 import { VehiclesModule } from '../vehicles/vehicles.module';
-import { FleetController } from './fleet.controller';
-import { FleetService } from './fleet.service';
+import { FleetController } from './controllers/fleet.controller';
+import { FleetService } from './services/fleet.service';
 
 @Module({
   imports: [VehiclesModule],

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import { WeatherForecastResponseDto } from './dto/weather-forecast-response.dto';
-import { WeatherClient } from './weather.client';
+import { WeatherClient } from '../clients/weather.client';
+import { WeatherForecastResponseDto } from '../dto/weather-forecast-response.dto';
 
 @Injectable()
 export class WeatherService {

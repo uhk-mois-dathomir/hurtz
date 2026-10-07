@@ -9,7 +9,7 @@ import { z } from 'zod';
 import {
   WeatherForecastDayDto,
   WeatherForecastResponseDto,
-} from './dto/weather-forecast-response.dto';
+} from '../dto/weather-forecast-response.dto';
 
 const WEATHER_TIMEOUT_MS = 5000;
 const FORECAST_DAYS = 5;

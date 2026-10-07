@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { VehiclesModule } from '../vehicles/vehicles.module';
+import { ReservationsController } from './controllers/reservations.controller';
 import { Reservation } from './entities/reservation.entity';
-import { ReservationsController } from './reservations.controller';
-import { ReservationsRepository } from './reservations.repository';
-import { ReservationsService } from './reservations.service';
+import { ReservationsRepository } from './repositories/reservations.repository';
+import { ReservationsService } from './services/reservations.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Reservation]), VehiclesModule],

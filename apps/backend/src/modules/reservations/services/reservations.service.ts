@@ -6,18 +6,18 @@ import {
 } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
 
-import { VehicleResponseDto } from '../vehicles/dto/vehicle-response.dto';
-import { VehicleStatus } from '../vehicles/entities/vehicle.entity';
-import { VehiclesService } from '../vehicles/vehicles.service';
-import { AdminReservationsQueryDto } from './dto/admin-reservations-query.dto';
-import { AvailabilityQueryDto } from './dto/availability-query.dto';
-import { CreateReservationDto } from './dto/create-reservation.dto';
-import { ReservationResponseDto } from './dto/reservation-response.dto';
-import { ReservationStatus } from './entities/reservation.entity';
+import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
+import { AvailabilityQueryDto } from '../dto/availability-query.dto';
+import { CreateReservationDto } from '../dto/create-reservation.dto';
+import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import { ReservationStatus } from '../entities/reservation.entity';
 import {
   ReservationsRepository,
   type ReservationAdminStats,
-} from './reservations.repository';
+} from '../repositories/reservations.repository';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 const RESERVATION_OVERLAP_SQLSTATE = '23P01';

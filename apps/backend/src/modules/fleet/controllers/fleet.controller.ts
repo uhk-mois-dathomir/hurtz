@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
-import { VehicleResponseDto } from '../vehicles/dto/vehicle-response.dto';
-import { CreateFleetVehicleDto } from './dto/create-fleet-vehicle.dto';
-import { UpdateFleetVehicleDto } from './dto/update-fleet-vehicle.dto';
-import { FleetService } from './fleet.service';
+import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
+import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
+import { FleetService } from '../services/fleet.service';
 
 @ApiTags('fleet')
 @Controller('fleet')

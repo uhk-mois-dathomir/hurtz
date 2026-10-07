@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
-import { ReservationsService } from '../reservations/reservations.service';
-import { VehiclesService } from '../vehicles/vehicles.service';
-import { AdminDashboardResponseDto } from './dto/admin-dashboard-response.dto';
+import { ReservationsService } from '../../reservations/services/reservations.service';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { AdminDashboardResponseDto } from '../dto/admin-dashboard-response.dto';
 
 @Injectable()
 export class AdminService {

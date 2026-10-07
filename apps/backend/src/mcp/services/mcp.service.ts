@@ -3,12 +3,12 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
-import { ReservationsService } from '../modules/reservations/reservations.service';
+import { ReservationsService } from '../../modules/reservations/services/reservations.service';
 import {
   FuelType,
   Transmission,
   VehicleCategory,
-} from '../modules/vehicles/entities/vehicle.entity';
+} from '../../modules/vehicles/entities/vehicle.entity';
 
 const searchVehiclesInput = z.object({
   startAt: z.iso.datetime(),

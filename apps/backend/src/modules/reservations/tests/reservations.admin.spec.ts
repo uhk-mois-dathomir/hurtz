@@ -9,11 +9,11 @@ import {
   Transmission,
   VehicleCategory,
   VehicleStatus,
-} from '../vehicles/entities/vehicle.entity';
-import { VehiclesService } from '../vehicles/vehicles.service';
-import { ReservationStatus } from './entities/reservation.entity';
-import { ReservationsRepository } from './reservations.repository';
-import { ReservationsService } from './reservations.service';
+} from '../../vehicles/entities/vehicle.entity';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { ReservationStatus } from '../entities/reservation.entity';
+import { ReservationsRepository } from '../repositories/reservations.repository';
+import { ReservationsService } from '../services/reservations.service';
 
 const vehicle = {
   id: '11111111-1111-4111-8111-111111111111',

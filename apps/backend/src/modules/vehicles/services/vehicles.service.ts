@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
-import { CreateFleetVehicleInput } from './dto/create-fleet-vehicle.input';
-import { SearchVehiclesQueryDto } from './dto/search-vehicles-query.dto';
-import { VehicleResponseDto } from './dto/vehicle-response.dto';
-import { Vehicle, VehicleStatus } from './entities/vehicle.entity';
-import { VehiclesRepository, type FleetStats } from './vehicles.repository';
+import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
+import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
+import { VehicleResponseDto } from '../dto/vehicle-response.dto';
+import { Vehicle, VehicleStatus } from '../entities/vehicle.entity';
+import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
 
 export interface FleetVehicleUpdate {
   readonly odometerKm?: number;

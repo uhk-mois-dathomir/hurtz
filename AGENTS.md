@@ -28,33 +28,66 @@ apps/
   frontend/
 ```
 
-Organize both applications by feature/domain rather than by technical file type.
+Use a hybrid structure on the backend: organize primarily by feature/domain, then split each feature into clear technical layers. Do not use one global `controllers/`, `services/` or `repositories/` directory for all domains. The frontend remains feature/domain oriented.
 
 Backend `src/` layout:
 
 ```text
 apps/backend/src/
-  common/          # shared building blocks (filters, pipes, config, utils); no domain, integration or MCP imports
-  database/        # data-source.ts (TypeORM CLI) and migrations/
-  integrations/    # one module per external service, e.g. integrations/llm, integrations/<external-service>
-  modules/         # domain modules (vehicles, reservations, fleet, ...)
-  assistant/       # chat orchestration, conversation state, tool-call loop
-  mcp/             # MCP endpoint and tool registration
+  common/
+    database/
+    filters/
+  config/
+  database/
+    migrations/
+    seeds/
+    tests/
+    data-source.ts
+  integrations/
+    <integration>/
+      clients/
+      controllers/
+      dto/
+      services/
+      <integration>.module.ts
+  modules/
+    <feature>/
+      controllers/
+      services/
+      repositories/   # only when the feature owns persistence queries
+      entities/       # only when the feature owns persistence entities
+      dto/
+      tests/
+      <feature>.module.ts
+  assistant/          # chat orchestration, conversation state, tool-call loop
+  mcp/
+    services/
+    mcp.module.ts
+  health/
+    controllers/
+    health.module.ts
   app.module.ts
   main.ts
 ```
 
-Backend domain modules follow this shape:
+Keep each domain self-contained. For example:
 
 ```text
-modules/<feature>/
-  dto/
+modules/reservations/
+  controllers/
+    reservations.controller.ts
+  services/
+    reservations.service.ts
+  repositories/
+    reservations.repository.ts
   entities/
-  <feature>.controller.ts
-  <feature>.service.ts
-  <feature>.repository.ts
-  <feature>.module.ts
+    reservation.entity.ts
+  dto/
+  tests/
+  reservations.module.ts
 ```
+
+Feature folders may omit layers they do not need. Do not create empty placeholder directories or `.gitkeep` files only to mirror the template.
 
 Frontend features follow this shape when applicable:
 
@@ -248,7 +281,7 @@ For developers coming from Java/Spring, keep the mapping intuitive:
 
 Rules:
 
-- Organize by feature, not by controller/service/repository folders across the whole application.
+- Organize the backend by feature/domain first, then by technical layer inside each feature (`controllers/`, `services/`, `repositories/`, `entities/`, `dto/`, `tests/`). Do not create global domain-mixing layer folders.
 - Controllers are thin; services own business logic.
 - Use DTO validation globally with:
 

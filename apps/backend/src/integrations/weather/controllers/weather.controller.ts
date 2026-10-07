@@ -1,9 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
-import { WeatherForecastResponseDto } from './dto/weather-forecast-response.dto';
-import { WeatherQueryDto } from './dto/weather-query.dto';
-import { WeatherService } from './weather.service';
+import { WeatherForecastResponseDto } from '../dto/weather-forecast-response.dto';
+import { WeatherQueryDto } from '../dto/weather-query.dto';
+import { WeatherService } from '../services/weather.service';
 
 @ApiTags('weather')
 @Controller('weather')

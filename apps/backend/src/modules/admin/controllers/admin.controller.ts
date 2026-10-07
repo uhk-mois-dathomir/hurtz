@@ -1,8 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
-import { AdminService } from './admin.service';
-import { AdminDashboardResponseDto } from './dto/admin-dashboard-response.dto';
+import { AdminDashboardResponseDto } from '../dto/admin-dashboard-response.dto';
+import { AdminService } from '../services/admin.service';
 
 @ApiTags('admin')
 @Controller('admin')

@@ -6,7 +6,7 @@ import type { Express, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
-import { McpService } from './mcp/mcp.service';
+import { McpService } from './mcp/services/mcp.service';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);

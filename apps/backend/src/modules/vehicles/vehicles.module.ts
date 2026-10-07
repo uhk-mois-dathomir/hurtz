@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { VehiclesController } from './controllers/vehicles.controller';
 import { Vehicle } from './entities/vehicle.entity';
-import { VehiclesController } from './vehicles.controller';
-import { VehiclesRepository } from './vehicles.repository';
-import { VehiclesService } from './vehicles.service';
+import { VehiclesRepository } from './repositories/vehicles.repository';
+import { VehiclesService } from './services/vehicles.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Vehicle])],

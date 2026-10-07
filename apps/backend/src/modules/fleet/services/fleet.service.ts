@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
-import { VehicleResponseDto } from '../vehicles/dto/vehicle-response.dto';
-import { VehiclesService } from '../vehicles/vehicles.service';
-import { CreateFleetVehicleDto } from './dto/create-fleet-vehicle.dto';
-import { UpdateFleetVehicleDto } from './dto/update-fleet-vehicle.dto';
+import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
+import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 
 @Injectable()
 export class FleetService {
