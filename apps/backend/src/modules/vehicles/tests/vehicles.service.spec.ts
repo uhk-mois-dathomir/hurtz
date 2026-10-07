@@ -4,6 +4,7 @@ import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { VehicleStatus } from '../entities/vehicle.entity';
+import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
 import { VehiclesRepository } from '../repositories/vehicles.repository';
 import { VehiclesService } from '../services/vehicles.service';
 
@@ -24,6 +25,10 @@ describe('VehiclesService fleet status rules', () => {
           useValue: {
             findById: async () => vehicle,
           },
+        },
+        {
+          provide: VehicleEventsRepository,
+          useValue: {},
         },
       ],
     }).compile();
@@ -55,6 +60,10 @@ describe('VehiclesService fleet status rules', () => {
           useValue: {
             findById: async () => vehicle,
           },
+        },
+        {
+          provide: VehicleEventsRepository,
+          useValue: {},
         },
       ],
     }).compile();
