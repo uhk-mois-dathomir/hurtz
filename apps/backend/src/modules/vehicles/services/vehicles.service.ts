@@ -24,6 +24,7 @@ export interface FleetVehicleUpdate {
 export interface ReservationVehicleSnapshot {
   readonly id: string;
   readonly dailyRate: number;
+  readonly currency: string;
   readonly status: VehicleStatus;
   readonly isActive: boolean;
 }
@@ -48,6 +49,7 @@ export class VehiclesService {
     return {
       id: vehicle.id,
       dailyRate: vehicle.dailyRate,
+      currency: vehicle.currency,
       status: vehicle.status,
       isActive: vehicle.isActive,
     };
