@@ -24,6 +24,7 @@ const vehicle = {
   fuelType: FuelType.DIESEL,
   seats: 5,
   dailyRate: 1290,
+  currency: 'CZK',
   status: VehicleStatus.AVAILABLE,
   odometerKm: 10_000,
   branchName: 'Hradec Kralove',
@@ -31,24 +32,32 @@ const vehicle = {
   longitude: 15.8,
 };
 
+function createReservation(startAt: Date) {
+  return {
+    id: '33333333-3333-4333-8333-333333333333',
+    vehicleId: vehicle.id,
+    vehicle,
+    customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    customerName: 'Dominik',
+    customerEmail: 'dominik@example.com',
+    startAt,
+    endAt: new Date(startAt.getTime() + 86_400_000),
+    dailyRateSnapshot: 1290,
+    rentalDays: 1,
+    currency: 'CZK',
+    totalPrice: 1290,
+    status: ReservationStatus.CONFIRMED,
+    pickupAt: null,
+    pickupOdometerKm: null,
+    returnAt: null,
+    returnOdometerKm: null,
+    createdAt: new Date(),
+  };
+}
+
 describe('ReservationsService admin operations', () => {
-  it('completes a confirmed reservation after pick-up time', async () => {
-    const reservation = {
-      id: '33333333-3333-4333-8333-333333333333',
-      vehicleId: vehicle.id,
-      vehicle,
-      customerName: 'Dominik',
-      customerEmail: 'dominik@example.com',
-      startAt: new Date(Date.now() - 60_000),
-      endAt: new Date(Date.now() + 86_400_000),
-      totalPrice: 2580,
-      status: ReservationStatus.CONFIRMED,
-      pickupAt: null,
-      pickupOdometerKm: null,
-      returnAt: null,
-      returnOdometerKm: null,
-      createdAt: new Date(),
-    };
+  it('marks a missed confirmed reservation as no-show after pickup time', async () => {
+    const reservation = createReservation(new Date(Date.now() - 60_000));
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -66,28 +75,15 @@ describe('ReservationsService admin operations', () => {
     }).compile();
 
     const service = moduleRef.get(ReservationsService);
-    const result = await service.completeForAdmin(reservation.id);
+    const result = await service.markNoShowForAdmin(reservation.id);
 
-    assert.equal(result.status, ReservationStatus.COMPLETED);
+    assert.equal(result.status, ReservationStatus.NO_SHOW);
   });
 
-  it('rejects completion before pick-up time', async () => {
-    const reservation = {
-      id: '44444444-4444-4444-8444-444444444444',
-      vehicleId: vehicle.id,
-      vehicle,
-      customerName: 'Dominik',
-      customerEmail: 'dominik@example.com',
-      startAt: new Date(Date.now() + 86_400_000),
-      endAt: new Date(Date.now() + 2 * 86_400_000),
-      totalPrice: 2580,
-      status: ReservationStatus.CONFIRMED,
-      pickupAt: null,
-      pickupOdometerKm: null,
-      returnAt: null,
-      returnOdometerKm: null,
-      createdAt: new Date(),
-    };
+  it('rejects no-show before pickup time', async () => {
+    const reservation = createReservation(
+      new Date(Date.now() + 86_400_000),
+    );
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -106,7 +102,7 @@ describe('ReservationsService admin operations', () => {
     const service = moduleRef.get(ReservationsService);
 
     await assert.rejects(
-      () => service.completeForAdmin(reservation.id),
+      () => service.markNoShowForAdmin(reservation.id),
       ConflictException,
     );
   });
