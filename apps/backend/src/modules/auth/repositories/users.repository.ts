@@ -26,6 +26,10 @@ export class UsersRepository {
     return this.repository.findOne({ where: { id } });
   }
 
+  async save(user: User): Promise<User> {
+    return this.repository.save(user);
+  }
+
   async create(input: CreateUserInput): Promise<User> {
     const user = this.repository.create({
       ...input,
