@@ -1,10 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
 import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
 import { VehicleResponseDto } from '../dto/vehicle-response.dto';
-import { Vehicle, VehicleStatus } from '../entities/vehicle.entity';
+import { VehicleStatus } from '../entities/vehicle.entity';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
 
 export interface FleetVehicleUpdate {
@@ -12,6 +17,13 @@ export interface FleetVehicleUpdate {
   readonly status?: VehicleStatus;
   readonly latitude?: number;
   readonly longitude?: number;
+}
+
+export interface ReservationVehicleSnapshot {
+  readonly id: string;
+  readonly dailyRate: number;
+  readonly status: VehicleStatus;
+  readonly isActive: boolean;
 }
 
 @Injectable()
@@ -23,12 +35,65 @@ export class VehiclesService {
     return vehicles.map(VehicleResponseDto.fromEntity);
   }
 
-  async findEntityByIdForUpdate(manager: EntityManager, id: string): Promise<Vehicle> {
+  async getReservationVehicleForUpdate(
+    manager: EntityManager,
+    id: string,
+  ): Promise<ReservationVehicleSnapshot> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
       throw new NotFoundException('Vehicle not found');
     }
-    return vehicle;
+    return {
+      id: vehicle.id,
+      dailyRate: vehicle.dailyRate,
+      status: vehicle.status,
+      isActive: vehicle.isActive,
+    };
+  }
+
+  async checkOutForRental(
+    manager: EntityManager,
+    id: string,
+    odometerKm: number,
+  ): Promise<void> {
+    const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
+    if (vehicle === null) {
+      throw new NotFoundException('Vehicle not found');
+    }
+    if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
+      throw new ConflictException('Vehicle is not available for pick-up');
+    }
+    if (odometerKm < vehicle.odometerKm) {
+      throw new BadRequestException('Pick-up odometer cannot decrease');
+    }
+
+    vehicle.odometerKm = odometerKm;
+    vehicle.status = VehicleStatus.RENTED;
+    vehicle.updatedAt = new Date();
+    await this.vehiclesRepository.saveWithManager(manager, vehicle);
+  }
+
+  async checkInFromRental(
+    manager: EntityManager,
+    id: string,
+    odometerKm: number,
+  ): Promise<void> {
+    const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
+    if (vehicle === null) {
+      throw new NotFoundException('Vehicle not found');
+    }
+    if (vehicle.status !== VehicleStatus.RENTED) {
+      throw new ConflictException('Vehicle is not currently rented');
+    }
+    if (odometerKm < vehicle.odometerKm) {
+      throw new BadRequestException('Return odometer cannot decrease');
+    }
+
+    vehicle.odometerKm = odometerKm;
+    vehicle.status = VehicleStatus.AVAILABLE;
+    vehicle.isActive = true;
+    vehicle.updatedAt = new Date();
+    await this.vehiclesRepository.saveWithManager(manager, vehicle);
   }
 
   async getById(id: string): Promise<VehicleResponseDto> {
@@ -70,6 +135,17 @@ export class VehiclesService {
     const vehicle = await this.vehiclesRepository.findById(id);
     if (vehicle === null) {
       throw new NotFoundException('Vehicle not found');
+    }
+
+    if (
+      update.status !== undefined &&
+      update.status !== vehicle.status &&
+      (update.status === VehicleStatus.RENTED ||
+        vehicle.status === VehicleStatus.RENTED)
+    ) {
+      throw new ConflictException(
+        'RENTED status is managed by reservation pick-up and return',
+      );
     }
 
     if (update.odometerKm !== undefined) {
