@@ -1,11 +1,14 @@
-import { ValidationPipe } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import type { Express, Request, Response } from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
+import { RateLimitService } from './common/rate-limit/rate-limit.service';
 import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
 import { AuthService } from './modules/auth/services/auth.service';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
@@ -33,6 +36,41 @@ function readCookie(cookieHeader: string | undefined, name: string): string | nu
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
+  const logger = new Logger('HTTP');
+
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const incomingRequestId = request.header('x-request-id');
+    const requestId =
+      incomingRequestId !== undefined && incomingRequestId.length <= 100
+        ? incomingRequestId
+        : randomUUID();
+    const startedAt = Date.now();
+
+    request.requestId = requestId;
+    response.setHeader('x-request-id', requestId);
+    response.setHeader('x-content-type-options', 'nosniff');
+    response.setHeader('x-frame-options', 'DENY');
+    response.setHeader('referrer-policy', 'no-referrer');
+    response.setHeader(
+      'permissions-policy',
+      'camera=(), microphone=(), geolocation=()',
+    );
+    response.setHeader('cross-origin-opener-policy', 'same-origin');
+
+    response.on('finish', () => {
+      logger.log(
+        JSON.stringify({
+          requestId,
+          method: request.method,
+          path: request.originalUrl,
+          statusCode: response.statusCode,
+          durationMs: Date.now() - startedAt,
+        }),
+      );
+    });
+
+    next();
+  });
 
   app.enableCors({
     origin: config.getOrThrow<string>('CORS_ORIGIN').split(',').map((origin) => origin.trim()),
@@ -51,8 +89,14 @@ async function bootstrap(): Promise<void> {
   const mcpService = app.get(McpService);
   const authService = app.get(AuthService);
   const authContext = app.get(RequestAuthContextService);
+  const rateLimitService = app.get(RateLimitService);
+
+  expressApp.disable('x-powered-by');
 
   expressApp.all('/mcp', async (request: Request, response: Response) => {
+    const identity = request.ip || request.socket.remoteAddress || 'unknown';
+    rateLimitService.consume(`mcp:${identity}`, 60, 60_000);
+
     const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
     if (sessionToken === null || sessionToken === '') {
       response.status(401).type('application/problem+json').json({
@@ -89,6 +133,15 @@ async function bootstrap(): Promise<void> {
     .setTitle('Hurtz API')
     .setDescription('Car rental and fleet management API')
     .setVersion('0.1.0')
+    .addCookieAuth(
+      AUTH_COOKIE_NAME,
+      {
+        type: 'apiKey',
+        in: 'cookie',
+        description: 'Authenticated Hurtz session cookie',
+      },
+      'hurtz-session',
+    )
     .build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 
