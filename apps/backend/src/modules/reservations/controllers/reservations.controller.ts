@@ -63,6 +63,8 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/pickup')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
   pickupForAdmin(
     @Param('id', ParseUUIDPipe) id: string,
@@ -72,6 +74,8 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/return')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
   returnForAdmin(
     @Param('id', ParseUUIDPipe) id: string,
@@ -81,6 +85,8 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/complete')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
   completeForAdmin(
     @Param('id', ParseUUIDPipe) id: string,
@@ -89,11 +95,12 @@ export class ReservationsController {
   }
 
   @Patch(':id/cancel')
+  @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   cancel(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CancelReservationDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.cancel(id, dto.customerEmail);
+    return this.reservationsService.cancel(id, user.email);
   }
 }
