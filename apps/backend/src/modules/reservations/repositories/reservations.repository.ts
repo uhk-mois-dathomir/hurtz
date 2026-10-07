@@ -79,6 +79,10 @@ export class ReservationsRepository {
     const reservation = repository.create({
       ...input,
       status: ReservationStatus.CONFIRMED,
+      pickupAt: null,
+      pickupOdometerKm: null,
+      returnAt: null,
+      returnOdometerKm: null,
     });
     return repository.save(reservation);
   }
@@ -88,6 +92,18 @@ export class ReservationsRepository {
       where: { id },
       relations: { vehicle: true },
     });
+  }
+
+  async findByIdForUpdate(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Reservation | null> {
+    return manager
+      .getRepository(Reservation)
+      .createQueryBuilder('reservation')
+      .setLock('pessimistic_write')
+      .where('reservation.id = :id', { id })
+      .getOne();
   }
 
   async findByCustomerEmail(email: string): Promise<Reservation[]> {
@@ -184,5 +200,12 @@ export class ReservationsRepository {
 
   async save(reservation: Reservation): Promise<Reservation> {
     return this.repository.save(reservation);
+  }
+
+  async saveWithManager(
+    manager: EntityManager,
+    reservation: Reservation,
+  ): Promise<Reservation> {
+    return manager.getRepository(Reservation).save(reservation);
   }
 }
