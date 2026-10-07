@@ -16,8 +16,10 @@ const searchSchema = z
   .object({
     startAt: z.string().min(1, 'Start date is required'),
     endAt: z.string().min(1, 'End date is required'),
+    query: z.string().max(100),
     category: z.enum(['', 'ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
     transmission: z.enum(['', 'MANUAL', 'AUTOMATIC']),
+    fuelType: z.enum(['', 'PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
     seats: z.string(),
     maxDailyRate: z.string(),
     branch: z.string().max(120),
@@ -30,11 +32,22 @@ const searchSchema = z
         message: 'End must be after start',
       });
     }
-    if (value.seats !== '' && (!Number.isInteger(Number(value.seats)) || Number(value.seats) < 1)) {
-      context.addIssue({ code: 'custom', path: ['seats'], message: 'Seats must be a positive integer' });
+    if (
+      value.seats !== '' &&
+      (!Number.isInteger(Number(value.seats)) || Number(value.seats) < 1)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['seats'],
+        message: 'Seats must be a positive integer',
+      });
     }
     if (value.maxDailyRate !== '' && Number(value.maxDailyRate) < 0) {
-      context.addIssue({ code: 'custom', path: ['maxDailyRate'], message: 'Price cannot be negative' });
+      context.addIssue({
+        code: 'custom',
+        path: ['maxDailyRate'],
+        message: 'Price cannot be negative',
+      });
     }
   });
 
@@ -43,8 +56,10 @@ type SearchForm = z.infer<typeof searchSchema>;
 const defaultInterval = defaultRentalInterval();
 const defaultValues: SearchForm = {
   ...defaultInterval,
+  query: '',
   category: '',
   transmission: '',
+  fuelType: '',
   seats: '',
   maxDailyRate: '',
   branch: '',
@@ -54,16 +69,21 @@ function toFilters(form: SearchForm): AvailabilityFilters {
   return {
     startAt: new Date(form.startAt).toISOString(),
     endAt: new Date(form.endAt).toISOString(),
+    query: form.query.trim() === '' ? undefined : form.query.trim(),
     category: form.category === '' ? undefined : form.category,
     transmission: form.transmission === '' ? undefined : form.transmission,
+    fuelType: form.fuelType === '' ? undefined : form.fuelType,
     seats: form.seats === '' ? undefined : Number(form.seats),
-    maxDailyRate: form.maxDailyRate === '' ? undefined : Number(form.maxDailyRate),
+    maxDailyRate:
+      form.maxDailyRate === '' ? undefined : Number(form.maxDailyRate),
     branch: form.branch.trim() === '' ? undefined : form.branch.trim(),
   };
 }
 
 export function VehicleSearchPage() {
-  const [filters, setFilters] = useState<AvailabilityFilters>(() => toFilters(defaultValues));
+  const [filters, setFilters] = useState<AvailabilityFilters>(() =>
+    toFilters(defaultValues),
+  );
   const form = useForm<SearchForm>({
     resolver: zodResolver(searchSchema),
     defaultValues,
@@ -92,8 +112,9 @@ export function VehicleSearchPage() {
           <p className="eyebrow">Car rental, without the friction</p>
           <h1>Find the right car for the trip.</h1>
           <p className="hero-copy">
-            Search by dates, category, transmission, seats and price. The same availability logic is
-            exposed to the AI through MCP.
+            Search by dates, vehicle, category, fuel, transmission, seats and
+            price. The same availability logic is exposed to the AI through
+            MCP.
           </p>
         </div>
         <div className="hero-stat">
@@ -102,16 +123,30 @@ export function VehicleSearchPage() {
         </div>
       </section>
 
-      <form className="filter-card" onSubmit={form.handleSubmit((value) => setFilters(toFilters(value)))}>
+      <form
+        className="filter-card"
+        onSubmit={form.handleSubmit((value) => setFilters(toFilters(value)))}
+      >
         <label>
           Pick-up
           <input type="datetime-local" {...form.register('startAt')} />
-          <span className="field-error">{form.formState.errors.startAt?.message}</span>
+          <span className="field-error">
+            {form.formState.errors.startAt?.message}
+          </span>
         </label>
         <label>
           Return
           <input type="datetime-local" {...form.register('endAt')} />
-          <span className="field-error">{form.formState.errors.endAt?.message}</span>
+          <span className="field-error">
+            {form.formState.errors.endAt?.message}
+          </span>
+        </label>
+        <label>
+          Vehicle
+          <input
+            placeholder="Skoda Octavia"
+            {...form.register('query')}
+          />
         </label>
         <label>
           Category
@@ -133,20 +168,48 @@ export function VehicleSearchPage() {
           </select>
         </label>
         <label>
+          Fuel
+          <select {...form.register('fuelType')}>
+            <option value="">Any</option>
+            <option value="PETROL">Petrol</option>
+            <option value="DIESEL">Diesel</option>
+            <option value="HYBRID">Hybrid</option>
+            <option value="ELECTRIC">Electric</option>
+          </select>
+        </label>
+        <label>
           Minimum seats
-          <input inputMode="numeric" placeholder="e.g. 5" {...form.register('seats')} />
-          <span className="field-error">{form.formState.errors.seats?.message}</span>
+          <input
+            inputMode="numeric"
+            placeholder="e.g. 5"
+            {...form.register('seats')}
+          />
+          <span className="field-error">
+            {form.formState.errors.seats?.message}
+          </span>
         </label>
         <label>
           Max daily price
-          <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
-          <span className="field-error">{form.formState.errors.maxDailyRate?.message}</span>
+          <input
+            inputMode="decimal"
+            placeholder="CZK"
+            {...form.register('maxDailyRate')}
+          />
+          <span className="field-error">
+            {form.formState.errors.maxDailyRate?.message}
+          </span>
         </label>
         <label className="filter-branch">
           Branch
-          <input list="vehicle-branches" placeholder="Any branch" {...form.register('branch')} />
+          <input
+            list="vehicle-branches"
+            placeholder="Any branch"
+            {...form.register('branch')}
+          />
           <datalist id="vehicle-branches">
-            {branchesQuery.data?.map((branch) => <option key={branch} value={branch} />)}
+            {branchesQuery.data?.map((branch) => (
+              <option key={branch} value={branch} />
+            ))}
           </datalist>
         </label>
         <button className="button button-primary" type="submit">
@@ -154,10 +217,16 @@ export function VehicleSearchPage() {
         </button>
       </form>
 
-      {vehiclesQuery.isLoading && <div className="panel">Loading available cars…</div>}
-      {vehiclesQuery.isError && <div className="error-panel">{vehiclesQuery.error.message}</div>}
+      {vehiclesQuery.isLoading && (
+        <div className="panel">Loading available cars…</div>
+      )}
+      {vehiclesQuery.isError && (
+        <div className="error-panel">{vehiclesQuery.error.message}</div>
+      )}
       {vehiclesQuery.data?.length === 0 && (
-        <div className="panel">No car matches these filters and dates. Try widening the search.</div>
+        <div className="panel">
+          No car matches these filters and dates. Try widening the search.
+        </div>
       )}
 
       <section className="vehicle-grid" aria-label="Available vehicles">
@@ -172,19 +241,27 @@ export function VehicleSearchPage() {
                 {vehicle.make} {vehicle.model}
               </h2>
               <p className="muted">
-                {vehicle.transmission.toLowerCase()} · {vehicle.fuelType.toLowerCase()} · {vehicle.seats}{' '}
-                seats
+                {vehicle.transmission.toLowerCase()} ·{' '}
+                {vehicle.fuelType.toLowerCase()} · {vehicle.seats} seats
               </p>
             </div>
             <div className="vehicle-price">
-              <strong>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</strong>
+              <strong>
+                {vehicle.dailyRate.toLocaleString('cs-CZ')} Kč
+              </strong>
               <span>/ day</span>
             </div>
             <div className="card-actions">
-              <Link className="button button-secondary" to={`/vehicles/${vehicle.id}`}>
+              <Link
+                className="button button-secondary"
+                to={`/vehicles/${vehicle.id}`}
+              >
                 Details
               </Link>
-              <Link className="button button-primary" to={`/reserve/${vehicle.id}?${reserveSearch}`}>
+              <Link
+                className="button button-primary"
+                to={`/reserve/${vehicle.id}?${reserveSearch}`}
+              >
                 Reserve
               </Link>
             </div>

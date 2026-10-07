@@ -37,22 +37,38 @@ export class VehiclesRepository {
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
       .where('vehicle.isActive = :isActive', { isActive: true })
-      .andWhere('vehicle.status <> :inactiveStatus', { inactiveStatus: VehicleStatus.INACTIVE })
+      .andWhere('vehicle.status <> :inactiveStatus', {
+        inactiveStatus: VehicleStatus.INACTIVE,
+      })
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .limit(100);
 
+    const searchText = query.query?.trim();
+    if (searchText !== undefined && searchText !== '') {
+      qb.andWhere(
+        "concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText",
+        { searchText: `%${searchText}%` },
+      );
+    }
     if (query.category !== undefined) {
       qb.andWhere('vehicle.category = :category', { category: query.category });
     }
     if (query.transmission !== undefined) {
-      qb.andWhere('vehicle.transmission = :transmission', { transmission: query.transmission });
+      qb.andWhere('vehicle.transmission = :transmission', {
+        transmission: query.transmission,
+      });
+    }
+    if (query.fuelType !== undefined) {
+      qb.andWhere('vehicle.fuelType = :fuelType', { fuelType: query.fuelType });
     }
     if (query.seats !== undefined) {
       qb.andWhere('vehicle.seats >= :seats', { seats: query.seats });
     }
     if (query.maxDailyRate !== undefined) {
-      qb.andWhere('vehicle.dailyRate <= :maxDailyRate', { maxDailyRate: query.maxDailyRate });
+      qb.andWhere('vehicle.dailyRate <= :maxDailyRate', {
+        maxDailyRate: query.maxDailyRate,
+      });
     }
     if (query.branch !== undefined && query.branch.trim() !== '') {
       qb.andWhere('vehicle.branchName = :branch', { branch: query.branch.trim() });
@@ -65,7 +81,10 @@ export class VehiclesRepository {
     return this.repository.findOne({ where: { id } });
   }
 
-  async findByIdForUpdate(manager: EntityManager, id: string): Promise<Vehicle | null> {
+  async findByIdForUpdate(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Vehicle | null> {
     return manager
       .getRepository(Vehicle)
       .createQueryBuilder('vehicle')

@@ -1,7 +1,21 @@
 import { Type } from 'class-transformer';
-import { IsDate, IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsDate,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
-import { Transmission, VehicleCategory } from '../../vehicles/entities/vehicle.entity';
+import {
+  FuelType,
+  Transmission,
+  VehicleCategory,
+} from '../../vehicles/entities/vehicle.entity';
 
 export class AvailabilityQueryDto {
   @Type(() => Date)
@@ -13,12 +27,21 @@ export class AvailabilityQueryDto {
   endAt!: Date;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  query?: string;
+
+  @IsOptional()
   @IsEnum(VehicleCategory)
   category?: VehicleCategory;
 
   @IsOptional()
   @IsEnum(Transmission)
   transmission?: Transmission;
+
+  @IsOptional()
+  @IsEnum(FuelType)
+  fuelType?: FuelType;
 
   @IsOptional()
   @Type(() => Number)
@@ -35,5 +58,6 @@ export class AvailabilityQueryDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   branch?: string;
 }

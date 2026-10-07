@@ -1,9 +1,23 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
-import { Transmission, VehicleCategory } from '../entities/vehicle.entity';
+import { FuelType, Transmission, VehicleCategory } from '../entities/vehicle.entity';
 
 export class SearchVehiclesQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  query?: string;
+
   @IsOptional()
   @IsEnum(VehicleCategory)
   category?: VehicleCategory;
@@ -11,6 +25,10 @@ export class SearchVehiclesQueryDto {
   @IsOptional()
   @IsEnum(Transmission)
   transmission?: Transmission;
+
+  @IsOptional()
+  @IsEnum(FuelType)
+  fuelType?: FuelType;
 
   @IsOptional()
   @Type(() => Number)
@@ -27,5 +45,6 @@ export class SearchVehiclesQueryDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   branch?: string;
 }

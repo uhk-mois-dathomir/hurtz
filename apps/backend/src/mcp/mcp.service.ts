@@ -4,16 +4,22 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import { ReservationsService } from '../modules/reservations/reservations.service';
-import { Transmission, VehicleCategory } from '../modules/vehicles/entities/vehicle.entity';
+import {
+  FuelType,
+  Transmission,
+  VehicleCategory,
+} from '../modules/vehicles/entities/vehicle.entity';
 
 const searchVehiclesInput = z.object({
   startAt: z.iso.datetime(),
   endAt: z.iso.datetime(),
+  query: z.string().max(100).optional(),
   category: z.enum(VehicleCategory).optional(),
   transmission: z.enum(Transmission).optional(),
+  fuelType: z.enum(FuelType).optional(),
   seats: z.number().int().min(1).max(20).optional(),
   maxDailyRate: z.number().nonnegative().optional(),
-  branch: z.string().min(1).optional(),
+  branch: z.string().min(1).max(120).optional(),
 });
 
 const createReservationInput = z.object({
@@ -33,7 +39,9 @@ const cancelReservationInput = z.object({
 
 @Injectable()
 export class McpService implements OnModuleDestroy {
-  private readonly handler = createMcpHandler(() => this.buildServer(), { responseMode: 'json' });
+  private readonly handler = createMcpHandler(() => this.buildServer(), {
+    responseMode: 'json',
+  });
 
   readonly nodeHandler = toNodeHandler(this.handler);
 
@@ -55,15 +63,18 @@ export class McpService implements OnModuleDestroy {
     server.registerTool(
       'search_vehicles',
       {
-        description: 'Find cars available for a requested rental interval and optional filters.',
+        description:
+          'Find cars available for a requested rental interval and optional filters.',
         inputSchema: searchVehiclesInput,
       },
       async (input) => {
         const vehicles = await this.reservationsService.findAvailableVehicles({
           startAt: new Date(input.startAt),
           endAt: new Date(input.endAt),
+          query: input.query,
           category: input.category,
           transmission: input.transmission,
+          fuelType: input.fuelType,
           seats: input.seats,
           maxDailyRate: input.maxDailyRate,
           branch: input.branch,
@@ -105,7 +116,12 @@ export class McpService implements OnModuleDestroy {
         });
 
         return {
-          content: [{ type: 'text', text: `Reservation ${reservation.id} created.` }],
+          content: [
+            {
+              type: 'text',
+              text: `Reservation ${reservation.id} created.`,
+            },
+          ],
           structuredContent: { reservation },
         };
       },
@@ -137,7 +153,12 @@ export class McpService implements OnModuleDestroy {
         );
 
         return {
-          content: [{ type: 'text', text: `Reservation ${reservation.id} cancelled.` }],
+          content: [
+            {
+              type: 'text',
+              text: `Reservation ${reservation.id} cancelled.`,
+            },
+          ],
           structuredContent: { reservation },
         };
       },
