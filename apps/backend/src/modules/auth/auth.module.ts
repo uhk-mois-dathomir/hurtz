@@ -9,6 +9,7 @@ import { RolesGuard } from './guards/roles.guard';
 import { AuthSessionsRepository } from './repositories/auth-sessions.repository';
 import { UsersRepository } from './repositories/users.repository';
 import { AuthService } from './services/auth.service';
+import { RequestAuthContextService } from './services/request-auth-context.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([User, AuthSession])],
@@ -17,9 +18,10 @@ import { AuthService } from './services/auth.service';
     UsersRepository,
     AuthSessionsRepository,
     AuthService,
+    RequestAuthContextService,
     AuthGuard,
     RolesGuard,
   ],
-  exports: [AuthService, AuthGuard, RolesGuard],
+  exports: [AuthService, RequestAuthContextService, AuthGuard, RolesGuard],
 })
 export class AuthModule {}
