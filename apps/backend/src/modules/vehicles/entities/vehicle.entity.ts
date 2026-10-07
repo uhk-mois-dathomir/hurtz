@@ -62,6 +62,9 @@ export class Vehicle {
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
   dailyRate!: number;
 
+  @Column({ type: 'char', length: 3, default: 'CZK' })
+  currency!: string;
+
   @Column({ type: 'varchar', length: 32, default: VehicleStatus.AVAILABLE })
   status!: VehicleStatus;
 
