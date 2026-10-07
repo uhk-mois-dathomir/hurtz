@@ -3,10 +3,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource, QueryFailedError } from 'typeorm';
 
-import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { getLocalDayBounds } from '../../../common/time/time-zone';
+import { PublicPublicVehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
@@ -47,11 +50,12 @@ export class ReservationsService {
     private readonly dataSource: DataSource,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async findAvailableVehicles(
     query: AvailabilityQueryDto,
-  ): Promise<VehicleResponseDto[]> {
+  ): Promise<PublicVehicleResponseDto[]> {
     this.assertValidInterval(query.startAt, query.endAt);
 
     const vehicles = await this.vehiclesService.search({
@@ -189,12 +193,10 @@ export class ReservationsService {
   }
 
   getAdminStats(): Promise<ReservationAdminStats> {
-    const now = new Date();
-    const dayStart = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-    );
-    const dayEnd = new Date(dayStart.getTime() + MILLISECONDS_PER_DAY);
-    return this.reservationsRepository.getAdminStats(dayStart, dayEnd);
+    const timeZone =
+      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague';
+    const { start, end } = getLocalDayBounds(new Date(), timeZone);
+    return this.reservationsRepository.getAdminStats(start, end);
   }
 
   async pickupForAdmin(
