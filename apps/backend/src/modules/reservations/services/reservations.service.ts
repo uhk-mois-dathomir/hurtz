@@ -12,7 +12,9 @@ import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
+import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import { ReturnReservationDto } from '../dto/return-reservation.dto';
 import { ReservationStatus } from '../entities/reservation.entity';
 import {
   ReservationsRepository,
@@ -75,8 +77,8 @@ export class ReservationsService {
     }
 
     try {
-      return await this.dataSource.transaction(async (manager) => {
-        const vehicle = await this.vehiclesService.findEntityByIdForUpdate(
+      const reservationId = await this.dataSource.transaction(async (manager) => {
+        const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
           manager,
           dto.vehicleId,
         );
@@ -116,10 +118,11 @@ export class ReservationsService {
           endAt: dto.endAt,
           totalPrice,
         });
-        reservation.vehicle = vehicle;
 
-        return ReservationResponseDto.fromEntity(reservation);
+        return reservation.id;
       });
+
+      return this.getRequiredById(reservationId);
     } catch (error: unknown) {
       if (
         error instanceof QueryFailedError &&
@@ -179,6 +182,93 @@ export class ReservationsService {
     return this.reservationsRepository.getAdminStats(dayStart, dayEnd);
   }
 
+  async pickupForAdmin(
+    id: string,
+    dto: PickupReservationDto,
+  ): Promise<ReservationResponseDto> {
+    await this.dataSource.transaction(async (manager) => {
+      const reservation = await this.reservationsRepository.findByIdForUpdate(
+        manager,
+        id,
+      );
+      if (reservation === null) {
+        throw new NotFoundException('Reservation not found');
+      }
+      if (reservation.status !== ReservationStatus.CONFIRMED) {
+        throw new ConflictException('Only confirmed reservations can be picked up');
+      }
+      if (reservation.pickupAt !== null) {
+        throw new ConflictException('Reservation has already been picked up');
+      }
+
+      const now = new Date();
+      if (now.getTime() < reservation.startAt.getTime()) {
+        throw new ConflictException(
+          'Reservation cannot be picked up before its start time',
+        );
+      }
+      if (now.getTime() >= reservation.endAt.getTime()) {
+        throw new ConflictException(
+          'Reservation cannot be picked up after its end time',
+        );
+      }
+
+      await this.vehiclesService.checkOutForRental(
+        manager,
+        reservation.vehicleId,
+        dto.odometerKm,
+      );
+
+      reservation.pickupAt = now;
+      reservation.pickupOdometerKm = dto.odometerKm;
+      await this.reservationsRepository.saveWithManager(manager, reservation);
+    });
+
+    return this.getRequiredById(id);
+  }
+
+  async returnForAdmin(
+    id: string,
+    dto: ReturnReservationDto,
+  ): Promise<ReservationResponseDto> {
+    await this.dataSource.transaction(async (manager) => {
+      const reservation = await this.reservationsRepository.findByIdForUpdate(
+        manager,
+        id,
+      );
+      if (reservation === null) {
+        throw new NotFoundException('Reservation not found');
+      }
+      if (reservation.status !== ReservationStatus.CONFIRMED) {
+        throw new ConflictException('Only active reservations can be returned');
+      }
+      if (reservation.pickupAt === null || reservation.pickupOdometerKm === null) {
+        throw new ConflictException('Reservation has not been picked up');
+      }
+      if (reservation.returnAt !== null) {
+        throw new ConflictException('Reservation has already been returned');
+      }
+      if (dto.odometerKm < reservation.pickupOdometerKm) {
+        throw new BadRequestException(
+          'Return odometer cannot be lower than pick-up odometer',
+        );
+      }
+
+      await this.vehiclesService.checkInFromRental(
+        manager,
+        reservation.vehicleId,
+        dto.odometerKm,
+      );
+
+      reservation.returnAt = new Date();
+      reservation.returnOdometerKm = dto.odometerKm;
+      reservation.status = ReservationStatus.COMPLETED;
+      await this.reservationsRepository.saveWithManager(manager, reservation);
+    });
+
+    return this.getRequiredById(id);
+  }
+
   async cancel(
     id: string,
     customerEmail: string,
@@ -197,6 +287,9 @@ export class ReservationsService {
     }
     if (reservation.status === ReservationStatus.COMPLETED) {
       throw new ConflictException('Completed reservation cannot be cancelled');
+    }
+    if (reservation.pickupAt !== null) {
+      throw new ConflictException('Picked-up reservation cannot be cancelled');
     }
     if (reservation.startAt.getTime() <= Date.now()) {
       throw new ConflictException(
@@ -221,6 +314,11 @@ export class ReservationsService {
     if (reservation.status === ReservationStatus.CANCELLED) {
       throw new ConflictException('Cancelled reservation cannot be completed');
     }
+    if (reservation.pickupAt !== null && reservation.returnAt === null) {
+      throw new ConflictException(
+        'Picked-up reservation must be completed through the return workflow',
+      );
+    }
     if (reservation.startAt.getTime() > Date.now()) {
       throw new ConflictException(
         'Reservation cannot be completed before pick-up time',
@@ -231,6 +329,14 @@ export class ReservationsService {
     return ReservationResponseDto.fromEntity(
       await this.reservationsRepository.save(reservation),
     );
+  }
+
+  private async getRequiredById(id: string): Promise<ReservationResponseDto> {
+    const reservation = await this.reservationsRepository.findById(id);
+    if (reservation === null) {
+      throw new NotFoundException('Reservation not found');
+    }
+    return ReservationResponseDto.fromEntity(reservation);
   }
 
   private assertValidInterval(startAt: Date, endAt: Date): void {
