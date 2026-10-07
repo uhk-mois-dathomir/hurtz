@@ -184,6 +184,8 @@ export class ReservationsService {
     }
 
     const reservations = await this.reservationsRepository.findForAdmin({
+      page: query.page,
+      limit: query.limit,
       status: query.status,
       query: query.query,
       startFrom,
