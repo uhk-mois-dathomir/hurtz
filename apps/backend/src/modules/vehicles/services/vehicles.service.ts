@@ -8,9 +8,12 @@ import type { EntityManager } from 'typeorm';
 
 import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
 import { FleetVehicleResponseDto } from '../dto/fleet-vehicle-response.dto';
+import { VehicleEventResponseDto } from '../dto/vehicle-event-response.dto';
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
+import { VehicleEventType } from '../entities/vehicle-event.entity';
 import { VehicleStatus } from '../entities/vehicle.entity';
+import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
 
 export interface FleetVehicleUpdate {
@@ -31,7 +34,10 @@ export interface ReservationVehicleSnapshot {
 
 @Injectable()
 export class VehiclesService {
-  constructor(private readonly vehiclesRepository: VehiclesRepository) {}
+  constructor(
+    private readonly vehiclesRepository: VehiclesRepository,
+    private readonly vehicleEventsRepository: VehicleEventsRepository,
+  ) {}
 
   async search(query: SearchVehiclesQueryDto): Promise<PublicVehicleResponseDto[]> {
     const vehicles = await this.vehiclesRepository.search(query);
@@ -75,6 +81,11 @@ export class VehiclesService {
     vehicle.status = VehicleStatus.RENTED;
     vehicle.updatedAt = new Date();
     await this.vehiclesRepository.saveWithManager(manager, vehicle);
+    await this.vehicleEventsRepository.recordWithManager(
+      manager,
+      vehicle,
+      VehicleEventType.RENTAL_PICKUP,
+    );
   }
 
   async checkInFromRental(
@@ -98,6 +109,11 @@ export class VehiclesService {
     vehicle.isActive = true;
     vehicle.updatedAt = new Date();
     await this.vehiclesRepository.saveWithManager(manager, vehicle);
+    await this.vehicleEventsRepository.recordWithManager(
+      manager,
+      vehicle,
+      VehicleEventType.RENTAL_RETURN,
+    );
   }
 
   async getById(id: string): Promise<PublicVehicleResponseDto> {
@@ -136,7 +152,12 @@ export class VehiclesService {
     vehicle.createdAt = now;
     vehicle.updatedAt = now;
 
-    return FleetVehicleResponseDto.fromEntity(await this.vehiclesRepository.save(vehicle));
+    const saved = await this.vehiclesRepository.save(vehicle);
+    await this.vehicleEventsRepository.record(
+      saved,
+      VehicleEventType.VEHICLE_CREATED,
+    );
+    return FleetVehicleResponseDto.fromEntity(saved);
   }
 
   async updateFleetVehicle(id: string, update: FleetVehicleUpdate): Promise<FleetVehicleResponseDto> {
@@ -177,6 +198,19 @@ export class VehiclesService {
     }
     vehicle.updatedAt = new Date();
 
-    return FleetVehicleResponseDto.fromEntity(await this.vehiclesRepository.save(vehicle));
+    const saved = await this.vehiclesRepository.save(vehicle);
+    await this.vehicleEventsRepository.record(
+      saved,
+      VehicleEventType.FLEET_UPDATED,
+    );
+    return FleetVehicleResponseDto.fromEntity(saved);
+  }
+
+  async getHistory(id: string): Promise<VehicleEventResponseDto[]> {
+    if ((await this.vehiclesRepository.findById(id)) === null) {
+      throw new NotFoundException('Vehicle not found');
+    }
+    const events = await this.vehicleEventsRepository.findByVehicleId(id);
+    return events.map(VehicleEventResponseDto.fromEntity);
   }
 }
