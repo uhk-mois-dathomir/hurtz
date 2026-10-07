@@ -8,6 +8,7 @@ import {
 export interface CreateFleetVehicleInput {
   readonly make: string;
   readonly model: string;
+  readonly registrationPlate: string;
   readonly category: VehicleCategory;
   readonly transmission: Transmission;
   readonly fuelType: FuelType;
