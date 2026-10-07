@@ -4,6 +4,7 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  Matches,
   IsString,
   Max,
   MaxLength,
@@ -53,6 +54,11 @@ export class CreateFleetVehicleDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   dailyRate!: number;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency: string = 'CZK';
 
   @IsOptional()
   @IsEnum(VehicleStatus)
