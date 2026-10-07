@@ -9,6 +9,7 @@ import { Branch } from '../modules/branches/entities/branch.entity';
 import { AuthSession } from '../modules/auth/entities/auth-session.entity';
 import { User } from '../modules/auth/entities/user.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
+import { VehicleEvent } from '../modules/vehicles/entities/vehicle-event.entity';
 import { Vehicle } from '../modules/vehicles/entities/vehicle.entity';
 
 const environment = environmentSchema.parse(process.env);
@@ -30,6 +31,7 @@ const dataSource = new DataSource({
     Branch,
     AssistantConversation,
     AssistantMessage,
+    VehicleEvent,
   ],
   migrations: [`${__dirname}/migrations/*.{ts,js}`],
 });
