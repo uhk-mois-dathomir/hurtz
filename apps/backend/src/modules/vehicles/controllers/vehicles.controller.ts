@@ -1,8 +1,8 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
+import { PublicPublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
-import { VehicleResponseDto } from '../dto/vehicle-response.dto';
 import { VehiclesService } from '../services/vehicles.service';
 
 @ApiTags('vehicles')
@@ -11,8 +11,8 @@ export class VehiclesController {
   constructor(private readonly vehiclesService: VehiclesService) {}
 
   @Get()
-  @ApiOkResponse({ type: VehicleResponseDto, isArray: true })
-  search(@Query() query: SearchVehiclesQueryDto): Promise<VehicleResponseDto[]> {
+  @ApiOkResponse({ type: PublicVehicleResponseDto, isArray: true })
+  search(@Query() query: SearchVehiclesQueryDto): Promise<PublicVehicleResponseDto[]> {
     return this.vehiclesService.search(query);
   }
 
@@ -23,8 +23,8 @@ export class VehiclesController {
   }
 
   @Get(':id')
-  @ApiOkResponse({ type: VehicleResponseDto })
-  getById(@Param('id', ParseUUIDPipe) id: string): Promise<VehicleResponseDto> {
+  @ApiOkResponse({ type: PublicVehicleResponseDto })
+  getById(@Param('id', ParseUUIDPipe) id: string): Promise<PublicVehicleResponseDto> {
     return this.vehiclesService.getById(id);
   }
 }
