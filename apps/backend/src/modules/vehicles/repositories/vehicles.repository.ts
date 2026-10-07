@@ -176,4 +176,11 @@ export class VehiclesRepository {
   async save(vehicle: Vehicle): Promise<Vehicle> {
     return this.repository.save(vehicle);
   }
+
+  async saveWithManager(
+    manager: EntityManager,
+    vehicle: Vehicle,
+  ): Promise<Vehicle> {
+    return manager.getRepository(Vehicle).save(vehicle);
+  }
 }
