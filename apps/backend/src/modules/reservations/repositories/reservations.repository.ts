@@ -11,6 +11,9 @@ interface ReservationInsert {
   readonly customerEmail: string;
   readonly startAt: Date;
   readonly endAt: Date;
+  readonly dailyRateSnapshot: number;
+  readonly rentalDays: number;
+  readonly currency: string;
   readonly totalPrice: number;
 }
 
