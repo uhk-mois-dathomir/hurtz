@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module';
 import { WeatherModule } from './integrations/weather/weather.module';
 import { McpModule } from './mcp/mcp.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { FleetModule } from './modules/fleet/fleet.module';
 import { ReservationsModule } from './modules/reservations/reservations.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
@@ -33,6 +34,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
       }),
     }),
     HealthModule,
+    AuthModule,
     VehiclesModule,
     ReservationsModule,
     FleetModule,
