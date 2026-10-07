@@ -43,6 +43,10 @@ describe('ReservationsService admin operations', () => {
       endAt: new Date(Date.now() + 86_400_000),
       totalPrice: 2580,
       status: ReservationStatus.CONFIRMED,
+      pickupAt: null,
+      pickupOdometerKm: null,
+      returnAt: null,
+      returnOdometerKm: null,
       createdAt: new Date(),
     };
 
@@ -78,6 +82,10 @@ describe('ReservationsService admin operations', () => {
       endAt: new Date(Date.now() + 2 * 86_400_000),
       totalPrice: 2580,
       status: ReservationStatus.CONFIRMED,
+      pickupAt: null,
+      pickupOdometerKm: null,
+      returnAt: null,
+      returnOdometerKm: null,
       createdAt: new Date(),
     };
 
