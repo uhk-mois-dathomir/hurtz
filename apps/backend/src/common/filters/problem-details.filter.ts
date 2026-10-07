@@ -13,6 +13,7 @@ interface ProblemDetails {
   readonly status: number;
   readonly detail: string;
   readonly instance: string;
+  readonly requestId?: string;
 }
 
 @Catch()
@@ -32,6 +33,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       status,
       detail,
       instance: request.originalUrl,
+      requestId: request.requestId,
     };
 
     response.status(status).type('application/problem+json').json(body);
