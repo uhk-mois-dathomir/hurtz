@@ -15,6 +15,8 @@ interface ReservationInsert {
 }
 
 export interface AdminReservationsFilter {
+  readonly page: number;
+  readonly limit: number;
   readonly status?: ReservationStatus;
   readonly query?: string;
   readonly startFrom?: Date;
@@ -136,7 +138,8 @@ export class ReservationsRepository {
       .innerJoinAndSelect('reservation.vehicle', 'vehicle')
       .orderBy('reservation.startAt', 'DESC')
       .addOrderBy('reservation.id', 'DESC')
-      .take(250);
+      .skip((filter.page - 1) * filter.limit)
+      .take(filter.limit);
 
     if (filter.status !== undefined) {
       queryBuilder.andWhere('reservation.status = :status', {
