@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 
 import { FuelType, VehicleCategory, VehicleStatus, Transmission } from '../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../vehicles/vehicles.service';
+import { ReservationStatus } from './entities/reservation.entity';
 import { ReservationsRepository } from './reservations.repository';
 import { ReservationsService } from './reservations.service';
 
@@ -65,5 +66,46 @@ describe('ReservationsService', () => {
 
     assert.deepEqual(requestedVehicleIds, [firstVehicle.id, secondVehicle.id]);
     assert.deepEqual(result.map((vehicle) => vehicle.id), [firstVehicle.id]);
+  });
+
+  it('cancels a future reservation owned by the supplied customer e-mail', async () => {
+    let savedStatus: ReservationStatus | undefined;
+
+    const reservation = {
+      id: '33333333-3333-4333-8333-333333333333',
+      vehicleId: firstVehicle.id,
+      vehicle: firstVehicle,
+      customerName: 'Dominik',
+      customerEmail: 'dominik@example.com',
+      startAt: new Date(Date.now() + 86_400_000),
+      endAt: new Date(Date.now() + 2 * 86_400_000),
+      totalPrice: 2580,
+      status: ReservationStatus.CONFIRMED,
+      createdAt: new Date(),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        { provide: DataSource, useValue: {} },
+        { provide: VehiclesService, useValue: {} },
+        {
+          provide: ReservationsRepository,
+          useValue: {
+            findById: async () => reservation,
+            save: async (value: typeof reservation) => {
+              savedStatus = value.status;
+              return value;
+            },
+          },
+        },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(ReservationsService);
+    const result = await service.cancel(reservation.id, ' DOMINIK@example.com ');
+
+    assert.equal(savedStatus, ReservationStatus.CANCELLED);
+    assert.equal(result.status, ReservationStatus.CANCELLED);
   });
 });
