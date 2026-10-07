@@ -1,9 +1,25 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 
 export class UpdateFleetVehicleDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  branchName?: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()
