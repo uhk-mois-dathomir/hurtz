@@ -31,11 +31,14 @@ jobs:
       CORS_ORIGIN: http://localhost:5173
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.1
+          run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-      - run: corepack enable
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm --filter @hurtz/backend migration:run
       - run: pnpm format:check
