@@ -38,6 +38,8 @@ export class ReservationsController {
   }
 
   @Get('admin')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
   findForAdmin(
     @Query() query: AdminReservationsQueryDto,
@@ -46,11 +48,12 @@ export class ReservationsController {
   }
 
   @Get()
+  @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
   findByCustomer(
-    @Query() query: CustomerReservationsQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto[]> {
-    return this.reservationsService.findByCustomerEmail(query.email);
+    return this.reservationsService.findByCustomerEmail(user.email);
   }
 
   @Post()
