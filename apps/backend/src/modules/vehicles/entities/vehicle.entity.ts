@@ -33,6 +33,7 @@ export enum FuelType {
 @Index('idx_vehicles_active_status', ['isActive', 'status'])
 @Index('idx_vehicles_category_daily_rate', ['category', 'dailyRate'])
 @Index('idx_vehicles_branch_name', ['branchName'])
+@Index('idx_vehicles_registration_plate', ['registrationPlate'], { unique: true })
 export class Vehicle {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -42,6 +43,9 @@ export class Vehicle {
 
   @Column({ type: 'varchar', length: 80 })
   model!: string;
+
+  @Column({ type: 'varchar', length: 20 })
+  registrationPlate!: string;
 
   @Column({ type: 'varchar', length: 32 })
   category!: VehicleCategory;
