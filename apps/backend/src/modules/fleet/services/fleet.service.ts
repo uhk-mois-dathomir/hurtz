@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 
+import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
@@ -13,13 +14,16 @@ export class FleetService {
   constructor(
     private readonly vehiclesService: VehiclesService,
     private readonly reservationsService: ReservationsService,
+    private readonly branchesService: BranchesService,
   ) {}
 
   list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
     return this.vehiclesService.listFleet(query.page, query.limit);
   }
 
-  create(dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
+  async create(dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
+    await this.branchesService.assertActive(dto.branchName);
+
     return this.vehiclesService.createFleetVehicle({
       make: dto.make,
       model: dto.model,
@@ -41,6 +45,10 @@ export class FleetService {
     id: string,
     dto: UpdateFleetVehicleDto,
   ): Promise<FleetVehicleResponseDto> {
+    if (dto.branchName !== undefined) {
+      await this.branchesService.assertActive(dto.branchName);
+    }
+
     if (
       dto.status === VehicleStatus.MAINTENANCE ||
       dto.status === VehicleStatus.INACTIVE
