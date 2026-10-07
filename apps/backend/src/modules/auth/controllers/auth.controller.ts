@@ -9,8 +9,15 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+
+import { RateLimit } from '../../../common/rate-limit/rate-limit.decorator';
 
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
@@ -29,6 +36,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @RateLimit({ limit: 5, windowMs: 60_000, scope: 'auth-register' })
   @ApiCreatedResponse({ type: AuthUserResponseDto })
   async register(
     @Body() dto: RegisterDto,
@@ -40,6 +48,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @RateLimit({ limit: 10, windowMs: 60_000, scope: 'auth-login' })
   @HttpCode(200)
   @ApiOkResponse({ type: AuthUserResponseDto })
   async login(
@@ -66,6 +75,7 @@ export class AuthController {
 
   @Post('change-password')
   @UseGuards(AuthGuard)
+  @ApiCookieAuth('hurtz-session')
   @HttpCode(204)
   async changePassword(
     @Body() dto: ChangePasswordDto,
@@ -78,6 +88,7 @@ export class AuthController {
 
   @Post('logout-all')
   @UseGuards(AuthGuard)
+  @ApiCookieAuth('hurtz-session')
   @HttpCode(204)
   async logoutAll(
     @CurrentUser() user: AuthenticatedUser,
@@ -89,6 +100,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AuthGuard)
+  @ApiCookieAuth('hurtz-session')
   @ApiOkResponse({ type: AuthUserResponseDto })
   me(@Req() request: Request): AuthUserResponseDto {
     if (request.authUser === undefined) {
