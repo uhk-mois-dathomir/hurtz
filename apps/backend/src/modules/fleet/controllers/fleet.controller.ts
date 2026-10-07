@@ -6,20 +6,28 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
-import { FleetFleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
+import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
+import { FleetVehiclesQueryDto } from '../dto/fleet-vehicles-query.dto';
 import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 import { FleetService } from '../services/fleet.service';
 
 @ApiTags('fleet')
+@ApiCookieAuth('hurtz-session')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 @Controller('fleet')
@@ -28,8 +36,10 @@ export class FleetController {
 
   @Get()
   @ApiOkResponse({ type: FleetVehicleResponseDto, isArray: true })
-  list(): Promise<FleetVehicleResponseDto[]> {
-    return this.fleetService.list();
+  list(
+    @Query() query: FleetVehiclesQueryDto,
+  ): Promise<FleetVehicleResponseDto[]> {
+    return this.fleetService.list(query);
   }
 
   @Post()
