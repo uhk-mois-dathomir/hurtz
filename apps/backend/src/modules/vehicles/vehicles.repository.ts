@@ -1,0 +1,90 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { EntityManager, Repository } from 'typeorm';
+
+import { SearchVehiclesQueryDto } from './dto/search-vehicles-query.dto';
+import { Vehicle, VehicleStatus } from './entities/vehicle.entity';
+
+const VEHICLE_SELECT = [
+  'vehicle.id',
+  'vehicle.make',
+  'vehicle.model',
+  'vehicle.category',
+  'vehicle.transmission',
+  'vehicle.fuelType',
+  'vehicle.seats',
+  'vehicle.dailyRate',
+  'vehicle.status',
+  'vehicle.isActive',
+  'vehicle.odometerKm',
+  'vehicle.branchName',
+  'vehicle.latitude',
+  'vehicle.longitude',
+  'vehicle.createdAt',
+  'vehicle.updatedAt',
+] as const;
+
+@Injectable()
+export class VehiclesRepository {
+  constructor(
+    @InjectRepository(Vehicle)
+    private readonly repository: Repository<Vehicle>,
+  ) {}
+
+  async search(query: SearchVehiclesQueryDto): Promise<Vehicle[]> {
+    const qb = this.repository
+      .createQueryBuilder('vehicle')
+      .select([...VEHICLE_SELECT])
+      .where('vehicle.isActive = :isActive', { isActive: true })
+      .andWhere('vehicle.status <> :inactiveStatus', { inactiveStatus: VehicleStatus.INACTIVE })
+      .orderBy('vehicle.dailyRate', 'ASC')
+      .addOrderBy('vehicle.id', 'ASC')
+      .limit(100);
+
+    if (query.category !== undefined) {
+      qb.andWhere('vehicle.category = :category', { category: query.category });
+    }
+    if (query.transmission !== undefined) {
+      qb.andWhere('vehicle.transmission = :transmission', { transmission: query.transmission });
+    }
+    if (query.seats !== undefined) {
+      qb.andWhere('vehicle.seats >= :seats', { seats: query.seats });
+    }
+    if (query.maxDailyRate !== undefined) {
+      qb.andWhere('vehicle.dailyRate <= :maxDailyRate', { maxDailyRate: query.maxDailyRate });
+    }
+    if (query.branch !== undefined && query.branch.trim() !== '') {
+      qb.andWhere('vehicle.branchName = :branch', { branch: query.branch.trim() });
+    }
+
+    return qb.getMany();
+  }
+
+  async findById(id: string): Promise<Vehicle | null> {
+    return this.repository.findOne({ where: { id } });
+  }
+
+  async findByIdForUpdate(manager: EntityManager, id: string): Promise<Vehicle | null> {
+    return manager
+      .getRepository(Vehicle)
+      .createQueryBuilder('vehicle')
+      .setLock('pessimistic_write')
+      .where('vehicle.id = :id', { id })
+      .getOne();
+  }
+
+  async findFleet(): Promise<Vehicle[]> {
+    return this.repository
+      .createQueryBuilder('vehicle')
+      .select([...VEHICLE_SELECT])
+      .where('vehicle.isActive = :isActive', { isActive: true })
+      .orderBy('vehicle.branchName', 'ASC')
+      .addOrderBy('vehicle.make', 'ASC')
+      .addOrderBy('vehicle.model', 'ASC')
+      .getMany();
+  }
+
+  async save(vehicle: Vehicle): Promise<Vehicle> {
+    return this.repository.save(vehicle);
+  }
+}

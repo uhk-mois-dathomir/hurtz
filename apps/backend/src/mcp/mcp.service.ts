@@ -1,0 +1,110 @@
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { toNodeHandler } from '@modelcontextprotocol/node';
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+
+import { ReservationsService } from '../modules/reservations/reservations.service';
+import { Transmission, VehicleCategory } from '../modules/vehicles/entities/vehicle.entity';
+
+const searchVehiclesInput = z.object({
+  startAt: z.iso.datetime(),
+  endAt: z.iso.datetime(),
+  category: z.enum(VehicleCategory).optional(),
+  transmission: z.enum(Transmission).optional(),
+  seats: z.number().int().min(1).max(20).optional(),
+  maxDailyRate: z.number().nonnegative().optional(),
+  branch: z.string().min(1).optional(),
+});
+
+const createReservationInput = z.object({
+  vehicleId: z.uuid(),
+  customerName: z.string().min(2).max(120),
+  customerEmail: z.email(),
+  startAt: z.iso.datetime(),
+  endAt: z.iso.datetime(),
+  confirmed: z.boolean().default(false),
+});
+
+@Injectable()
+export class McpService implements OnModuleDestroy {
+  private readonly handler = createMcpHandler(() => this.buildServer(), { responseMode: 'json' });
+
+  readonly nodeHandler = toNodeHandler(this.handler);
+
+  constructor(private readonly reservationsService: ReservationsService) {}
+
+  async onModuleDestroy(): Promise<void> {
+    await this.handler.close();
+  }
+
+  private buildServer(): McpServer {
+    const server = new McpServer(
+      { name: 'hurtz-rental', version: '0.1.0' },
+      {
+        instructions:
+          'Use search_vehicles before create_reservation. Creating a reservation requires explicit user confirmation.',
+      },
+    );
+
+    server.registerTool(
+      'search_vehicles',
+      {
+        description: 'Find cars available for a requested rental interval and optional filters.',
+        inputSchema: searchVehiclesInput,
+      },
+      async (input) => {
+        const vehicles = await this.reservationsService.findAvailableVehicles({
+          startAt: new Date(input.startAt),
+          endAt: new Date(input.endAt),
+          category: input.category,
+          transmission: input.transmission,
+          seats: input.seats,
+          maxDailyRate: input.maxDailyRate,
+          branch: input.branch,
+        });
+
+        return {
+          content: [{ type: 'text', text: JSON.stringify(vehicles) }],
+          structuredContent: { vehicles },
+        };
+      },
+    );
+
+    server.registerTool(
+      'create_reservation',
+      {
+        description:
+          'Create a confirmed car reservation. The confirmed flag must only be true after the user explicitly approves the booking.',
+        inputSchema: createReservationInput,
+      },
+      async (input) => {
+        if (!input.confirmed) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'Reservation was not created because explicit user confirmation is required.',
+              },
+            ],
+            isError: true,
+          };
+        }
+
+        const reservation = await this.reservationsService.create({
+          vehicleId: input.vehicleId,
+          customerName: input.customerName,
+          customerEmail: input.customerEmail,
+          startAt: new Date(input.startAt),
+          endAt: new Date(input.endAt),
+        });
+
+        return {
+          content: [{ type: 'text', text: `Reservation ${reservation.id} created.` }],
+          structuredContent: { reservation },
+        };
+      },
+    );
+
+    return server;
+  }
+}

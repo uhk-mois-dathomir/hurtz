@@ -1,0 +1,46 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+
+import { numericTransformer } from '../../../common/database/numeric.transformer';
+import { Vehicle } from '../../vehicles/entities/vehicle.entity';
+
+export enum ReservationStatus {
+  CONFIRMED = 'CONFIRMED',
+  CANCELLED = 'CANCELLED',
+  COMPLETED = 'COMPLETED',
+}
+
+@Entity({ name: 'reservations' })
+@Index('idx_reservations_vehicle_interval', ['vehicleId', 'startAt', 'endAt'])
+@Index('idx_reservations_customer_email_start_at', ['customerEmail', 'startAt'])
+export class Reservation {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ type: 'uuid' })
+  vehicleId!: string;
+
+  @ManyToOne(() => Vehicle, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'vehicleId' })
+  vehicle!: Vehicle;
+
+  @Column({ type: 'varchar', length: 120 })
+  customerName!: string;
+
+  @Column({ type: 'varchar', length: 254 })
+  customerEmail!: string;
+
+  @Column({ type: 'timestamptz' })
+  startAt!: Date;
+
+  @Column({ type: 'timestamptz' })
+  endAt!: Date;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
+  totalPrice!: number;
+
+  @Column({ type: 'varchar', length: 32, default: ReservationStatus.CONFIRMED })
+  status!: ReservationStatus;
+
+  @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt!: Date;
+}

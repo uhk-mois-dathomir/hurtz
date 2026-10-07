@@ -1,0 +1,22 @@
+import 'dotenv/config';
+import { DataSource } from 'typeorm';
+
+import { environmentSchema } from '../config/environment.schema';
+import { Reservation } from '../modules/reservations/entities/reservation.entity';
+import { Vehicle } from '../modules/vehicles/entities/vehicle.entity';
+
+const environment = environmentSchema.parse(process.env);
+
+const dataSource = new DataSource({
+  type: 'postgres',
+  host: environment.DB_HOST,
+  port: environment.DB_PORT,
+  username: environment.DB_USERNAME,
+  password: environment.DB_PASSWORD,
+  database: environment.DB_NAME,
+  synchronize: false,
+  entities: [Vehicle, Reservation],
+  migrations: [`${__dirname}/migrations/*.{ts,js}`],
+});
+
+export default dataSource;
