@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { Test } from '@nestjs/testing';
+
+import { ReservationsService } from '../reservations/reservations.service';
+import { VehiclesService } from '../vehicles/vehicles.service';
+import { AdminService } from './admin.service';
+
+describe('AdminService', () => {
+  it('combines fleet and reservation metrics without loading entity lists', async () => {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AdminService,
+        {
+          provide: VehiclesService,
+          useValue: {
+            getFleetStats: async () => ({
+              totalVehicles: 12,
+              availableVehicles: 7,
+              rentedVehicles: 2,
+              maintenanceVehicles: 2,
+              inactiveVehicles: 1,
+            }),
+          },
+        },
+        {
+          provide: ReservationsService,
+          useValue: {
+            getAdminStats: async () => ({
+              totalReservations: 20,
+              activeReservations: 5,
+              todayPickups: 2,
+              bookedRevenue: 42500,
+            }),
+          },
+        },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(AdminService);
+    const result = await service.getDashboard();
+
+    assert.equal(result.totalVehicles, 12);
+    assert.equal(result.activeReservations, 5);
+    assert.equal(result.todayPickups, 2);
+    assert.equal(result.bookedRevenue, 42500);
+  });
+});

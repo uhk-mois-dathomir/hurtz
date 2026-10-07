@@ -1,0 +1,13 @@
+import { Module } from '@nestjs/common';
+
+import { ReservationsModule } from '../reservations/reservations.module';
+import { VehiclesModule } from '../vehicles/vehicles.module';
+import { AdminController } from './admin.controller';
+import { AdminService } from './admin.service';
+
+@Module({
+  imports: [VehiclesModule, ReservationsModule],
+  controllers: [AdminController],
+  providers: [AdminService],
+})
+export class AdminModule {}
