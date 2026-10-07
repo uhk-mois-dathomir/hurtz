@@ -101,7 +101,11 @@ export class AuthController {
     for (const pair of cookieHeader.split(';')) {
       const [name, ...value] = pair.trim().split('=');
       if (name === AUTH_COOKIE_NAME) {
-        return decodeURIComponent(value.join('='));
+        try {
+          return decodeURIComponent(value.join('='));
+        } catch {
+          return null;
+        }
       }
     }
 
