@@ -14,6 +14,22 @@ import { AuthService } from './modules/auth/services/auth.service';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
 import { McpService } from './mcp/services/mcp.service';
 
+function sendProblem(
+  response: Response,
+  request: Request,
+  status: number,
+  detail: string,
+): void {
+  response.status(status).type('application/problem+json').json({
+    type: 'about:blank',
+    title: 'Request failed',
+    status,
+    detail,
+    instance: request.originalUrl,
+    requestId: request.requestId,
+  });
+}
+
 function readCookie(cookieHeader: string | undefined, name: string): string | null {
   if (cookieHeader === undefined) {
     return null;
@@ -86,6 +102,19 @@ async function bootstrap(): Promise<void> {
   app.useGlobalFilters(new ProblemDetailsFilter());
 
   const expressApp = app.getHttpAdapter().getInstance() as Express;
+  if (config.getOrThrow<boolean>('TRUST_PROXY')) {
+    expressApp.set('trust proxy', 1);
+  }
+  if (config.getOrThrow<boolean>('AUTH_COOKIE_SECURE')) {
+    app.use((_request: Request, response: Response, next: NextFunction) => {
+      response.setHeader(
+        'strict-transport-security',
+        'max-age=31536000; includeSubDomains',
+      );
+      next();
+    });
+  }
+
   const mcpService = app.get(McpService);
   const authService = app.get(AuthService);
   const authContext = app.get(RequestAuthContextService);
@@ -95,17 +124,16 @@ async function bootstrap(): Promise<void> {
 
   expressApp.all('/mcp', async (request: Request, response: Response) => {
     const identity = request.ip || request.socket.remoteAddress || 'unknown';
-    rateLimitService.consume(`mcp:${identity}`, 60, 60_000);
+    try {
+      rateLimitService.consume(`mcp:${identity}`, 60, 60_000);
+    } catch {
+      sendProblem(response, request, 429, 'Too many requests');
+      return;
+    }
 
     const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
     if (sessionToken === null || sessionToken === '') {
-      response.status(401).type('application/problem+json').json({
-        type: 'about:blank',
-        title: 'Request failed',
-        status: 401,
-        detail: 'Authentication is required',
-        instance: request.originalUrl,
-      });
+      sendProblem(response, request, 401, 'Authentication is required');
       return;
     }
 
@@ -117,13 +145,7 @@ async function bootstrap(): Promise<void> {
         void mcpService.nodeHandler(request, response, parsedBody);
       });
     } catch {
-      response.status(401).type('application/problem+json').json({
-        type: 'about:blank',
-        title: 'Request failed',
-        status: 401,
-        detail: 'Authentication is required',
-        instance: request.originalUrl,
-      });
+      sendProblem(response, request, 401, 'Authentication is required');
     }
   });
 
