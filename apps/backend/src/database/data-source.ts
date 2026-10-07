@@ -1,7 +1,10 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
 
+import { AssistantConversation } from '../assistant/entities/assistant-conversation.entity';
+import { AssistantMessage } from '../assistant/entities/assistant-message.entity';
 import { environmentSchema } from '../config/environment.schema';
+import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { AuthSession } from '../modules/auth/entities/auth-session.entity';
 import { User } from '../modules/auth/entities/user.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
@@ -17,7 +20,15 @@ const dataSource = new DataSource({
   password: environment.DB_PASSWORD,
   database: environment.DB_NAME,
   synchronize: false,
-  entities: [Vehicle, Reservation, User, AuthSession],
+  entities: [
+    Vehicle,
+    Reservation,
+    User,
+    AuthSession,
+    AuditLog,
+    AssistantConversation,
+    AssistantMessage,
+  ],
   migrations: [`${__dirname}/migrations/*.{ts,js}`],
 });
 
