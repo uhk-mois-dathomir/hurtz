@@ -1,0 +1,121 @@
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
+import { LoginDto } from '../dto/login.dto';
+import { RegisterDto } from '../dto/register.dto';
+import { UserRole } from '../entities/user.entity';
+import { AuthSessionsRepository } from '../repositories/auth-sessions.repository';
+import { UsersRepository } from '../repositories/users.repository';
+import { hashPassword, verifyPassword } from '../security/password-hash';
+import { createSessionToken, hashSessionToken } from '../security/session-token';
+
+export interface AuthenticatedUser {
+  readonly id: string;
+  readonly fullName: string;
+  readonly email: string;
+  readonly role: UserRole;
+}
+
+export interface LoginResult {
+  readonly user: AuthUserResponseDto;
+  readonly sessionToken: string;
+  readonly expiresAt: Date;
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly usersRepository: UsersRepository,
+    private readonly sessionsRepository: AuthSessionsRepository,
+    private readonly config: ConfigService,
+  ) {}
+
+  async register(dto: RegisterDto): Promise<LoginResult> {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.usersRepository.findByEmail(email);
+    if (existing !== null) {
+      throw new ConflictException('Account with this e-mail already exists');
+    }
+
+    const passwordHash = await hashPassword(dto.password);
+    const user = await this.usersRepository.create({
+      fullName: dto.fullName.trim(),
+      email,
+      passwordHash,
+      role: UserRole.CUSTOMER,
+    });
+
+    return this.createLoginResult(user);
+  }
+
+  async login(dto: LoginDto): Promise<LoginResult> {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.usersRepository.findByEmail(email);
+
+    if (
+      user === null ||
+      !user.isActive ||
+      !(await verifyPassword(dto.password, user.passwordHash))
+    ) {
+      throw new UnauthorizedException('Invalid e-mail or password');
+    }
+
+    return this.createLoginResult(user);
+  }
+
+  async authenticate(sessionToken: string): Promise<AuthenticatedUser> {
+    const tokenHash = hashSessionToken(sessionToken);
+    const session = await this.sessionsRepository.findByTokenHash(tokenHash);
+
+    if (
+      session === null ||
+      session.expiresAt.getTime() <= Date.now() ||
+      !session.user.isActive
+    ) {
+      if (session !== null) {
+        await this.sessionsRepository.deleteByTokenHash(tokenHash);
+      }
+      throw new UnauthorizedException('Authentication is required');
+    }
+
+    return {
+      id: session.user.id,
+      fullName: session.user.fullName,
+      email: session.user.email,
+      role: session.user.role,
+    };
+  }
+
+  async logout(sessionToken: string): Promise<void> {
+    await this.sessionsRepository.deleteByTokenHash(
+      hashSessionToken(sessionToken),
+    );
+  }
+
+  private async createLoginResult(
+    user: Awaited<ReturnType<UsersRepository['create']>>,
+  ): Promise<LoginResult> {
+    const sessionToken = createSessionToken();
+    const lifetimeSeconds = this.config.getOrThrow<number>(
+      'AUTH_SESSION_TTL_SECONDS',
+    );
+    const expiresAt = new Date(Date.now() + lifetimeSeconds * 1000);
+
+    await this.sessionsRepository.create(
+      user.id,
+      hashSessionToken(sessionToken),
+      expiresAt,
+    );
+
+    return {
+      user: AuthUserResponseDto.fromEntity(user),
+      sessionToken,
+      expiresAt,
+    };
+  }
+}
