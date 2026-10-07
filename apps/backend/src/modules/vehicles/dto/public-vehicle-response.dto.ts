@@ -33,6 +33,9 @@ export class PublicVehicleResponseDto {
   dailyRate!: number;
 
   @ApiProperty()
+  currency!: string;
+
+  @ApiProperty()
   branchName!: string;
 
   static fromEntity(vehicle: Vehicle): PublicVehicleResponseDto {
@@ -45,6 +48,7 @@ export class PublicVehicleResponseDto {
       fuelType: vehicle.fuelType,
       seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
+      currency: vehicle.currency,
       branchName: vehicle.branchName,
     };
   }
