@@ -1,0 +1,339 @@
+# Hurtz – instructions for coding agents
+
+These rules are mandatory for all changes in this repository. Keep `AGENTS.MD` and `CLAUDE.MD` byte-for-byte identical.
+
+## Project purpose
+
+Hurtz is a car-rental Single Page Application. The application includes customer-facing vehicle search, filtering and reservations, plus administration of the vehicle fleet with location/map data, odometer values and vehicle state. AI control is exposed through a real MCP server and must use the same business services as the REST API.
+
+## Required architecture
+
+- Use one repository and a pnpm workspace.
+- Use TypeScript across backend and frontend.
+- Keep the application a modular monolith. Do not introduce microservices without an explicit requirement.
+- Backend: NestJS + TypeORM + PostgreSQL.
+- Frontend: React + Vite + React Router.
+- Server state: TanStack Query.
+- Forms: React Hook Form + Zod.
+- Database runs in Docker for local development.
+- API style: REST + OpenAPI/Swagger.
+- Database schema is migration-driven. Never use `synchronize: true` for normal development or production.
+- MCP is a real protocol endpoint, not a helper abstraction pretending to be MCP.
+
+### Repository structure
+
+```text
+apps/
+  backend/
+  frontend/
+```
+
+Organize both applications by feature/domain rather than by technical file type.
+
+Backend modules follow this shape:
+
+```text
+modules/<feature>/
+  dto/
+  entities/
+  <feature>.controller.ts
+  <feature>.service.ts
+  <feature>.repository.ts
+  <feature>.module.ts
+```
+
+Frontend features follow this shape when applicable:
+
+```text
+features/<feature>/
+  api/
+  components/
+  hooks/
+  pages/
+  schemas/
+  index.ts
+```
+
+## Module boundaries
+
+- `common/` must not depend on domain modules, integrations or MCP.
+- `integrations/` may depend on `common/`, but must not depend on domain modules.
+- A domain module may depend on `common/`, integrations and another module only through that module's exported service/API.
+- A domain module must never reach into another module's repository or internal entity implementation.
+- `assistant` and `mcp` may call exported domain services.
+- Domain modules must not depend on `assistant` or `mcp`.
+- Public backend module API is defined through `exports` in `@Module`.
+- Avoid cyclic module dependencies. `forwardRef` is a warning that module boundaries are probably wrong; prefer extracting a shared module or using events.
+- On the frontend, import another feature through its public `index.ts` when such an API exists.
+
+## Backend layering
+
+Use the flow:
+
+```text
+Controller -> Service -> Repository -> PostgreSQL
+```
+
+- Controllers stay thin: parse/validate input, call a service and return a response.
+- Business logic belongs in services.
+- Repositories contain persistence queries only. No business rules in repositories.
+- Keep custom repositories thin and consistent across modules.
+- Do not return TypeORM entities directly from controllers. Map them to response DTOs.
+- Foreign keys between modules are allowed in the database, but application access to another module's data goes through that module's public service.
+
+## MCP and AI
+
+Use the flow:
+
+```text
+React assistant -> Assistant service -> LLM -> MCP tool -> Domain service -> Repository -> PostgreSQL
+External MCP client ---------------------> MCP tool -> Domain service -> Repository -> PostgreSQL
+```
+
+Rules:
+
+- MCP tools never access repositories or the database directly.
+- REST controllers and MCP tools must reuse the same domain services so business rules exist only once.
+- Separate concerns:
+  - LLM integration is a thin provider client and knows nothing about Hurtz business rules.
+  - `assistant` owns chat orchestration, conversation state and tool-call loop.
+  - `mcp` owns the MCP endpoint and tool registration.
+- Runtime-validate every MCP tool input.
+- AI actions run with the permissions of the current authenticated user, never as an implicit superuser.
+- Destructive or bulk-changing AI actions require explicit user confirmation.
+- Keep an audit trail of AI write actions when assistant functionality is implemented.
+- Treat content loaded from the database and external APIs as untrusted with respect to prompt injection.
+- Apply limits to AI/tool loops, timeouts and conversation size.
+- After an AI write, invalidate affected TanStack Query keys so the visible UI reflects the change.
+
+## General clean code
+
+- Names do most of the documentation work.
+- Function names are verbs, e.g. `findAvailableVehicles`.
+- Boolean names start with `is`, `has` or `can` when applicable.
+- Keep functions small and single-purpose.
+- Prefer early returns over deep nesting.
+- No magic values. Put meaningful numbers and strings into named constants or enums.
+- Comments explain **why**, not **what** the code obviously does.
+- Apply DRY with restraint. Two similar implementations are not automatically a reason to abstract; wait until the common abstraction is genuinely clear.
+- Let ESLint and Prettier own formatting.
+- Linting, formatting/type checks and tests should run in CI and appropriate pre-commit checks.
+- Preserve existing project conventions unless a change has a clear technical reason.
+- Correctness first, then security, then performance and convenience.
+
+## TypeScript
+
+- Keep `strict: true`.
+- Keep `noUncheckedIndexedAccess: true`.
+- Do not use `any`.
+- For unknown/untrusted data, use `unknown` and narrow it safely.
+- Validate at system boundaries such as HTTP input, MCP input and external APIs using Zod or `class-validator` as appropriate.
+- Static TypeScript types are not a substitute for runtime validation.
+- Avoid `as` assertions. Prefer type guards, schema parsing or `satisfies`.
+- Use discriminated unions instead of combinations of boolean flags and optional fields for stateful results.
+
+Example:
+
+```ts
+type Result =
+  | { status: 'ok'; data: Vehicle }
+  | { status: 'error'; message: string };
+```
+
+- Prefer immutability: `const`, `readonly` and `as const` where appropriate.
+- Prefer utility types such as `Pick`, `Omit` and `Partial` over copying interfaces.
+- Run independent asynchronous operations concurrently with `Promise.all` instead of awaiting them sequentially or in a loop.
+- Do not leave promises floating. Keep `no-floating-promises` enabled when ESLint configuration supports it.
+- Do not weaken a type merely to silence the compiler.
+
+## PostgreSQL and SQL
+
+- Add indexes for foreign keys and important columns used by `WHERE`, `JOIN` and `ORDER BY`.
+- For compound indexes, choose column order intentionally based on query patterns.
+- Consider partial indexes for frequently used filtered subsets.
+- Measure performance instead of guessing. Use `EXPLAIN (ANALYZE, BUFFERS)` for important queries.
+- A sequential scan on a large table should be investigated, not blindly accepted.
+- Never use `SELECT *` in application queries. Select only the columns needed.
+- Avoid ORM N+1 queries. Load related data with joins or batching.
+
+Bad:
+
+```ts
+for (const reservation of reservations) {
+  await vehicleRepository.findBy({ id: reservation.vehicleId });
+}
+```
+
+Better: load required vehicles in one query/batch.
+
+- Keep predicates sargable. Do not wrap indexed columns in functions unnecessarily.
+- Prefer range predicates instead of patterns such as `WHERE date(created_at) = ...` when an index on `created_at` should be usable.
+- OFFSET pagination becomes expensive for large offsets. Use keyset/cursor pagination for large datasets.
+- Batch writes. Use `INSERT ... ON CONFLICT` for upserts and `COPY` for very large imports when appropriate.
+- Prefer `EXISTS` instead of `COUNT(*) > 0` for existence checks.
+- Keep transactions short.
+- Never perform external HTTP calls inside database transactions.
+- Put integrity rules into the database as well as application validation: `NOT NULL`, `UNIQUE`, `FOREIGN KEY`, `CHECK` where applicable.
+- Use `timestamptz` for timestamps that represent real-world instants.
+- Use `numeric` for money when a decimal database representation is required.
+- Use UUID or bigint identifiers consistently according to the existing model.
+- Manage schema changes only with migrations.
+- Never enable TypeORM `synchronize: true` in production.
+- Do not edit a migration that has already been shared/applied; create a new migration.
+- Configure connection pooling deliberately.
+
+## React
+
+- Keep state as close as possible to where it is used.
+- Compute derived values during render instead of duplicating them in `useState`.
+- `useEffect` is for synchronization with external systems. Do not use it for derived values or routine data fetching.
+- Use TanStack Query for server state, caching, retry, deduplication and invalidation.
+- Use React Hook Form + Zod for forms.
+- Keep components small and single-purpose.
+- Move reusable stateful logic into custom hooks; keep presentation components simple.
+- Do not add `memo`, `useMemo` or `useCallback` by reflex. Measure with React Profiler first.
+- Use stable IDs as list keys, never array indexes when a stable identifier exists.
+- Virtualize genuinely long lists.
+- Use `React.lazy` for routes/features where code splitting is useful.
+- Prefer composition (`children`) over deep prop drilling.
+- Use Context only for data that changes relatively infrequently and is truly cross-cutting.
+- Keep frontend/backend API contracts synchronized through OpenAPI code generation when that layer is introduced; do not share TypeORM entities with the frontend.
+- Untrusted REST responses must be runtime-validated until generated typed clients replace handwritten clients.
+
+## NestJS
+
+For developers coming from Java/Spring, keep the mapping intuitive:
+
+- Nest module ≈ Java package/module boundary.
+- `@Controller` ≈ `@RestController`.
+- `@Injectable` service ≈ `@Service`.
+- repository ≈ `@Repository`.
+
+Rules:
+
+- Organize by feature, not by controller/service/repository folders across the whole application.
+- Controllers are thin; services own business logic.
+- Use DTO validation globally with:
+
+```ts
+new ValidationPipe({
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  transform: true,
+});
+```
+
+- Never expose entities directly as API responses.
+- Use `@nestjs/config` with startup validation. Do not scatter `process.env` reads throughout the codebase.
+- Use domain exceptions / HTTP exceptions and a global exception filter for a consistent error contract.
+- Use guards for authorization.
+- Use interceptors for cross-cutting concerns such as logging/response transformations where appropriate.
+- Treat `forwardRef` as an architectural smell, not the default fix for cycles.
+- Move slow non-request work such as e-mails or expensive background jobs to a queue such as BullMQ when introduced.
+- Never block the Node.js event loop with CPU-heavy synchronous work.
+- Use `CacheModule` for frequently read and infrequently changing data when measurement shows it is beneficial.
+- Use `Test.createTestingModule` with mocked providers for unit tests.
+- Use Supertest plus real PostgreSQL/Testcontainers for important e2e integration scenarios when the test layer is added.
+- Keep a health endpoint using Terminus.
+- Use one ORM consistently. This project uses TypeORM; do not introduce Prisma or Drizzle alongside it.
+- Handle transactions explicitly and continue watching for N+1 queries even when using ORM abstractions.
+
+## TypeORM and migrations
+
+- This project uses TypeORM. Do not introduce a second ORM.
+- `synchronize` stays disabled.
+- `data-source.ts` must remain usable by the TypeORM CLI.
+- Generate migrations after schema/entity changes.
+- Use timestamp-based TypeORM migration names as generated by the tooling.
+- Never rewrite already shared migrations to make history look cleaner.
+
+## API contracts
+
+- REST endpoints expose response DTOs, not persistence entities.
+- Keep OpenAPI/Swagger accurate.
+- Add `@ApiProperty` metadata or equivalent Swagger tooling where required so generated schemas do not degrade to `any`.
+- When generated frontend clients are introduced, prefer Orval or another OpenAPI-based generator rather than manually duplicating contracts.
+- Explicit mapping functions such as `toResponse()` are preferred to leaking entities.
+
+## Authentication and authorization
+
+When authentication is implemented:
+
+- Prefer JWT/session material in secure `httpOnly` cookies over `localStorage` for browser auth.
+- Design CORS and CSRF handling deliberately when cookies are used.
+- Protect fleet/admin endpoints with role-based authorization.
+- MCP/AI actions must obey the same authorization rules as REST actions.
+- Never trust a role or user ID supplied only by frontend request data.
+
+## Errors and logging
+
+- Return a consistent error format, preferably Problem Details / RFC 9457 style.
+- Frontend should map server validation errors to forms and other errors to appropriate user feedback.
+- Use structured logging when the logging layer is expanded.
+- Carry a correlation/request ID through important request paths.
+- AI actions should also carry conversation/tool-call identifiers for auditability.
+
+## External integrations
+
+- Put each external service behind its own integration module/client.
+- Separate low-level HTTP/client concerns from application-facing service behavior.
+- Set explicit timeouts.
+- Retry only operations where retry is safe; use backoff.
+- Cache stable data where useful.
+- Provide predictable fallback/error behavior.
+- Do not perform external API calls while holding a database transaction open.
+- Provide mocks/fakes for tests and local development where practical.
+
+## Testing expectations
+
+- Unit-test business rules in services.
+- Mock repositories/providers in focused Nest unit tests.
+- Add PostgreSQL-backed integration/e2e tests for important persistence behavior.
+- Reservation overlap/concurrency rules deserve database-level integration coverage.
+- Test that MCP tools call domain services rather than repositories directly.
+- Frontend tests use Vitest + React Testing Library when coverage is added.
+- Keep at least one Playwright happy-path scenario once end-to-end UI testing is introduced.
+- Do not change production logic merely to make a weak test pass.
+
+## Performance rules
+
+- Correctness comes first, then measure before optimizing.
+- Avoid N+1 and repeated queries.
+- Avoid unnecessary object allocation and repeated computation in hot paths.
+- Use batching for database operations.
+- Do not add React memoization without evidence from profiling.
+- Do not add caches without a clear invalidation strategy.
+
+## Current Hurtz domain expectations
+
+- Vehicle search must support availability for a requested rental interval and relevant filters.
+- Reservation creation must prevent overlapping bookings for the same vehicle.
+- Concurrency-sensitive reservation checks must remain transactionally safe.
+- Fleet administration owns operational vehicle state such as status, location and odometer values.
+- Money uses explicit decimal-safe handling; do not rely on JavaScript floating-point arithmetic for financial calculations without deliberate conversion/rounding rules.
+- Map/location functionality remains an admin fleet concern unless a feature requirement says otherwise.
+- Customer UI and admin UI must not bypass backend authorization once auth is present.
+
+## Docker and local environment
+
+- Pin important Docker image major versions rather than using floating `latest` tags.
+- Keep secrets and environment-specific values in environment variables, not committed source files.
+- Keep `.env.example` updated when required variables change.
+- PostgreSQL should have a healthcheck in Compose.
+- The normal local workflow runs PostgreSQL in Docker while NestJS and Vite run through pnpm.
+
+## Definition of done for code changes
+
+Before considering a change complete, as applicable:
+
+1. Preserve module boundaries and existing behavior unless the requirement explicitly changes it.
+2. Validate all new boundary inputs.
+3. Add/update migrations for schema changes.
+4. Add/update tests for meaningful business rules and regressions.
+5. Run formatting checks.
+6. Run lint.
+7. Run TypeScript typecheck.
+8. Run relevant tests.
+9. Run build when dependencies/environment allow it.
+10. Ensure no `any`, debug code, secrets, dead files or accidental generated artifacts were introduced.
+11. Keep `AGENTS.MD` and `CLAUDE.MD` identical whenever either is changed.
