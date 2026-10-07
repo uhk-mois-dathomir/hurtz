@@ -29,6 +29,11 @@ export class CreateFleetVehicleDto {
   @MaxLength(80)
   model!: string;
 
+  @IsString()
+  @MinLength(2)
+  @MaxLength(20)
+  registrationPlate!: string;
+
   @IsEnum(VehicleCategory)
   category!: VehicleCategory;
 
