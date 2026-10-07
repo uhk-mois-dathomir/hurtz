@@ -19,7 +19,11 @@ function readCookie(cookieHeader: string | undefined, name: string): string | nu
   for (const pair of cookieHeader.split(';')) {
     const [rawName, ...rawValue] = pair.trim().split('=');
     if (rawName === name) {
-      return decodeURIComponent(rawValue.join('='));
+      try {
+        return decodeURIComponent(rawValue.join('='));
+      } catch {
+        return null;
+      }
     }
   }
 
