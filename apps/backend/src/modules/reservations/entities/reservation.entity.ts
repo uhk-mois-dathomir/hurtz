@@ -12,6 +12,7 @@ export enum ReservationStatus {
 @Entity({ name: 'reservations' })
 @Index('idx_reservations_vehicle_interval', ['vehicleId', 'startAt', 'endAt'])
 @Index('idx_reservations_customer_email_start_at', ['customerEmail', 'startAt'])
+@Index('idx_reservations_customer_user_start_at', ['customerUserId', 'startAt'])
 export class Reservation {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -22,6 +23,9 @@ export class Reservation {
   @ManyToOne(() => Vehicle, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'vehicleId' })
   vehicle!: Vehicle;
+
+  @Column({ type: 'uuid', nullable: true })
+  customerUserId!: string | null;
 
   @Column({ type: 'varchar', length: 120 })
   customerName!: string;
