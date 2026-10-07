@@ -14,6 +14,7 @@ import { VehicleStatus } from '../entities/vehicle.entity';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
 
 export interface FleetVehicleUpdate {
+  readonly branchName?: string;
   readonly odometerKm?: number;
   readonly status?: VehicleStatus;
   readonly latitude?: number;
@@ -153,6 +154,9 @@ export class VehiclesService {
       );
     }
 
+    if (update.branchName !== undefined) {
+      vehicle.branchName = update.branchName.trim();
+    }
     if (update.odometerKm !== undefined) {
       if (update.odometerKm < vehicle.odometerKm) {
         throw new BadRequestException('Odometer cannot decrease');
