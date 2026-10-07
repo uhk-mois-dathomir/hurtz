@@ -1,5 +1,6 @@
 import { environmentSchema } from '../../config/environment.schema';
 import { User, UserRole } from '../../modules/auth/entities/user.entity';
+import { Branch } from '../../modules/branches/entities/branch.entity';
 import { hashPassword } from '../../modules/auth/security/password-hash';
 import dataSource from '../data-source';
 import {
@@ -22,6 +23,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
     fuelType: FuelType.PETROL,
     seats: 5,
     dailyRate: 890,
+    currency: 'CZK',
     status: VehicleStatus.AVAILABLE,
     odometerKm: 42_180,
     branchName: 'Hradec Kralove',
@@ -37,6 +39,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
     fuelType: FuelType.DIESEL,
     seats: 5,
     dailyRate: 1290,
+    currency: 'CZK',
     status: VehicleStatus.AVAILABLE,
     odometerKm: 76_540,
     branchName: 'Hradec Kralove',
@@ -52,6 +55,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
     fuelType: FuelType.HYBRID,
     seats: 5,
     dailyRate: 1890,
+    currency: 'CZK',
     status: VehicleStatus.AVAILABLE,
     odometerKm: 31_920,
     branchName: 'Pardubice',
@@ -67,6 +71,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
     fuelType: FuelType.DIESEL,
     seats: 8,
     dailyRate: 2190,
+    currency: 'CZK',
     status: VehicleStatus.MAINTENANCE,
     odometerKm: 118_400,
     branchName: 'Pardubice',
@@ -82,6 +87,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
     fuelType: FuelType.ELECTRIC,
     seats: 5,
     dailyRate: 2490,
+    currency: 'CZK',
     status: VehicleStatus.AVAILABLE,
     odometerKm: 22_610,
     branchName: 'Praha',
@@ -89,6 +95,27 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
     longitude: 14.4378,
   },
 ];
+
+const branchNames = ['Hradec Kralove', 'Pardubice', 'Praha'] as const;
+
+async function seedBranches(): Promise<void> {
+  const repository = dataSource.getRepository(Branch);
+
+  for (const name of branchNames) {
+    const existing = await repository.findOne({ where: { name } });
+    if (existing === null) {
+      await repository.save(
+        repository.create({
+          name,
+          address: null,
+          latitude: null,
+          longitude: null,
+          isActive: true,
+        }),
+      );
+    }
+  }
+}
 
 async function seedAdmin(): Promise<void> {
   const email = environment.SEED_ADMIN_EMAIL?.trim().toLowerCase();
@@ -129,6 +156,8 @@ async function seed(): Promise<void> {
   await dataSource.initialize();
 
   try {
+    await seedBranches();
+
     const vehicleRepository = dataSource.getRepository(Vehicle);
 
     if ((await vehicleRepository.count()) === 0) {
