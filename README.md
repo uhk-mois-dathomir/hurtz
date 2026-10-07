@@ -26,7 +26,7 @@ Výchozí hodnoty v `.env.example` fungují s lokálním PostgreSQL z `docker-co
 ### 3. Spuštění PostgreSQL
 
 ```bash
-docker compose up -d postgres
+pnpm db:up
 ```
 
 ### 4. Spuštění databázových migrací
@@ -41,10 +41,19 @@ pnpm --filter @hurtz/backend migration:run
 pnpm --filter @hurtz/backend seed
 ```
 
-### 6. Spuštění backendu a frontendu
+### 6. Spuštění aplikace
+
+Backend a frontend současně:
 
 ```bash
 pnpm dev
+```
+
+Nebo samostatně:
+
+```bash
+pnpm dev:backend
+pnpm dev:frontend
 ```
 
 Po spuštění jsou dostupné:
@@ -55,20 +64,21 @@ Po spuštění jsou dostupné:
 - Health check: `http://localhost:3000/api/health`
 - MCP endpoint: `http://localhost:3000/mcp`
 
-## Další příkazy
+### Kontroly projektu
 
 ```bash
-pnpm build
+pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
-pnpm format:check
+pnpm test:e2e
+pnpm build
 ```
 
 ### Zastavení databáze
 
 ```bash
-docker compose down
+pnpm db:down
 ```
 
 Pro odstranění databázových dat včetně Docker volume:
