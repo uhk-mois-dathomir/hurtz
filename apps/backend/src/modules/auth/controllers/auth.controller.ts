@@ -12,11 +12,13 @@ import { ConfigService } from '@nestjs/config';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
+import { CurrentUser } from '../decorators/current-user.decorator';
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { AUTH_COOKIE_NAME, AuthGuard } from '../guards/auth.guard';
-import { AuthService } from '../services/auth.service';
+import { AuthService, type AuthenticatedUser } from '../services/auth.service';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -59,6 +61,29 @@ export class AuthController {
     if (token !== null) {
       await this.authService.logout(token);
     }
+    response.clearCookie(AUTH_COOKIE_NAME, this.cookieOptions());
+  }
+
+  @Post('change-password')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  async changePassword(
+    @Body() dto: ChangePasswordDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await this.authService.changePassword(user.id, dto);
+    response.clearCookie(AUTH_COOKIE_NAME, this.cookieOptions());
+  }
+
+  @Post('logout-all')
+  @UseGuards(AuthGuard)
+  @HttpCode(204)
+  async logoutAll(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await this.authService.logoutAll(user.id);
     response.clearCookie(AUTH_COOKIE_NAME, this.cookieOptions());
   }
 
