@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { QueryFailedError } from 'typeorm';
 
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { LoginDto } from '../dto/login.dto';
@@ -19,6 +20,22 @@ export interface AuthenticatedUser {
   readonly fullName: string;
   readonly email: string;
   readonly role: UserRole;
+}
+
+const UNIQUE_VIOLATION_SQLSTATE = '23505';
+
+function hasDatabaseErrorCode(error: unknown, code: string): boolean {
+  if (!(error instanceof QueryFailedError)) {
+    return false;
+  }
+
+  const driverError: unknown = error.driverError;
+  return (
+    typeof driverError === 'object' &&
+    driverError !== null &&
+    'code' in driverError &&
+    driverError.code === code
+  );
 }
 
 export interface LoginResult {
@@ -43,14 +60,22 @@ export class AuthService {
     }
 
     const passwordHash = await hashPassword(dto.password);
-    const user = await this.usersRepository.create({
-      fullName: dto.fullName.trim(),
-      email,
-      passwordHash,
-      role: UserRole.CUSTOMER,
-    });
 
-    return this.createLoginResult(user);
+    try {
+      const user = await this.usersRepository.create({
+        fullName: dto.fullName.trim(),
+        email,
+        passwordHash,
+        role: UserRole.CUSTOMER,
+      });
+
+      return this.createLoginResult(user);
+    } catch (error: unknown) {
+      if (hasDatabaseErrorCode(error, UNIQUE_VIOLATION_SQLSTATE)) {
+        throw new ConflictException('Account with this e-mail already exists');
+      }
+      throw error;
+    }
   }
 
   async login(dto: LoginDto): Promise<LoginResult> {
