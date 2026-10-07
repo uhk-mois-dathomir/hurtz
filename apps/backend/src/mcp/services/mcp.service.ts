@@ -3,6 +3,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
+import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
 import { ReservationsService } from '../../modules/reservations/services/reservations.service';
 import {
   FuelType,
@@ -24,8 +25,6 @@ const searchVehiclesInput = z.object({
 
 const createReservationInput = z.object({
   vehicleId: z.uuid(),
-  customerName: z.string().min(2).max(120),
-  customerEmail: z.email(),
   startAt: z.iso.datetime(),
   endAt: z.iso.datetime(),
   confirmed: z.boolean().default(false),
@@ -33,7 +32,6 @@ const createReservationInput = z.object({
 
 const cancelReservationInput = z.object({
   reservationId: z.uuid(),
-  customerEmail: z.email(),
   confirmed: z.boolean().default(false),
 });
 
@@ -45,7 +43,10 @@ export class McpService implements OnModuleDestroy {
 
   readonly nodeHandler = toNodeHandler(this.handler);
 
-  constructor(private readonly reservationsService: ReservationsService) {}
+  constructor(
+    private readonly reservationsService: ReservationsService,
+    private readonly authContext: RequestAuthContextService,
+  ) {}
 
   async onModuleDestroy(): Promise<void> {
     await this.handler.close();
@@ -107,10 +108,11 @@ export class McpService implements OnModuleDestroy {
           };
         }
 
+        const user = this.authContext.getRequired();
         const reservation = await this.reservationsService.create({
           vehicleId: input.vehicleId,
-          customerName: input.customerName,
-          customerEmail: input.customerEmail,
+          customerName: user.fullName,
+          customerEmail: user.email,
           startAt: new Date(input.startAt),
           endAt: new Date(input.endAt),
         });
@@ -147,9 +149,10 @@ export class McpService implements OnModuleDestroy {
           };
         }
 
+        const user = this.authContext.getRequired();
         const reservation = await this.reservationsService.cancel(
           input.reservationId,
-          input.customerEmail,
+          user.email,
         );
 
         return {
