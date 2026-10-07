@@ -1,6 +1,11 @@
-import { FleetFleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
+import { ConflictException, Injectable } from '@nestjs/common';
+
+import { ReservationsService } from '../../reservations/services/reservations.service';
+import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
+import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
+import { FleetVehiclesQueryDto } from '../dto/fleet-vehicles-query.dto';
 import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 
 @Injectable()
@@ -10,8 +15,8 @@ export class FleetService {
     private readonly reservationsService: ReservationsService,
   ) {}
 
-  list(): Promise<FleetVehicleResponseDto[]> {
-    return this.vehiclesService.listFleet();
+  list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
+    return this.vehiclesService.listFleet(query.page, query.limit);
   }
 
   create(dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
