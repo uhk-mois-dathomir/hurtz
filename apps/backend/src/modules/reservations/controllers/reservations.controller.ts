@@ -1,12 +1,26 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { Roles } from '../../auth/decorators/roles.decorator';
+import { UserRole } from '../../auth/entities/user.entity';
+import { AuthGuard } from '../../auth/guards/auth.guard';
+import { RolesGuard } from '../../auth/guards/roles.guard';
+import type { AuthenticatedUser } from '../../auth/services/auth.service';
 import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
-import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
-import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
