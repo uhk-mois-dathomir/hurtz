@@ -5,6 +5,7 @@ import { AssistantConversation } from '../assistant/entities/assistant-conversat
 import { AssistantMessage } from '../assistant/entities/assistant-message.entity';
 import { environmentSchema } from '../config/environment.schema';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
+import { Branch } from '../modules/branches/entities/branch.entity';
 import { AuthSession } from '../modules/auth/entities/auth-session.entity';
 import { User } from '../modules/auth/entities/user.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
@@ -26,6 +27,7 @@ const dataSource = new DataSource({
     User,
     AuthSession,
     AuditLog,
+    Branch,
     AssistantConversation,
     AssistantMessage,
   ],
