@@ -34,4 +34,17 @@ export class AuthSessionsRepository {
   async deleteByTokenHash(tokenHash: string): Promise<void> {
     await this.repository.delete({ tokenHash });
   }
+
+  async deleteByUserId(userId: string): Promise<void> {
+    await this.repository.delete({ userId });
+  }
+
+  async deleteExpired(now: Date): Promise<number> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .delete()
+      .where('"expiresAt" <= :now', { now })
+      .execute();
+    return result.affected ?? 0;
+  }
 }
