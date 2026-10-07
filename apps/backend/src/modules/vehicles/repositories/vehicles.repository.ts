@@ -51,7 +51,8 @@ export class VehiclesRepository {
       })
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
-      .limit(100);
+      .skip((query.page - 1) * query.limit)
+      .take(query.limit);
 
     const searchText = query.query?.trim();
     if (searchText !== undefined && searchText !== '') {
@@ -102,13 +103,16 @@ export class VehiclesRepository {
       .getOne();
   }
 
-  async findFleet(): Promise<Vehicle[]> {
+  async findFleet(page: number, limit: number): Promise<Vehicle[]> {
     return this.repository
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
       .orderBy('vehicle.branchName', 'ASC')
       .addOrderBy('vehicle.make', 'ASC')
       .addOrderBy('vehicle.model', 'ASC')
+      .addOrderBy('vehicle.id', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit)
       .getMany();
   }
 
