@@ -53,7 +53,7 @@ export class ReservationsController {
   findByCustomer(
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto[]> {
-    return this.reservationsService.findByCustomerEmail(user.email);
+    return this.reservationsService.findByCustomerUserId(user.id);
   }
 
   @Post()
@@ -65,6 +65,7 @@ export class ReservationsController {
   ): Promise<ReservationResponseDto> {
     return this.reservationsService.create({
       ...dto,
+      customerUserId: user.id,
       customerName: user.fullName,
       customerEmail: user.email,
     });
@@ -92,14 +93,14 @@ export class ReservationsController {
     return this.reservationsService.returnForAdmin(id, dto);
   }
 
-  @Patch('admin/:id/complete')
+  @Patch('admin/:id/no-show')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
-  completeForAdmin(
+  markNoShowForAdmin(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.completeForAdmin(id);
+    return this.reservationsService.markNoShowForAdmin(id);
   }
 
   @Patch(':id/cancel')
@@ -109,6 +110,6 @@ export class ReservationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.cancel(id, user.email);
+    return this.reservationsService.cancel(id, user.id);
   }
 }
