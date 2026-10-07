@@ -33,6 +33,7 @@ export class FleetService {
       fuelType: dto.fuelType,
       seats: dto.seats,
       dailyRate: dto.dailyRate,
+      currency: dto.currency,
       status: dto.status,
       odometerKm: dto.odometerKm,
       branchName: dto.branchName,
