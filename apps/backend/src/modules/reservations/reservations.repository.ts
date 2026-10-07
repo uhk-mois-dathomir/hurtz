@@ -69,6 +69,13 @@ export class ReservationsRepository {
     return repository.save(reservation);
   }
 
+  async findById(id: string): Promise<Reservation | null> {
+    return this.repository.findOne({
+      where: { id },
+      relations: { vehicle: true },
+    });
+  }
+
   async findByCustomerEmail(email: string): Promise<Reservation[]> {
     return this.repository.find({
       where: { customerEmail: email.trim().toLowerCase() },
@@ -76,5 +83,9 @@ export class ReservationsRepository {
       order: { startAt: 'DESC' },
       take: 100,
     });
+  }
+
+  async save(reservation: Reservation): Promise<Reservation> {
+    return this.repository.save(reservation);
   }
 }

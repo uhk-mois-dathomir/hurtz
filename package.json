@@ -5,6 +5,10 @@
   "packageManager": "pnpm@12.9.1",
   "scripts": {
     "dev": "pnpm --parallel --filter @hurtz/backend --filter @hurtz/frontend dev",
+    "dev:backend": "pnpm --filter @hurtz/backend dev",
+    "dev:frontend": "pnpm --filter @hurtz/frontend dev",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",

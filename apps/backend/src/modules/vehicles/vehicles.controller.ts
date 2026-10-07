@@ -16,6 +16,12 @@ export class VehiclesController {
     return this.vehiclesService.search(query);
   }
 
+  @Get('branches')
+  @ApiOkResponse({ type: String, isArray: true })
+  findBranches(): Promise<string[]> {
+    return this.vehiclesService.findBranchNames();
+  }
+
   @Get(':id')
   @ApiOkResponse({ type: VehicleResponseDto })
   getById(@Param('id', ParseUUIDPipe) id: string): Promise<VehicleResponseDto> {

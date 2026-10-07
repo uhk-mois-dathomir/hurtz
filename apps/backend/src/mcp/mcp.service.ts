@@ -25,6 +25,12 @@ const createReservationInput = z.object({
   confirmed: z.boolean().default(false),
 });
 
+const cancelReservationInput = z.object({
+  reservationId: z.uuid(),
+  customerEmail: z.email(),
+  confirmed: z.boolean().default(false),
+});
+
 @Injectable()
 export class McpService implements OnModuleDestroy {
   private readonly handler = createMcpHandler(() => this.buildServer(), { responseMode: 'json' });
@@ -42,7 +48,7 @@ export class McpService implements OnModuleDestroy {
       { name: 'hurtz-rental', version: '0.1.0' },
       {
         instructions:
-          'Use search_vehicles before create_reservation. Creating a reservation requires explicit user confirmation.',
+          'Use search_vehicles before create_reservation. Reservation creation and cancellation require explicit user confirmation.',
       },
     );
 
@@ -100,6 +106,38 @@ export class McpService implements OnModuleDestroy {
 
         return {
           content: [{ type: 'text', text: `Reservation ${reservation.id} created.` }],
+          structuredContent: { reservation },
+        };
+      },
+    );
+
+    server.registerTool(
+      'cancel_reservation',
+      {
+        description:
+          'Cancel a future reservation. The confirmed flag must only be true after the user explicitly approves the cancellation.',
+        inputSchema: cancelReservationInput,
+      },
+      async (input) => {
+        if (!input.confirmed) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: 'Reservation was not cancelled because explicit user confirmation is required.',
+              },
+            ],
+            isError: true,
+          };
+        }
+
+        const reservation = await this.reservationsService.cancel(
+          input.reservationId,
+          input.customerEmail,
+        );
+
+        return {
+          content: [{ type: 'text', text: `Reservation ${reservation.id} cancelled.` }],
           structuredContent: { reservation },
         };
       },

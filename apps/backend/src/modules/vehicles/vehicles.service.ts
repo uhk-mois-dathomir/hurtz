@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
+import { CreateFleetVehicleInput } from './dto/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from './dto/search-vehicles-query.dto';
 import { VehicleResponseDto } from './dto/vehicle-response.dto';
 import { Vehicle, VehicleStatus } from './entities/vehicle.entity';
@@ -41,6 +42,24 @@ export class VehiclesService {
   async listFleet(): Promise<VehicleResponseDto[]> {
     const vehicles = await this.vehiclesRepository.findFleet();
     return vehicles.map(VehicleResponseDto.fromEntity);
+  }
+
+  findBranchNames(): Promise<string[]> {
+    return this.vehiclesRepository.findBranchNames();
+  }
+
+  async createFleetVehicle(input: CreateFleetVehicleInput): Promise<VehicleResponseDto> {
+    const now = new Date();
+    const vehicle = this.vehiclesRepository.create({
+      ...input,
+      make: input.make.trim(),
+      model: input.model.trim(),
+      branchName: input.branchName.trim(),
+    });
+    vehicle.createdAt = now;
+    vehicle.updatedAt = now;
+
+    return VehicleResponseDto.fromEntity(await this.vehiclesRepository.save(vehicle));
   }
 
   async updateFleetVehicle(id: string, update: FleetVehicleUpdate): Promise<VehicleResponseDto> {

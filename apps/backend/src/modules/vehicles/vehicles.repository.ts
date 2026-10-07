@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
+import { CreateFleetVehicleInput } from './dto/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from './dto/search-vehicles-query.dto';
 import { Vehicle, VehicleStatus } from './entities/vehicle.entity';
 
@@ -77,11 +78,29 @@ export class VehiclesRepository {
     return this.repository
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
-      .where('vehicle.isActive = :isActive', { isActive: true })
       .orderBy('vehicle.branchName', 'ASC')
       .addOrderBy('vehicle.make', 'ASC')
       .addOrderBy('vehicle.model', 'ASC')
       .getMany();
+  }
+
+  async findBranchNames(): Promise<string[]> {
+    const rows = await this.repository
+      .createQueryBuilder('vehicle')
+      .select('vehicle.branchName', 'branchName')
+      .distinct(true)
+      .where('vehicle.isActive = :isActive', { isActive: true })
+      .orderBy('vehicle.branchName', 'ASC')
+      .getRawMany<{ branchName: string }>();
+
+    return rows.map((row) => row.branchName);
+  }
+
+  create(input: CreateFleetVehicleInput): Vehicle {
+    return this.repository.create({
+      ...input,
+      isActive: input.status !== VehicleStatus.INACTIVE,
+    });
   }
 
   async save(vehicle: Vehicle): Promise<Vehicle> {

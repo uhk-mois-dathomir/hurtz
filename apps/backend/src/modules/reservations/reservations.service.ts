@@ -1,5 +1,10 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, QueryFailedError } from 'typeorm';
 
 import { VehicleResponseDto } from '../vehicles/dto/vehicle-response.dto';
 import { VehicleStatus } from '../vehicles/entities/vehicle.entity';
@@ -7,9 +12,15 @@ import { VehiclesService } from '../vehicles/vehicles.service';
 import { AvailabilityQueryDto } from './dto/availability-query.dto';
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { ReservationResponseDto } from './dto/reservation-response.dto';
+import { ReservationStatus } from './entities/reservation.entity';
 import { ReservationsRepository } from './reservations.repository';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
+const RESERVATION_OVERLAP_SQLSTATE = '23P01';
+
+function hasDatabaseErrorCode(error: unknown): error is { code: string } {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string';
+}
 
 @Injectable()
 export class ReservationsService {
@@ -48,41 +59,51 @@ export class ReservationsService {
       throw new BadRequestException('Reservation start cannot be in the past');
     }
 
-    return this.dataSource.transaction(async (manager) => {
-      // The row lock serializes competing reservations for one vehicle so two users cannot book it simultaneously.
-      const vehicle = await this.vehiclesService.findEntityByIdForUpdate(manager, dto.vehicleId);
-      if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
-        throw new ConflictException('Vehicle is not currently available for reservation');
-      }
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const vehicle = await this.vehiclesService.findEntityByIdForUpdate(manager, dto.vehicleId);
+        if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
+          throw new ConflictException('Vehicle is not currently available for reservation');
+        }
 
-      const hasOverlap = await this.reservationsRepository.hasOverlap(
-        manager,
-        vehicle.id,
-        dto.startAt,
-        dto.endAt,
-      );
-      if (hasOverlap) {
+        const hasOverlap = await this.reservationsRepository.hasOverlap(
+          manager,
+          vehicle.id,
+          dto.startAt,
+          dto.endAt,
+        );
+        if (hasOverlap) {
+          throw new ConflictException('Vehicle is already reserved for the selected interval');
+        }
+
+        const rentalDays = Math.max(
+          1,
+          Math.ceil((dto.endAt.getTime() - dto.startAt.getTime()) / MILLISECONDS_PER_DAY),
+        );
+        const totalPrice = Math.round(vehicle.dailyRate * rentalDays * 100) / 100;
+
+        const reservation = await this.reservationsRepository.create(manager, {
+          vehicleId: vehicle.id,
+          customerName: dto.customerName.trim(),
+          customerEmail: dto.customerEmail.trim().toLowerCase(),
+          startAt: dto.startAt,
+          endAt: dto.endAt,
+          totalPrice,
+        });
+        reservation.vehicle = vehicle;
+
+        return ReservationResponseDto.fromEntity(reservation);
+      });
+    } catch (error: unknown) {
+      if (
+        error instanceof QueryFailedError &&
+        hasDatabaseErrorCode(error.driverError) &&
+        error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
+      ) {
         throw new ConflictException('Vehicle is already reserved for the selected interval');
       }
-
-      const rentalDays = Math.max(
-        1,
-        Math.ceil((dto.endAt.getTime() - dto.startAt.getTime()) / MILLISECONDS_PER_DAY),
-      );
-      const totalPrice = Math.round(vehicle.dailyRate * rentalDays * 100) / 100;
-
-      const reservation = await this.reservationsRepository.create(manager, {
-        vehicleId: vehicle.id,
-        customerName: dto.customerName.trim(),
-        customerEmail: dto.customerEmail.trim().toLowerCase(),
-        startAt: dto.startAt,
-        endAt: dto.endAt,
-        totalPrice,
-      });
-      reservation.vehicle = vehicle;
-
-      return ReservationResponseDto.fromEntity(reservation);
-    });
+      throw error;
+    }
   }
 
   async findByCustomerEmail(email: string): Promise<ReservationResponseDto[]> {
@@ -91,6 +112,27 @@ export class ReservationsService {
     }
     const reservations = await this.reservationsRepository.findByCustomerEmail(email);
     return reservations.map(ReservationResponseDto.fromEntity);
+  }
+
+  async cancel(id: string, customerEmail: string): Promise<ReservationResponseDto> {
+    const reservation = await this.reservationsRepository.findById(id);
+    const normalizedEmail = customerEmail.trim().toLowerCase();
+
+    if (reservation === null || reservation.customerEmail !== normalizedEmail) {
+      throw new NotFoundException('Reservation not found');
+    }
+    if (reservation.status === ReservationStatus.CANCELLED) {
+      return ReservationResponseDto.fromEntity(reservation);
+    }
+    if (reservation.status === ReservationStatus.COMPLETED) {
+      throw new ConflictException('Completed reservation cannot be cancelled');
+    }
+    if (reservation.startAt.getTime() <= Date.now()) {
+      throw new ConflictException('Reservation can no longer be cancelled after pick-up time');
+    }
+
+    reservation.status = ReservationStatus.CANCELLED;
+    return ReservationResponseDto.fromEntity(await this.reservationsRepository.save(reservation));
   }
 
   private assertValidInterval(startAt: Date, endAt: Date): void {
