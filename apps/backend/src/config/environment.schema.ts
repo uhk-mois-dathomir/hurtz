@@ -21,9 +21,36 @@ export const environmentSchema = z.object({
   SEED_ADMIN_EMAIL: z.email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(10).max(128).optional(),
   SEED_ADMIN_FULL_NAME: z.string().min(2).max(120).default('Hurtz Admin'),
+  BUSINESS_TIME_ZONE: z.string().min(1).default('Europe/Prague'),
   WEATHER_API_BASE_URL: z
     .url()
     .default('https://api.open-meteo.com/v1/forecast'),
+  WEATHER_CACHE_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(3600)
+    .default(600),
+  OPENAI_API_KEY: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  OPENAI_MODEL: z.string().min(1).default('chat-latest'),
+  OPENAI_RESPONSES_URL: z
+    .url()
+    .default('https://api.openai.com/v1/responses'),
+  LLM_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(120_000)
+    .default(30_000),
+  ASSISTANT_MAX_TOOL_ROUNDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(10)
+    .default(5),
 });
 
 export type Environment = z.infer<typeof environmentSchema>;
