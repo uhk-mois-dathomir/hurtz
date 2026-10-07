@@ -23,6 +23,15 @@ export class ReservationResponseDto {
   endAt!: Date;
 
   @ApiProperty()
+  dailyRateSnapshot!: number;
+
+  @ApiProperty()
+  rentalDays!: number;
+
+  @ApiProperty()
+  currency!: string;
+
+  @ApiProperty()
   totalPrice!: number;
 
   @ApiProperty({ enum: ReservationStatus })
@@ -48,6 +57,9 @@ export class ReservationResponseDto {
       customerEmail: reservation.customerEmail,
       startAt: reservation.startAt,
       endAt: reservation.endAt,
+      dailyRateSnapshot: reservation.dailyRateSnapshot,
+      rentalDays: reservation.rentalDays,
+      currency: reservation.currency,
       totalPrice: reservation.totalPrice,
       status: reservation.status,
       pickupAt: reservation.pickupAt,
