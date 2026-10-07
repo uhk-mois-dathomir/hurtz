@@ -9,7 +9,12 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -38,6 +43,7 @@ export class ReservationsController {
   }
 
   @Get('admin')
+  @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
@@ -48,6 +54,7 @@ export class ReservationsController {
   }
 
   @Get()
+  @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
   findByCustomer(
@@ -57,6 +64,7 @@ export class ReservationsController {
   }
 
   @Post()
+  @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard)
   @ApiCreatedResponse({ type: ReservationResponseDto })
   create(
@@ -72,6 +80,7 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/pickup')
+  @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -83,6 +92,7 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/return')
+  @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -94,6 +104,7 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/no-show')
+  @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -104,6 +115,7 @@ export class ReservationsController {
   }
 
   @Patch(':id/cancel')
+  @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   cancel(
