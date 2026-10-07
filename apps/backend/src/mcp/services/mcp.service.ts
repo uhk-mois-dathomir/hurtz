@@ -3,6 +3,8 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
+import { AuditSource } from '../../modules/audit/entities/audit-log.entity';
+import { AuditService } from '../../modules/audit/services/audit.service';
 import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
 import { ReservationsService } from '../../modules/reservations/services/reservations.service';
 import {
@@ -35,6 +37,80 @@ const cancelReservationInput = z.object({
   confirmed: z.boolean().default(false),
 });
 
+export interface McpToolDefinition {
+  readonly type: 'function';
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: Record<string, unknown>;
+  readonly strict: true;
+}
+
+export interface McpExecutionResult {
+  readonly text: string;
+  readonly structuredContent?: Record<string, unknown>;
+  readonly isError?: boolean;
+}
+
+const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
+  {
+    type: 'function',
+    name: 'search_vehicles',
+    description:
+      'Find cars available for a requested rental interval and optional filters.',
+    strict: true,
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['startAt', 'endAt'],
+      properties: {
+        startAt: { type: 'string', format: 'date-time' },
+        endAt: { type: 'string', format: 'date-time' },
+        query: { type: 'string', maxLength: 100 },
+        category: { type: 'string', enum: Object.values(VehicleCategory) },
+        transmission: { type: 'string', enum: Object.values(Transmission) },
+        fuelType: { type: 'string', enum: Object.values(FuelType) },
+        seats: { type: 'integer', minimum: 1, maximum: 20 },
+        maxDailyRate: { type: 'number', minimum: 0 },
+        branch: { type: 'string', minLength: 1, maxLength: 120 },
+      },
+    },
+  },
+  {
+    type: 'function',
+    name: 'create_reservation',
+    description:
+      'Create a reservation only after explicit user confirmation. Set confirmed=true only after the user explicitly approves the booking.',
+    strict: true,
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['vehicleId', 'startAt', 'endAt', 'confirmed'],
+      properties: {
+        vehicleId: { type: 'string', format: 'uuid' },
+        startAt: { type: 'string', format: 'date-time' },
+        endAt: { type: 'string', format: 'date-time' },
+        confirmed: { type: 'boolean' },
+      },
+    },
+  },
+  {
+    type: 'function',
+    name: 'cancel_reservation',
+    description:
+      'Cancel a future reservation only after explicit user confirmation. Set confirmed=true only after the user explicitly approves the cancellation.',
+    strict: true,
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['reservationId', 'confirmed'],
+      properties: {
+        reservationId: { type: 'string', format: 'uuid' },
+        confirmed: { type: 'boolean' },
+      },
+    },
+  },
+] as const;
+
 @Injectable()
 export class McpService implements OnModuleDestroy {
   private readonly handler = createMcpHandler(() => this.buildServer(), {
@@ -46,10 +122,121 @@ export class McpService implements OnModuleDestroy {
   constructor(
     private readonly reservationsService: ReservationsService,
     private readonly authContext: RequestAuthContextService,
+    private readonly auditService: AuditService,
   ) {}
+
+  getToolDefinitions(): readonly McpToolDefinition[] {
+    return TOOL_DEFINITIONS;
+  }
+
+  async executeTool(
+    name: string,
+    rawInput: unknown,
+  ): Promise<McpExecutionResult> {
+    switch (name) {
+      case 'search_vehicles':
+        return this.searchVehicles(rawInput);
+      case 'create_reservation':
+        return this.createReservation(rawInput);
+      case 'cancel_reservation':
+        return this.cancelReservation(rawInput);
+      default:
+        return {
+          text: `Unknown MCP tool: ${name}`,
+          isError: true,
+        };
+    }
+  }
 
   async onModuleDestroy(): Promise<void> {
     await this.handler.close();
+  }
+
+  private async searchVehicles(rawInput: unknown): Promise<McpExecutionResult> {
+    const input = searchVehiclesInput.parse(rawInput);
+    const vehicles = await this.reservationsService.findAvailableVehicles({
+      startAt: new Date(input.startAt),
+      endAt: new Date(input.endAt),
+      query: input.query,
+      category: input.category,
+      transmission: input.transmission,
+      fuelType: input.fuelType,
+      seats: input.seats,
+      maxDailyRate: input.maxDailyRate,
+      branch: input.branch,
+    });
+
+    return {
+      text: JSON.stringify(vehicles),
+      structuredContent: { vehicles },
+    };
+  }
+
+  private async createReservation(
+    rawInput: unknown,
+  ): Promise<McpExecutionResult> {
+    const input = createReservationInput.parse(rawInput);
+    if (!input.confirmed) {
+      return {
+        text: 'Reservation was not created because explicit user confirmation is required.',
+        isError: true,
+      };
+    }
+
+    const user = this.authContext.getRequired();
+    const reservation = await this.reservationsService.create({
+      vehicleId: input.vehicleId,
+      customerUserId: user.id,
+      customerName: user.fullName,
+      customerEmail: user.email,
+      startAt: new Date(input.startAt),
+      endAt: new Date(input.endAt),
+    });
+
+    await this.auditService.record({
+      actorUserId: user.id,
+      source: AuditSource.MCP,
+      action: 'create_reservation',
+      entityType: 'reservation',
+      entityId: reservation.id,
+      metadata: { vehicleId: input.vehicleId },
+    });
+
+    return {
+      text: `Reservation ${reservation.id} created.`,
+      structuredContent: { reservation },
+    };
+  }
+
+  private async cancelReservation(
+    rawInput: unknown,
+  ): Promise<McpExecutionResult> {
+    const input = cancelReservationInput.parse(rawInput);
+    if (!input.confirmed) {
+      return {
+        text: 'Reservation was not cancelled because explicit user confirmation is required.',
+        isError: true,
+      };
+    }
+
+    const user = this.authContext.getRequired();
+    const reservation = await this.reservationsService.cancel(
+      input.reservationId,
+      user.id,
+    );
+
+    await this.auditService.record({
+      actorUserId: user.id,
+      source: AuditSource.MCP,
+      action: 'cancel_reservation',
+      entityType: 'reservation',
+      entityId: reservation.id,
+    });
+
+    return {
+      text: `Reservation ${reservation.id} cancelled.`,
+      structuredContent: { reservation },
+    };
   }
 
   private buildServer(): McpServer {
@@ -64,110 +251,40 @@ export class McpService implements OnModuleDestroy {
     server.registerTool(
       'search_vehicles',
       {
-        description:
-          'Find cars available for a requested rental interval and optional filters.',
+        description: TOOL_DEFINITIONS[0].description,
         inputSchema: searchVehiclesInput,
       },
-      async (input) => {
-        const vehicles = await this.reservationsService.findAvailableVehicles({
-          startAt: new Date(input.startAt),
-          endAt: new Date(input.endAt),
-          query: input.query,
-          category: input.category,
-          transmission: input.transmission,
-          fuelType: input.fuelType,
-          seats: input.seats,
-          maxDailyRate: input.maxDailyRate,
-          branch: input.branch,
-        });
-
-        return {
-          content: [{ type: 'text', text: JSON.stringify(vehicles) }],
-          structuredContent: { vehicles },
-        };
-      },
+      async (input) => this.toProtocolResult(await this.executeTool('search_vehicles', input)),
     );
 
     server.registerTool(
       'create_reservation',
       {
-        description:
-          'Create a confirmed car reservation. The confirmed flag must only be true after the user explicitly approves the booking.',
+        description: TOOL_DEFINITIONS[1].description,
         inputSchema: createReservationInput,
       },
-      async (input) => {
-        if (!input.confirmed) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Reservation was not created because explicit user confirmation is required.',
-              },
-            ],
-            isError: true,
-          };
-        }
-
-        const user = this.authContext.getRequired();
-        const reservation = await this.reservationsService.create({
-          vehicleId: input.vehicleId,
-          customerUserId: user.id,
-          customerName: user.fullName,
-          customerEmail: user.email,
-          startAt: new Date(input.startAt),
-          endAt: new Date(input.endAt),
-        });
-
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Reservation ${reservation.id} created.`,
-            },
-          ],
-          structuredContent: { reservation },
-        };
-      },
+      async (input) =>
+        this.toProtocolResult(await this.executeTool('create_reservation', input)),
     );
 
     server.registerTool(
       'cancel_reservation',
       {
-        description:
-          'Cancel a future reservation. The confirmed flag must only be true after the user explicitly approves the cancellation.',
+        description: TOOL_DEFINITIONS[2].description,
         inputSchema: cancelReservationInput,
       },
-      async (input) => {
-        if (!input.confirmed) {
-          return {
-            content: [
-              {
-                type: 'text',
-                text: 'Reservation was not cancelled because explicit user confirmation is required.',
-              },
-            ],
-            isError: true,
-          };
-        }
-
-        const user = this.authContext.getRequired();
-        const reservation = await this.reservationsService.cancel(
-          input.reservationId,
-          user.id,
-        );
-
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Reservation ${reservation.id} cancelled.`,
-            },
-          ],
-          structuredContent: { reservation },
-        };
-      },
+      async (input) =>
+        this.toProtocolResult(await this.executeTool('cancel_reservation', input)),
     );
 
     return server;
+  }
+
+  private toProtocolResult(result: McpExecutionResult) {
+    return {
+      content: [{ type: 'text' as const, text: result.text }],
+      structuredContent: result.structuredContent,
+      isError: result.isError,
+    };
   }
 }
