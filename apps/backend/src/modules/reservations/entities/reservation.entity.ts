@@ -41,6 +41,18 @@ export class Reservation {
   @Column({ type: 'varchar', length: 32, default: ReservationStatus.CONFIRMED })
   status!: ReservationStatus;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  pickupAt!: Date | null;
+
+  @Column({ type: 'integer', nullable: true })
+  pickupOdometerKm!: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  returnAt!: Date | null;
+
+  @Column({ type: 'integer', nullable: true })
+  returnOdometerKm!: number | null;
+
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   createdAt!: Date;
 }
