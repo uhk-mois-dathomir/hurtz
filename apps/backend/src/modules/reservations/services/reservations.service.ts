@@ -129,6 +129,9 @@ export class ReservationsService {
           customerEmail: dto.customerEmail.trim().toLowerCase(),
           startAt: dto.startAt,
           endAt: dto.endAt,
+          dailyRateSnapshot: vehicle.dailyRate,
+          rentalDays,
+          currency: vehicle.currency,
           totalPrice,
         });
 
