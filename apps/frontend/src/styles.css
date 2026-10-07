@@ -124,7 +124,9 @@ h2 {
 }
 
 .hero,
-.fleet-header {
+.fleet-header,
+.admin-heading,
+.section-heading {
   display: flex;
   justify-content: space-between;
   gap: 2rem;
@@ -178,6 +180,7 @@ h2 {
 }
 
 .filter-card,
+.admin-filter-card,
 .form-card,
 .summary-card,
 .detail-card,
@@ -187,7 +190,9 @@ h2 {
 .inline-search,
 .panel,
 .error-panel,
-.success-card {
+.success-card,
+.weather-card,
+.metric-card {
   border: 1px solid #e5e7eb;
   border-radius: 22px;
   background: #fff;
@@ -197,6 +202,14 @@ h2 {
 .filter-card {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1.25rem;
+  align-items: end;
+}
+
+.admin-filter-card {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)) auto;
   gap: 1rem;
   padding: 1.25rem;
   align-items: end;
@@ -416,6 +429,29 @@ select:focus {
   font-weight: 850;
 }
 
+.weather-card {
+  padding: 1.25rem;
+}
+
+.weather-days {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.weather-days div {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.85rem;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.weather-days span,
+.weather-days small {
+  color: #6b7280;
+}
+
 .checkout-layout {
   align-items: start;
 }
@@ -459,6 +495,44 @@ select:focus {
 .reservation-arrow {
   margin: 0 0.7rem;
   color: #9ca3af;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.metric-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.4rem;
+}
+
+.metric-card span {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.metric-card strong {
+  font-size: clamp(1.7rem, 3vw, 2.7rem);
+  letter-spacing: -0.04em;
+}
+
+.metric-card small {
+  color: #9ca3af;
+}
+
+.section-heading {
+  padding: 1.2rem 1.2rem 0;
+}
+
+.section-heading a {
+  color: #92400e;
+  font-weight: 800;
 }
 
 .fleet-kpis {
@@ -549,7 +623,8 @@ select:focus {
   padding: 0.32rem 0.55rem;
 }
 
-.status-available {
+.status-available,
+.status-completed {
   background: #dcfce7;
   color: #166534;
 }
@@ -559,14 +634,26 @@ select:focus {
   color: #1e40af;
 }
 
-.status-maintenance {
+.status-maintenance,
+.status-confirmed {
   background: #fef3c7;
   color: #92400e;
 }
 
-.status-inactive {
+.status-inactive,
+.status-cancelled {
   background: #f3f4f6;
   color: #4b5563;
+}
+
+@media (max-width: 1150px) {
+  .admin-filter-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 1050px) {
@@ -608,7 +695,9 @@ select:focus {
   }
 
   .hero,
-  .fleet-header {
+  .fleet-header,
+  .admin-heading,
+  .section-heading {
     flex-direction: column;
     align-items: stretch;
   }
@@ -618,9 +707,12 @@ select:focus {
   }
 
   .filter-card,
+  .admin-filter-card,
   .vehicle-grid,
+  .dashboard-grid,
   .spec-grid,
-  .form-grid {
+  .form-grid,
+  .weather-days {
     grid-template-columns: 1fr;
   }
 

@@ -1,7 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
+import { getWeatherForecast } from '../../weather';
 import { getVehicle } from '../api/vehicles.api';
+
+function weatherLabel(code: number): string {
+  if (code === 0) return 'Clear';
+  if (code <= 3) return 'Cloudy';
+  if (code === 45 || code === 48) return 'Fog';
+  if (code >= 51 && code <= 67) return 'Rain';
+  if (code >= 71 && code <= 77) return 'Snow';
+  if (code >= 80 && code <= 82) return 'Showers';
+  if (code >= 95) return 'Storm';
+  return 'Mixed';
+}
 
 export function VehicleDetailPage() {
   const { vehicleId } = useParams();
@@ -11,11 +23,39 @@ export function VehicleDetailPage() {
     enabled: vehicleId !== undefined,
   });
 
-  if (vehicleQuery.isLoading) return <div className="panel">Loading vehicle…</div>;
-  if (vehicleQuery.isError) return <div className="error-panel">{vehicleQuery.error.message}</div>;
-  if (vehicleQuery.data === undefined) return <div className="panel">Vehicle not found.</div>;
-
   const vehicle = vehicleQuery.data;
+  const hasLocation =
+    vehicle?.latitude !== null &&
+    vehicle?.latitude !== undefined &&
+    vehicle.longitude !== null &&
+    vehicle.longitude !== undefined;
+
+  const weatherQuery = useQuery({
+    queryKey: ['weather', vehicle?.latitude, vehicle?.longitude],
+    queryFn: () => {
+      if (
+        vehicle?.latitude === null ||
+        vehicle?.latitude === undefined ||
+        vehicle.longitude === null ||
+        vehicle.longitude === undefined
+      ) {
+        throw new Error('Vehicle location is not available');
+      }
+      return getWeatherForecast(vehicle.latitude, vehicle.longitude);
+    },
+    enabled: hasLocation,
+    staleTime: 15 * 60_000,
+  });
+
+  if (vehicleQuery.isLoading) {
+    return <div className="panel">Loading vehicle…</div>;
+  }
+  if (vehicleQuery.isError) {
+    return <div className="error-panel">{vehicleQuery.error.message}</div>;
+  }
+  if (vehicle === undefined) {
+    return <div className="panel">Vehicle not found.</div>;
+  }
 
   return (
     <section className="detail-layout">
@@ -52,6 +92,43 @@ export function VehicleDetailPage() {
             <dd>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</dd>
           </div>
         </dl>
+
+        <div className="weather-card">
+          <div>
+            <p className="eyebrow">External service · Open-Meteo</p>
+            <h2>Weather near the car</h2>
+          </div>
+          {!hasLocation && (
+            <p className="muted">
+              Add GPS coordinates in Fleet management to enable the forecast.
+            </p>
+          )}
+          {weatherQuery.isLoading && <p className="muted">Loading forecast…</p>}
+          {weatherQuery.isError && (
+            <p className="muted">Forecast is temporarily unavailable.</p>
+          )}
+          {weatherQuery.data !== undefined && (
+            <div className="weather-days">
+              {weatherQuery.data.days.slice(0, 4).map((day) => (
+                <div key={day.date}>
+                  <strong>
+                    {new Date(`${day.date}T12:00:00`).toLocaleDateString('cs-CZ', {
+                      weekday: 'short',
+                    })}
+                  </strong>
+                  <span>{weatherLabel(day.weatherCode)}</span>
+                  <span>
+                    {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
+                  </span>
+                  <small>
+                    rain {day.precipitationProbabilityMax ?? '—'}%
+                  </small>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <Link className="button button-primary" to={`/reserve/${vehicle.id}`}>
           Choose dates and reserve
         </Link>

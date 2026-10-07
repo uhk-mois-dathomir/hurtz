@@ -10,6 +10,10 @@ export function AppShell() {
         <nav className="nav-links" aria-label="Main navigation">
           <NavLink to="/">Cars</NavLink>
           <NavLink to="/reservations">My reservations</NavLink>
+          <NavLink to="/admin" end>
+            Dashboard
+          </NavLink>
+          <NavLink to="/admin/reservations">Bookings</NavLink>
           <NavLink to="/admin/fleet">Fleet</NavLink>
         </nav>
         <div className="ai-badge" title="MCP tools are exposed by the backend at /mcp">
