@@ -1,6 +1,6 @@
 # Hurtz – instructions for coding agents
 
-These rules are mandatory for all changes in this repository. Keep `AGENTS.MD` and `CLAUDE.MD` byte-for-byte identical.
+These rules are mandatory for all changes in this repository. Keep `AGENTS.md` and `CLAUDE.md` byte-for-byte identical.
 
 ## Project purpose
 
@@ -30,7 +30,21 @@ apps/
 
 Organize both applications by feature/domain rather than by technical file type.
 
-Backend modules follow this shape:
+Backend `src/` layout:
+
+```text
+apps/backend/src/
+  common/          # shared building blocks (filters, pipes, config, utils); no domain, integration or MCP imports
+  database/        # data-source.ts (TypeORM CLI) and migrations/
+  integrations/    # one module per external service, e.g. integrations/llm, integrations/<external-service>
+  modules/         # domain modules (vehicles, reservations, fleet, ...)
+  assistant/       # chat orchestration, conversation state, tool-call loop
+  mcp/             # MCP endpoint and tool registration
+  app.module.ts
+  main.ts
+```
+
+Backend domain modules follow this shape:
 
 ```text
 modules/<feature>/
@@ -52,6 +66,27 @@ features/<feature>/
   pages/
   schemas/
   index.ts
+```
+
+### Commands
+
+Run from the repository root. Use these instead of ad-hoc commands. If a script is missing, add it to the root `package.json` (delegating to the workspace package) rather than inventing a one-off command.
+
+```text
+pnpm install                                   # install dependencies
+pnpm db:up                                     # start PostgreSQL in Docker (docker compose up -d postgres)
+pnpm db:down                                   # stop local PostgreSQL
+pnpm dev:backend                               # NestJS in watch mode
+pnpm dev:frontend                              # Vite dev server
+pnpm format:check                              # Prettier check
+pnpm lint                                      # ESLint (backend + frontend)
+pnpm typecheck                                 # tsc --noEmit (backend + frontend)
+pnpm test                                      # unit tests (backend + frontend)
+pnpm test:e2e                                  # PostgreSQL-backed integration/e2e tests, once added
+pnpm build                                     # production build of both apps
+pnpm --filter backend migration:generate <name>  # generate migration from entity changes
+pnpm --filter backend migration:run              # apply pending migrations
+pnpm --filter backend migration:revert           # revert the last migration (local only)
 ```
 
 ## Module boundaries
@@ -98,7 +133,7 @@ Rules:
   - LLM integration is a thin provider client and knows nothing about Hurtz business rules.
   - `assistant` owns chat orchestration, conversation state and tool-call loop.
   - `mcp` owns the MCP endpoint and tool registration.
-- Runtime-validate every MCP tool input.
+- Runtime-validate every MCP tool input (Zod).
 - AI actions run with the permissions of the current authenticated user, never as an implicit superuser.
 - Destructive or bulk-changing AI actions require explicit user confirmation.
 - Keep an audit trail of AI write actions when assistant functionality is implemented.
@@ -127,7 +162,9 @@ Rules:
 - Keep `noUncheckedIndexedAccess: true`.
 - Do not use `any`.
 - For unknown/untrusted data, use `unknown` and narrow it safely.
-- Validate at system boundaries such as HTTP input, MCP input and external APIs using Zod or `class-validator` as appropriate.
+- Validate at system boundaries (HTTP input, MCP input, external APIs). Use one tool per boundary:
+  - `class-validator` DTOs for REST request bodies/queries on the backend (works with `ValidationPipe` and Swagger).
+  - Zod for MCP tool inputs, external API responses on the backend, and for forms and REST response validation on the frontend.
 - Static TypeScript types are not a substitute for runtime validation.
 - Avoid `as` assertions. Prefer type guards, schema parsing or `satisfies`.
 - Use discriminated unions instead of combinations of boolean flags and optional fields for stateful results.
@@ -173,7 +210,7 @@ Better: load required vehicles in one query/batch.
 - Prefer `EXISTS` instead of `COUNT(*) > 0` for existence checks.
 - Keep transactions short.
 - Never perform external HTTP calls inside database transactions.
-- Put integrity rules into the database as well as application validation: `NOT NULL`, `UNIQUE`, `FOREIGN KEY`, `CHECK` where applicable.
+- Put integrity rules into the database as well as application validation: `NOT NULL`, `UNIQUE`, `FOREIGN KEY`, `CHECK`, `EXCLUDE` where applicable.
 - Use `timestamptz` for timestamps that represent real-world instants.
 - Use `numeric` for money when a decimal database representation is required.
 - Use UUID or bigint identifiers consistently according to the existing model.
@@ -242,10 +279,11 @@ new ValidationPipe({
 
 - This project uses TypeORM. Do not introduce a second ORM.
 - `synchronize` stays disabled.
-- `data-source.ts` must remain usable by the TypeORM CLI.
+- `data-source.ts` (in `apps/backend/src/database/`) must remain usable by the TypeORM CLI.
 - Generate migrations after schema/entity changes.
 - Use timestamp-based TypeORM migration names as generated by the tooling.
 - Never rewrite already shared migrations to make history look cleaner.
+- Features TypeORM cannot generate (extensions, exclusion constraints, partial indexes) go into a hand-written migration using raw SQL, with a matching `down`.
 
 ## API contracts
 
@@ -289,7 +327,7 @@ When authentication is implemented:
 - Unit-test business rules in services.
 - Mock repositories/providers in focused Nest unit tests.
 - Add PostgreSQL-backed integration/e2e tests for important persistence behavior.
-- Reservation overlap/concurrency rules deserve database-level integration coverage.
+- Reservation overlap/concurrency rules deserve database-level integration coverage (see the exclusion constraint below).
 - Test that MCP tools call domain services rather than repositories directly.
 - Frontend tests use Vitest + React Testing Library when coverage is added.
 - Keep at least one Playwright happy-path scenario once end-to-end UI testing is introduced.
@@ -309,6 +347,21 @@ When authentication is implemented:
 - Vehicle search must support availability for a requested rental interval and relevant filters.
 - Reservation creation must prevent overlapping bookings for the same vehicle.
 - Concurrency-sensitive reservation checks must remain transactionally safe.
+- The database is the source of truth for overlap prevention. Enforce it with a PostgreSQL exclusion constraint (requires the `btree_gist` extension), added via a raw SQL migration, for example:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+ALTER TABLE reservation
+  ADD CONSTRAINT reservation_no_overlap
+  EXCLUDE USING gist (
+    vehicle_id WITH =,
+    tstzrange(start_at, end_at, '[)') WITH &&
+  )
+  WHERE (status <> 'cancelled');
+```
+
+  Adapt table/column names and the status condition to the actual model; cancelled reservations must not block new bookings. The reservation service may run a friendly pre-check, but it must also translate the constraint violation (SQLSTATE `23P01`) into a domain conflict error instead of leaking a database error.
 - Fleet administration owns operational vehicle state such as status, location and odometer values.
 - Money uses explicit decimal-safe handling; do not rely on JavaScript floating-point arithmetic for financial calculations without deliberate conversion/rounding rules.
 - Map/location functionality remains an admin fleet concern unless a feature requirement says otherwise.
@@ -330,10 +383,10 @@ Before considering a change complete, as applicable:
 2. Validate all new boundary inputs.
 3. Add/update migrations for schema changes.
 4. Add/update tests for meaningful business rules and regressions.
-5. Run formatting checks.
-6. Run lint.
-7. Run TypeScript typecheck.
-8. Run relevant tests.
-9. Run build when dependencies/environment allow it.
+5. Run formatting checks (`pnpm format:check`).
+6. Run lint (`pnpm lint`).
+7. Run TypeScript typecheck (`pnpm typecheck`).
+8. Run relevant tests (`pnpm test`, plus `pnpm test:e2e` when persistence behavior changed).
+9. Run build (`pnpm build`) when dependencies/environment allow it.
 10. Ensure no `any`, debug code, secrets, dead files or accidental generated artifacts were introduced.
-11. Keep `AGENTS.MD` and `CLAUDE.MD` identical whenever either is changed.
+11. Keep `AGENTS.md` and `CLAUDE.md` identical whenever either is changed.
