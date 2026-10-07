@@ -59,6 +59,8 @@ export class ReservationsService {
     this.assertValidInterval(query.startAt, query.endAt);
 
     const vehicles = await this.vehiclesService.search({
+      page: query.page,
+      limit: query.limit,
       query: query.query,
       category: query.category,
       transmission: query.transmission,
