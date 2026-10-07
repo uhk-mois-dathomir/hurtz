@@ -16,6 +16,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   {
     make: 'Skoda',
     model: 'Fabia',
+    registrationPlate: '1H10001',
     category: VehicleCategory.ECONOMY,
     transmission: Transmission.MANUAL,
     fuelType: FuelType.PETROL,
@@ -30,6 +31,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   {
     make: 'Skoda',
     model: 'Octavia',
+    registrationPlate: '1H10002',
     category: VehicleCategory.COMPACT,
     transmission: Transmission.AUTOMATIC,
     fuelType: FuelType.DIESEL,
@@ -44,6 +46,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   {
     make: 'Toyota',
     model: 'RAV4',
+    registrationPlate: '1E10001',
     category: VehicleCategory.SUV,
     transmission: Transmission.AUTOMATIC,
     fuelType: FuelType.HYBRID,
@@ -58,6 +61,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   {
     make: 'Volkswagen',
     model: 'Transporter',
+    registrationPlate: '1E10002',
     category: VehicleCategory.VAN,
     transmission: Transmission.MANUAL,
     fuelType: FuelType.DIESEL,
@@ -72,6 +76,7 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   {
     make: 'Tesla',
     model: 'Model 3',
+    registrationPlate: '1A10001',
     category: VehicleCategory.PREMIUM,
     transmission: Transmission.AUTOMATIC,
     fuelType: FuelType.ELECTRIC,
