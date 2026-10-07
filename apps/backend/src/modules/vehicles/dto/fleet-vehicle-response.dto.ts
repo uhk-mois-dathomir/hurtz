@@ -36,6 +36,9 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   dailyRate!: number;
 
+  @ApiProperty()
+  currency!: string;
+
   @ApiProperty({ enum: VehicleStatus })
   status!: VehicleStatus;
 
@@ -65,6 +68,7 @@ export class FleetVehicleResponseDto {
       fuelType: vehicle.fuelType,
       seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
+      currency: vehicle.currency,
       status: vehicle.status,
       isActive: vehicle.isActive,
       odometerKm: vehicle.odometerKm,
