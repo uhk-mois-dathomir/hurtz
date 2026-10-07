@@ -328,12 +328,16 @@ new ValidationPipe({
 
 ## Authentication and authorization
 
-When authentication is implemented:
+Authentication is implemented with server-side sessions:
 
-- Prefer JWT/session material in secure `httpOnly` cookies over `localStorage` for browser auth.
-- Design CORS and CSRF handling deliberately when cookies are used.
-- Protect fleet/admin endpoints with role-based authorization.
-- MCP/AI actions must obey the same authorization rules as REST actions.
+- Store the opaque session token only in a secure `httpOnly` cookie. Store only a SHA-256 hash of that token in PostgreSQL; never persist the raw token.
+- Passwords are hashed with Node.js `scrypt` and a per-password random salt. Never store or log plaintext passwords.
+- Browser session cookies use `SameSite=Strict`; production must set `AUTH_COOKIE_SECURE=true` behind HTTPS.
+- Public registration always creates `CUSTOMER`. Admin accounts are created only through the environment-controlled seed workflow; never accept a role from public request data.
+- Protect fleet/admin endpoints with `AuthGuard` + `RolesGuard`.
+- Customer reservation reads/cancellations derive customer identity from the authenticated session, never from an e-mail/user ID supplied by the request.
+- MCP requires the same authenticated session. MCP write tools derive user identity from the authenticated request context and must never accept an arbitrary customer identity from the model.
+- Keep CORS credentials enabled only for configured origins and preserve CSRF protections when cookie behavior changes.
 - Never trust a role or user ID supplied only by frontend request data.
 
 ## Errors and logging
