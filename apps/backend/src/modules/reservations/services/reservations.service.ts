@@ -22,6 +22,7 @@ import {
 
 export interface CreateReservationInput {
   readonly vehicleId: string;
+  readonly customerUserId: string;
   readonly customerName: string;
   readonly customerEmail: string;
   readonly startAt: Date;
@@ -70,11 +71,7 @@ export class ReservationsService {
         query.endAt,
       );
 
-    return vehicles.filter(
-      (vehicle) =>
-        vehicle.status === VehicleStatus.AVAILABLE &&
-        !blockedVehicleIds.has(vehicle.id),
-    );
+    return vehicles.filter((vehicle) => !blockedVehicleIds.has(vehicle.id));
   }
 
   async create(dto: CreateReservationInput): Promise<ReservationResponseDto> {
@@ -89,9 +86,13 @@ export class ReservationsService {
           manager,
           dto.vehicleId,
         );
-        if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
+        if (
+          !vehicle.isActive ||
+          vehicle.status === VehicleStatus.INACTIVE ||
+          vehicle.status === VehicleStatus.MAINTENANCE
+        ) {
           throw new ConflictException(
-            'Vehicle is not currently available for reservation',
+            'Vehicle is not available for the selected rental period',
           );
         }
 
@@ -119,6 +120,7 @@ export class ReservationsService {
 
         const reservation = await this.reservationsRepository.create(manager, {
           vehicleId: vehicle.id,
+          customerUserId: dto.customerUserId,
           customerName: dto.customerName.trim(),
           customerEmail: dto.customerEmail.trim().toLowerCase(),
           startAt: dto.startAt,
@@ -144,15 +146,21 @@ export class ReservationsService {
     }
   }
 
-  async findByCustomerEmail(
-    email: string,
+  async findByCustomerUserId(
+    customerUserId: string,
   ): Promise<ReservationResponseDto[]> {
-    if (email.trim() === '') {
-      throw new BadRequestException('Customer e-mail is required');
-    }
     const reservations =
-      await this.reservationsRepository.findByCustomerEmail(email);
+      await this.reservationsRepository.findByCustomerUserId(customerUserId);
     return reservations.map(ReservationResponseDto.fromEntity);
+  }
+
+  hasFutureConfirmedReservation(
+    vehicleId: string,
+  ): Promise<boolean> {
+    return this.reservationsRepository.hasFutureConfirmedReservation(
+      vehicleId,
+      new Date(),
+    );
   }
 
   async findForAdmin(
@@ -278,22 +286,24 @@ export class ReservationsService {
 
   async cancel(
     id: string,
-    customerEmail: string,
+    customerUserId: string,
   ): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
-    const normalizedEmail = customerEmail.trim().toLowerCase();
 
     if (
       reservation === null ||
-      reservation.customerEmail !== normalizedEmail
+      reservation.customerUserId !== customerUserId
     ) {
       throw new NotFoundException('Reservation not found');
     }
     if (reservation.status === ReservationStatus.CANCELLED) {
       return ReservationResponseDto.fromEntity(reservation);
     }
-    if (reservation.status === ReservationStatus.COMPLETED) {
-      throw new ConflictException('Completed reservation cannot be cancelled');
+    if (
+      reservation.status === ReservationStatus.COMPLETED ||
+      reservation.status === ReservationStatus.NO_SHOW
+    ) {
+      throw new ConflictException('Closed reservation cannot be cancelled');
     }
     if (reservation.pickupAt !== null) {
       throw new ConflictException('Picked-up reservation cannot be cancelled');
@@ -310,29 +320,31 @@ export class ReservationsService {
     );
   }
 
-  async completeForAdmin(id: string): Promise<ReservationResponseDto> {
+  async markNoShowForAdmin(id: string): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
     if (reservation === null) {
       throw new NotFoundException('Reservation not found');
     }
-    if (reservation.status === ReservationStatus.COMPLETED) {
+    if (reservation.status === ReservationStatus.NO_SHOW) {
       return ReservationResponseDto.fromEntity(reservation);
     }
-    if (reservation.status === ReservationStatus.CANCELLED) {
-      throw new ConflictException('Cancelled reservation cannot be completed');
-    }
-    if (reservation.pickupAt !== null && reservation.returnAt === null) {
+    if (reservation.status !== ReservationStatus.CONFIRMED) {
       throw new ConflictException(
-        'Picked-up reservation must be completed through the return workflow',
+        'Only confirmed reservations can be marked as no-show',
+      );
+    }
+    if (reservation.pickupAt !== null) {
+      throw new ConflictException(
+        'Picked-up reservation cannot be marked as no-show',
       );
     }
     if (reservation.startAt.getTime() > Date.now()) {
       throw new ConflictException(
-        'Reservation cannot be completed before pick-up time',
+        'Reservation cannot be marked as no-show before pick-up time',
       );
     }
 
-    reservation.status = ReservationStatus.COMPLETED;
+    reservation.status = ReservationStatus.NO_SHOW;
     return ReservationResponseDto.fromEntity(
       await this.reservationsRepository.save(reservation),
     );
