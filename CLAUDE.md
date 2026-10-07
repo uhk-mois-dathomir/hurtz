@@ -396,6 +396,10 @@ ALTER TABLE reservation
 
   Adapt table/column names and the status condition to the actual model; cancelled reservations must not block new bookings. The reservation service may run a friendly pre-check, but it must also translate the constraint violation (SQLSTATE `23P01`) into a domain conflict error instead of leaking a database error.
 - Fleet administration owns operational vehicle state such as status, location and odometer values.
+- The reservation module owns the rental lifecycle. Pick-up changes the vehicle from `AVAILABLE` to `RENTED`; return changes it back to `AVAILABLE` and completes the reservation.
+- Record actual pick-up/return timestamps and odometer values. Odometer values must never decrease, and a return requires a prior pick-up.
+- Generic fleet editing must never set or clear `RENTED`; only the reservation pick-up/return workflow may transition that state.
+- Pick-up/return updates spanning reservation and vehicle state must run in one database transaction with pessimistic locking.
 - Money uses explicit decimal-safe handling; do not rely on JavaScript floating-point arithmetic for financial calculations without deliberate conversion/rounding rules.
 - Map/location functionality remains an admin fleet concern unless a feature requirement says otherwise.
 - Customer UI and admin UI must not bypass backend authorization once auth is present.
