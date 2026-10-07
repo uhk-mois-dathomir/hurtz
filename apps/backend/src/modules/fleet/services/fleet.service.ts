@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { FleetFleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
 import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
@@ -9,11 +9,11 @@ import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 export class FleetService {
   constructor(private readonly vehiclesService: VehiclesService) {}
 
-  list(): Promise<VehicleResponseDto[]> {
+  list(): Promise<FleetVehicleResponseDto[]> {
     return this.vehiclesService.listFleet();
   }
 
-  create(dto: CreateFleetVehicleDto): Promise<VehicleResponseDto> {
+  create(dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
     return this.vehiclesService.createFleetVehicle({
       make: dto.make,
       model: dto.model,
@@ -31,7 +31,7 @@ export class FleetService {
     });
   }
 
-  update(id: string, dto: UpdateFleetVehicleDto): Promise<VehicleResponseDto> {
+  update(id: string, dto: UpdateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
     return this.vehiclesService.updateFleetVehicle(id, dto);
   }
 }
