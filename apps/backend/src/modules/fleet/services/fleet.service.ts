@@ -17,6 +17,7 @@ export class FleetService {
     return this.vehiclesService.createFleetVehicle({
       make: dto.make,
       model: dto.model,
+      registrationPlate: dto.registrationPlate,
       category: dto.category,
       transmission: dto.transmission,
       fuelType: dto.fuelType,
