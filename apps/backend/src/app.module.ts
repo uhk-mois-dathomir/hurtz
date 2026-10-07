@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { AssistantModule } from './assistant/assistant.module';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { environmentSchema } from './config/environment.schema';
 import { HealthModule } from './health/health.module';
@@ -43,6 +44,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     AdminModule,
     WeatherModule,
     McpModule,
+    AssistantModule,
   ],
 })
 export class AppModule {}
