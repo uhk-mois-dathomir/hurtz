@@ -1,0 +1,295 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import { after, before, beforeEach, describe, it } from 'node:test';
+
+import { ValidationPipe } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+
+import { AppModule } from '../../app.module';
+import { ProblemDetailsFilter } from '../../common/filters/problem-details.filter';
+import { User, UserRole } from '../../modules/auth/entities/user.entity';
+import dataSource from '../data-source';
+
+let app: INestApplication;
+let baseUrl = '';
+
+async function cleanDatabase(): Promise<void> {
+  await dataSource.query(
+    'TRUNCATE TABLE ' +
+      'assistant_messages, assistant_conversations, audit_logs, auth_sessions, ' +
+      'reservations, vehicle_events, vehicles, branches, users ' +
+      'RESTART IDENTITY CASCADE',
+  );
+}
+
+async function request(
+  path: string,
+  options: {
+    readonly method?: string;
+    readonly cookie?: string;
+    readonly body?: unknown;
+  } = {},
+): Promise<{ readonly response: Response; readonly body: unknown }> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (options.cookie !== undefined) {
+    headers.Cookie = options.cookie;
+  }
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: options.method ?? 'GET',
+    headers,
+    body:
+      options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+
+  const text = await response.text();
+  let body: unknown = null;
+  if (text !== '') {
+    body = JSON.parse(text);
+  }
+
+  return { response, body };
+}
+
+function sessionCookie(response: Response): string {
+  const header = response.headers.get('set-cookie');
+  assert.ok(header);
+  const cookie = header.split(';')[0];
+  assert.ok(cookie);
+  return cookie;
+}
+
+function getObject(value: unknown): Record<string, unknown> {
+  assert.equal(typeof value, 'object');
+  assert.notEqual(value, null);
+  assert.equal(Array.isArray(value), false);
+  return value as Record<string, unknown>;
+}
+
+function getArray(value: unknown): unknown[] {
+  assert.equal(Array.isArray(value), true);
+  return value as unknown[];
+}
+
+async function register(
+  email: string,
+  fullName: string,
+): Promise<string> {
+  const { response } = await request('/auth/register', {
+    method: 'POST',
+    body: {
+      fullName,
+      email,
+      password: 'correct-horse-battery-staple',
+    },
+  });
+  assert.equal(response.status, 201);
+  return sessionCookie(response);
+}
+
+describe('authenticated rental lifecycle e2e', () => {
+  before(async () => {
+    if (!dataSource.isInitialized) {
+      await dataSource.initialize();
+    }
+    await dataSource.runMigrations();
+
+    app = await NestFactory.create(AppModule, { logger: false });
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    app.useGlobalFilters(new ProblemDetailsFilter());
+    app.setGlobalPrefix('api');
+    await app.listen(0, '127.0.0.1');
+
+    const server: Server = app.getHttpServer();
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('Unable to determine e2e server port');
+    }
+    baseUrl = `http://127.0.0.1:${address.port}/api`;
+  });
+
+  beforeEach(async () => {
+    await cleanDatabase();
+  });
+
+  after(async () => {
+    await app.close();
+    await cleanDatabase();
+    if (dataSource.isInitialized) {
+      await dataSource.destroy();
+    }
+  });
+
+  it('enforces auth roles ownership and the pickup-return lifecycle', async () => {
+    const unauthenticatedFleet = await request('/fleet');
+    assert.equal(unauthenticatedFleet.response.status, 401);
+
+    const adminCookie = await register(
+      'admin-e2e@example.com',
+      'Admin E2E',
+    );
+    await dataSource.getRepository(User).update(
+      { email: 'admin-e2e@example.com' },
+      { role: UserRole.ADMIN },
+    );
+
+    const branch = await request('/branches', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        name: 'E2E Branch',
+        address: 'Test address',
+        latitude: 50.2,
+        longitude: 15.8,
+      },
+    });
+    assert.equal(branch.response.status, 201);
+
+    const vehicleResult = await request('/fleet', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        make: 'Skoda',
+        model: 'Octavia',
+        registrationPlate: 'E2E-0001',
+        category: 'COMPACT',
+        transmission: 'AUTOMATIC',
+        fuelType: 'PETROL',
+        seats: 5,
+        dailyRate: 1000,
+        currency: 'CZK',
+        status: 'AVAILABLE',
+        odometerKm: 100,
+        branchName: 'E2E Branch',
+        latitude: 50.2,
+        longitude: 15.8,
+      },
+    });
+    assert.equal(vehicleResult.response.status, 201);
+    const vehicle = getObject(vehicleResult.body);
+    const vehicleId = vehicle.id;
+    assert.equal(typeof vehicleId, 'string');
+
+    const publicVehicleResult = await request(`/vehicles/${vehicleId}`);
+    assert.equal(publicVehicleResult.response.status, 200);
+    const publicVehicle = getObject(publicVehicleResult.body);
+    assert.equal('odometerKm' in publicVehicle, false);
+    assert.equal('latitude' in publicVehicle, false);
+    assert.equal('longitude' in publicVehicle, false);
+    assert.equal('status' in publicVehicle, false);
+
+    const customerCookie = await register(
+      'customer-e2e@example.com',
+      'Customer E2E',
+    );
+    const otherCustomerCookie = await register(
+      'other-e2e@example.com',
+      'Other Customer',
+    );
+
+    const forbiddenFleet = await request('/fleet', {
+      cookie: customerCookie,
+    });
+    assert.equal(forbiddenFleet.response.status, 403);
+
+    const startAt = new Date();
+    const endAt = new Date(startAt.getTime() + 86_400_000);
+    const created = await request('/reservations', {
+      method: 'POST',
+      cookie: customerCookie,
+      body: {
+        vehicleId,
+        startAt: startAt.toISOString(),
+        endAt: endAt.toISOString(),
+      },
+    });
+    assert.equal(created.response.status, 201);
+    const reservation = getObject(created.body);
+    const reservationId = reservation.id;
+    assert.equal(typeof reservationId, 'string');
+
+    const otherCancel = await request(
+      `/reservations/${reservationId}/cancel`,
+      {
+        method: 'PATCH',
+        cookie: otherCustomerCookie,
+      },
+    );
+    assert.equal(otherCancel.response.status, 404);
+
+    const ownReservations = await request('/reservations', {
+      cookie: customerCookie,
+    });
+    assert.equal(ownReservations.response.status, 200);
+    assert.equal(getArray(ownReservations.body).length, 1);
+
+    const pickup = await request(
+      `/reservations/admin/${reservationId}/pickup`,
+      {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { odometerKm: 100 },
+      },
+    );
+    assert.equal(pickup.response.status, 200);
+
+    const returned = await request(
+      `/reservations/admin/${reservationId}/return`,
+      {
+        method: 'PATCH',
+        cookie: adminCookie,
+        body: { odometerKm: 125 },
+      },
+    );
+    assert.equal(returned.response.status, 200);
+    assert.equal(getObject(returned.body).status, 'COMPLETED');
+
+    const futureStart = new Date(Date.now() + 2 * 86_400_000);
+    const futureEnd = new Date(Date.now() + 3 * 86_400_000);
+    const futureReservation = await request('/reservations', {
+      method: 'POST',
+      cookie: customerCookie,
+      body: {
+        vehicleId,
+        startAt: futureStart.toISOString(),
+        endAt: futureEnd.toISOString(),
+      },
+    });
+    assert.equal(futureReservation.response.status, 201);
+    const futureReservationId = getObject(futureReservation.body).id;
+    assert.equal(typeof futureReservationId, 'string');
+
+    const cancelled = await request(
+      `/reservations/${futureReservationId}/cancel`,
+      {
+        method: 'PATCH',
+        cookie: customerCookie,
+      },
+    );
+    assert.equal(cancelled.response.status, 200);
+    assert.equal(getObject(cancelled.body).status, 'CANCELLED');
+
+    const logout = await request('/auth/logout', {
+      method: 'POST',
+      cookie: customerCookie,
+    });
+    assert.equal(logout.response.status, 204);
+
+    const afterLogout = await request('/auth/me', {
+      cookie: customerCookie,
+    });
+    assert.equal(afterLogout.response.status, 401);
+  });
+});
