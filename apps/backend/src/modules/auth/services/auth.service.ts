@@ -153,6 +153,8 @@ export class AuthService {
   private async createLoginResult(
     user: Awaited<ReturnType<UsersRepository['create']>>,
   ): Promise<LoginResult> {
+    await this.cleanupExpiredSessions();
+
     const sessionToken = createSessionToken();
     const lifetimeSeconds = this.config.getOrThrow<number>(
       'AUTH_SESSION_TTL_SECONDS',
