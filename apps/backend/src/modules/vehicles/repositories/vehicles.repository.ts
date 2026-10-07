@@ -10,6 +10,7 @@ const VEHICLE_SELECT = [
   'vehicle.id',
   'vehicle.make',
   'vehicle.model',
+  'vehicle.registrationPlate',
   'vehicle.category',
   'vehicle.transmission',
   'vehicle.fuelType',
@@ -45,8 +46,8 @@ export class VehiclesRepository {
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
       .where('vehicle.isActive = :isActive', { isActive: true })
-      .andWhere('vehicle.status <> :inactiveStatus', {
-        inactiveStatus: VehicleStatus.INACTIVE,
+      .andWhere('vehicle.status NOT IN (:...unavailableStatuses)', {
+        unavailableStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
