@@ -25,6 +25,14 @@ const VEHICLE_SELECT = [
   'vehicle.updatedAt',
 ] as const;
 
+export interface FleetStats {
+  readonly totalVehicles: number;
+  readonly availableVehicles: number;
+  readonly rentedVehicles: number;
+  readonly maintenanceVehicles: number;
+  readonly inactiveVehicles: number;
+}
+
 @Injectable()
 export class VehiclesRepository {
   constructor(
@@ -101,6 +109,49 @@ export class VehiclesRepository {
       .addOrderBy('vehicle.make', 'ASC')
       .addOrderBy('vehicle.model', 'ASC')
       .getMany();
+  }
+
+  async getFleetStats(): Promise<FleetStats> {
+    const row = await this.repository
+      .createQueryBuilder('vehicle')
+      .select('COUNT(vehicle.id)', 'totalVehicles')
+      .addSelect(
+        'COUNT(vehicle.id) FILTER (WHERE vehicle.status = :availableStatus)',
+        'availableVehicles',
+      )
+      .addSelect(
+        'COUNT(vehicle.id) FILTER (WHERE vehicle.status = :rentedStatus)',
+        'rentedVehicles',
+      )
+      .addSelect(
+        'COUNT(vehicle.id) FILTER (WHERE vehicle.status = :maintenanceStatus)',
+        'maintenanceVehicles',
+      )
+      .addSelect(
+        'COUNT(vehicle.id) FILTER (WHERE vehicle.status = :inactiveStatus)',
+        'inactiveVehicles',
+      )
+      .setParameters({
+        availableStatus: VehicleStatus.AVAILABLE,
+        rentedStatus: VehicleStatus.RENTED,
+        maintenanceStatus: VehicleStatus.MAINTENANCE,
+        inactiveStatus: VehicleStatus.INACTIVE,
+      })
+      .getRawOne<{
+        totalVehicles: string;
+        availableVehicles: string;
+        rentedVehicles: string;
+        maintenanceVehicles: string;
+        inactiveVehicles: string;
+      }>();
+
+    return {
+      totalVehicles: Number(row?.totalVehicles ?? 0),
+      availableVehicles: Number(row?.availableVehicles ?? 0),
+      rentedVehicles: Number(row?.rentedVehicles ?? 0),
+      maintenanceVehicles: Number(row?.maintenanceVehicles ?? 0),
+      inactiveVehicles: Number(row?.inactiveVehicles ?? 0),
+    };
   }
 
   async findBranchNames(): Promise<string[]> {

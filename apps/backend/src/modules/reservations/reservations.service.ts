@@ -9,11 +9,15 @@ import { DataSource, QueryFailedError } from 'typeorm';
 import { VehicleResponseDto } from '../vehicles/dto/vehicle-response.dto';
 import { VehicleStatus } from '../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../vehicles/vehicles.service';
+import { AdminReservationsQueryDto } from './dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from './dto/availability-query.dto';
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { ReservationResponseDto } from './dto/reservation-response.dto';
 import { ReservationStatus } from './entities/reservation.entity';
-import { ReservationsRepository } from './reservations.repository';
+import {
+  ReservationsRepository,
+  type ReservationAdminStats,
+} from './reservations.repository';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 const RESERVATION_OVERLAP_SQLSTATE = '23P01';
@@ -141,6 +145,40 @@ export class ReservationsService {
     return reservations.map(ReservationResponseDto.fromEntity);
   }
 
+  async findForAdmin(
+    query: AdminReservationsQueryDto,
+  ): Promise<ReservationResponseDto[]> {
+    const startFrom =
+      query.startFrom === undefined ? undefined : new Date(query.startFrom);
+    const startTo =
+      query.startTo === undefined ? undefined : new Date(query.startTo);
+
+    if (
+      startFrom !== undefined &&
+      startTo !== undefined &&
+      startTo.getTime() < startFrom.getTime()
+    ) {
+      throw new BadRequestException('startTo must not be before startFrom');
+    }
+
+    const reservations = await this.reservationsRepository.findForAdmin({
+      status: query.status,
+      query: query.query,
+      startFrom,
+      startTo,
+    });
+    return reservations.map(ReservationResponseDto.fromEntity);
+  }
+
+  getAdminStats(): Promise<ReservationAdminStats> {
+    const now = new Date();
+    const dayStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const dayEnd = new Date(dayStart.getTime() + MILLISECONDS_PER_DAY);
+    return this.reservationsRepository.getAdminStats(dayStart, dayEnd);
+  }
+
   async cancel(
     id: string,
     customerEmail: string,
@@ -167,6 +205,29 @@ export class ReservationsService {
     }
 
     reservation.status = ReservationStatus.CANCELLED;
+    return ReservationResponseDto.fromEntity(
+      await this.reservationsRepository.save(reservation),
+    );
+  }
+
+  async completeForAdmin(id: string): Promise<ReservationResponseDto> {
+    const reservation = await this.reservationsRepository.findById(id);
+    if (reservation === null) {
+      throw new NotFoundException('Reservation not found');
+    }
+    if (reservation.status === ReservationStatus.COMPLETED) {
+      return ReservationResponseDto.fromEntity(reservation);
+    }
+    if (reservation.status === ReservationStatus.CANCELLED) {
+      throw new ConflictException('Cancelled reservation cannot be completed');
+    }
+    if (reservation.startAt.getTime() > Date.now()) {
+      throw new ConflictException(
+        'Reservation cannot be completed before pick-up time',
+      );
+    }
+
+    reservation.status = ReservationStatus.COMPLETED;
     return ReservationResponseDto.fromEntity(
       await this.reservationsRepository.save(reservation),
     );

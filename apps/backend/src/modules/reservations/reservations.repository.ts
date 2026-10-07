@@ -13,6 +13,20 @@ interface ReservationInsert {
   readonly totalPrice: number;
 }
 
+export interface AdminReservationsFilter {
+  readonly status?: ReservationStatus;
+  readonly query?: string;
+  readonly startFrom?: Date;
+  readonly startTo?: Date;
+}
+
+export interface ReservationAdminStats {
+  readonly totalReservations: number;
+  readonly activeReservations: number;
+  readonly todayPickups: number;
+  readonly bookedRevenue: number;
+}
+
 const ACTIVE_STATUSES = [ReservationStatus.CONFIRMED] as const;
 
 @Injectable()
@@ -83,6 +97,89 @@ export class ReservationsRepository {
       order: { startAt: 'DESC' },
       take: 100,
     });
+  }
+
+  async findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
+    const queryBuilder = this.repository
+      .createQueryBuilder('reservation')
+      .innerJoinAndSelect('reservation.vehicle', 'vehicle')
+      .orderBy('reservation.startAt', 'DESC')
+      .addOrderBy('reservation.id', 'DESC')
+      .take(250);
+
+    if (filter.status !== undefined) {
+      queryBuilder.andWhere('reservation.status = :status', {
+        status: filter.status,
+      });
+    }
+
+    const searchText = filter.query?.trim();
+    if (searchText !== undefined && searchText !== '') {
+      queryBuilder.andWhere(
+        "concat_ws(' ', reservation.customerName, reservation.customerEmail, vehicle.make, vehicle.model) ILIKE :searchText",
+        { searchText: `%${searchText}%` },
+      );
+    }
+
+    if (filter.startFrom !== undefined) {
+      queryBuilder.andWhere('reservation.startAt >= :startFrom', {
+        startFrom: filter.startFrom,
+      });
+    }
+
+    if (filter.startTo !== undefined) {
+      queryBuilder.andWhere('reservation.startAt <= :startTo', {
+        startTo: filter.startTo,
+      });
+    }
+
+    return queryBuilder.getMany();
+  }
+
+  async getAdminStats(
+    dayStart: Date,
+    dayEnd: Date,
+  ): Promise<ReservationAdminStats> {
+    const row = await this.repository
+      .createQueryBuilder('reservation')
+      .select('COUNT(reservation.id)', 'totalReservations')
+      .addSelect(
+        'COUNT(reservation.id) FILTER (WHERE reservation.status = :confirmedStatus)',
+        'activeReservations',
+      )
+      .addSelect(
+        `COUNT(reservation.id) FILTER (
+          WHERE reservation.status = :confirmedStatus
+            AND reservation.startAt >= :dayStart
+            AND reservation.startAt < :dayEnd
+        )`,
+        'todayPickups',
+      )
+      .addSelect(
+        `COALESCE(SUM(reservation.totalPrice) FILTER (
+          WHERE reservation.status <> :cancelledStatus
+        ), 0)`,
+        'bookedRevenue',
+      )
+      .setParameters({
+        confirmedStatus: ReservationStatus.CONFIRMED,
+        cancelledStatus: ReservationStatus.CANCELLED,
+        dayStart,
+        dayEnd,
+      })
+      .getRawOne<{
+        totalReservations: string;
+        activeReservations: string;
+        todayPickups: string;
+        bookedRevenue: string;
+      }>();
+
+    return {
+      totalReservations: Number(row?.totalReservations ?? 0),
+      activeReservations: Number(row?.activeReservations ?? 0),
+      todayPickups: Number(row?.todayPickups ?? 0),
+      bookedRevenue: Number(row?.bookedRevenue ?? 0),
+    };
   }
 
   async save(reservation: Reservation): Promise<Reservation> {

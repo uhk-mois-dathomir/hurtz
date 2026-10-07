@@ -5,7 +5,7 @@ import { CreateFleetVehicleInput } from './dto/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from './dto/search-vehicles-query.dto';
 import { VehicleResponseDto } from './dto/vehicle-response.dto';
 import { Vehicle, VehicleStatus } from './entities/vehicle.entity';
-import { VehiclesRepository } from './vehicles.repository';
+import { VehiclesRepository, type FleetStats } from './vehicles.repository';
 
 export interface FleetVehicleUpdate {
   readonly odometerKm?: number;
@@ -42,6 +42,10 @@ export class VehiclesService {
   async listFleet(): Promise<VehicleResponseDto[]> {
     const vehicles = await this.vehiclesRepository.findFleet();
     return vehicles.map(VehicleResponseDto.fromEntity);
+  }
+
+  getFleetStats(): Promise<FleetStats> {
+    return this.vehiclesRepository.getFleetStats();
   }
 
   findBranchNames(): Promise<string[]> {

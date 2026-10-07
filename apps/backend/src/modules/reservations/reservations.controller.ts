@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { VehicleResponseDto } from '../vehicles/dto/vehicle-response.dto';
+import { AdminReservationsQueryDto } from './dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from './dto/availability-query.dto';
 import { CancelReservationDto } from './dto/cancel-reservation.dto';
 import { CreateReservationDto } from './dto/create-reservation.dto';
@@ -20,6 +21,14 @@ export class ReservationsController {
     return this.reservationsService.findAvailableVehicles(query);
   }
 
+  @Get('admin')
+  @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
+  findForAdmin(
+    @Query() query: AdminReservationsQueryDto,
+  ): Promise<ReservationResponseDto[]> {
+    return this.reservationsService.findForAdmin(query);
+  }
+
   @Get()
   @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
   findByCustomer(
@@ -32,6 +41,14 @@ export class ReservationsController {
   @ApiCreatedResponse({ type: ReservationResponseDto })
   create(@Body() dto: CreateReservationDto): Promise<ReservationResponseDto> {
     return this.reservationsService.create(dto);
+  }
+
+  @Patch('admin/:id/complete')
+  @ApiOkResponse({ type: ReservationResponseDto })
+  completeForAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ReservationResponseDto> {
+    return this.reservationsService.completeForAdmin(id);
   }
 
   @Patch(':id/cancel')
