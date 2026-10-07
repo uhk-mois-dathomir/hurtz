@@ -45,6 +45,7 @@ describe('AuthService', () => {
         {
           provide: AuthSessionsRepository,
           useValue: {
+            deleteExpired: async () => 0,
             create: async (
               _userId: string,
               tokenHash: string,
