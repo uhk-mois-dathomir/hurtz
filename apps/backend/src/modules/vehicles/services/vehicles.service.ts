@@ -105,8 +105,11 @@ export class VehiclesService {
     return PublicVehicleResponseDto.fromEntity(vehicle);
   }
 
-  async listFleet(): Promise<FleetVehicleResponseDto[]> {
-    const vehicles = await this.vehiclesRepository.findFleet();
+  async listFleet(
+    page: number,
+    limit: number,
+  ): Promise<FleetVehicleResponseDto[]> {
+    const vehicles = await this.vehiclesRepository.findFleet(page, limit);
     return vehicles.map(FleetVehicleResponseDto.fromEntity);
   }
 
