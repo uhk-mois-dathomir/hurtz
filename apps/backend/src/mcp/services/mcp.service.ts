@@ -23,6 +23,8 @@ const searchVehiclesInput = z.object({
   seats: z.number().int().min(1).max(20).optional(),
   maxDailyRate: z.number().nonnegative().optional(),
   branch: z.string().min(1).max(120).optional(),
+  page: z.number().int().min(1).default(1),
+  limit: z.number().int().min(1).max(100).default(20),
 });
 
 const createReservationInput = z.object({
@@ -42,7 +44,7 @@ export interface McpToolDefinition {
   readonly name: string;
   readonly description: string;
   readonly parameters: Record<string, unknown>;
-  readonly strict: true;
+  readonly strict: boolean;
 }
 
 export interface McpExecutionResult {
@@ -57,7 +59,7 @@ const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
     name: 'search_vehicles',
     description:
       'Find cars available for a requested rental interval and optional filters.',
-    strict: true,
+    strict: false,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -72,6 +74,8 @@ const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
         seats: { type: 'integer', minimum: 1, maximum: 20 },
         maxDailyRate: { type: 'number', minimum: 0 },
         branch: { type: 'string', minLength: 1, maxLength: 120 },
+        page: { type: 'integer', minimum: 1 },
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
       },
     },
   },
@@ -164,6 +168,8 @@ export class McpService implements OnModuleDestroy {
       seats: input.seats,
       maxDailyRate: input.maxDailyRate,
       branch: input.branch,
+      page: input.page,
+      limit: input.limit,
     });
 
     return {
