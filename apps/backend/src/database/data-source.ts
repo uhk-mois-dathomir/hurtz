@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { DataSource } from 'typeorm';
 
 import { environmentSchema } from '../config/environment.schema';
+import { AuthSession } from '../modules/auth/entities/auth-session.entity';
+import { User } from '../modules/auth/entities/user.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
 import { Vehicle } from '../modules/vehicles/entities/vehicle.entity';
 
@@ -15,7 +17,7 @@ const dataSource = new DataSource({
   password: environment.DB_PASSWORD,
   database: environment.DB_NAME,
   synchronize: false,
-  entities: [Vehicle, Reservation],
+  entities: [Vehicle, Reservation, User, AuthSession],
   migrations: [`${__dirname}/migrations/*.{ts,js}`],
 });
 
