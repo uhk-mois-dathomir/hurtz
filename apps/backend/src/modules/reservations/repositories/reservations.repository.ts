@@ -6,6 +6,7 @@ import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 
 interface ReservationInsert {
   readonly vehicleId: string;
+  readonly customerUserId: string;
   readonly customerName: string;
   readonly customerEmail: string;
   readonly startAt: Date;
@@ -106,13 +107,27 @@ export class ReservationsRepository {
       .getOne();
   }
 
-  async findByCustomerEmail(email: string): Promise<Reservation[]> {
+  async findByCustomerUserId(customerUserId: string): Promise<Reservation[]> {
     return this.repository.find({
-      where: { customerEmail: email.trim().toLowerCase() },
+      where: { customerUserId },
       relations: { vehicle: true },
       order: { startAt: 'DESC' },
       take: 100,
     });
+  }
+
+  async hasFutureConfirmedReservation(
+    vehicleId: string,
+    now: Date,
+  ): Promise<boolean> {
+    return this.repository
+      .createQueryBuilder('reservation')
+      .where('reservation.vehicleId = :vehicleId', { vehicleId })
+      .andWhere('reservation.status = :status', {
+        status: ReservationStatus.CONFIRMED,
+      })
+      .andWhere('reservation.endAt > :now', { now })
+      .getExists();
   }
 
   async findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
@@ -173,13 +188,14 @@ export class ReservationsRepository {
       )
       .addSelect(
         `COALESCE(SUM(reservation.totalPrice) FILTER (
-          WHERE reservation.status <> :cancelledStatus
+          WHERE reservation.status NOT IN (:cancelledStatus, :noShowStatus)
         ), 0)`,
         'bookedRevenue',
       )
       .setParameters({
         confirmedStatus: ReservationStatus.CONFIRMED,
         cancelledStatus: ReservationStatus.CANCELLED,
+        noShowStatus: ReservationStatus.NO_SHOW,
         dayStart,
         dayEnd,
       })
