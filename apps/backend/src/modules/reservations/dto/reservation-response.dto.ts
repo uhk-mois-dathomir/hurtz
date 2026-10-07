@@ -1,14 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { PublicPublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 
 export class ReservationResponseDto {
   @ApiProperty()
   id!: string;
 
-  @ApiProperty({ type: VehicleResponseDto })
-  vehicle!: VehicleResponseDto;
+  @ApiProperty({ type: PublicVehicleResponseDto })
+  vehicle!: PublicVehicleResponseDto;
 
   @ApiProperty()
   customerName!: string;
@@ -43,7 +43,7 @@ export class ReservationResponseDto {
   static fromEntity(reservation: Reservation): ReservationResponseDto {
     return {
       id: reservation.id,
-      vehicle: VehicleResponseDto.fromEntity(reservation.vehicle),
+      vehicle: PublicVehicleResponseDto.fromEntity(reservation.vehicle),
       customerName: reservation.customerName,
       customerEmail: reservation.customerEmail,
       startAt: reservation.startAt,
