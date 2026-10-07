@@ -111,6 +111,7 @@ export class McpService implements OnModuleDestroy {
         const user = this.authContext.getRequired();
         const reservation = await this.reservationsService.create({
           vehicleId: input.vehicleId,
+          customerUserId: user.id,
           customerName: user.fullName,
           customerEmail: user.email,
           startAt: new Date(input.startAt),
@@ -152,7 +153,7 @@ export class McpService implements OnModuleDestroy {
         const user = this.authContext.getRequired();
         const reservation = await this.reservationsService.cancel(
           input.reservationId,
-          user.email,
+          user.id,
         );
 
         return {
