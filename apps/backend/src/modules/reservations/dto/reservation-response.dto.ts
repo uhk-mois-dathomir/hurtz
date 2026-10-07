@@ -28,6 +28,18 @@ export class ReservationResponseDto {
   @ApiProperty({ enum: ReservationStatus })
   status!: ReservationStatus;
 
+  @ApiProperty({ nullable: true })
+  pickupAt!: Date | null;
+
+  @ApiProperty({ nullable: true })
+  pickupOdometerKm!: number | null;
+
+  @ApiProperty({ nullable: true })
+  returnAt!: Date | null;
+
+  @ApiProperty({ nullable: true })
+  returnOdometerKm!: number | null;
+
   static fromEntity(reservation: Reservation): ReservationResponseDto {
     return {
       id: reservation.id,
@@ -38,6 +50,10 @@ export class ReservationResponseDto {
       endAt: reservation.endAt,
       totalPrice: reservation.totalPrice,
       status: reservation.status,
+      pickupAt: reservation.pickupAt,
+      pickupOdometerKm: reservation.pickupOdometerKm,
+      returnAt: reservation.returnAt,
+      returnOdometerKm: reservation.returnOdometerKm,
     };
   }
 }
