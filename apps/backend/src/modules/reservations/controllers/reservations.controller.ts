@@ -57,9 +57,17 @@ export class ReservationsController {
   }
 
   @Post()
+  @UseGuards(AuthGuard)
   @ApiCreatedResponse({ type: ReservationResponseDto })
-  create(@Body() dto: CreateReservationDto): Promise<ReservationResponseDto> {
-    return this.reservationsService.create(dto);
+  create(
+    @Body() dto: CreateReservationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ReservationResponseDto> {
+    return this.reservationsService.create({
+      ...dto,
+      customerName: user.fullName,
+      customerEmail: user.email,
+    });
   }
 
   @Patch('admin/:id/pickup')
