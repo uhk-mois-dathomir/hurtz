@@ -41,6 +41,15 @@ export class Reservation {
   endAt!: Date;
 
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
+  dailyRateSnapshot!: number;
+
+  @Column({ type: 'integer' })
+  rentalDays!: number;
+
+  @Column({ type: 'char', length: 3, default: 'CZK' })
+  currency!: string;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
   totalPrice!: number;
 
   @Column({ type: 'varchar', length: 32, default: ReservationStatus.CONFIRMED })
