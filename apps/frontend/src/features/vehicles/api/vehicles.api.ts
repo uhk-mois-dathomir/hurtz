@@ -33,3 +33,7 @@ export async function searchAvailableVehicles(filters: AvailabilityFilters): Pro
 export function getVehicle(id: string): Promise<Vehicle> {
   return apiFetch(`/api/vehicles/${encodeURIComponent(id)}`, vehicleSchema);
 }
+
+export function getBranches(): Promise<string[]> {
+  return apiFetch('/api/vehicles/branches', z.array(z.string().min(1)));
+}

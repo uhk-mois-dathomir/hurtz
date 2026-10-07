@@ -1,10 +1,8 @@
 import { Route, Routes } from 'react-router-dom';
 
-import { FleetPage } from '../features/fleet/pages/FleetPage';
-import { CreateReservationPage } from '../features/reservations/pages/CreateReservationPage';
-import { MyReservationsPage } from '../features/reservations/pages/MyReservationsPage';
-import { VehicleDetailPage } from '../features/vehicles/pages/VehicleDetailPage';
-import { VehicleSearchPage } from '../features/vehicles/pages/VehicleSearchPage';
+import { FleetPage } from '../features/fleet';
+import { CreateReservationPage, MyReservationsPage } from '../features/reservations';
+import { VehicleDetailPage, VehicleSearchPage } from '../features/vehicles';
 import { AppShell } from '../shared/components/AppShell';
 
 export function App() {

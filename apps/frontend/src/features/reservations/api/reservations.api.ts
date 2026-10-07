@@ -22,3 +22,10 @@ export function getReservationsByEmail(email: string): Promise<Reservation[]> {
   const params = new URLSearchParams({ email });
   return apiFetch(`/api/reservations?${params.toString()}`, z.array(reservationSchema));
 }
+
+export function cancelReservation(id: string, customerEmail: string): Promise<Reservation> {
+  return apiFetch(`/api/reservations/${encodeURIComponent(id)}/cancel`, reservationSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ customerEmail }),
+  });
+}

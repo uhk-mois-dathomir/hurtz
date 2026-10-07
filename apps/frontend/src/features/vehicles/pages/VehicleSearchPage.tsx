@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { defaultRentalInterval } from '../../../shared/utils/date';
 import {
+  getBranches,
   searchAvailableVehicles,
   type AvailabilityFilters,
 } from '../api/vehicles.api';
@@ -66,6 +67,12 @@ export function VehicleSearchPage() {
   const form = useForm<SearchForm>({
     resolver: zodResolver(searchSchema),
     defaultValues,
+  });
+
+  const branchesQuery = useQuery({
+    queryKey: ['vehicle-branches'],
+    queryFn: getBranches,
+    staleTime: 5 * 60_000,
   });
 
   const vehiclesQuery = useQuery({
@@ -137,7 +144,10 @@ export function VehicleSearchPage() {
         </label>
         <label className="filter-branch">
           Branch
-          <input placeholder="Hradec Kralove" {...form.register('branch')} />
+          <input list="vehicle-branches" placeholder="Any branch" {...form.register('branch')} />
+          <datalist id="vehicle-branches">
+            {branchesQuery.data?.map((branch) => <option key={branch} value={branch} />)}
+          </datalist>
         </label>
         <button className="button button-primary" type="submit">
           Search cars

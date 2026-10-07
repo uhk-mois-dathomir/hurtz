@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import { createFleetVehicle, getFleet, updateFleetVehicle } from '../api/fleet.api';
+import { CreateFleetVehicleForm } from '../components/CreateFleetVehicleForm';
 import { FleetMap } from '../components/FleetMap';
-import { getFleet, updateFleetVehicle } from '../api/fleet.api';
 
 const fleetUpdateSchema = z.object({
   odometerKm: z
@@ -50,7 +51,7 @@ export function FleetPage() {
     });
   }, [form, selectedVehicle]);
 
-  const mutation = useMutation({
+  const updateMutation = useMutation({
     mutationFn: (value: FleetUpdateForm) => {
       if (selectedVehicle === undefined) throw new Error('Select a vehicle first');
       return updateFleetVehicle(selectedVehicle.id, {
@@ -61,7 +62,22 @@ export function FleetPage() {
       });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
+      ]);
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: createFleetVehicle,
+    onSuccess: async (vehicle) => {
+      setSelectedVehicleId(vehicle.id);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
+      ]);
     },
   });
 
@@ -94,6 +110,12 @@ export function FleetPage() {
         </div>
       </section>
 
+      <CreateFleetVehicleForm
+        isPending={createMutation.isPending}
+        errorMessage={createMutation.isError ? createMutation.error.message : undefined}
+        onCreate={(input) => createMutation.mutate(input)}
+      />
+
       <section className="fleet-grid">
         <div className="map-card">
           <FleetMap
@@ -110,7 +132,7 @@ export function FleetPage() {
               <p className="muted">Choose a row or a point on the map to update its fleet data.</p>
             </div>
           ) : (
-            <form className="stack-md" onSubmit={form.handleSubmit((value) => mutation.mutate(value))}>
+            <form className="stack-md" onSubmit={form.handleSubmit((value) => updateMutation.mutate(value))}>
               <div>
                 <p className="eyebrow">Vehicle editor</p>
                 <h2>
@@ -142,10 +164,10 @@ export function FleetPage() {
                   <input inputMode="decimal" {...form.register('longitude')} />
                 </label>
               </div>
-              {mutation.isError && <div className="error-panel">{mutation.error.message}</div>}
-              {mutation.isSuccess && <div className="success-inline">Fleet data saved.</div>}
-              <button className="button button-primary" type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? 'Saving…' : 'Save vehicle'}
+              {updateMutation.isError && <div className="error-panel">{updateMutation.error.message}</div>}
+              {updateMutation.isSuccess && <div className="success-inline">Fleet data saved.</div>}
+              <button className="button button-primary" type="submit" disabled={updateMutation.isPending}>
+                {updateMutation.isPending ? 'Saving…' : 'Save vehicle'}
               </button>
             </form>
           )}
