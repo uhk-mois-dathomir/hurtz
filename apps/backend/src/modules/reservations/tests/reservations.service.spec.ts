@@ -18,6 +18,7 @@ const firstVehicle = {
   fuelType: FuelType.DIESEL,
   seats: 5,
   dailyRate: 1290,
+  currency: 'CZK',
   status: VehicleStatus.AVAILABLE,
   odometerKm: 10_000,
   branchName: 'Hradec Kralove',
@@ -60,6 +61,8 @@ describe('ReservationsService', () => {
 
     const service = moduleRef.get(ReservationsService);
     const result = await service.findAvailableVehicles({
+      page: 1,
+      limit: 20,
       startAt: new Date('2026-10-10T08:00:00Z'),
       endAt: new Date('2026-10-12T08:00:00Z'),
     });
@@ -68,17 +71,21 @@ describe('ReservationsService', () => {
     assert.deepEqual(result.map((vehicle) => vehicle.id), [firstVehicle.id]);
   });
 
-  it('cancels a future reservation owned by the supplied customer e-mail', async () => {
+  it('cancels a future reservation owned by the supplied customer account', async () => {
     let savedStatus: ReservationStatus | undefined;
 
     const reservation = {
       id: '33333333-3333-4333-8333-333333333333',
       vehicleId: firstVehicle.id,
       vehicle: firstVehicle,
+      customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       customerName: 'Dominik',
       customerEmail: 'dominik@example.com',
       startAt: new Date(Date.now() + 86_400_000),
       endAt: new Date(Date.now() + 2 * 86_400_000),
+      dailyRateSnapshot: 1290,
+      rentalDays: 2,
+      currency: 'CZK',
       totalPrice: 2580,
       status: ReservationStatus.CONFIRMED,
       pickupAt: null,
@@ -107,7 +114,10 @@ describe('ReservationsService', () => {
     }).compile();
 
     const service = moduleRef.get(ReservationsService);
-    const result = await service.cancel(reservation.id, ' DOMINIK@example.com ');
+    const result = await service.cancel(
+      reservation.id,
+      reservation.customerUserId,
+    );
 
     assert.equal(savedStatus, ReservationStatus.CANCELLED);
     assert.equal(result.status, ReservationStatus.CANCELLED);
