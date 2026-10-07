@@ -14,6 +14,19 @@ import { FuelType, Transmission, VehicleCategory } from '../entities/vehicle.ent
 
 export class SearchVehiclesQueryDto {
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 20;
+
+  @IsOptional()
   @IsString()
   @MaxLength(100)
   query?: string;
