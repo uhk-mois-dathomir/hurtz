@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-
 import { FleetFleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
@@ -7,7 +5,10 @@ import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 
 @Injectable()
 export class FleetService {
-  constructor(private readonly vehiclesService: VehiclesService) {}
+  constructor(
+    private readonly vehiclesService: VehiclesService,
+    private readonly reservationsService: ReservationsService,
+  ) {}
 
   list(): Promise<FleetVehicleResponseDto[]> {
     return this.vehiclesService.listFleet();
@@ -31,7 +32,23 @@ export class FleetService {
     });
   }
 
-  update(id: string, dto: UpdateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
+  async update(
+    id: string,
+    dto: UpdateFleetVehicleDto,
+  ): Promise<FleetVehicleResponseDto> {
+    if (
+      dto.status === VehicleStatus.MAINTENANCE ||
+      dto.status === VehicleStatus.INACTIVE
+    ) {
+      const hasFutureReservation =
+        await this.reservationsService.hasFutureConfirmedReservation(id);
+      if (hasFutureReservation) {
+        throw new ConflictException(
+          'Vehicle has an active or future confirmed reservation',
+        );
+      }
+    }
+
     return this.vehiclesService.updateFleetVehicle(id, dto);
   }
 }
