@@ -87,7 +87,7 @@ export class AuthController {
     return {
       httpOnly: true,
       secure: this.config.getOrThrow<boolean>('AUTH_COOKIE_SECURE'),
-      sameSite: 'lax' as const,
+      sameSite: 'strict' as const,
       path: '/',
     };
   }
