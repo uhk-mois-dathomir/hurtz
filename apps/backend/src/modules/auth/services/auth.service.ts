@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
 
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { UserRole } from '../entities/user.entity';
@@ -114,6 +115,33 @@ export class AuthService {
       email: session.user.email,
       role: session.user.role,
     };
+  }
+
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+  ): Promise<void> {
+    const user = await this.usersRepository.findById(userId);
+    if (
+      user === null ||
+      !user.isActive ||
+      !(await verifyPassword(dto.currentPassword, user.passwordHash))
+    ) {
+      throw new UnauthorizedException('Current password is invalid');
+    }
+
+    user.passwordHash = await hashPassword(dto.newPassword);
+    user.updatedAt = new Date();
+    await this.usersRepository.save(user);
+    await this.sessionsRepository.deleteByUserId(user.id);
+  }
+
+  async logoutAll(userId: string): Promise<void> {
+    await this.sessionsRepository.deleteByUserId(userId);
+  }
+
+  async cleanupExpiredSessions(): Promise<number> {
+    return this.sessionsRepository.deleteExpired(new Date());
   }
 
   async logout(sessionToken: string): Promise<void> {
