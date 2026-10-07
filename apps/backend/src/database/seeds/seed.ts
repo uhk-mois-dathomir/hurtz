@@ -1,3 +1,6 @@
+import { environmentSchema } from '../../config/environment.schema';
+import { User, UserRole } from '../../modules/auth/entities/user.entity';
+import { hashPassword } from '../../modules/auth/security/password-hash';
 import dataSource from '../data-source';
 import {
   FuelType,
@@ -6,6 +9,8 @@ import {
   VehicleCategory,
   VehicleStatus,
 } from '../../modules/vehicles/entities/vehicle.entity';
+
+const environment = environmentSchema.parse(process.env);
 
 const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   {
@@ -80,15 +85,57 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   },
 ];
 
-async function seed(): Promise<void> {
-  await dataSource.initialize();
-  const repository = dataSource.getRepository(Vehicle);
+async function seedAdmin(): Promise<void> {
+  const email = environment.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+  const password = environment.SEED_ADMIN_PASSWORD;
 
-  if ((await repository.count()) === 0) {
-    await repository.save(vehicles.map((vehicle) => repository.create(vehicle)));
+  if (email === undefined && password === undefined) {
+    return;
+  }
+  if (email === undefined || password === undefined) {
+    throw new Error(
+      'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be configured together',
+    );
   }
 
-  await dataSource.destroy();
+  const repository = dataSource.getRepository(User);
+  const existing = await repository.findOne({ where: { email } });
+
+  if (existing !== null) {
+    if (existing.role !== UserRole.ADMIN) {
+      throw new Error(
+        'SEED_ADMIN_EMAIL belongs to an existing non-admin account',
+      );
+    }
+    return;
+  }
+
+  const user = repository.create({
+    fullName: environment.SEED_ADMIN_FULL_NAME.trim(),
+    email,
+    passwordHash: await hashPassword(password),
+    role: UserRole.ADMIN,
+    isActive: true,
+  });
+  await repository.save(user);
+}
+
+async function seed(): Promise<void> {
+  await dataSource.initialize();
+
+  try {
+    const vehicleRepository = dataSource.getRepository(Vehicle);
+
+    if ((await vehicleRepository.count()) === 0) {
+      await vehicleRepository.save(
+        vehicles.map((vehicle) => vehicleRepository.create(vehicle)),
+      );
+    }
+
+    await seedAdmin();
+  } finally {
+    await dataSource.destroy();
+  }
 }
 
 void seed();
