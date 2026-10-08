@@ -123,6 +123,7 @@ export class AssistantService {
       'ASSISTANT_MAX_TOOL_ROUNDS',
     );
     const tools = this.mcpService.getToolDefinitions();
+    const pendingActions: string[] = [];
 
     for (let round = 0; round <= maxToolRounds; round += 1) {
       const response = await this.llmClient.createResponse(
@@ -137,7 +138,9 @@ export class AssistantService {
             'Assistant LLM returned no usable response',
           );
         }
-        return response.text;
+        return pendingActions.length === 0
+          ? response.text
+          : `${response.text}\n\nPending confirmations (not executed): ${pendingActions.join(', ')}. Approve or reject with POST /api/assistant/actions/{id}/resolve.`;
       }
 
       if (round === maxToolRounds) {
@@ -167,6 +170,7 @@ export class AssistantService {
             // Validate all arguments before persisting a proposed write.
             this.mcpService.validateWriteToolInput(actionType, argumentsObject);
             const proposal = await this.actionRepository.propose(userId, conversationId, actionType, argumentsObject);
+            pendingActions.push(proposal.id);
             input.push({
               type: 'function_call_output',
               call_id: call.callId,
