@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
-import { Reservation, ReservationStatus } from '../entities/reservation.entity';
+import { Reservation, ReservationStatus, type ReservationVehicleSnapshot } from '../entities/reservation.entity';
 
 interface ReservationInsert {
   readonly vehicleId: string;
+  readonly vehicleSnapshot: ReservationVehicleSnapshot;
   readonly customerUserId: string;
   readonly customerName: string;
   readonly customerEmail: string;

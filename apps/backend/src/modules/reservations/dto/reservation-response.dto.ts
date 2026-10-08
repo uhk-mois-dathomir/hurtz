@@ -52,7 +52,9 @@ export class ReservationResponseDto {
   static fromEntity(reservation: Reservation): ReservationResponseDto {
     return {
       id: reservation.id,
-      vehicle: PublicVehicleResponseDto.fromEntity(reservation.vehicle),
+      vehicle:
+        reservation.vehicleSnapshot ??
+        PublicVehicleResponseDto.fromEntity(reservation.vehicle),
       customerName: reservation.customerName,
       customerEmail: reservation.customerEmail,
       startAt: reservation.startAt,

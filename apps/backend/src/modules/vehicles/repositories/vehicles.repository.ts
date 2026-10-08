@@ -175,11 +175,17 @@ export class VehiclesRepository {
   }
 
   async getFleetStats(): Promise<FleetStats> {
+    const activeMaintenance = `EXISTS (
+      SELECT 1 FROM vehicle_blocks active_block
+      WHERE active_block."vehicleId" = vehicle.id
+        AND active_block."startAt" <= :now
+        AND active_block."endAt" > :now
+    )`;
     const row = await this.repository
       .createQueryBuilder('vehicle')
       .select('COUNT(vehicle.id)', 'totalVehicles')
       .addSelect(
-        'COUNT(vehicle.id) FILTER (WHERE vehicle.status = :availableStatus)',
+        `COUNT(vehicle.id) FILTER (WHERE vehicle.status = :availableStatus AND NOT ${activeMaintenance})`,
         'availableVehicles',
       )
       .addSelect(
@@ -187,7 +193,7 @@ export class VehiclesRepository {
         'rentedVehicles',
       )
       .addSelect(
-        'COUNT(vehicle.id) FILTER (WHERE vehicle.status = :maintenanceStatus)',
+        `COUNT(vehicle.id) FILTER (WHERE vehicle.status = :maintenanceStatus OR (vehicle.status = :availableStatus AND ${activeMaintenance}))`,
         'maintenanceVehicles',
       )
       .addSelect(
@@ -199,6 +205,7 @@ export class VehiclesRepository {
         rentedStatus: VehicleStatus.RENTED,
         maintenanceStatus: VehicleStatus.MAINTENANCE,
         inactiveStatus: VehicleStatus.INACTIVE,
+        now: new Date(),
       })
       .getRawOne<{
         totalVehicles: string;

@@ -31,6 +31,7 @@ import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
@@ -111,6 +112,15 @@ export class ReservationsController {
     @Query() query: CustomerReservationsQueryDto,
   ): Promise<ReservationResponseDto[]> {
     return this.reservationsService.findByCustomerUserId(user.id, query);
+  }
+
+  @Post('quote')
+  @HttpCode(200)
+  @ApiOkResponse({ type: ReservationQuoteResponseDto })
+  async quote(@Body() dto: CreateReservationDto): Promise<ReservationQuoteResponseDto> {
+    return ReservationQuoteResponseDto.fromQuote(
+      await this.reservationsService.quote(dto),
+    );
   }
 
   @Post()

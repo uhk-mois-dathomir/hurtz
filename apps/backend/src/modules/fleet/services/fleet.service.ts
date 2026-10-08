@@ -90,6 +90,20 @@ export class FleetService {
         throw new ConflictException('VIN and registration plate cannot change while the vehicle has active or upcoming rentals');
       }
 
+      const characteristicsChanged =
+        (dto.make !== undefined && dto.make.trim() !== vehicle.make) ||
+        (dto.model !== undefined && dto.model.trim() !== vehicle.model) ||
+        (dto.category !== undefined && dto.category !== vehicle.category) ||
+        (dto.transmission !== undefined && dto.transmission !== vehicle.transmission) ||
+        (dto.fuelType !== undefined && dto.fuelType !== vehicle.fuelType) ||
+        (dto.seats !== undefined && dto.seats !== vehicle.seats);
+
+      if (characteristicsChanged &&
+          (vehicle.status === VehicleStatus.RENTED ||
+           await this.reservationsService.hasFutureConfirmedReservation(id, manager))) {
+        throw new ConflictException('Vehicle specifications cannot change during active or future bookings');
+      }
+
       if (dto.branchName !== undefined && dto.branchName.trim() !== vehicle.branchName) {
         await this.branchesService.assertActive(dto.branchName, manager);
         if (vehicle.status === VehicleStatus.RENTED ||

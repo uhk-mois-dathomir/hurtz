@@ -24,7 +24,7 @@ import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
-import { ReservationStatus } from '../entities/reservation.entity';
+import { ReservationStatus, type ReservationVehicleSnapshot } from '../entities/reservation.entity';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import {
   ReservationsRepository,
@@ -33,6 +33,7 @@ import {
 
 export interface ReservationQuote {
   readonly vehicleId: string;
+  readonly vehicleSnapshot: ReservationVehicleSnapshot;
   readonly startAt: Date;
   readonly endAt: Date;
   readonly dailyRate: number;
@@ -137,6 +138,7 @@ export class ReservationsService {
 
         const reservation = await this.reservationsRepository.create(manager, {
           vehicleId: quote.vehicleId,
+          vehicleSnapshot: quote.vehicleSnapshot,
           customerUserId: dto.customerUserId,
           customerName: dto.customerName.trim(),
           customerEmail: dto.customerEmail.trim().toLowerCase(),
@@ -491,6 +493,7 @@ export class ReservationsService {
     }
     return {
       vehicleId: vehicle.id,
+      vehicleSnapshot: PublicVehicleResponseDto.fromEntity(vehicle),
       startAt,
       endAt,
       dailyRate: vehicle.dailyRate,

@@ -38,7 +38,21 @@ export class PublicVehicleResponseDto {
   @ApiProperty()
   branchName!: string;
 
-  static fromEntity(vehicle: Vehicle): PublicVehicleResponseDto {
+  static fromEntity(
+    vehicle: Pick<
+      Vehicle,
+      | 'id'
+      | 'make'
+      | 'model'
+      | 'category'
+      | 'transmission'
+      | 'fuelType'
+      | 'seats'
+      | 'dailyRate'
+      | 'currency'
+      | 'branchName'
+    >,
+  ): PublicVehicleResponseDto {
     return {
       id: vehicle.id,
       make: vehicle.make,

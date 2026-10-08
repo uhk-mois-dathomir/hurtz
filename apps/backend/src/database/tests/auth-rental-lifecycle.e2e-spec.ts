@@ -240,6 +240,14 @@ describe('authenticated rental lifecycle e2e', () => {
 
     const startAt = new Date(Date.now() + 60_000);
     const endAt = new Date(startAt.getTime() + 86_400_000);
+    const quoted = await request('/reservations/quote', {
+      method: 'POST',
+      body: { vehicleId, startAt: startAt.toISOString(), endAt: endAt.toISOString() },
+    });
+    assert.equal(quoted.response.status, 200);
+    assert.equal(getObject(quoted.body).totalPrice, 1000);
+    assert.equal(getObject(getObject(quoted.body).vehicle).model, 'Octavia');
+
     const created = await request('/reservations', {
       method: 'POST',
       cookie: customerCookie,
@@ -253,6 +261,11 @@ describe('authenticated rental lifecycle e2e', () => {
     const reservation = getObject(created.body);
     const reservationId = reservation.id;
     assert.equal(typeof reservationId, 'string');
+    assert.equal(getObject(reservation.vehicle).model, 'Octavia');
+    const blockedEdit = await request(`/fleet/${vehicleId}`, {
+      method: 'PATCH', cookie: adminCookie, body: { seats: 4 },
+    });
+    assert.equal(blockedEdit.response.status, 409);
 
     const otherCancel = await request(
       `/reservations/${reservationId}/cancel`,
@@ -299,9 +312,24 @@ describe('authenticated rental lifecycle e2e', () => {
     const history = getArray(completedHistory.body).map(getObject);
     assert.equal(history.length, 3);
     assert.equal(history.every((event) => event.actorUserId === adminUser.id), true);
+    const updatedVehicle = await request(`/fleet/${vehicleId}`, {
+      method: 'PATCH', cookie: adminCookie, body: { model: 'Superb', dailyRate: 1350 },
+    });
+    assert.equal(updatedVehicle.response.status, 200);
+    const bookedHistory = await request('/reservations', { cookie: customerCookie });
+    const oldVehicle = getObject(getObject(getArray(bookedHistory.body)[0]).vehicle);
+    assert.equal(oldVehicle.model, 'Octavia');
+    assert.equal(oldVehicle.dailyRate, 1000);
 
     const futureStart = new Date(Date.now() + 2 * 86_400_000);
     const futureEnd = new Date(Date.now() + 3 * 86_400_000);
+    const futureQuote = await request('/reservations/quote', {
+      method: 'POST',
+      body: { vehicleId, startAt: futureStart.toISOString(), endAt: futureEnd.toISOString() },
+    });
+    assert.equal(futureQuote.response.status, 200);
+    assert.equal(getObject(futureQuote.body).totalPrice, 1350);
+
     const futureReservation = await request('/reservations', {
       method: 'POST',
       cookie: customerCookie,
@@ -312,6 +340,7 @@ describe('authenticated rental lifecycle e2e', () => {
       },
     });
     assert.equal(futureReservation.response.status, 201);
+    assert.equal(getObject(getObject(futureReservation.body).vehicle).model, 'Superb');
     const futureReservationId = getObject(futureReservation.body).id;
     assert.equal(typeof futureReservationId, 'string');
 

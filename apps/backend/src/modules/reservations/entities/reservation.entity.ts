@@ -3,6 +3,20 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } 
 import { numericTransformer } from '../../../common/database/numeric.transformer';
 import { Vehicle } from '../../vehicles/entities/vehicle.entity';
 
+export type ReservationVehicleSnapshot = Pick<
+  Vehicle,
+  | 'id'
+  | 'make'
+  | 'model'
+  | 'category'
+  | 'transmission'
+  | 'fuelType'
+  | 'seats'
+  | 'dailyRate'
+  | 'currency'
+  | 'branchName'
+>;
+
 export enum ReservationStatus {
   CONFIRMED = 'CONFIRMED',
   CANCELLED = 'CANCELLED',
@@ -20,6 +34,10 @@ export class Reservation {
 
   @Column({ type: 'uuid' })
   vehicleId!: string;
+
+  // Preserve the vehicle shown to the customer when the booking was made.
+  @Column({ type: 'jsonb' })
+  vehicleSnapshot!: ReservationVehicleSnapshot;
 
   @ManyToOne(() => Vehicle, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'vehicleId' })

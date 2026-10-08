@@ -44,6 +44,12 @@ function requireNonBlank(value: string, label: string): string {
 
 export interface ReservationVehicleSnapshot {
   readonly id: string;
+  readonly make: string;
+  readonly model: string;
+  readonly category: VehicleCategory;
+  readonly transmission: Transmission;
+  readonly fuelType: FuelType;
+  readonly seats: number;
   readonly dailyRate: number;
   readonly currency: string;
   readonly status: VehicleStatus;
@@ -81,6 +87,12 @@ export class VehiclesService {
     }
     return {
       id: vehicle.id,
+      make: vehicle.make,
+      model: vehicle.model,
+      category: vehicle.category,
+      transmission: vehicle.transmission,
+      fuelType: vehicle.fuelType,
+      seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
       currency: vehicle.currency,
       status: vehicle.status,

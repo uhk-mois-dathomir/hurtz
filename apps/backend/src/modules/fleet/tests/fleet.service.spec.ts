@@ -128,3 +128,42 @@ describe('FleetService identity integrity', () => {
     assert.equal(written, false);
   });
 });
+
+describe('FleetService booked vehicle specification changes', () => {
+  it('blocks changes to reserved properties but allows future pricing changes', async () => {
+    const manager = {};
+    const vehicle = {
+      id: '11111111-1111-4111-8111-111111111111',
+      make: 'Skoda',
+      model: 'Octavia',
+      category: 'COMPACT',
+      transmission: 'AUTOMATIC',
+      fuelType: 'PETROL',
+      seats: 5,
+      registrationPlate: 'ABC123',
+      vin: 'TMBJG7NE7L0123456',
+      branchName: 'Praha',
+      status: VehicleStatus.AVAILABLE,
+    };
+    const edits: unknown[] = [];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        FleetService,
+        { provide: DataSource, useValue: {
+          transaction: async (fn: (manager: object) => Promise<unknown>) => fn(manager),
+        } },
+        { provide: VehiclesService, useValue: {
+          getReservationVehicleForUpdate: async () => vehicle,
+          updateFleetVehicle: async (_id: string, dto: unknown) => { edits.push(dto); },
+        } },
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => true } },
+      ],
+    }).compile();
+    const service = moduleRef.get(FleetService);
+    await assert.rejects(() => service.update(vehicle.id, { seats: 4 }), ConflictException);
+    await assert.rejects(() => service.update(vehicle.id, { model: 'Fabia' }), ConflictException);
+    await service.update(vehicle.id, { dailyRate: 1400 });
+    assert.deepEqual(edits, [{ dailyRate: 1400 }]);
+  });
+});
