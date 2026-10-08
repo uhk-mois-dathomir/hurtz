@@ -24,8 +24,15 @@ export class VehicleBlocksRepository {
     return repository.save(repository.create({ vehicleId, startAt, endAt, reason }));
   }
 
-  async delete(manager: EntityManager, id: string, vehicleId: string): Promise<boolean> {
-    const result = await manager.getRepository(VehicleBlock).delete({ id, vehicleId });
-    return (result.affected ?? 0) > 0;
+  async delete(manager: EntityManager, id: string, vehicleId: string): Promise<VehicleBlock | null> {
+    const repository = manager.getRepository(VehicleBlock);
+    const block = await repository.findOne({
+      where: { id, vehicleId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (block === null) return null;
+
+    const result = await repository.delete({ id, vehicleId });
+    return result.affected === 1 ? block : null;
   }
 }

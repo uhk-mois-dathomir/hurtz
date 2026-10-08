@@ -211,7 +211,12 @@ export class ReservationsService {
           manager, vehicleId, dto.startAt, dto.endAt, dto.reason.trim(),
         );
         await this.recordAdminAudit(actorUserId, 'create_vehicle_maintenance',
-          'vehicle_block', block.id, { vehicleId }, manager);
+          'vehicle_block', block.id, {
+            vehicleId,
+            reason: block.reason,
+            startAt: block.startAt.toISOString(),
+            endAt: block.endAt.toISOString(),
+          }, manager);
         return VehicleBlockResponseDto.fromEntity(block);
       });
     } catch (error: unknown) {
@@ -231,11 +236,17 @@ export class ReservationsService {
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       await this.vehiclesService.getReservationVehicleForUpdate(manager, vehicleId);
-      if (!await this.vehicleBlocksRepository.delete(manager, blockId, vehicleId)) {
+      const deletedBlock = await this.vehicleBlocksRepository.delete(manager, blockId, vehicleId);
+      if (deletedBlock === null) {
         throw new NotFoundException('Maintenance block not found');
       }
       await this.recordAdminAudit(actorUserId, 'delete_vehicle_maintenance',
-        'vehicle_block', blockId, { vehicleId }, manager);
+        'vehicle_block', blockId, {
+          vehicleId,
+          reason: deletedBlock.reason,
+          startAt: deletedBlock.startAt.toISOString(),
+          endAt: deletedBlock.endAt.toISOString(),
+        }, manager);
     });
   }
 

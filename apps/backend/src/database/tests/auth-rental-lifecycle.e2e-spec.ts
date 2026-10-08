@@ -312,6 +312,48 @@ describe('authenticated rental lifecycle e2e', () => {
     const history = getArray(completedHistory.body).map(getObject);
     assert.equal(history.length, 3);
     assert.equal(history.every((event) => event.actorUserId === adminUser.id), true);
+
+    const customerAudit = await request('/admin/audit', { cookie: customerCookie });
+    assert.equal(customerAudit.response.status, 403);
+    const anonymousAudit = await request('/admin/audit');
+    assert.equal(anonymousAudit.response.status, 401);
+    const invalidAudit = await request('/admin/audit?limit=101', { cookie: adminCookie });
+    assert.equal(invalidAudit.response.status, 400);
+    const adminAudit = await request('/admin/audit?page=1&limit=2&source=REST', { cookie: adminCookie });
+    assert.equal(adminAudit.response.status, 200);
+    const auditPage = getArray(adminAudit.body).map(getObject);
+    assert.equal(auditPage.length, 2);
+    assert.equal(auditPage.every((entry) => entry.actorUserId === adminUser.id), true);
+
+    const maintenanceStart = new Date(Date.now() + 6 * 86_400_000);
+    const maintenanceEnd = new Date(maintenanceStart.getTime() + 86_400_000);
+    const maintenanceCreated = await request(`/reservations/admin/vehicles/${vehicleId}/maintenance`, {
+      method: 'POST', cookie: adminCookie,
+      body: {
+        startAt: maintenanceStart.toISOString(),
+        endAt: maintenanceEnd.toISOString(),
+        reason: 'Brake inspection',
+      },
+    });
+    assert.equal(maintenanceCreated.response.status, 201);
+    const maintenanceId = getObject(maintenanceCreated.body).id;
+    assert.equal(typeof maintenanceId, 'string');
+    const maintenanceDeleted = await request(`/reservations/admin/vehicles/${vehicleId}/maintenance/${maintenanceId}`, {
+      method: 'DELETE', cookie: adminCookie,
+    });
+    assert.equal(maintenanceDeleted.response.status, 204);
+    const deletionAudit = await request(
+      '/admin/audit?action=delete_vehicle_maintenance',
+      { cookie: adminCookie },
+    );
+    assert.equal(deletionAudit.response.status, 200);
+    const auditItem = getObject(getArray(deletionAudit.body)[0]);
+    const deletedMetadata = getObject(auditItem.metadata);
+    assert.equal(deletedMetadata.reason, 'Brake inspection');
+    assert.equal(deletedMetadata.vehicleId, vehicleId);
+    assert.equal(deletedMetadata.startAt, maintenanceStart.toISOString());
+    assert.equal(deletedMetadata.endAt, maintenanceEnd.toISOString());
+
     const updatedVehicle = await request(`/fleet/${vehicleId}`, {
       method: 'PATCH', cookie: adminCookie, body: { model: 'Superb', dailyRate: 1350 },
     });
