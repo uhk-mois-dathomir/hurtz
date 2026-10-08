@@ -135,19 +135,34 @@ export class AssistantService {
           parsedArguments = {};
         }
 
-        const result = await this.mcpService.executeTool(
-          call.name,
-          parsedArguments,
-        );
-        input.push({
-          type: 'function_call_output',
-          call_id: call.callId,
-          output: JSON.stringify({
-            text: result.text,
-            isError: result.isError ?? false,
-            data: result.structuredContent ?? null,
-          }),
-        });
+        try {
+          const result = await this.mcpService.executeTool(
+            call.name,
+            parsedArguments,
+          );
+          input.push({
+            type: 'function_call_output',
+            call_id: call.callId,
+            output: JSON.stringify({
+              text: result.text,
+              isError: result.isError ?? false,
+              data: result.structuredContent ?? null,
+            }),
+          });
+        } catch (error: unknown) {
+          // A rejected domain action is a tool failure, not a successful AI write.
+          // Do not expose internal server error details to the model.
+          const message = error instanceof Error &&
+            'status' in error && typeof error.status === 'number' &&
+            error.status >= 400 && error.status < 500
+              ? error.message
+              : 'Tool execution failed. No successful result was returned.';
+          input.push({
+            type: 'function_call_output',
+            call_id: call.callId,
+            output: JSON.stringify({ text: message, isError: true, data: null }),
+          });
+        }
       }
     }
 
