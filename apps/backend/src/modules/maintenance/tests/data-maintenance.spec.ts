@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConfigService } from '@nestjs/config';
 
-import { AssistantRepository } from '../../assistant/repositories/assistant.repository';
-import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
-import { AuthService } from '../../modules/auth/services/auth.service';
-import { ReservationsService } from '../../modules/reservations/services/reservations.service';
+import { AssistantRepository } from '../../../assistant/repositories/assistant.repository';
+import { AssistantActionRepository } from '../../approvals/repositories/pending-action.repository';
+import { AuthService } from '../../auth/services/auth.service';
+import { ReservationsService } from '../../reservations/services/reservations.service';
 import { DataMaintenanceService } from '../services/data-maintenance.service';
 
 describe('data retention cleanup', () => {

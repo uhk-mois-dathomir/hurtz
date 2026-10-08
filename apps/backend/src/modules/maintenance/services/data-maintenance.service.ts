@@ -1,10 +1,10 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { AssistantRepository } from '../../assistant/repositories/assistant.repository';
-import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
-import { AuthService } from '../../modules/auth/services/auth.service';
-import { ReservationsService } from '../../modules/reservations/services/reservations.service';
+import { AssistantRepository } from '../../../assistant/repositories/assistant.repository';
+import { AssistantActionRepository } from '../../approvals/repositories/pending-action.repository';
+import { AuthService } from '../../auth/services/auth.service';
+import { ReservationsService } from '../../reservations/services/reservations.service';
 
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 const CONVERSATION_BATCH_SIZE = 500;

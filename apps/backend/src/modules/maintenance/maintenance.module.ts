@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 
-import { AssistantModule } from '../assistant/assistant.module';
-import { ApprovalsModule } from '../modules/approvals/approvals.module';
-import { AuthModule } from '../modules/auth/auth.module';
-import { ReservationsModule } from '../modules/reservations/reservations.module';
+import { AssistantModule } from '../../assistant/assistant.module';
+import { ApprovalsModule } from '../approvals/approvals.module';
+import { AuthModule } from '../auth/auth.module';
+import { ReservationsModule } from '../reservations/reservations.module';
 import { DataMaintenanceService } from './services/data-maintenance.service';
 
 @Module({

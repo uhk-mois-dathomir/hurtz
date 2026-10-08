@@ -51,6 +51,10 @@ apps/backend/src/
       services/
       <integration>.module.ts
   modules/
+    assistant/         # conversation and LLM/MCP orchestration
+    mcp/               # authenticated MCP protocol endpoint
+    health/            # operational health endpoint
+    maintenance/       # scheduled data retention and cleanup
     <feature>/
       controllers/
       services/
@@ -59,13 +63,6 @@ apps/backend/src/
       dto/
       tests/
       <feature>.module.ts
-  assistant/          # chat orchestration, conversation state, tool-call loop
-  mcp/
-    services/
-    mcp.module.ts
-  health/
-    controllers/
-    health.module.ts
   app.module.ts
   main.ts
 ```
@@ -431,3 +428,7 @@ Before considering a change complete, as applicable:
 9. Run build (`pnpm build`) when dependencies/environment allow it.
 10. Ensure no `any`, debug code, secrets, dead files or accidental generated artifacts were introduced.
 11. Keep `AGENTS.md` and `CLAUDE.md` identical whenever either is changed.
+
+## Placement of NestJS modules
+
+Keep every NestJS application module (including assistant, MCP, health, scheduled maintenance, and business features) under `src/modules/<feature>/`. This is an organizational rule, not a restriction on which modules may call other exported services. Keep `src/integrations/` for vendor-facing external adapters such as OpenAI and weather, `src/common/` for domain-independent infrastructure, `src/config/` for environment configuration, and `src/database/` for shared TypeORM setup, migrations, seeds, and database-wide tests. Root `app.module.ts` and `main.ts` remain composition/bootstrap entry points. Avoid parallel top-level feature-module directories. Do not move infrastructure into `modules/` simply because it uses NestJS decorators.

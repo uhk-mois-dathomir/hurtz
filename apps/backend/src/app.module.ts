@@ -6,9 +6,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AssistantModule } from './assistant/assistant.module';
 import { environmentSchema } from './config/environment.schema';
-import { HealthModule } from './health/health.module';
+import { HealthModule } from './modules/health/health.module';
 import { WeatherModule } from './integrations/weather/weather.module';
-import { MaintenanceModule } from './maintenance/maintenance.module';
+import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { McpModule } from './mcp/mcp.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
