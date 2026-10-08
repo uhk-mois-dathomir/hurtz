@@ -16,7 +16,7 @@ const authInput = z.object({
   code_challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   code_challenge_method: z.literal('S256'),
   resource: z.url(),
-  scope: z.string().optional(),
+  scope: z.string().max(255).optional(),
   state: z.string().max(512).optional(),
 });
 const registrationInput = z.object({
@@ -188,7 +188,7 @@ export class OAuthService {
 
   async authenticate(header: string | undefined): Promise<OAuthBearer> {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(header ?? '');
-    if (!match) throw new UnauthorizedException('OAuth bearer token required');
+    if (match === null || match[1] === undefined) throw new UnauthorizedException('OAuth bearer token required');
     const grant = await this.repository.findGrant(OAuthGrantType.ACCESS, hash(match[1]));
     if (grant === null || grant.expiresAt.getTime() <= Date.now() ||
       grant.resource !== this.resource() || grant.userId === null) throw new UnauthorizedException('Invalid token');

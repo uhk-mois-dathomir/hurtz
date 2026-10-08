@@ -88,6 +88,48 @@ prezentovat k potvrzení před voláním. MCP nyní vyžaduje přihlašovací
 cookie Hurtzu; pro připojení běžným účtem ChatGPT bude nutné dořešit
 OAuth propojení účtu a veřejně dostupné HTTPS.
 
+### Připojení externího ChatGPT / MCP klienta přes OAuth
+
+Backend neposílá žádné požadavky na OpenAI API. Klient používá vzdálený MCP
+endpoint a propojí účet zákazníka Hurtzu prostřednictvím OAuth 2.1 + PKCE.
+
+V konfiguračním souboru `.env` pro veřejné nasazení nastavte:
+
+```dotenv
+NODE_ENV=production
+AUTH_COOKIE_SECURE=true
+MCP_PUBLIC_URL=https://hurtz.example.com/mcp
+MCP_OAUTH_ISSUER=https://hurtz.example.com
+```
+
+Příklad adres nahraďte skutečnou HTTPS doménou. OAuth issuer musí být přesně
+stejný origin jako veřejné MCP URL. HTTPS/TLS musí poskytovat reverse proxy
+nebo hosting; backend sám nevytváří certifikáty. Spusťte `pnpm db:migrate`
+pro tabulky OAuth klientů a tokenů.
+
+Externímu MCP klientovi nastavte URL **`https://hurtz.example.com/mcp`**.
+Server vrátí výzvu `401` s odkazem na protected-resource metadata
+`/.well-known/oauth-protected-resource/mcp`. Na
+`/.well-known/oauth-authorization-server` jsou OAuth metadata včetně
+autorizačního endpointu, token endpointu a dynamické registrace klientů.
+
+OAuth používá Authorization Code s `S256` PKCE a povinným `resource`
+parametrem při autorizaci i výměně tokenů. Uživatel se přihlásí vlastními
+údaji Hurtzu a výslovně povolí propojení. Přístupový token je vázán na účet,
+klienta, zdroj a rozsah oprávnění. Přístupové tokeny platí jednu hodinu.
+Volitelný `offline_access` poskytne obnovovací token s rotací a platností
+30 dní; tokeny jsou v databázi uloženy pouze jako SHA-256 otisky.
+
+Oprávnění `mcp:read` umožňuje vyhledávání vozidel a cenové nabídky.
+Oprávnění `mcp:write` umožňuje vytváření a rušení rezervací. Externí
+klient musí před zápisovým nástrojem získat souhlas uživatele; samotná
+anotace nástroje neslouží jako serverová kontrola tohoto souhlasu.
+Při zápisu se znovu kontroluje cena, termín i vlastnictví rezervace.
+
+**Poznámka:** Reálné připojení přes konkrétní verzi ChatGPT a celý
+prohlížečový OAuth tok je nutné vyzkoušet až na nasazeném HTTPS serveru.
+Bez veřejné URL běží lokální MCP dál se stávajícím cookie přihlášením.
+
 ### Kontroly projektu
 
 ```bash

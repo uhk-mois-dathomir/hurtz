@@ -8,7 +8,7 @@ import { OAuthService } from '../../oauth/services/oauth.service';
 import { DataMaintenanceService } from '../services/data-maintenance.service';
 
 describe('data retention cleanup', () => {
-  it('invalidates expired confirmations before deleting old actions and conversations', async () => {
+  it('cleans expired sessions, OAuth grants and reservation retry keys', async () => {
     const events: string[] = [];
     const now = new Date('2026-10-08T12:00:00Z');
     const service = new DataMaintenanceService(

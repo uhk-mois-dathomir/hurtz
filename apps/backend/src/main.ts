@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -184,6 +184,8 @@ async function bootstrap(): Promise<void> {
     const handleOAuthError = (error: unknown, response: Response): void => {
       if (error instanceof OAuthError) {
         response.status(error.status).json({ error: error.code });
+      } else if (error instanceof UnauthorizedException) {
+        response.status(401).json({ error: 'invalid_credentials' });
       } else {
         logger.error('OAuth flow failed', error instanceof Error ? error.stack : undefined);
         response.status(500).json({ error: 'server_error' });
