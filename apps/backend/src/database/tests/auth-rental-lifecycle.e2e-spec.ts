@@ -8,6 +8,7 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from '../../app.module';
 import { ProblemDetailsFilter } from '../../common/filters/problem-details.filter';
+import { createOriginProtectionMiddleware, parseAllowedOrigins } from '../../common/security/origin-policy';
 import { User, UserRole } from '../../modules/auth/entities/user.entity';
 import dataSource from '../data-source';
 import { assertSafeE2eDatabase } from './test-database.guard';
@@ -31,6 +32,7 @@ async function request(
     readonly method?: string;
     readonly cookie?: string;
     readonly body?: unknown;
+    readonly origin?: string | null;
   } = {},
 ): Promise<{ readonly response: Response; readonly body: unknown }> {
   const headers: Record<string, string> = {
@@ -41,6 +43,10 @@ async function request(
   }
   if (options.cookie !== undefined) {
     headers.Cookie = options.cookie;
+  }
+  if (options.origin !== null && (options.origin !== undefined ||
+      !['GET', 'HEAD', 'OPTIONS'].includes(options.method ?? 'GET'))) {
+    headers.Origin = options.origin ?? 'http://localhost:5173';
   }
 
   const response = await fetch(`${baseUrl}${path}`, {
@@ -112,6 +118,7 @@ describe('authenticated rental lifecycle e2e', () => {
       }),
     );
     app.useGlobalFilters(new ProblemDetailsFilter());
+    app.use(createOriginProtectionMiddleware(parseAllowedOrigins('http://localhost:5173')));
     app.setGlobalPrefix('api');
     await app.listen(0, '127.0.0.1');
 
@@ -138,6 +145,11 @@ describe('authenticated rental lifecycle e2e', () => {
   it('enforces auth roles ownership and the pickup-return lifecycle', async () => {
     const unauthenticatedFleet = await request('/fleet');
     assert.equal(unauthenticatedFleet.response.status, 401);
+    const forgedRegistration = await request('/auth/register', {
+      method: 'POST', origin: 'https://attacker.example',
+      body: { fullName: 'Bad', email: 'bad@example.com', password: 'longer-password' },
+    });
+    assert.equal(forgedRegistration.response.status, 403);
 
     const adminCookie = await register(
       'admin-e2e@example.com',
@@ -237,6 +249,16 @@ describe('authenticated rental lifecycle e2e', () => {
       cookie: customerCookie,
     });
     assert.equal(forbiddenFleet.response.status, 403);
+    const crossSiteLogout = await request('/auth/logout', {
+      method: 'POST', cookie: customerCookie, origin: 'https://attacker.example',
+    });
+    assert.equal(crossSiteLogout.response.status, 403);
+    const originlessLogout = await request('/auth/logout', {
+      method: 'POST', cookie: customerCookie, origin: null,
+    });
+    assert.equal(originlessLogout.response.status, 403);
+    const sessionStillValid = await request('/auth/me', { cookie: customerCookie });
+    assert.equal(sessionStillValid.response.status, 200);
 
     const startAt = new Date(Date.now() + 60_000);
     const endAt = new Date(startAt.getTime() + 86_400_000);

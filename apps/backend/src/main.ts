@@ -8,6 +8,7 @@ import type { Express, NextFunction, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
+import { createOriginProtectionMiddleware, parseAllowedOrigins } from './common/security/origin-policy';
 import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
 import { AuthService, type AuthenticatedUser } from './modules/auth/services/auth.service';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
@@ -87,8 +88,11 @@ async function bootstrap(): Promise<void> {
     next();
   });
 
+  const allowedOrigins = parseAllowedOrigins(config.getOrThrow<string>('CORS_ORIGIN'));
+  // CORS alone does not block cross-site form posts or direct MCP requests.
+  app.use(createOriginProtectionMiddleware(allowedOrigins));
   app.enableCors({
-    origin: config.getOrThrow<string>('CORS_ORIGIN').split(',').map((origin) => origin.trim()),
+    origin: [...allowedOrigins],
     credentials: true,
   });
   app.useGlobalPipes(
@@ -152,21 +156,23 @@ async function bootstrap(): Promise<void> {
 
   app.setGlobalPrefix('api');
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Hurtz API')
-    .setDescription('Car rental and fleet management API')
-    .setVersion('0.1.0')
-    .addCookieAuth(
-      AUTH_COOKIE_NAME,
-      {
-        type: 'apiKey',
-        in: 'cookie',
-        description: 'Authenticated Hurtz session cookie',
-      },
-      'hurtz-session',
-    )
-    .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  if (config.getOrThrow<string>('NODE_ENV') !== 'production') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Hurtz API')
+      .setDescription('Car rental and fleet management API')
+      .setVersion('0.1.0')
+      .addCookieAuth(
+        AUTH_COOKIE_NAME,
+        {
+          type: 'apiKey',
+          in: 'cookie',
+          description: 'Authenticated Hurtz session cookie',
+        },
+        'hurtz-session',
+      )
+      .build();
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  }
 
   await app.listen(config.getOrThrow<number>('PORT'));
 }

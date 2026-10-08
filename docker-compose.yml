@@ -4,9 +4,9 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-hurtz}
       POSTGRES_USER: ${DB_USERNAME:-hurtz}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-hurtz}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env before starting PostgreSQL}
     ports:
-      - '5432:5432'
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:

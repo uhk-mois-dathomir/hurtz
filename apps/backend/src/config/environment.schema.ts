@@ -1,13 +1,22 @@
 import { z } from 'zod';
 
+import { parseAllowedOrigins } from '../common/security/origin-policy';
+
 export const environmentSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
-  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  CORS_ORIGIN: z.string().refine((value) => {
+    try {
+      parseAllowedOrigins(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'CORS_ORIGIN must be a list of exact HTTP(S) origins').default('http://localhost:5173'),
   DB_HOST: z.string().min(1).default('localhost'),
   DB_PORT: z.coerce.number().int().positive().default(5432),
   DB_NAME: z.string().min(1).default('hurtz'),
   DB_USERNAME: z.string().min(1).default('hurtz'),
-  DB_PASSWORD: z.string().min(1).default('hurtz'),
+  DB_PASSWORD: z.string().min(1).default('hurtz-local-only-change-before-deploy'),
   AUTH_SESSION_TTL_SECONDS: z.coerce
     .number()
     .int()
@@ -57,6 +66,7 @@ export const environmentSchema = z.object({
     .positive()
     .max(120_000)
     .default(30_000),
+  DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   ASSISTANT_MAX_TOOL_ROUNDS: z.coerce
     .number()
     .int()
@@ -68,8 +78,11 @@ export const environmentSchema = z.object({
   if (!environment.AUTH_COOKIE_SECURE) {
     ctx.addIssue({ code: 'custom', path: ['AUTH_COOKIE_SECURE'], message: 'Production requires secure session cookies' });
   }
-  if (environment.DB_PASSWORD === 'hurtz') {
-    ctx.addIssue({ code: 'custom', path: ['DB_PASSWORD'], message: 'Production requires a non-default database password' });
+  if (
+    environment.DB_PASSWORD.length < 12 ||
+    ['hurtz', 'hurtz-local-only-change-before-deploy'].includes(environment.DB_PASSWORD)
+  ) {
+    ctx.addIssue({ code: 'custom', path: ['DB_PASSWORD'], message: 'Production requires a unique password of at least 12 characters' });
   }
   if (environment.SEED_ADMIN_PASSWORD === 'change-this-local-password') {
     ctx.addIssue({ code: 'custom', path: ['SEED_ADMIN_PASSWORD'], message: 'Production cannot use the example admin password' });
