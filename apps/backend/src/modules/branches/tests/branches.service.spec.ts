@@ -91,6 +91,31 @@ describe('BranchesService', () => {
     );
   });
 
+  it('translates a concurrent duplicate branch insertion into conflict', async () => {
+    const repository = {
+      findByName: async () => null,
+      create: (name: string) => Object.assign(new Branch(), { name, isActive: true }),
+      save: async () => {
+        throw new QueryFailedError('INSERT branches', [], {
+          code: '23505',
+          constraint: 'branches_pkey',
+        });
+      },
+    };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BranchesService,
+        { provide: BranchesRepository, useValue: repository },
+        { provide: DataSource, useValue: {} },
+      ],
+    }).compile();
+
+    await assert.rejects(
+      () => moduleRef.get(BranchesService).create({ name: 'Praha' }),
+      ConflictException,
+    );
+  });
+
   it('returns not found when the branch does not exist', async () => {
     const mocks = setup(null);
     const moduleRef = await Test.createTestingModule({
