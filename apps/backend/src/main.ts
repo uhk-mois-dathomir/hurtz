@@ -8,7 +8,6 @@ import type { Express, NextFunction, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
-import { RateLimitService } from './common/rate-limit/rate-limit.service';
 import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
 import { AuthService, type AuthenticatedUser } from './modules/auth/services/auth.service';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
@@ -118,19 +117,10 @@ async function bootstrap(): Promise<void> {
   const mcpService = app.get(McpService);
   const authService = app.get(AuthService);
   const authContext = app.get(RequestAuthContextService);
-  const rateLimitService = app.get(RateLimitService);
 
   expressApp.disable('x-powered-by');
 
   expressApp.all('/mcp', async (request: Request, response: Response) => {
-    const identity = request.ip || request.socket.remoteAddress || 'unknown';
-    try {
-      rateLimitService.consume(`mcp:${identity}`, 60, 60_000);
-    } catch {
-      sendProblem(response, request, 429, 'Too many requests');
-      return;
-    }
-
     const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
     if (sessionToken === null || sessionToken === '') {
       sendProblem(response, request, 401, 'Authentication is required');

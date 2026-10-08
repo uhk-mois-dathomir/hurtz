@@ -5,7 +5,6 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AssistantModule } from './assistant/assistant.module';
-import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { environmentSchema } from './config/environment.schema';
 import { HealthModule } from './health/health.module';
 import { WeatherModule } from './integrations/weather/weather.module';
@@ -39,7 +38,6 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
         logging: false,
       }),
     }),
-    RateLimitModule,
     HealthModule,
     AuthModule,
     BranchesModule,
