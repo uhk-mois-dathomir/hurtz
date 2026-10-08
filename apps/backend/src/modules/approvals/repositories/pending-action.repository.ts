@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 
-import { AssistantPendingAction, PendingActionStatus, PendingActionType } from '../entities/assistant-pending-action.entity';
+import { AssistantPendingAction, PendingActionStatus, PendingActionType } from '../entities/pending-action.entity';
 
 const CONFIRMATION_LIFETIME_MS = 10 * 60_000;
 
@@ -16,7 +16,7 @@ export class AssistantActionRepository {
 
   async propose(
     userId: string,
-    conversationId: string,
+    conversationId: string | null,
     actionType: PendingActionType,
     args: Record<string, unknown>,
   ): Promise<AssistantPendingAction> {

@@ -21,7 +21,7 @@ export class AssistantPendingAction {
   @Column({ type: 'uuid' })
   userId!: string;
   @Column({ type: 'uuid' })
-  conversationId!: string;
+  conversationId!: string | null;
   @Column({ type: 'varchar', length: 32 })
   actionType!: PendingActionType;
   @Column({ type: 'jsonb' })
