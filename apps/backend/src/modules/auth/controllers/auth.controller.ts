@@ -24,7 +24,8 @@ import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { AUTH_COOKIE_NAME, AuthGuard } from '../guards/auth.guard';
-import { AuthService, type AuthenticatedUser } from '../services/auth.service';
+import { AuthService } from '../services/auth.service';
+import type { AuthenticatedUser } from '../types/authenticated-user';
 
 @ApiTags('auth')
 @Controller('auth')

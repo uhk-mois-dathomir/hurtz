@@ -11,7 +11,7 @@ import {
 } from '../../integrations/llm/clients/openai-responses.client';
 import { McpService } from '../../mcp/services/mcp.service';
 import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
-import type { AuthenticatedUser } from '../../modules/auth/services/auth.service';
+import type { AuthenticatedUser } from '../../modules/auth/types/authenticated-user';
 import { AssistantChatDto } from '../dto/assistant-chat.dto';
 import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
 import { PendingActionType } from '../../modules/approvals/entities/pending-action.entity';

@@ -4,6 +4,8 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
+import type { McpToolDefinition } from '../../integrations/llm/types/tool-definition';
+
 import { AuditSource } from '../../modules/audit/entities/audit-log.entity';
 import { PendingActionType } from '../../modules/approvals/entities/pending-action.entity';
 import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
@@ -41,14 +43,6 @@ const cancelReservationInput = z.object({
   reservationId: z.uuid(),
   confirmed: z.boolean().default(false),
 });
-
-export interface McpToolDefinition {
-  readonly type: 'function';
-  readonly name: string;
-  readonly description: string;
-  readonly parameters: Record<string, unknown>;
-  readonly strict: boolean;
-}
 
 export interface McpExecutionResult {
   readonly text: string;

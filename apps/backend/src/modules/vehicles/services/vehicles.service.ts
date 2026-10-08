@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 
-import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
+import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 import { FleetVehicleResponseDto } from '../dto/fleet-vehicle-response.dto';
 import { VehicleEventResponseDto } from '../dto/vehicle-event-response.dto';
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';

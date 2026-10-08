@@ -28,7 +28,7 @@ import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
-import type { AuthenticatedUser } from '../../auth/services/auth.service';
+import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';

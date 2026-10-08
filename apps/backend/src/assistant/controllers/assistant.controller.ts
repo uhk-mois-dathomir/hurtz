@@ -3,7 +3,7 @@ import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../modules/auth/decorators/current-user.decorator';
 import { AuthGuard } from '../../modules/auth/guards/auth.guard';
-import type { AuthenticatedUser } from '../../modules/auth/services/auth.service';
+import type { AuthenticatedUser } from '../../modules/auth/types/authenticated-user';
 import { AssistantChatDto } from '../dto/assistant-chat.dto';
 import { ResolveAssistantActionDto } from '../dto/resolve-assistant-action.dto';
 import { AssistantChatResponseDto } from '../dto/assistant-chat-response.dto';

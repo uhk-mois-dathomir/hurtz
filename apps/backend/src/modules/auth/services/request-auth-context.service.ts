@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 
-import type { AuthenticatedUser } from './auth.service';
+import type { AuthenticatedUser } from '../types/authenticated-user';
 
 @Injectable()
 export class RequestAuthContextService {

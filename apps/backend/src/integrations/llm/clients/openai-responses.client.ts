@@ -6,7 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 
-import type { McpToolDefinition } from '../../../mcp/services/mcp.service';
+import type { McpToolDefinition } from '../types/tool-definition';
 
 const responsesApiSchema = z.object({
   id: z.string(),

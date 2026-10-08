@@ -15,13 +15,7 @@ import { AuthSessionsRepository } from '../repositories/auth-sessions.repository
 import { UsersRepository } from '../repositories/users.repository';
 import { hashPassword, verifyPassword } from '../security/password-hash';
 import { createSessionToken, hashSessionToken } from '../security/session-token';
-
-export interface AuthenticatedUser {
-  readonly id: string;
-  readonly fullName: string;
-  readonly email: string;
-  readonly role: UserRole;
-}
+import type { AuthenticatedUser } from '../types/authenticated-user';
 
 const UNIQUE_VIOLATION_SQLSTATE = '23505';
 
