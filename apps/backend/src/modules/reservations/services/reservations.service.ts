@@ -334,6 +334,18 @@ export class ReservationsService {
     });
   }
 
+  /**
+   * Customer-facing lookup shared by REST/MCP. Never return a record unless
+   * its immutable account owner matches the authenticated customer's user ID.
+   */
+  async getByCustomerId(id: string, customerUserId: string): Promise<ReservationResponseDto> {
+    const reservation = await this.reservationsRepository.findById(id);
+    if (reservation === null || reservation.customerUserId !== customerUserId) {
+      throw new NotFoundException('Reservation not found');
+    }
+    return ReservationResponseDto.fromEntity(reservation);
+  }
+
   async findByCustomerUserId(
     customerUserId: string,
     query: CustomerReservationsQueryDto = new CustomerReservationsQueryDto(),

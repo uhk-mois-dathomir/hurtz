@@ -78,6 +78,10 @@ Hurtz poskytuje samostatné MCP rozhraní na `/mcp`. Integrovaný chat a přím�
 volání OpenAI API nejsou součástí backendu a není potřeba `OPENAI_API_KEY`.
 
 Nástroje MCP:
+- `list_branches`: aktivní pobočky a veřejné adresy
+- `get_vehicle_details`: veřejné parametry auta bez GPS, VIN a kilometrů
+- `list_my_reservations`: stránkovaný přehled rezervací autentizovaného zákazníka
+- `get_reservation_details`: detail vlastní rezervace; cizí je nedostupná
 - `search_vehicles`: dostupnost a filtrování vozidel
 - `quote_reservation`: aktuální cenová nabídka se serverovým otiskem
 - `create_reservation`: vytvoření rezervace s potvrzenými podmínkami nabídky
@@ -85,8 +89,8 @@ Nástroje MCP:
 
 Zápisové nástroje musí externí MCP klient vyžadující souhlas uživatele
 prezentovat k potvrzení před voláním. MCP nyní vyžaduje přihlašovací
-cookie Hurtzu; pro připojení běžným účtem ChatGPT bude nutné dořešit
-OAuth propojení účtu a veřejně dostupné HTTPS.
+cookie Hurtzu v lokálním režimu. Pro externí přístup se používá OAuth
+propojení účtu, vyžadující skutečně dostupné HTTPS nasazení.
 
 ### Připojení externího ChatGPT / MCP klienta přes OAuth
 

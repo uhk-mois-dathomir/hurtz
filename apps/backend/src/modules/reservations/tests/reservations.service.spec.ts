@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { BranchesService } from '../../branches/services/branches.service';
@@ -30,6 +30,45 @@ const firstVehicle = {
 };
 
 describe('ReservationsService', () => {
+  it('returns a reservation only to its customer owner', async () => {
+    const customerId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const reservationId = '33333333-3333-4333-8333-333333333333';
+    const reservation = {
+      id: reservationId,
+      customerUserId: customerId,
+      vehicle: firstVehicle,
+      customerName: 'Customer',
+      customerEmail: 'customer@example.com',
+      startAt: new Date('2026-11-01T09:00:00.000Z'),
+      endAt: new Date('2026-11-02T09:00:00.000Z'),
+      dailyRateSnapshot: 1290,
+      rentalDays: 1,
+      currency: 'CZK',
+      totalPrice: 1290,
+      status: ReservationStatus.CONFIRMED,
+      pickupAt: null,
+      pickupOdometerKm: null,
+      returnAt: null,
+      returnOdometerKm: null,
+    };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        { provide: DataSource, useValue: {} },
+        { provide: ReservationsRepository, useValue: { findById: async () => reservation } },
+        { provide: VehiclesService, useValue: {} },
+        { provide: BranchesService, useValue: {} },
+        { provide: VehicleBlocksRepository, useValue: {} },
+      ],
+    }).compile();
+    const service = moduleRef.get(ReservationsService);
+    assert.equal((await service.getByCustomerId(reservationId, customerId)).id, reservationId);
+    await assert.rejects(
+      () => service.getByCustomerId(reservationId, 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+      NotFoundException,
+    );
+  });
+
   it('delegates interval availability to the database-backed vehicle search', async () => {
     let searchCalled = false;
 

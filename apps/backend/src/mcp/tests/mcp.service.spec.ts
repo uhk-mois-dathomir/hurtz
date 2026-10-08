@@ -4,6 +4,9 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 
 import { McpService } from '../services/mcp.service';
+import { BranchesService } from '../../modules/branches/services/branches.service';
+import { VehiclesService } from '../../modules/vehicles/services/vehicles.service';
+import { ForbiddenException } from '@nestjs/common';
 import { AuditService } from '../../modules/audit/services/audit.service';
 import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
 import { UserRole } from '../../modules/auth/entities/user.entity';
@@ -30,13 +33,20 @@ afterEach(async () => {
 async function setup(
   reservations: Record<string, unknown>,
   audit: Record<string, unknown> = { record: async () => undefined },
+  options: {
+    branches?: Record<string, unknown>;
+    vehicles?: Record<string, unknown>;
+    auth?: Record<string, unknown>;
+  } = {},
 ) {
   const transactionManager = {};
   const moduleRef = await Test.createTestingModule({
     providers: [
       McpService,
       { provide: ReservationsService, useValue: reservations },
-      { provide: RequestAuthContextService, useValue: { getRequired: () => user, requireScope: () => undefined } },
+      { provide: BranchesService, useValue: options.branches ?? {} },
+      { provide: VehiclesService, useValue: options.vehicles ?? {} },
+      { provide: RequestAuthContextService, useValue: options.auth ?? { getRequired: () => user, requireScope: () => undefined } },
       { provide: AuditService, useValue: audit },
       { provide: DataSource, useValue: {
         transaction: async (cb: (manager: object) => Promise<unknown>) => cb(transactionManager),
@@ -49,6 +59,93 @@ async function setup(
 }
 
 describe('standalone MCP rental tools', () => {
+  it('lists only active branches through the domain service', async () => {
+    const branches = [{ name: 'Hradec Kralove', address: 'City centre', isActive: true }];
+    let calls = 0;
+    const { service } = await setup({}, undefined, {
+      branches: { listActive: async () => { calls += 1; return branches; } },
+    });
+    const result = await service.executeTool('list_branches', {});
+    assert.deepEqual(result.structuredContent?.branches, branches);
+    assert.equal(calls, 1);
+    await assert.rejects(() => service.executeTool('list_branches', { includeInactive: true }));
+  });
+
+  it('returns the public vehicle DTO, not internal fleet fields', async () => {
+    const publicVehicle = {
+      id: vehicleId, make: 'Skoda', model: 'Octavia',
+      dailyRate: 1290, currency: 'CZK', branchName: 'Hradec Kralove',
+    };
+    const { service } = await setup({}, undefined, {
+      vehicles: {
+        getById: async (id: string) => {
+          assert.equal(id, vehicleId);
+          return publicVehicle;
+        },
+      },
+    });
+    const result = await service.executeTool('get_vehicle_details', { vehicleId });
+    assert.deepEqual(result.structuredContent?.vehicle, publicVehicle);
+    assert.equal('latitude' in (result.structuredContent?.vehicle ?? {}), false);
+    assert.equal('odometerKm' in (result.structuredContent?.vehicle ?? {}), false);
+  });
+
+  it('paginates reservations for the authenticated account only', async () => {
+    let customerId: string | undefined;
+    let pagination: { page: number; limit: number } | undefined;
+    const pageResult = { items: [{ id: '33333333-3333-4333-8333-333333333333' }], total: 1, page: 2, limit: 5 };
+    const { service } = await setup({
+      findByCustomerPage: async (owner: string, query: { page: number; limit: number }) => {
+        customerId = owner;
+        pagination = query;
+        return pageResult;
+      },
+    });
+    const result = await service.executeTool('list_my_reservations', { page: 2, limit: 5 });
+    assert.equal(customerId, user.id);
+    assert.deepEqual(pagination, { page: 2, limit: 5 });
+    assert.deepEqual(result.structuredContent?.reservations, pageResult);
+    await assert.rejects(() => service.executeTool('list_my_reservations', { limit: 500 }));
+    await assert.rejects(() => service.executeTool('list_my_reservations', { page: 0 }));
+  });
+
+  it('looks up an individual reservation using only the authenticated owner', async () => {
+    const reservationId = '33333333-3333-4333-8333-333333333333';
+    const resultValue = { id: reservationId, status: 'CONFIRMED' };
+    const { service } = await setup({
+      getByCustomerId: async (id: string, owner: string) => {
+        assert.equal(id, reservationId);
+        assert.equal(owner, user.id);
+        return resultValue;
+      },
+    });
+    const result = await service.executeTool('get_reservation_details', { reservationId });
+    assert.deepEqual(result.structuredContent?.reservation, resultValue);
+  });
+
+  it('enforces read/write scopes before calling domain methods', async () => {
+    const required: string[] = [];
+    let wrote = false;
+    const { service } = await setup({
+      findByCustomerPage: async () => ({ items: [], total: 0, page: 1, limit: 20 }),
+      cancel: async () => { wrote = true; },
+    }, undefined, {
+      auth: {
+        getRequired: () => user,
+        requireScope: (scope: string) => {
+          required.push(scope);
+          if (scope === 'mcp:write') throw new ForbiddenException();
+        },
+      },
+    });
+    await service.executeTool('list_my_reservations', {});
+    await assert.rejects(() => service.executeTool('cancel_reservation', {
+      reservationId: '33333333-3333-4333-8333-333333333333',
+    }), ForbiddenException);
+    assert.deepEqual(required, ['mcp:read', 'mcp:write']);
+    assert.equal(wrote, false);
+  });
+
   it('returns a read-only quote without creating a reservation', async () => {
     let creates = 0;
     const { service } = await setup({
