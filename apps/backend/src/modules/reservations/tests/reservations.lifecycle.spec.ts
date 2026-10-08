@@ -13,6 +13,7 @@ import {
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
+import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import { ReservationsService } from '../services/reservations.service';
 
 const vehicle = {
@@ -63,6 +64,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
           useValue: {

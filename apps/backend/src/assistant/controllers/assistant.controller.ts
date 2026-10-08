@@ -1,10 +1,11 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../modules/auth/decorators/current-user.decorator';
 import { AuthGuard } from '../../modules/auth/guards/auth.guard';
 import type { AuthenticatedUser } from '../../modules/auth/services/auth.service';
 import { AssistantChatDto } from '../dto/assistant-chat.dto';
+import { ResolveAssistantActionDto } from '../dto/resolve-assistant-action.dto';
 import { AssistantChatResponseDto } from '../dto/assistant-chat-response.dto';
 import { AssistantService } from '../services/assistant.service';
 
@@ -14,6 +15,15 @@ import { AssistantService } from '../services/assistant.service';
 @Controller('assistant')
 export class AssistantController {
   constructor(private readonly assistantService: AssistantService) {}
+
+  @Post('actions/:id/resolve')
+  resolveAction(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ResolveAssistantActionDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<{ status: string; result: string | null }> {
+    return this.assistantService.resolveAction(user, id, dto.approved);
+  }
 
   @Post('chat')
   @ApiOkResponse({ type: AssistantChatResponseDto })

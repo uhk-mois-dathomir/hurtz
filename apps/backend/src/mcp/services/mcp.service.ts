@@ -129,6 +129,14 @@ export class McpService implements OnModuleDestroy {
     private readonly auditService: AuditService,
   ) {}
 
+  validateWriteToolInput(name: 'create_reservation' | 'cancel_reservation', rawInput: unknown): void {
+    if (name === 'create_reservation') {
+      createReservationInput.parse({ ...(typeof rawInput === 'object' && rawInput !== null ? rawInput : {}), confirmed: false });
+    } else {
+      cancelReservationInput.parse({ ...(typeof rawInput === 'object' && rawInput !== null ? rawInput : {}), confirmed: false });
+    }
+  }
+
   getToolDefinitions(): readonly McpToolDefinition[] {
     return TOOL_DEFINITIONS;
   }

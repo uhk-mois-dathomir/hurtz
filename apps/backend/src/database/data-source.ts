@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 
 import { AssistantConversation } from '../assistant/entities/assistant-conversation.entity';
 import { AssistantMessage } from '../assistant/entities/assistant-message.entity';
+import { AssistantPendingAction } from '../assistant/entities/assistant-pending-action.entity';
 import { environmentSchema } from '../config/environment.schema';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { Branch } from '../modules/branches/entities/branch.entity';
@@ -38,6 +39,7 @@ const dataSource = new DataSource({
     Branch,
     AssistantConversation,
     AssistantMessage,
+    AssistantPendingAction,
     VehicleEvent,
   ],
   migrations: [`${__dirname}/migrations/*.{ts,js}`],

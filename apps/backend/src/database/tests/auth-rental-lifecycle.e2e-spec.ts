@@ -17,7 +17,7 @@ let baseUrl = '';
 async function cleanDatabase(): Promise<void> {
   await dataSource.query(
     'TRUNCATE TABLE ' +
-      'assistant_messages, assistant_conversations, audit_logs, auth_sessions, ' +
+      'assistant_pending_actions, assistant_messages, assistant_conversations, audit_logs, auth_sessions, ' +
       'vehicle_blocks, reservations, vehicle_events, vehicles, branches, users ' +
       'RESTART IDENTITY CASCADE',
   );
