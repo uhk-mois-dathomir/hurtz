@@ -1,3 +1,4 @@
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
@@ -19,7 +20,7 @@ export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
   @Get()
-  @ApiOkResponse({ type: PaginatedResponseDto })
+  @ApiPaginatedResponse(AuditLogResponseDto)
   list(@Query() query: AuditLogsQueryDto): Promise<PaginatedResponseDto<AuditLogResponseDto>> {
     return this.auditService.listPage(query);
   }

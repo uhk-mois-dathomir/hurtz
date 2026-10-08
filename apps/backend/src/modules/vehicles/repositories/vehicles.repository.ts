@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
@@ -43,54 +43,53 @@ export class VehiclesRepository {
     private readonly repository: Repository<Vehicle>,
   ) {}
 
-  async countSearch(query: SearchVehiclesQueryDto): Promise<number> {
-    const searchText = query.query?.trim();
+  private buildPublicSearchQuery(
+    query: SearchVehiclesQueryDto,
+    interval?: { readonly startAt: Date; readonly endAt: Date },
+  ): SelectQueryBuilder<Vehicle> {
     const qb = this.repository.createQueryBuilder('vehicle')
-      .where('vehicle.isActive = true')
-      .andWhere('vehicle.status NOT IN (:...statuses)', { statuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE] })
-      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)');
-    if (searchText) qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", { searchText: `%${searchText}%` });
-    if (query.category !== undefined) qb.andWhere('vehicle.category = :category', { category: query.category });
-    if (query.transmission !== undefined) qb.andWhere('vehicle.transmission = :transmission', { transmission: query.transmission });
-    if (query.fuelType !== undefined) qb.andWhere('vehicle.fuelType = :fuelType', { fuelType: query.fuelType });
-    if (query.seats !== undefined) qb.andWhere('vehicle.seats >= :seats', { seats: query.seats });
-    if (query.maxDailyRate !== undefined) qb.andWhere('vehicle.dailyRate <= :rate', { rate: query.maxDailyRate });
-    if (query.branch?.trim()) qb.andWhere('vehicle.branchName = :branch', { branch: query.branch.trim() });
-    return qb.getCount();
-  }
-
-  countFleet(): Promise<number> {
-    return this.repository.count();
-  }
-
-  async search(query: SearchVehiclesQueryDto): Promise<Vehicle[]> {
-    const qb = this.repository
-      .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
       .where('vehicle.isActive = :isActive', { isActive: true })
       .andWhere('vehicle.status NOT IN (:...unavailableStatuses)', {
         unavailableStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
-      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
-      .orderBy('vehicle.dailyRate', 'ASC')
-      .addOrderBy('vehicle.id', 'ASC')
-      .skip((query.page - 1) * query.limit)
-      .take(query.limit);
+      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)');
+
+    if (interval !== undefined) {
+      const { startAt, endAt } = interval;
+      qb.andWhere(`NOT EXISTS (
+        SELECT 1 FROM reservations r
+        WHERE r."vehicleId" = vehicle.id
+          AND r.status = :confirmedStatus
+          AND r."startAt" < :endAt
+          AND r."endAt" > :startAt
+      )`, { confirmedStatus: 'CONFIRMED', startAt, endAt })
+        .andWhere(`NOT EXISTS (
+        SELECT 1 FROM vehicle_blocks b
+        WHERE b."vehicleId" = vehicle.id
+          AND b."startAt" < :endAt
+          AND b."endAt" > :startAt
+      )`)
+        .andWhere(`NOT EXISTS (
+        SELECT 1 FROM reservations overdue
+        WHERE overdue."vehicleId" = vehicle.id
+          AND overdue."pickupAt" IS NOT NULL
+          AND overdue."returnAt" IS NULL
+          AND overdue."endAt" <= :now
+      )`, { now: new Date() });
+    }
 
     const searchText = query.query?.trim();
-    if (searchText !== undefined && searchText !== '') {
-      qb.andWhere(
-        "concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText",
-        { searchText: `%${searchText}%` },
-      );
+    if (searchText) {
+      qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", {
+        searchText: `%${searchText}%`,
+      });
     }
     if (query.category !== undefined) {
       qb.andWhere('vehicle.category = :category', { category: query.category });
     }
     if (query.transmission !== undefined) {
-      qb.andWhere('vehicle.transmission = :transmission', {
-        transmission: query.transmission,
-      });
+      qb.andWhere('vehicle.transmission = :transmission', { transmission: query.transmission });
     }
     if (query.fuelType !== undefined) {
       qb.andWhere('vehicle.fuelType = :fuelType', { fuelType: query.fuelType });
@@ -99,103 +98,43 @@ export class VehiclesRepository {
       qb.andWhere('vehicle.seats >= :seats', { seats: query.seats });
     }
     if (query.maxDailyRate !== undefined) {
-      qb.andWhere('vehicle.dailyRate <= :maxDailyRate', {
-        maxDailyRate: query.maxDailyRate,
-      });
+      qb.andWhere('vehicle.dailyRate <= :maxDailyRate', { maxDailyRate: query.maxDailyRate });
     }
-    if (query.branch !== undefined && query.branch.trim() !== '') {
+    if (query.branch?.trim()) {
       qb.andWhere('vehicle.branchName = :branch', { branch: query.branch.trim() });
     }
 
-    return qb.getMany();
+    return qb;
   }
 
-  async countAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<number> {
-    const qb = this.repository.createQueryBuilder('vehicle')
-      .select([...VEHICLE_SELECT])
-      .where('vehicle.isActive = true')
-      .andWhere('vehicle.status NOT IN (:...blockedStatuses)', {
-        blockedStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
-      })
-      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
-      .andWhere(`NOT EXISTS (
-        SELECT 1 FROM reservations r
-        WHERE r."vehicleId" = vehicle.id
-          AND r.status = :confirmedStatus
-          AND r."startAt" < :endAt
-          AND r."endAt" > :startAt
-      )`, { confirmedStatus: 'CONFIRMED', startAt, endAt })
-      .andWhere(`NOT EXISTS (
-        SELECT 1 FROM vehicle_blocks b
-        WHERE b."vehicleId" = vehicle.id
-          AND b."startAt" < :endAt
-          AND b."endAt" > :startAt
-      )`)
-      .andWhere(`NOT EXISTS (
-        SELECT 1 FROM reservations overdue
-        WHERE overdue."vehicleId" = vehicle.id
-          AND overdue."pickupAt" IS NOT NULL
-          AND overdue."returnAt" IS NULL
-          AND overdue."endAt" <= :now
-      )`, { now: new Date() })
+  countSearch(query: SearchVehiclesQueryDto): Promise<number> {
+    return this.buildPublicSearchQuery(query).getCount();
+  }
+
+  countFleet(): Promise<number> {
+    return this.repository.count();
+  }
+
+  search(query: SearchVehiclesQueryDto): Promise<Vehicle[]> {
+    return this.buildPublicSearchQuery(query)
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
-      .take(query.limit);
-
-    const searchText = query.query?.trim();
-    if (searchText) qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", {searchText: `%${searchText}%`});
-    if (query.category !== undefined) qb.andWhere('vehicle.category = :category', {category: query.category});
-    if (query.transmission !== undefined) qb.andWhere('vehicle.transmission = :transmission', {transmission: query.transmission});
-    if (query.fuelType !== undefined) qb.andWhere('vehicle.fuelType = :fuelType', {fuelType: query.fuelType});
-    if (query.seats !== undefined) qb.andWhere('vehicle.seats >= :seats', {seats: query.seats});
-    if (query.maxDailyRate !== undefined) qb.andWhere('vehicle.dailyRate <= :maxDailyRate', {maxDailyRate: query.maxDailyRate});
-    if (query.branch?.trim()) qb.andWhere('vehicle.branchName = :branch', {branch: query.branch.trim()});
-    return qb.getCount();
+      .take(query.limit)
+      .getMany();
   }
 
-  async findAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<Vehicle[]> {
-    const qb = this.repository.createQueryBuilder('vehicle')
-      .select([...VEHICLE_SELECT])
-      .where('vehicle.isActive = true')
-      .andWhere('vehicle.status NOT IN (:...blockedStatuses)', {
-        blockedStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
-      })
-      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
-      .andWhere(`NOT EXISTS (
-        SELECT 1 FROM reservations r
-        WHERE r."vehicleId" = vehicle.id
-          AND r.status = :confirmedStatus
-          AND r."startAt" < :endAt
-          AND r."endAt" > :startAt
-      )`, { confirmedStatus: 'CONFIRMED', startAt, endAt })
-      .andWhere(`NOT EXISTS (
-        SELECT 1 FROM vehicle_blocks b
-        WHERE b."vehicleId" = vehicle.id
-          AND b."startAt" < :endAt
-          AND b."endAt" > :startAt
-      )`)
-      .andWhere(`NOT EXISTS (
-        SELECT 1 FROM reservations overdue
-        WHERE overdue."vehicleId" = vehicle.id
-          AND overdue."pickupAt" IS NOT NULL
-          AND overdue."returnAt" IS NULL
-          AND overdue."endAt" <= :now
-      )`, { now: new Date() })
+  countAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<number> {
+    return this.buildPublicSearchQuery(query, { startAt, endAt }).getCount();
+  }
+
+  findAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<Vehicle[]> {
+    return this.buildPublicSearchQuery(query, { startAt, endAt })
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
-      .take(query.limit);
-
-    const searchText = query.query?.trim();
-    if (searchText) qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", {searchText: `%${searchText}%`});
-    if (query.category !== undefined) qb.andWhere('vehicle.category = :category', {category: query.category});
-    if (query.transmission !== undefined) qb.andWhere('vehicle.transmission = :transmission', {transmission: query.transmission});
-    if (query.fuelType !== undefined) qb.andWhere('vehicle.fuelType = :fuelType', {fuelType: query.fuelType});
-    if (query.seats !== undefined) qb.andWhere('vehicle.seats >= :seats', {seats: query.seats});
-    if (query.maxDailyRate !== undefined) qb.andWhere('vehicle.dailyRate <= :maxDailyRate', {maxDailyRate: query.maxDailyRate});
-    if (query.branch?.trim()) qb.andWhere('vehicle.branchName = :branch', {branch: query.branch.trim()});
-    return qb.getMany();
+      .take(query.limit)
+      .getMany();
   }
 
   async findPublicById(id: string): Promise<Vehicle | null> {

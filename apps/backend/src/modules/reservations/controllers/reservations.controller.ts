@@ -1,3 +1,4 @@
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
@@ -17,6 +18,7 @@ import {
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
+  ApiHeader,
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -47,7 +49,7 @@ export class ReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 
   @Get('availability')
-  @ApiOkResponse({ type: PublicVehicleResponseDto, isArray: true })
+  @ApiPaginatedResponse(PublicVehicleResponseDto)
   findAvailable(@Query() query: AvailabilityQueryDto): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
     return this.reservationsService.findAvailableVehiclesPage(query);
   }
@@ -56,7 +58,7 @@ export class ReservationsController {
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOkResponse({ type: PaginatedResponseDto })
+  @ApiPaginatedResponse(ReservationResponseDto)
   findForAdmin(
     @Query() query: AdminReservationsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
@@ -67,7 +69,7 @@ export class ReservationsController {
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOkResponse({ type: PaginatedResponseDto })
+  @ApiPaginatedResponse(ReservationResponseDto)
   findOverdueRentalsForAdmin(
     @Query('page') pageValue?: string,
     @Query('limit') limitValue?: string,
@@ -118,7 +120,7 @@ export class ReservationsController {
   @Get()
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard)
-  @ApiOkResponse({ type: PaginatedResponseDto })
+  @ApiPaginatedResponse(ReservationResponseDto)
   findByCustomer(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: CustomerReservationsQueryDto,
@@ -138,6 +140,11 @@ export class ReservationsController {
   @Post()
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard)
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description: 'Unique client retry key, 1–128 printable ASCII characters. Matching retries return the original booking while the key is retained (DATA_RETENTION_DAYS, default 30).',
+  })
   @ApiCreatedResponse({ type: ReservationResponseDto })
   create(
     @Body() dto: ConfirmReservationDto,

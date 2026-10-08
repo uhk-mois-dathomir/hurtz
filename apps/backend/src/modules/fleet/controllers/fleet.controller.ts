@@ -1,3 +1,4 @@
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
@@ -40,7 +41,7 @@ export class FleetController {
   constructor(private readonly fleetService: FleetService) {}
 
   @Get()
-  @ApiOkResponse({ type: PaginatedResponseDto })
+  @ApiPaginatedResponse(FleetVehicleResponseDto)
   list(
     @Query() query: FleetVehiclesQueryDto,
   ): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
@@ -54,7 +55,7 @@ export class FleetController {
   }
 
   @Get(':id/history')
-  @ApiOkResponse({ type: PaginatedResponseDto })
+  @ApiPaginatedResponse(VehicleEventResponseDto)
   history(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('page') pageValue?: string,

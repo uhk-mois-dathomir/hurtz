@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { Reservation, ReservationStatus, type ReservationVehicleSnapshot } from '../entities/reservation.entity';
 import { ReservationIdempotency } from '../entities/reservation-idempotency.entity';
@@ -223,76 +223,42 @@ export class ReservationsRepository {
       .getMany();
   }
 
-  async countForAdmin(filter: AdminReservationsFilter): Promise<number> {
-    const queryBuilder = this.repository
+  private buildAdminQuery(filter: AdminReservationsFilter): SelectQueryBuilder<Reservation> {
+    const query = this.repository
       .createQueryBuilder('reservation')
-      .innerJoin('reservation.vehicle', 'vehicle');
+      .innerJoinAndSelect('reservation.vehicle', 'vehicle');
 
     if (filter.status !== undefined) {
-      queryBuilder.andWhere('reservation.status = :status', {
-        status: filter.status,
-      });
+      query.andWhere('reservation.status = :status', { status: filter.status });
     }
 
     const searchText = filter.query?.trim();
-    if (searchText !== undefined && searchText !== '') {
-      queryBuilder.andWhere(
+    if (searchText) {
+      query.andWhere(
         "concat_ws(' ', reservation.customerName, reservation.customerEmail, vehicle.make, vehicle.model) ILIKE :searchText",
         { searchText: `%${searchText}%` },
       );
     }
-
     if (filter.startFrom !== undefined) {
-      queryBuilder.andWhere('reservation.startAt >= :startFrom', {
-        startFrom: filter.startFrom,
-      });
+      query.andWhere('reservation.startAt >= :startFrom', { startFrom: filter.startFrom });
     }
-
     if (filter.startTo !== undefined) {
-      queryBuilder.andWhere('reservation.startAt <= :startTo', {
-        startTo: filter.startTo,
-      });
+      query.andWhere('reservation.startAt <= :startTo', { startTo: filter.startTo });
     }
-
-    return queryBuilder.getCount();
+    return query;
   }
 
-  async findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
-    const queryBuilder = this.repository
-      .createQueryBuilder('reservation')
-      .innerJoinAndSelect('reservation.vehicle', 'vehicle')
+  countForAdmin(filter: AdminReservationsFilter): Promise<number> {
+    return this.buildAdminQuery(filter).getCount();
+  }
+
+  findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
+    return this.buildAdminQuery(filter)
       .orderBy('reservation.startAt', 'DESC')
       .addOrderBy('reservation.id', 'DESC')
       .skip((filter.page - 1) * filter.limit)
-      .take(filter.limit);
-
-    if (filter.status !== undefined) {
-      queryBuilder.andWhere('reservation.status = :status', {
-        status: filter.status,
-      });
-    }
-
-    const searchText = filter.query?.trim();
-    if (searchText !== undefined && searchText !== '') {
-      queryBuilder.andWhere(
-        "concat_ws(' ', reservation.customerName, reservation.customerEmail, vehicle.make, vehicle.model) ILIKE :searchText",
-        { searchText: `%${searchText}%` },
-      );
-    }
-
-    if (filter.startFrom !== undefined) {
-      queryBuilder.andWhere('reservation.startAt >= :startFrom', {
-        startFrom: filter.startFrom,
-      });
-    }
-
-    if (filter.startTo !== undefined) {
-      queryBuilder.andWhere('reservation.startAt <= :startTo', {
-        startTo: filter.startTo,
-      });
-    }
-
-    return queryBuilder.getMany();
+      .take(filter.limit)
+      .getMany();
   }
 
   async getAdminStats(
