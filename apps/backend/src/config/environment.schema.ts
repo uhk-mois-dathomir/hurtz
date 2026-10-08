@@ -52,6 +52,8 @@ export const environmentSchema = z.object({
     .positive()
     .max(3600)
     .default(600),
+  MCP_PUBLIC_URL: z.url().optional(),
+  MCP_OAUTH_ISSUER: z.url().optional(),
   DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 }).superRefine((environment, ctx) => {
   if (environment.NODE_ENV !== 'production') return;
