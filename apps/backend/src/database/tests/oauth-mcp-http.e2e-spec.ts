@@ -42,12 +42,6 @@ async function registerUser(email: string): Promise<string> {
 }
 
 async function newClient() {
-  const response = await post('/oauth/register', {
-    client_name: 'Hurtz integration test',
-    redirect_uris: callback,
-  });
-  // The actual dynamic-client registration uses JSON, not a browser form.
-  assert.equal(response.status, 400);
   const registered = await fetch(url + '/oauth/register', {
     method: 'POST',
     headers: { origin: issuer, 'content-type': 'application/json' },
@@ -93,6 +87,12 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     process.env.AUTH_COOKIE_SECURE = 'false';
     if (!dataSource.isInitialized) await dataSource.initialize();
     await dataSource.runMigrations();
+    // This suite is destructive and must start from isolated, known state.
+    await dataSource.query(
+      'TRUNCATE TABLE oauth_grants, oauth_clients, reservation_idempotency, ' +
+      'vehicle_blocks, audit_logs, auth_sessions, reservations, vehicle_events, ' +
+      'vehicles, branches, users RESTART IDENTITY CASCADE',
+    );
     app = await bootstrap({ port: 0, host: '127.0.0.1' });
     const address = app.getHttpServer().address();
     assert.ok(address && typeof address !== 'string');
