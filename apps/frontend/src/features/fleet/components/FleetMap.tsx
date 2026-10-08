@@ -2,10 +2,10 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 
-import type { Vehicle } from '../../../shared/api/types';
+import type { FleetVehicle } from '../../../shared/api/types';
 
 interface FleetMapProps {
-  readonly vehicles: readonly Vehicle[];
+  readonly vehicles: readonly FleetVehicle[];
   readonly selectedVehicleId?: string;
   readonly onSelect: (vehicleId: string) => void;
 }

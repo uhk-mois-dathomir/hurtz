@@ -149,7 +149,7 @@ export function FleetPage() {
                 Status
                 <select {...form.register('status')}>
                   <option value="AVAILABLE">Available</option>
-                  <option value="RENTED">Rented</option>
+                  <option value="RENTED" disabled>Rented (managed by pick-up)</option>
                   <option value="MAINTENANCE">Maintenance</option>
                   <option value="INACTIVE">Inactive</option>
                 </select>

@@ -2,15 +2,24 @@ import { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
 import {
-  vehicleSchema,
+  fleetVehicleSchema,
+  type FleetVehicle,
   type FuelType,
   type Transmission,
-  type Vehicle,
   type VehicleCategory,
   type VehicleStatus,
 } from '../../../shared/api/types';
 
 export interface UpdateFleetVehicleInput {
+  readonly make?: string;
+  readonly model?: string;
+  readonly registrationPlate?: string;
+  readonly category?: VehicleCategory;
+  readonly transmission?: Transmission;
+  readonly fuelType?: FuelType;
+  readonly seats?: number;
+  readonly dailyRate?: number;
+  readonly branchName?: string;
   readonly odometerKm?: number;
   readonly status?: VehicleStatus;
   readonly latitude?: number;
@@ -20,11 +29,13 @@ export interface UpdateFleetVehicleInput {
 export interface CreateFleetVehicleInput {
   readonly make: string;
   readonly model: string;
+  readonly registrationPlate: string;
   readonly category: VehicleCategory;
   readonly transmission: Transmission;
   readonly fuelType: FuelType;
   readonly seats: number;
   readonly dailyRate: number;
+  readonly currency: string;
   readonly status: VehicleStatus;
   readonly odometerKm: number;
   readonly branchName: string;
@@ -32,19 +43,19 @@ export interface CreateFleetVehicleInput {
   readonly longitude?: number;
 }
 
-export function getFleet(): Promise<Vehicle[]> {
-  return apiFetch('/api/fleet', z.array(vehicleSchema));
+export function getFleet(): Promise<FleetVehicle[]> {
+  return apiFetch('/api/fleet', z.array(fleetVehicleSchema));
 }
 
-export function createFleetVehicle(input: CreateFleetVehicleInput): Promise<Vehicle> {
-  return apiFetch('/api/fleet', vehicleSchema, {
+export function createFleetVehicle(input: CreateFleetVehicleInput): Promise<FleetVehicle> {
+  return apiFetch('/api/fleet', fleetVehicleSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });
 }
 
-export function updateFleetVehicle(id: string, input: UpdateFleetVehicleInput): Promise<Vehicle> {
-  return apiFetch(`/api/fleet/${encodeURIComponent(id)}`, vehicleSchema, {
+export function updateFleetVehicle(id: string, input: UpdateFleetVehicleInput): Promise<FleetVehicle> {
+  return apiFetch('/api/fleet/' + encodeURIComponent(id), fleetVehicleSchema, {
     method: 'PATCH',
     body: JSON.stringify(input),
   });

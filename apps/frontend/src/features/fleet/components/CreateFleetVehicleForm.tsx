@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { CreateFleetVehicleInput } from '../api/fleet.api';
 
 const createVehicleSchema = z.object({
+  registrationPlate: z.string().trim().min(2).max(20),
   make: z.string().trim().min(1, 'Make is required').max(80),
   model: z.string().trim().min(1, 'Model is required').max(80),
   category: z.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
@@ -16,7 +17,7 @@ const createVehicleSchema = z.object({
   dailyRate: z
     .string()
     .refine((value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0, 'Enter a valid daily rate'),
-  status: z.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
+  status: z.enum(['AVAILABLE', 'MAINTENANCE', 'INACTIVE']),
   odometerKm: z
     .string()
     .refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0, 'Enter a valid odometer'),
@@ -45,6 +46,7 @@ export function CreateFleetVehicleForm({
   const form = useForm<CreateVehicleFormValues>({
     resolver: zodResolver(createVehicleSchema),
     defaultValues: {
+      registrationPlate: '',
       make: '',
       model: '',
       category: 'COMPACT',
@@ -62,6 +64,8 @@ export function CreateFleetVehicleForm({
 
   const submit = form.handleSubmit((values) => {
     onCreate({
+      registrationPlate: values.registrationPlate.trim(),
+      currency: 'CZK',
       make: values.make.trim(),
       model: values.model.trim(),
       category: values.category,
@@ -84,6 +88,10 @@ export function CreateFleetVehicleForm({
         <h2>Add vehicle</h2>
       </div>
       <div className="form-grid">
+        <label>Registration plate
+          <input {...form.register('registrationPlate')} />
+          <span className="field-error">{form.formState.errors.registrationPlate?.message}</span>
+        </label>
         <label>
           Make
           <input {...form.register('make')} />
@@ -144,7 +152,6 @@ export function CreateFleetVehicleForm({
           Status
           <select {...form.register('status')}>
             <option value="AVAILABLE">Available</option>
-            <option value="RENTED">Rented</option>
             <option value="MAINTENANCE">Maintenance</option>
             <option value="INACTIVE">Inactive</option>
           </select>

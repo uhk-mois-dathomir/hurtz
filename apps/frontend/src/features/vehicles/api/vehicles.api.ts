@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { apiFetch } from '../../../shared/api/http';
 import {
   vehicleSchema,
+  branchSchema,
   type FuelType,
   type Transmission,
   type Vehicle,
@@ -63,4 +64,8 @@ export function getVehicle(id: string): Promise<Vehicle> {
 
 export function getBranches(): Promise<string[]> {
   return apiFetch('/api/vehicles/branches', z.array(z.string().min(1)));
+}
+
+export function getBranchDetails() {
+  return apiFetch('/api/branches', z.array(branchSchema));
 }

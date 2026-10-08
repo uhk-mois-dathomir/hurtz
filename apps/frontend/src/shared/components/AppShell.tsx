@@ -10,6 +10,7 @@ export function AppShell() {
         <nav className="nav-links" aria-label="Main navigation">
           <NavLink to="/">Cars</NavLink>
           <NavLink to="/reservations">My reservations</NavLink>
+          <NavLink to="/account">Account</NavLink>
           <NavLink to="/admin" end>
             Dashboard
           </NavLink>

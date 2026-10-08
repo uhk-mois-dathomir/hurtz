@@ -6,12 +6,12 @@ import { z } from 'zod';
 
 import { defaultRentalInterval, formatDateTime, toDateTimeLocal } from '../../../shared/utils/date';
 import { getVehicle } from '../../vehicles/api/vehicles.api';
+import { getCurrentUser } from '../../auth/api/auth.api';
+import { ApiError } from '../../../shared/api/http';
 import { createReservation } from '../api/reservations.api';
 
 const reservationSchema = z
   .object({
-    customerName: z.string().trim().min(2, 'Enter your name').max(120),
-    customerEmail: z.email('Enter a valid e-mail'),
     startAt: z.string().min(1),
     endAt: z.string().min(1),
   })
@@ -33,8 +33,6 @@ export function CreateReservationPage() {
   const form = useForm<ReservationForm>({
     resolver: zodResolver(reservationSchema),
     defaultValues: {
-      customerName: '',
-      customerEmail: '',
       startAt: initialStart === null ? fallback.startAt : toDateTimeLocal(new Date(initialStart)),
       endAt: initialEnd === null ? fallback.endAt : toDateTimeLocal(new Date(initialEnd)),
     },
@@ -46,12 +44,12 @@ export function CreateReservationPage() {
     enabled: vehicleId !== undefined,
   });
 
+  const userQuery = useQuery({ queryKey: ['auth-user'], queryFn: getCurrentUser, retry: false });
+
   const mutation = useMutation({
     mutationFn: (value: ReservationForm) =>
       createReservation({
         vehicleId: vehicleId ?? '',
-        customerName: value.customerName,
-        customerEmail: value.customerEmail,
         startAt: new Date(value.startAt).toISOString(),
         endAt: new Date(value.endAt).toISOString(),
       }),
@@ -74,7 +72,7 @@ export function CreateReservationPage() {
           {formatDateTime(mutation.data.startAt)} → {formatDateTime(mutation.data.endAt)}
         </p>
         <p className="price-large">{mutation.data.totalPrice.toLocaleString('cs-CZ')} Kč total</p>
-        <Link className="button button-primary" to={`/reservations?email=${encodeURIComponent(mutation.data.customerEmail)}`}>
+        <Link className="button button-primary" to="/reservations">
           View my reservations
         </Link>
       </section>
@@ -104,16 +102,6 @@ export function CreateReservationPage() {
         </div>
         <div className="form-grid">
           <label>
-            Name
-            <input autoComplete="name" {...form.register('customerName')} />
-            <span className="field-error">{form.formState.errors.customerName?.message}</span>
-          </label>
-          <label>
-            E-mail
-            <input type="email" autoComplete="email" {...form.register('customerEmail')} />
-            <span className="field-error">{form.formState.errors.customerEmail?.message}</span>
-          </label>
-          <label>
             Pick-up
             <input type="datetime-local" {...form.register('startAt')} />
           </label>
@@ -123,8 +111,11 @@ export function CreateReservationPage() {
             <span className="field-error">{form.formState.errors.endAt?.message}</span>
           </label>
         </div>
+        {userQuery.error instanceof ApiError && userQuery.error.status === 401 && (
+          <div className="panel">Sign in to complete your booking. <Link to={`/account?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}>Sign in or register</Link></div>
+        )}
         {mutation.isError && <div className="error-panel">{mutation.error.message}</div>}
-        <button className="button button-primary" type="submit" disabled={mutation.isPending}>
+        <button className="button button-primary" type="submit" disabled={mutation.isPending || userQuery.data === undefined}>
           {mutation.isPending ? 'Creating reservation…' : 'Confirm reservation'}
         </button>
       </form>

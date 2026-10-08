@@ -1,61 +1,44 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { useSearchParams } from 'react-router-dom';
-import { z } from 'zod';
+import { Link } from 'react-router-dom';
 
+import { ApiError } from '../../../shared/api/http';
 import { formatDateTime } from '../../../shared/utils/date';
-import { cancelReservation, getReservationsByEmail } from '../api/reservations.api';
-
-const formSchema = z.object({ email: z.email('Enter a valid e-mail') });
-type FormValues = z.infer<typeof formSchema>;
+import { cancelReservation, getMyReservations } from '../api/reservations.api';
 
 export function MyReservationsPage() {
   const queryClient = useQueryClient();
-  const [searchParams] = useSearchParams();
-  const initialEmail = searchParams.get('email') ?? '';
-  const [email, setEmail] = useState(initialEmail);
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: { email: initialEmail },
-  });
-
   const reservationsQuery = useQuery({
-    queryKey: ['reservations', email],
-    queryFn: () => getReservationsByEmail(email),
-    enabled: email !== '',
+    queryKey: ['my-reservations'],
+    queryFn: getMyReservations,
+    retry: false,
   });
-
   const cancelMutation = useMutation({
-    mutationFn: (reservationId: string) => cancelReservation(reservationId, email),
+    mutationFn: cancelReservation,
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['reservations', email] }),
+        queryClient.invalidateQueries({ queryKey: ['my-reservations'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
   });
+
+  if (reservationsQuery.error instanceof ApiError && reservationsQuery.error.status === 401) {
+    return (
+      <section className="panel stack-md">
+        <h1>My reservations</h1>
+        <p>Sign in to see the reservations belonging to your account.</p>
+        <Link className="button button-primary" to="/account">Sign in</Link>
+      </section>
+    );
+  }
 
   return (
     <div className="stack-lg">
       <section>
         <p className="eyebrow">Customer area</p>
         <h1>My reservations</h1>
-        <p className="muted">For this first MVP, reservations are looked up by e-mail.</p>
+        <p className="muted">Only reservations belonging to your signed-in account are shown.</p>
       </section>
-
-      <form className="inline-search" onSubmit={form.handleSubmit((value) => setEmail(value.email.trim().toLowerCase()))}>
-        <label>
-          E-mail
-          <input type="email" placeholder="you@example.com" {...form.register('email')} />
-          <span className="field-error">{form.formState.errors.email?.message}</span>
-        </label>
-        <button className="button button-primary" type="submit">
-          Find reservations
-        </button>
-      </form>
-
       {reservationsQuery.isLoading && <div className="panel">Loading reservations…</div>}
       {reservationsQuery.isError && <div className="error-panel">{reservationsQuery.error.message}</div>}
       {cancelMutation.isError && <div className="error-panel">{cancelMutation.error.message}</div>}
@@ -64,15 +47,14 @@ export function MyReservationsPage() {
       <div className="reservation-list">
         {reservationsQuery.data?.map((reservation) => {
           const canCancel =
-            reservation.status === 'CONFIRMED' && new Date(reservation.startAt).getTime() > Date.now();
+            reservation.status === 'CONFIRMED' && reservation.pickupAt === null &&
+            new Date(reservation.startAt).getTime() > Date.now();
 
           return (
             <article className="reservation-card" key={reservation.id}>
               <div>
                 <span className="pill">{reservation.status}</span>
-                <h2>
-                  {reservation.vehicle.make} {reservation.vehicle.model}
-                </h2>
+                <h2>{reservation.vehicle.make} {reservation.vehicle.model}</h2>
                 <p className="muted">{reservation.vehicle.branchName}</p>
               </div>
               <div>
@@ -81,16 +63,16 @@ export function MyReservationsPage() {
                 <strong>{formatDateTime(reservation.endAt)}</strong>
               </div>
               <div className="stack-md">
-                <strong className="price-large">{reservation.totalPrice.toLocaleString('cs-CZ')} Kč</strong>
+                <strong className="price-large">{reservation.totalPrice.toLocaleString('cs-CZ')} {reservation.currency}</strong>
                 {canCancel && (
                   <button
                     className="button button-secondary"
                     type="button"
                     disabled={cancelMutation.isPending}
-                    onClick={() => cancelMutation.mutate(reservation.id)}
-                  >
-                    Cancel reservation
-                  </button>
+                    onClick={() => {
+                      if (window.confirm('Cancel this reservation?')) cancelMutation.mutate(reservation.id);
+                    }}
+                  >Cancel reservation</button>
                 )}
               </div>
             </article>
