@@ -92,11 +92,15 @@ export class ReservationsService {
         await this.branchesService.assertActive(vehicle.branchName, manager);
         if (
           !vehicle.isActive ||
-          vehicle.status === VehicleStatus.INACTIVE
+          (vehicle.status === VehicleStatus.INACTIVE || vehicle.status === VehicleStatus.MAINTENANCE)
         ) {
           throw new ConflictException(
             'Vehicle is not available for the selected rental period',
           );
+        }
+
+        if (await this.reservationsRepository.hasOverdueOpenRental(manager, vehicle.id, new Date())) {
+          throw new ConflictException('Vehicle has an overdue rental awaiting return');
         }
 
         const hasOverlap = await this.reservationsRepository.hasOverlap(

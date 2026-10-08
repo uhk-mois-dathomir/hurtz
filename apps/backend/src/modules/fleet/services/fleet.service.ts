@@ -57,14 +57,20 @@ export class FleetService {
     id: string,
     dto: UpdateFleetVehicleDto,
   ): Promise<FleetVehicleResponseDto> {
-    if (dto.branchName !== undefined) {
-      await this.branchesService.assertActive(dto.branchName);
-    }
-
     return this.dataSource.transaction(async (manager) => {
       // Reservation creation locks the same vehicle row before inserting a booking.
       // Lock first so the availability check and state update cannot race.
-      await this.vehiclesService.getReservationVehicleForUpdate(manager, id);
+      const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(manager, id);
+      if (dto.odometerKm !== undefined && vehicle.status === VehicleStatus.RENTED) {
+        throw new ConflictException('A rented vehicle odometer can only be updated upon return');
+      }
+      if (dto.branchName !== undefined && dto.branchName.trim() !== vehicle.branchName) {
+        await this.branchesService.assertActive(dto.branchName, manager);
+        if (vehicle.status === VehicleStatus.RENTED ||
+            await this.reservationsService.hasFutureConfirmedReservation(id, manager)) {
+          throw new ConflictException('Vehicle with active or future bookings cannot change branches');
+        }
+      }
 
       if (
         dto.status === VehicleStatus.MAINTENANCE ||

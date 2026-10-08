@@ -80,6 +80,15 @@ export class ReservationsRepository {
       .getExists();
   }
 
+  hasOverdueOpenRental(manager: EntityManager, vehicleId: string, now: Date): Promise<boolean> {
+    return manager.getRepository(Reservation).createQueryBuilder('reservation')
+      .where('reservation.vehicleId = :vehicleId', { vehicleId })
+      .andWhere('reservation.pickupAt IS NOT NULL')
+      .andWhere('reservation.returnAt IS NULL')
+      .andWhere('reservation.endAt <= :now', { now })
+      .getExists();
+  }
+
   async create(manager: EntityManager, input: ReservationInsert): Promise<Reservation> {
     const repository = manager.getRepository(Reservation);
     const reservation = repository.create({

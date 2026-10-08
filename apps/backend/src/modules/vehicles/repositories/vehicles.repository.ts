@@ -94,7 +94,7 @@ export class VehiclesRepository {
       .select([...VEHICLE_SELECT])
       .where('vehicle.isActive = true')
       .andWhere('vehicle.status NOT IN (:...blockedStatuses)', {
-        blockedStatuses: [VehicleStatus.INACTIVE],
+        blockedStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
       .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
       .andWhere(`NOT EXISTS (
@@ -110,6 +110,13 @@ export class VehiclesRepository {
           AND b."startAt" < :endAt
           AND b."endAt" > :startAt
       )`)
+      .andWhere(`NOT EXISTS (
+        SELECT 1 FROM reservations overdue
+        WHERE overdue."vehicleId" = vehicle.id
+          AND overdue."pickupAt" IS NOT NULL
+          AND overdue."returnAt" IS NULL
+          AND overdue."endAt" <= :now
+      )`, { now: new Date() })
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
