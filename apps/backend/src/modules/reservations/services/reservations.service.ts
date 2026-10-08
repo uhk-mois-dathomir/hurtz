@@ -81,14 +81,15 @@ export class ReservationsService {
     }, query.startAt, query.endAt);
   }
 
-  async create(dto: CreateReservationInput): Promise<ReservationResponseDto> {
+  async create(dto: CreateReservationInput, manager?: EntityManager): Promise<ReservationResponseDto> {
     const rentalDays = validateRentalWindow(
       dto.startAt, dto.endAt,
       this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
       new Date(),
     );
     try {
-      const reservationId = await this.dataSource.transaction(async (manager) => {
+      const performCreate = async (transactionManager: EntityManager): Promise<string> => {
+        const manager = transactionManager;
         // Recheck after acquiring the lock: the start may expire while waiting.
         const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
           manager,
@@ -151,9 +152,12 @@ export class ReservationsService {
         });
 
         return reservation.id;
-      });
+      };
+      const reservationId = manager === undefined
+        ? await this.dataSource.transaction(performCreate)
+        : await performCreate(manager);
 
-      return this.getRequiredById(reservationId);
+      return this.getRequiredById(reservationId, manager);
     } catch (error: unknown) {
       if (
         error instanceof QueryFailedError &&
@@ -372,8 +376,13 @@ export class ReservationsService {
     return this.getRequiredById(id);
   }
 
-  async cancel(id: string, customerUserId: string): Promise<ReservationResponseDto> {
-    await this.dataSource.transaction(async manager => {
+  async cancel(
+    id: string,
+    customerUserId: string,
+    manager?: EntityManager,
+  ): Promise<ReservationResponseDto> {
+    const performCancel = async (transactionManager: EntityManager): Promise<void> => {
+      const manager = transactionManager;
       const reservation = await this.reservationsRepository.findByIdForUpdate(manager, id);
       if (reservation === null || reservation.customerUserId !== customerUserId) {
         throw new NotFoundException('Reservation not found');
@@ -390,8 +399,13 @@ export class ReservationsService {
       }
       reservation.status = ReservationStatus.CANCELLED;
       await this.reservationsRepository.saveWithManager(manager, reservation);
-    });
-    return this.getRequiredById(id);
+    };
+    if (manager === undefined) {
+      await this.dataSource.transaction(performCancel);
+    } else {
+      await performCancel(manager);
+    }
+    return this.getRequiredById(id, manager);
   }
 
   async markNoShowForAdmin(id: string): Promise<ReservationResponseDto> {
@@ -414,8 +428,11 @@ export class ReservationsService {
     return this.getRequiredById(id);
   }
 
-  private async getRequiredById(id: string): Promise<ReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
+  private async getRequiredById(
+    id: string,
+    manager?: EntityManager,
+  ): Promise<ReservationResponseDto> {
+    const reservation = await this.reservationsRepository.findById(id, manager);
     if (reservation === null) {
       throw new NotFoundException('Reservation not found');
     }

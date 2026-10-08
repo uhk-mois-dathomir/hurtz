@@ -33,6 +33,15 @@ function setup(saved: AssistantPendingAction | null) {
       stored = Object.assign(new AssistantPendingAction(), value);
       return stored;
     },
+    update: async (
+      condition: { id: string; userId: string; status: PendingActionStatus },
+      update: Partial<AssistantPendingAction>,
+    ) => {
+      if (stored?.id === condition.id && stored.userId === condition.userId &&
+          stored.status === condition.status) {
+        Object.assign(stored, update);
+      }
+    },
   };
   const manager = {
     getRepository: () => ({
@@ -47,7 +56,15 @@ function setup(saved: AssistantPendingAction | null) {
     }),
   };
   const dataSource = {
-    transaction: async (fn: (transactionManager: unknown) => Promise<AssistantPendingAction>) => fn(manager),
+    transaction: async (fn: (transactionManager: unknown) => Promise<AssistantPendingAction>) => {
+      const snapshot = stored === null ? null : Object.assign(new AssistantPendingAction(), stored);
+      try {
+        return await fn(manager);
+      } catch (error: unknown) {
+        stored = snapshot;
+        throw error;
+      }
+    },
   };
   return {
     service: new AssistantActionRepository(
@@ -84,6 +101,25 @@ describe('pending action state transitions', () => {
     assert.equal(getStored()?.status, PendingActionStatus.COMPLETED);
     await assert.rejects(() => service.resolve(owner, actionId, true, execute), ConflictException);
     assert.equal(executions, 1);
+  });
+
+  it('rolls back a write if audit fails and marks the action as failed', async () => {
+    const { service, getStored } = setup(action());
+    let executions = 0;
+    await assert.rejects(
+      () => service.resolve(owner, actionId, true, async (_name, _args, manager) => {
+        assert.ok(manager);
+        executions += 1;
+        throw new Error('Audit insert failed');
+      }),
+      /Audit insert failed/,
+    );
+    assert.equal(executions, 1);
+    assert.equal(getStored()?.status, PendingActionStatus.FAILED);
+    await assert.rejects(
+      () => service.resolve(owner, actionId, true, async () => 'unexpected'),
+      ConflictException,
+    );
   });
 
   it('rejects expired approval without execution', async () => {

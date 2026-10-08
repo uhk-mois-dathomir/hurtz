@@ -1,4 +1,5 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -148,6 +149,7 @@ export class McpService implements OnModuleDestroy {
     name: string,
     rawInput: unknown,
     serverApproved = false,
+    manager?: EntityManager,
   ): Promise<McpExecutionResult> {
     // A model-controlled confirmation flag cannot authorize a database write.
     if ((name === 'create_reservation' || name === 'cancel_reservation') && !serverApproved) {
@@ -157,9 +159,9 @@ export class McpService implements OnModuleDestroy {
       case 'search_vehicles':
         return this.searchVehicles(rawInput);
       case 'create_reservation':
-        return this.createReservation(rawInput);
+        return this.createReservation(rawInput, manager);
       case 'cancel_reservation':
-        return this.cancelReservation(rawInput);
+        return this.cancelReservation(rawInput, manager);
       default:
         return {
           text: `Unknown MCP tool: ${name}`,
@@ -226,6 +228,7 @@ export class McpService implements OnModuleDestroy {
 
   private async createReservation(
     rawInput: unknown,
+    manager?: EntityManager,
   ): Promise<McpExecutionResult> {
     const input = createReservationInput.parse(rawInput);
     if (!input.confirmed) {
@@ -243,7 +246,7 @@ export class McpService implements OnModuleDestroy {
       customerEmail: user.email,
       startAt: new Date(input.startAt),
       endAt: new Date(input.endAt),
-    });
+    }, manager);
 
     await this.auditService.record({
       actorUserId: user.id,
@@ -252,7 +255,7 @@ export class McpService implements OnModuleDestroy {
       entityType: 'reservation',
       entityId: reservation.id,
       metadata: { vehicleId: input.vehicleId },
-    });
+    }, manager);
 
     return {
       text: `Reservation ${reservation.id} created.`,
@@ -262,6 +265,7 @@ export class McpService implements OnModuleDestroy {
 
   private async cancelReservation(
     rawInput: unknown,
+    manager?: EntityManager,
   ): Promise<McpExecutionResult> {
     const input = cancelReservationInput.parse(rawInput);
     if (!input.confirmed) {
@@ -275,6 +279,7 @@ export class McpService implements OnModuleDestroy {
     const reservation = await this.reservationsService.cancel(
       input.reservationId,
       user.id,
+      manager,
     );
 
     await this.auditService.record({
@@ -283,7 +288,7 @@ export class McpService implements OnModuleDestroy {
       action: 'cancel_reservation',
       entityType: 'reservation',
       entityId: reservation.id,
-    });
+    }, manager);
 
     return {
       text: `Reservation ${reservation.id} cancelled.`,

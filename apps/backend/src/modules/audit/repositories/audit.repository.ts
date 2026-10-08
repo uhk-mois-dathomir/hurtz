@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 
 import { AuditLog, AuditSource } from '../entities/audit-log.entity';
 
@@ -20,9 +20,10 @@ export class AuditRepository {
     private readonly repository: Repository<AuditLog>,
   ) {}
 
-  async create(input: CreateAuditLogInput): Promise<void> {
-    await this.repository.save(
-      this.repository.create({
+  async create(input: CreateAuditLogInput, manager?: EntityManager): Promise<void> {
+    const repository = manager?.getRepository(AuditLog) ?? this.repository;
+    await repository.save(
+      repository.create({
         actorUserId: input.actorUserId,
         source: input.source,
         action: input.action,

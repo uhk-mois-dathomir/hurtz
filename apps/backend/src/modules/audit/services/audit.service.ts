@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 
 import {
   AuditRepository,
@@ -9,7 +10,7 @@ import {
 export class AuditService {
   constructor(private readonly auditRepository: AuditRepository) {}
 
-  record(input: CreateAuditLogInput): Promise<void> {
-    return this.auditRepository.create(input);
+  record(input: CreateAuditLogInput, manager?: EntityManager): Promise<void> {
+    return this.auditRepository.create(input, manager);
   }
 }

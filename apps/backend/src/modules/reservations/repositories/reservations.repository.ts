@@ -102,8 +102,8 @@ export class ReservationsRepository {
     return repository.save(reservation);
   }
 
-  async findById(id: string): Promise<Reservation | null> {
-    return this.repository.findOne({
+  async findById(id: string, manager?: EntityManager): Promise<Reservation | null> {
+    return (manager?.getRepository(Reservation) ?? this.repository).findOne({
       where: { id },
       relations: { vehicle: true },
     });

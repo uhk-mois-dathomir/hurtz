@@ -120,8 +120,8 @@ export class AssistantService {
     return this.authContext.run(user, async () => {
       const action = await this.actionRepository.resolve(
         user.id, actionId, approved,
-        async (name, args) => {
-          const result = await this.mcpService.executeTool(name, { ...args, confirmed: true }, true);
+        async (name, args, manager) => {
+          const result = await this.mcpService.executeTool(name, { ...args, confirmed: true }, true, manager);
           if (result.isError) throw new BadGatewayException(result.text);
           return result.text;
         },
