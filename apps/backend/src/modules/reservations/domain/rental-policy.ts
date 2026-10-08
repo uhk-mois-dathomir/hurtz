@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { getRentalDays } from '../../../common/time/rental-days';
+import { getRentalDays } from './rental-days';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 export const MAX_RENTAL_DAYS = 90;

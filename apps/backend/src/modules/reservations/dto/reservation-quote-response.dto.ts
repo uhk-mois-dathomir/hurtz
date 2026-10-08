@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
-import type { ReservationQuote } from '../services/reservations.service';
+import type { ReservationQuote } from '../domain/reservation-quote';
 
 export class ReservationQuoteResponseDto {
   @ApiProperty({ type: PublicVehicleResponseDto })

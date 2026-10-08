@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { ReservationQuote } from './reservations.service';
+import type { ReservationQuote } from './reservation-quote';
 
 /**
  * Stable checksum of all displayed booking terms. Recalculated under the vehicle

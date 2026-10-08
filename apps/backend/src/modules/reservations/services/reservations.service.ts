@@ -14,8 +14,9 @@ import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 import { getLocalDayBounds } from '../../../common/time/time-zone';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
-import { validateRentalWindow, MAX_TOTAL_PRICE_CENTS } from './rental-policy';
-import { createReservationQuoteFingerprint } from './reservation-quote-fingerprint';
+import { validateRentalWindow, MAX_TOTAL_PRICE_CENTS } from '../domain/rental-policy';
+import { createReservationQuoteFingerprint } from '../domain/reservation-quote-fingerprint';
+import type { ReservationQuote } from '../domain/reservation-quote';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
@@ -28,25 +29,12 @@ import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
-import { ReservationStatus, type ReservationVehicleSnapshot } from '../entities/reservation.entity';
+import { ReservationStatus } from '../entities/reservation.entity';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import {
   ReservationsRepository,
   type ReservationAdminStats,
 } from '../repositories/reservations.repository';
-
-export interface ReservationQuote {
-  readonly vehicleId: string;
-  readonly vehicleSnapshot: ReservationVehicleSnapshot;
-  readonly startAt: Date;
-  readonly endAt: Date;
-  readonly dailyRate: number;
-  readonly rentalDays: number;
-  readonly currency: string;
-  readonly totalPrice: number;
-  readonly totalPriceCents: number;
-  readonly fingerprint: string;
-}
 
 export interface CreateReservationInput {
   readonly vehicleId: string;

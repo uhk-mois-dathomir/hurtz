@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { BadRequestException } from '@nestjs/common';
 
-import { MAX_RENTAL_DAYS, validateRentalWindow } from '../services/rental-policy';
+import { MAX_RENTAL_DAYS, validateRentalWindow } from '../domain/rental-policy';
 
 const NOW = new Date('2026-10-08T12:00:00Z');
 const TIME_ZONE = 'Europe/Prague';

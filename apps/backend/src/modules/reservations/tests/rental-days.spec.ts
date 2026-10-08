@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { getRentalDays } from '../../../common/time/rental-days';
+import { getRentalDays } from '../domain/rental-days';
 
 describe('rental day billing in Europe/Prague', () => {
   it('counts 25 elapsed hours across autumn DST as one rental day', () => {
