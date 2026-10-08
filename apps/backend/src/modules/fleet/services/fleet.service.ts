@@ -22,8 +22,12 @@ export class FleetService {
     private readonly dataSource: DataSource,
   ) {}
 
-  list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
-    return this.vehiclesService.listFleet(query.page, query.limit);
+  async list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
+    const vehicles = await this.vehiclesService.listFleet(query.page, query.limit);
+    const blocked = await this.reservationsService.findActiveMaintenanceVehicleIds(
+      vehicles.filter((vehicle) => vehicle.status === VehicleStatus.AVAILABLE).map((vehicle) => vehicle.id),
+    );
+    return vehicles.map((vehicle) => this.withEffectiveStatus(vehicle, blocked));
   }
 
   async create(dto: CreateFleetVehicleDto, actorUserId?: string): Promise<FleetVehicleResponseDto> {
@@ -59,8 +63,21 @@ export class FleetService {
     }
   }
 
-  getById(id: string): Promise<FleetVehicleResponseDto> {
-    return this.vehiclesService.getFleetVehicleById(id);
+  async getById(id: string): Promise<FleetVehicleResponseDto> {
+    const vehicle = await this.vehiclesService.getFleetVehicleById(id);
+    if (vehicle.status !== VehicleStatus.AVAILABLE) return vehicle;
+    const blocked = await this.reservationsService.findActiveMaintenanceVehicleIds([id]);
+    return this.withEffectiveStatus(vehicle, blocked);
+  }
+
+  private withEffectiveStatus(
+    vehicle: FleetVehicleResponseDto,
+    blocked: ReadonlySet<string>,
+  ): FleetVehicleResponseDto {
+    if (vehicle.status === VehicleStatus.AVAILABLE && blocked.has(vehicle.id)) {
+      return { ...vehicle, status: VehicleStatus.MAINTENANCE };
+    }
+    return vehicle;
   }
 
   history(id: string, page = 1, limit = 100): Promise<VehicleEventResponseDto[]> {

@@ -192,6 +192,10 @@ export class ReservationsService {
     }
   }
 
+  findActiveMaintenanceVehicleIds(vehicleIds: readonly string[]): Promise<Set<string>> {
+    return this.vehicleBlocksRepository.findActiveVehicleIds(vehicleIds, new Date());
+  }
+
   async listVehicleBlocksForAdmin(vehicleId: string): Promise<VehicleBlockResponseDto[]> {
     await this.vehiclesService.getFleetVehicleById(vehicleId);
     return (await this.vehicleBlocksRepository.listByVehicle(vehicleId))

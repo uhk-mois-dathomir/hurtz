@@ -15,6 +15,19 @@ export class VehicleBlocksRepository {
       .getExists();
   }
 
+  async findActiveVehicleIds(vehicleIds: readonly string[], now: Date): Promise<Set<string>> {
+    if (vehicleIds.length === 0) return new Set<string>();
+
+    const rows = await this.repository.createQueryBuilder('block')
+      .select('block.vehicleId', 'vehicleId')
+      .distinct(true)
+      .where('block.vehicleId IN (:...vehicleIds)', { vehicleIds })
+      .andWhere('block.startAt <= :now', { now })
+      .andWhere('block.endAt > :now', { now })
+      .getRawMany<{ vehicleId: string }>();
+    return new Set(rows.map((row) => row.vehicleId));
+  }
+
   listByVehicle(vehicleId: string): Promise<VehicleBlock[]> {
     return this.repository.find({ where: { vehicleId }, order: { startAt: 'ASC' } });
   }
