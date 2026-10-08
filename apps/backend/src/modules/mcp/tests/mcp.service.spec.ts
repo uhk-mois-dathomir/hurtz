@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
+import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 
 import { McpService } from '../services/mcp.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
-import { ForbiddenException } from '@nestjs/common';
 import { AuditService } from '../../audit/services/audit.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
 import { UserRole } from '../../auth/entities/user.entity';

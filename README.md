@@ -77,7 +77,7 @@ Případně jednotlivě: `pnpm dev:backend` a `pnpm dev:frontend`.
 Hurtz poskytuje samostatné MCP rozhraní na `/mcp`. Integrovaný chat a přímé
 volání OpenAI API nejsou součástí backendu a není potřeba `OPENAI_API_KEY`.
 
-Nástroje MCP:
+Nástroje MCP (všechny přes `src/modules/mcp/`):
 - `list_branches`: aktivní pobočky a veřejné adresy
 - `get_vehicle_details`: veřejné parametry auta bez GPS, VIN a kilometrů
 - `list_my_reservations`: stránkovaný přehled rezervací autentizovaného zákazníka
@@ -119,7 +119,9 @@ autorizačního endpointu, token endpointu a dynamické registrace klientů.
 
 OAuth používá Authorization Code s `S256` PKCE a povinným `resource`
 parametrem při autorizaci i výměně tokenů. Uživatel se přihlásí vlastními
-údaji Hurtzu a výslovně povolí propojení. Pokud účet ještě nemá, může na
+údaji Hurtzu a výslovně povolí propojení. Pokud účet zatím nemá, může
+z OAuth obrazovky založit standardní zákaznický účet a následně zvlášť
+potvrdit propojení. Samotná registrace přístup externímu klientovi neuděluje. Pokud účet ještě nemá, může na
 autorizační stránce zvolit **Vytvořit účet Hurtz**. Po registraci se vrátí
 k samostatnému potvrzení oprávnění; samotná registrace žádný OAuth souhlas
 neuděluje. Přístupový token je vázán na účet,
