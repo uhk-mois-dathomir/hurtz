@@ -21,7 +21,7 @@ async function cleanDatabase(): Promise<void> {
   await dataSource.query(
     'TRUNCATE TABLE ' +
       'assistant_pending_actions, assistant_messages, assistant_conversations, audit_logs, auth_sessions, ' +
-      'vehicle_blocks, reservations, vehicle_events, vehicles, branches, users ' +
+      'reservation_idempotency, vehicle_blocks, reservations, vehicle_events, vehicles, branches, users ' +
       'RESTART IDENTITY CASCADE',
   );
 }
@@ -33,6 +33,7 @@ async function request(
     readonly cookie?: string;
     readonly body?: unknown;
     readonly origin?: string | null;
+    readonly idempotencyKey?: string;
   } = {},
 ): Promise<{ readonly response: Response; readonly body: unknown }> {
   const headers: Record<string, string> = {
@@ -43,6 +44,9 @@ async function request(
   }
   if (options.cookie !== undefined) {
     headers.Cookie = options.cookie;
+  }
+  if (options.idempotencyKey !== undefined) {
+    headers['Idempotency-Key'] = options.idempotencyKey;
   }
   if (options.origin !== null && (options.origin !== undefined ||
       !['GET', 'HEAD', 'OPTIONS'].includes(options.method ?? 'GET'))) {
@@ -81,8 +85,12 @@ function getObject(value: unknown): Record<string, unknown> {
 }
 
 function getArray(value: unknown): unknown[] {
-  assert.equal(Array.isArray(value), true);
-  return value as unknown[];
+  const page = getObject(value);
+  assert.equal(Array.isArray(page.items), true);
+  assert.equal(typeof page.page, 'number');
+  assert.equal(typeof page.limit, 'number');
+  assert.equal(typeof page.total, 'number');
+  return page.items as unknown[];
 }
 
 async function register(
@@ -281,6 +289,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const created = await request('/reservations', {
       method: 'POST',
       cookie: customerCookie,
+      idempotencyKey: 'booking-retry-e2e',
       body: {
         vehicleId,
         startAt: startAt.toISOString(),
@@ -290,6 +299,31 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(created.response.status, 201);
     const reservation = getObject(created.body);
+    const retry = await request('/reservations', {
+      method: 'POST',
+      cookie: customerCookie,
+      idempotencyKey: 'booking-retry-e2e',
+      body: {
+        vehicleId,
+        startAt: startAt.toISOString(),
+        endAt: endAt.toISOString(),
+        quoteFingerprint: getObject(quoted.body).fingerprint,
+      },
+    });
+    assert.equal(retry.response.status, 201);
+    assert.equal(getObject(retry.body).id, reservation.id);
+    const changedRetry = await request('/reservations', {
+      method: 'POST',
+      cookie: customerCookie,
+      idempotencyKey: 'booking-retry-e2e',
+      body: {
+        vehicleId,
+        startAt: startAt.toISOString(),
+        endAt: new Date(endAt.getTime() + 86_400_000).toISOString(),
+        quoteFingerprint: getObject(quoted.body).fingerprint,
+      },
+    });
+    assert.equal(changedRetry.response.status, 409);
     const reservationId = reservation.id;
     assert.equal(typeof reservationId, 'string');
     assert.equal(getObject(reservation.vehicle).model, 'Octavia');

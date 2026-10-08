@@ -1,10 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
 import { Reservation, ReservationStatus, type ReservationVehicleSnapshot } from '../entities/reservation.entity';
 import { ReservationIdempotency } from '../entities/reservation-idempotency.entity';
-import { ConflictException } from '@nestjs/common';
 
 interface ReservationInsert {
   readonly vehicleId: string;

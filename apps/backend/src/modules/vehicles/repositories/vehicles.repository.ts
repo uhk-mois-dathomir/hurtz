@@ -44,18 +44,18 @@ export class VehiclesRepository {
   ) {}
 
   async countSearch(query: SearchVehiclesQueryDto): Promise<number> {
-    const countQuery = { ...query, page: 1, limit: 1 };
+    const searchText = query.query?.trim();
     const qb = this.repository.createQueryBuilder('vehicle')
       .where('vehicle.isActive = true')
       .andWhere('vehicle.status NOT IN (:...statuses)', { statuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE] })
       .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)');
-    if (countQuery.query?.trim()) qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", { searchText: `%${countQuery.query.trim()}%` });
-    if (countQuery.category !== undefined) qb.andWhere('vehicle.category = :category', { category: countQuery.category });
-    if (countQuery.transmission !== undefined) qb.andWhere('vehicle.transmission = :transmission', { transmission: countQuery.transmission });
-    if (countQuery.fuelType !== undefined) qb.andWhere('vehicle.fuelType = :fuelType', { fuelType: countQuery.fuelType });
-    if (countQuery.seats !== undefined) qb.andWhere('vehicle.seats >= :seats', { seats: countQuery.seats });
-    if (countQuery.maxDailyRate !== undefined) qb.andWhere('vehicle.dailyRate <= :rate', { rate: countQuery.maxDailyRate });
-    if (countQuery.branch?.trim()) qb.andWhere('vehicle.branchName = :branch', { branch: countQuery.branch.trim() });
+    if (searchText) qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", { searchText: `%${searchText}%` });
+    if (query.category !== undefined) qb.andWhere('vehicle.category = :category', { category: query.category });
+    if (query.transmission !== undefined) qb.andWhere('vehicle.transmission = :transmission', { transmission: query.transmission });
+    if (query.fuelType !== undefined) qb.andWhere('vehicle.fuelType = :fuelType', { fuelType: query.fuelType });
+    if (query.seats !== undefined) qb.andWhere('vehicle.seats >= :seats', { seats: query.seats });
+    if (query.maxDailyRate !== undefined) qb.andWhere('vehicle.dailyRate <= :rate', { rate: query.maxDailyRate });
+    if (query.branch?.trim()) qb.andWhere('vehicle.branchName = :branch', { branch: query.branch.trim() });
     return qb.getCount();
   }
 
