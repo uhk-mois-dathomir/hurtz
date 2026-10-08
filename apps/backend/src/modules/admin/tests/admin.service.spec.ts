@@ -31,6 +31,7 @@ describe('AdminService', () => {
               activeReservations: 5,
               todayPickups: 2,
               bookedRevenue: 42500,
+              bookedRevenueByCurrency: [{ currency: 'CZK', amount: 42500 }],
             }),
           },
         },
@@ -44,5 +45,6 @@ describe('AdminService', () => {
     assert.equal(result.activeReservations, 5);
     assert.equal(result.todayPickups, 2);
     assert.equal(result.bookedRevenue, 42500);
+    assert.deepEqual(result.bookedRevenueByCurrency, [{ currency: 'CZK', amount: 42500 }]);
   });
 });

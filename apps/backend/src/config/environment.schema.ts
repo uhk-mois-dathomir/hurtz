@@ -14,6 +14,7 @@ export const environmentSchema = z.object({
     .positive()
     .max(2_592_000)
     .default(604_800),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   AUTH_COOKIE_SECURE: z
     .enum(['true', 'false'])
     .default('false')
@@ -55,6 +56,17 @@ export const environmentSchema = z.object({
     .positive()
     .max(10)
     .default(5),
+}).superRefine((environment, ctx) => {
+  if (environment.NODE_ENV !== 'production') return;
+  if (!environment.AUTH_COOKIE_SECURE) {
+    ctx.addIssue({ code: 'custom', path: ['AUTH_COOKIE_SECURE'], message: 'Production requires secure session cookies' });
+  }
+  if (environment.DB_PASSWORD === 'hurtz') {
+    ctx.addIssue({ code: 'custom', path: ['DB_PASSWORD'], message: 'Production requires a non-default database password' });
+  }
+  if (environment.SEED_ADMIN_PASSWORD === 'change-this-local-password') {
+    ctx.addIssue({ code: 'custom', path: ['SEED_ADMIN_PASSWORD'], message: 'Production cannot use the example admin password' });
+  }
 });
 
 export type Environment = z.infer<typeof environmentSchema>;

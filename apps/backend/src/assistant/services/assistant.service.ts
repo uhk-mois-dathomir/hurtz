@@ -87,6 +87,7 @@ export class AssistantService {
     status: string;
     expiresAt: Date;
     result: string | null;
+    details: Record<string, unknown>;
   }> {
     const action = await this.actionRepository.findOwned(userId, actionId);
     if (action === null) {
@@ -98,6 +99,7 @@ export class AssistantService {
       status: action.status,
       expiresAt: action.expiresAt,
       result: action.resultText,
+      details: this.toActionDetails(action.actionType, action.arguments),
     };
   }
 
@@ -109,6 +111,7 @@ export class AssistantService {
       status: action.status,
       expiresAt: action.expiresAt,
       result: action.resultText,
+      details: this.toActionDetails(action.actionType, action.arguments),
     }));
   }
 
@@ -128,6 +131,21 @@ export class AssistantService {
       );
       return { status: action.status, result: action.resultText };
     });
+  }
+
+  private toActionDetails(
+    actionType: PendingActionType,
+    args: Record<string, unknown>,
+  ): Record<string, unknown> {
+    // Never expose arbitrary LLM-controlled fields as confirmation details.
+    if (actionType === PendingActionType.CREATE_RESERVATION) {
+      return {
+        vehicleId: args.vehicleId,
+        startAt: args.startAt,
+        endAt: args.endAt,
+      };
+    }
+    return { reservationId: args.reservationId };
   }
 
   private async resolveConversation(
