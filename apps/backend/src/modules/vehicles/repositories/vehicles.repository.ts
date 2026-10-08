@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
-import { ReservationStatus } from '../../reservations/entities/reservation.entity';
 
 import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
@@ -102,7 +101,7 @@ export class VehiclesRepository {
           AND r.status = :confirmedStatus
           AND r."startAt" < :endAt
           AND r."endAt" > :startAt
-      )`, { confirmedStatus: ReservationStatus.CONFIRMED, startAt, endAt })
+      )`, { confirmedStatus: 'CONFIRMED', startAt, endAt })
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)

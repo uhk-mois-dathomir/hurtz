@@ -4,8 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import type { EntityManager } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 
 import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
 import { FleetVehicleResponseDto } from '../dto/fleet-vehicle-response.dto';
@@ -13,7 +12,7 @@ import { VehicleEventResponseDto } from '../dto/vehicle-event-response.dto';
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
 import { VehicleEventType } from '../entities/vehicle-event.entity';
-import { VehicleStatus } from '../entities/vehicle.entity';
+import { FuelType, Transmission, VehicleCategory, VehicleStatus } from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
 
@@ -21,9 +20,9 @@ export interface FleetVehicleUpdate {
   readonly make?: string;
   readonly model?: string;
   readonly registrationPlate?: string;
-  readonly category?: import('../entities/vehicle.entity').VehicleCategory;
-  readonly transmission?: import('../entities/vehicle.entity').Transmission;
-  readonly fuelType?: import('../entities/vehicle.entity').FuelType;
+  readonly category?: VehicleCategory;
+  readonly transmission?: Transmission;
+  readonly fuelType?: FuelType;
   readonly seats?: number;
   readonly dailyRate?: number;
   readonly branchName?: string;

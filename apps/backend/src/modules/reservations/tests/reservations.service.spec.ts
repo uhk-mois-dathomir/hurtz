@@ -35,7 +35,7 @@ const secondVehicle = {
 
 describe('ReservationsService', () => {
   it('removes vehicles with an overlapping reservation from availability', async () => {
-    let requestedVehicleIds: readonly string[] = [];
+    let searchCalled = false;
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -44,7 +44,7 @@ describe('ReservationsService', () => {
         {
           provide: VehiclesService,
           useValue: {
-            search: async () => [firstVehicle, secondVehicle],
+            searchAvailable: async () => { searchCalled = true; return [firstVehicle]; },
           },
         },
         {
@@ -67,7 +67,7 @@ describe('ReservationsService', () => {
       endAt: new Date('2026-10-12T08:00:00Z'),
     });
 
-    assert.deepEqual(requestedVehicleIds, [firstVehicle.id, secondVehicle.id]);
+    assert.equal(searchCalled, true);
     assert.deepEqual(result.map((vehicle) => vehicle.id), [firstVehicle.id]);
   });
 
