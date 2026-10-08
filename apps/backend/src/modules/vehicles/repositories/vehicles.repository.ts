@@ -223,6 +223,7 @@ export class VehiclesRepository {
       .select('vehicle.branchName', 'branchName')
       .distinct(true)
       .where('vehicle.isActive = :isActive', { isActive: true })
+      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
       .orderBy('vehicle.branchName', 'ASC')
       .getRawMany<{ branchName: string }>();
 

@@ -41,6 +41,8 @@ export interface ReservationVehicleSnapshot {
   readonly status: VehicleStatus;
   readonly isActive: boolean;
   readonly branchName: string;
+  readonly registrationPlate: string;
+  readonly vin: string | null;
 }
 
 @Injectable()
@@ -76,6 +78,8 @@ export class VehiclesService {
       status: vehicle.status,
       isActive: vehicle.isActive,
       branchName: vehicle.branchName,
+      registrationPlate: vehicle.registrationPlate,
+      vin: vehicle.vin,
     };
   }
 

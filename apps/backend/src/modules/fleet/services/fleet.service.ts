@@ -79,6 +79,16 @@ export class FleetService {
       if (dto.odometerKm !== undefined && vehicle.status === VehicleStatus.RENTED) {
         throw new ConflictException('A rented vehicle odometer can only be updated upon return');
       }
+      const registrationPlateChanged = dto.registrationPlate !== undefined &&
+        dto.registrationPlate.trim().toUpperCase() !== vehicle.registrationPlate;
+      const vinChanged = dto.vin !== undefined &&
+        dto.vin.trim().toUpperCase() !== vehicle.vin;
+      if ((registrationPlateChanged || vinChanged) &&
+          (vehicle.status === VehicleStatus.RENTED ||
+            await this.reservationsService.hasFutureConfirmedReservation(id, manager))) {
+        throw new ConflictException('VIN and registration plate cannot change while the vehicle has active or upcoming rentals');
+      }
+
       if (dto.branchName !== undefined && dto.branchName.trim() !== vehicle.branchName) {
         await this.branchesService.assertActive(dto.branchName, manager);
         if (vehicle.status === VehicleStatus.RENTED ||

@@ -128,12 +128,15 @@ export class ReservationsRepository {
       .getOne();
   }
 
-  async findByCustomerUserId(customerUserId: string): Promise<Reservation[]> {
+  async findByCustomerUserId(
+    customerUserId: string, page = 1, limit = 100,
+  ): Promise<Reservation[]> {
     return this.repository.find({
       where: { customerUserId },
       relations: { vehicle: true },
-      order: { startAt: 'DESC' },
-      take: 100,
+      order: { startAt: 'DESC', id: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
   }
 

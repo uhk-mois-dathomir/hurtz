@@ -199,3 +199,30 @@ describe('AI-approved quote revalidation', () => {
     assert.equal(created, false);
   });
 });
+
+describe('Customer reservation paging', () => {
+  it('passes validated pagination through the service without losing account ownership', async () => {
+    let captured: [string, number, number] | undefined;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        { provide: DataSource, useValue: {} },
+        { provide: BranchesService, useValue: {} },
+        { provide: VehiclesService, useValue: {} },
+        { provide: VehicleBlocksRepository, useValue: {} },
+        { provide: ReservationsRepository, useValue: {
+          findByCustomerUserId: async (id: string, page: number, limit: number) => {
+            captured = [id, page, limit];
+            return [];
+          },
+        } },
+      ],
+    }).compile();
+    const result = await moduleRef.get(ReservationsService).findByCustomerUserId(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      { page: 3, limit: 25 },
+    );
+    assert.deepEqual(result, []);
+    assert.deepEqual(captured, ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 3, 25]);
+  });
+});

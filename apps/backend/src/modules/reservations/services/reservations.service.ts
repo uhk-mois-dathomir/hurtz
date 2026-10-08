@@ -15,6 +15,7 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
+import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
@@ -132,7 +133,7 @@ export class ReservationsService {
         }
 
         const reservation = await this.reservationsRepository.create(manager, {
-          vehicleId: vehicle.id,
+          vehicleId: quote.vehicleId,
           customerUserId: dto.customerUserId,
           customerName: dto.customerName.trim(),
           customerEmail: dto.customerEmail.trim().toLowerCase(),
@@ -226,9 +227,10 @@ export class ReservationsService {
 
   async findByCustomerUserId(
     customerUserId: string,
+    query: CustomerReservationsQueryDto = new CustomerReservationsQueryDto(),
   ): Promise<ReservationResponseDto[]> {
     const reservations =
-      await this.reservationsRepository.findByCustomerUserId(customerUserId);
+      await this.reservationsRepository.findByCustomerUserId(customerUserId, query.page, query.limit);
     return reservations.map(ReservationResponseDto.fromEntity);
   }
 

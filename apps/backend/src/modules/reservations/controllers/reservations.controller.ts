@@ -26,6 +26,7 @@ import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/services/auth.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
+import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
@@ -105,8 +106,9 @@ export class ReservationsController {
   @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
   findByCustomer(
     @CurrentUser() user: AuthenticatedUser,
+    @Query() query: CustomerReservationsQueryDto,
   ): Promise<ReservationResponseDto[]> {
-    return this.reservationsService.findByCustomerUserId(user.id);
+    return this.reservationsService.findByCustomerUserId(user.id, query);
   }
 
   @Post()
