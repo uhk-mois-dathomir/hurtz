@@ -4,6 +4,8 @@ export enum PendingActionStatus {
   PENDING = 'PENDING',
   COMPLETED = 'COMPLETED',
   REJECTED = 'REJECTED',
+  PROCESSING = 'PROCESSING',
+  FAILED = 'FAILED',
 }
 
 export enum PendingActionType {

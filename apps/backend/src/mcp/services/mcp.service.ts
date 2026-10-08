@@ -144,7 +144,15 @@ export class McpService implements OnModuleDestroy {
   async executeTool(
     name: string,
     rawInput: unknown,
+    serverApproved = false,
   ): Promise<McpExecutionResult> {
+    // A model-supplied "confirmed" boolean is never proof of user consent.
+    if ((name === 'create_reservation' || name === 'cancel_reservation') && !serverApproved) {
+      return {
+        text: 'This write requires approval through the Hurtz assistant pending-action endpoint.',
+        isError: true,
+      };
+    }
     switch (name) {
       case 'search_vehicles':
         return this.searchVehicles(rawInput);

@@ -57,12 +57,28 @@ export class AssistantActionRepository {
         return manager.getRepository(AssistantPendingAction).save(action);
       }
 
-      // Action execution reuses MCP domain logic. The row lock protects the
-      // request from concurrent approval, while failures roll back its status.
-      const result = await execute(action.actionType, action.arguments);
-      action.resultText = result;
-      action.status = PendingActionStatus.COMPLETED;
+      // Commit the claim before executing the domain operation. This makes
+      // concurrent approvals fail and prevents retries from executing twice.
+      action.status = PendingActionStatus.PROCESSING;
       return manager.getRepository(AssistantPendingAction).save(action);
+    }).then(async (action) => {
+      if (action.status !== PendingActionStatus.PROCESSING) {
+        return action;
+      }
+
+      try {
+        const result = await execute(action.actionType, action.arguments);
+        action.resultText = result;
+        action.status = PendingActionStatus.COMPLETED;
+      } catch (error: unknown) {
+        // Never automatically retry an uncertain write. Its database transaction
+        // may have committed before the transport/audit step failed.
+        action.status = PendingActionStatus.FAILED;
+        action.resultText = 'Action failed or its outcome is uncertain; manual review required.';
+        await this.repository.save(action);
+        throw error;
+      }
+      return this.repository.save(action);
     });
   }
 }

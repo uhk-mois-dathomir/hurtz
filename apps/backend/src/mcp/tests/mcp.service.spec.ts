@@ -60,6 +60,28 @@ describe('McpService', () => {
     assert.equal(createCalled, false);
   });
 
+  it('rejects direct MCP writes even with model-supplied confirmed=true', async () => {
+    let wrote = false;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        McpService,
+        { provide: ReservationsService, useValue: { create: async () => { wrote = true; } } },
+        { provide: RequestAuthContextService, useValue: { getRequired: () => user } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
+      ],
+    }).compile();
+    const service = moduleRef.get(McpService);
+    services.push(service);
+    const result = await service.executeTool('create_reservation', {
+      vehicleId: '22222222-2222-4222-8222-222222222222',
+      startAt: '2026-11-01T09:00:00.000Z',
+      endAt: '2026-11-02T09:00:00.000Z',
+      confirmed: true,
+    });
+    assert.equal(result.isError, true);
+    assert.equal(wrote, false);
+  });
+
   it('binds confirmed writes to the authenticated user and records audit', async () => {
     let capturedUserId: string | undefined;
     let auditAction: string | undefined;
@@ -101,7 +123,7 @@ describe('McpService', () => {
       startAt: '2026-11-01T09:00:00.000Z',
       endAt: '2026-11-02T09:00:00.000Z',
       confirmed: true,
-    });
+    }, true);
 
     assert.equal(result.isError, undefined);
     assert.equal(capturedUserId, user.id);
