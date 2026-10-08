@@ -91,8 +91,12 @@ async function bootstrap(): Promise<void> {
   });
 
   const allowedOrigins = parseAllowedOrigins(config.getOrThrow<string>('CORS_ORIGIN'));
-  // CORS alone does not block cross-site form posts or direct MCP requests.
-  app.use(createOriginProtectionMiddleware(allowedOrigins));
+  const publicMcpOrigin = config.get<string>('MCP_PUBLIC_URL');
+  // Only the configured OAuth issuer's own origin may submit the consent form.
+  // It must match the resource origin (checked by environment validation).
+  const protectedOrigins = new Set(allowedOrigins);
+  if (publicMcpOrigin !== undefined) protectedOrigins.add(new URL(publicMcpOrigin).origin);
+  app.use(createOriginProtectionMiddleware(protectedOrigins));
   app.enableCors({
     origin: [...allowedOrigins],
     credentials: true,
@@ -127,7 +131,6 @@ async function bootstrap(): Promise<void> {
 
   expressApp.disable('x-powered-by');
 
-  // RFC 9728: tell remote MCP hosts where to obtain resource-bound OAuth tokens.
   const publicMcpUrl = config.get<string>('MCP_PUBLIC_URL');
   const oauthIssuer = config.get<string>('MCP_OAUTH_ISSUER');
   if (publicMcpUrl !== undefined && oauthIssuer !== undefined) {
