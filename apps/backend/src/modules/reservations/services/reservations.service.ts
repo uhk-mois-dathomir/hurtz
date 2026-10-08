@@ -337,6 +337,9 @@ export class ReservationsService {
   }
 
   private assertValidInterval(startAt: Date, endAt: Date): void {
+    if (!Number.isFinite(startAt.getTime()) || !Number.isFinite(endAt.getTime())) {
+      throw new BadRequestException('Reservation dates must be valid');
+    }
     if (endAt.getTime() <= startAt.getTime()) {
       throw new BadRequestException(
         'Reservation end must be after reservation start',
