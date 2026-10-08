@@ -132,10 +132,18 @@ export class VehiclesService {
 
   async getById(id: string): Promise<PublicVehicleResponseDto> {
     const vehicle = await this.vehiclesRepository.findById(id);
-    if (vehicle === null) {
+    if (vehicle === null || !vehicle.isActive || vehicle.status === VehicleStatus.INACTIVE) {
       throw new NotFoundException('Vehicle not found');
     }
     return PublicVehicleResponseDto.fromEntity(vehicle);
+  }
+
+  async getFleetVehicleById(id: string): Promise<FleetVehicleResponseDto> {
+    const vehicle = await this.vehiclesRepository.findById(id);
+    if (vehicle === null) {
+      throw new NotFoundException('Vehicle not found');
+    }
+    return FleetVehicleResponseDto.fromEntity(vehicle);
   }
 
   async listFleet(
@@ -170,11 +178,26 @@ export class VehiclesService {
       const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
       await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.VEHICLE_CREATED);
       return FleetVehicleResponseDto.fromEntity(saved);
-    });
   }
 
-  async updateFleetVehicle(id: string, update: FleetVehicleUpdate): Promise<FleetVehicleResponseDto> {
-    return this.dataSource.transaction(async manager => {
+  async updateFleetVehicle(
+    id: string,
+    update: FleetVehicleUpdate,
+    manager?: EntityManager,
+  ): Promise<FleetVehicleResponseDto> {
+    if (manager !== undefined) {
+      return this.updateFleetVehicleWithManager(manager, id, update);
+    }
+    return this.dataSource.transaction((transactionManager) =>
+      this.updateFleetVehicleWithManager(transactionManager, id, update),
+    );
+  }
+
+  private async updateFleetVehicleWithManager(
+    manager: EntityManager,
+    id: string,
+    update: FleetVehicleUpdate,
+  ): Promise<FleetVehicleResponseDto> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
       throw new NotFoundException('Vehicle not found');

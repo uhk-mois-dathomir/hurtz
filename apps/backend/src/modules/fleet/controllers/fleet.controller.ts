@@ -43,6 +43,12 @@ export class FleetController {
     return this.fleetService.list(query);
   }
 
+  @Get(':id')
+  @ApiOkResponse({ type: FleetVehicleResponseDto })
+  getById(@Param('id', ParseUUIDPipe) id: string): Promise<FleetVehicleResponseDto> {
+    return this.fleetService.getById(id);
+  }
+
   @Get(':id/history')
   @ApiOkResponse({ type: VehicleEventResponseDto, isArray: true })
   history(

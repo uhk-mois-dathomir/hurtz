@@ -1,4 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -16,6 +17,7 @@ export class FleetService {
     private readonly vehiclesService: VehiclesService,
     private readonly reservationsService: ReservationsService,
     private readonly branchesService: BranchesService,
+    private readonly dataSource: DataSource,
   ) {}
 
   list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
@@ -43,6 +45,10 @@ export class FleetService {
     });
   }
 
+  getById(id: string): Promise<FleetVehicleResponseDto> {
+    return this.vehiclesService.getFleetVehicleById(id);
+  }
+
   history(id: string): Promise<VehicleEventResponseDto[]> {
     return this.vehiclesService.getHistory(id);
   }
@@ -55,19 +61,25 @@ export class FleetService {
       await this.branchesService.assertActive(dto.branchName);
     }
 
-    if (
-      dto.status === VehicleStatus.MAINTENANCE ||
-      dto.status === VehicleStatus.INACTIVE
-    ) {
-      const hasFutureReservation =
-        await this.reservationsService.hasFutureConfirmedReservation(id);
-      if (hasFutureReservation) {
-        throw new ConflictException(
-          'Vehicle has an active or future confirmed reservation',
-        );
-      }
-    }
+    return this.dataSource.transaction(async (manager) => {
+      // Reservation creation locks the same vehicle row before inserting a booking.
+      // Lock first so the availability check and state update cannot race.
+      await this.vehiclesService.getReservationVehicleForUpdate(manager, id);
 
-    return this.vehiclesService.updateFleetVehicle(id, dto);
+      if (
+        dto.status === VehicleStatus.MAINTENANCE ||
+        dto.status === VehicleStatus.INACTIVE
+      ) {
+        const hasFutureReservation =
+          await this.reservationsService.hasFutureConfirmedReservation(id, manager);
+        if (hasFutureReservation) {
+          throw new ConflictException(
+            'Vehicle has an active or future confirmed reservation',
+          );
+        }
+      }
+
+      return this.vehiclesService.updateFleetVehicle(id, dto, manager);
+    });
   }
 }

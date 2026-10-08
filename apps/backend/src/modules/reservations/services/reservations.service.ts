@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
 import { getLocalDayBounds } from '../../../common/time/time-zone';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
@@ -156,10 +156,12 @@ export class ReservationsService {
 
   hasFutureConfirmedReservation(
     vehicleId: string,
+    manager?: EntityManager,
   ): Promise<boolean> {
     return this.reservationsRepository.hasFutureConfirmedReservation(
       vehicleId,
       new Date(),
+      manager,
     );
   }
 

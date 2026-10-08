@@ -124,8 +124,9 @@ export class ReservationsRepository {
   async hasFutureConfirmedReservation(
     vehicleId: string,
     now: Date,
+    manager?: EntityManager,
   ): Promise<boolean> {
-    return this.repository
+    return (manager?.getRepository(Reservation) ?? this.repository)
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
       .andWhere('reservation.status = :status', {
