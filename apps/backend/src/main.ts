@@ -125,6 +125,28 @@ async function bootstrap(): Promise<void> {
 
   expressApp.disable('x-powered-by');
 
+  // RFC 9728: tell remote MCP hosts where to obtain resource-bound OAuth tokens.
+  const publicMcpUrl = config.get<string>('MCP_PUBLIC_URL');
+  const oauthIssuer = config.get<string>('MCP_OAUTH_ISSUER');
+  if (publicMcpUrl !== undefined && oauthIssuer !== undefined) {
+    const resource = new URL(publicMcpUrl).toString();
+    const origin = new URL(resource).origin;
+    const resourceMetadata = {
+      resource,
+      authorization_servers: [oauthIssuer],
+      bearer_methods_supported: ['header'],
+    };
+    expressApp.get('/.well-known/oauth-protected-resource', (_request: Request, response: Response) => {
+      response.json(resourceMetadata);
+    });
+    expressApp.get('/.well-known/oauth-protected-resource/mcp', (_request: Request, response: Response) => {
+      response.json(resourceMetadata);
+    });
+    expressApp.get('/.well-known/oauth-authorization-server', (_request: Request, response: Response) => {
+      response.redirect(302, new URL('/.well-known/oauth-authorization-server', oauthIssuer).toString());
+    });
+  }
+
   expressApp.all('/mcp', async (request: Request, response: Response) => {
     const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
     if (sessionToken === null || sessionToken === '') {
