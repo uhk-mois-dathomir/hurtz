@@ -338,6 +338,22 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(maintenanceCreated.response.status, 201);
     const maintenanceId = getObject(maintenanceCreated.body).id;
     assert.equal(typeof maintenanceId, 'string');
+
+    // Simulate an already started maintenance interval: dashboard statistics
+    // must account for the calendar block, not only the static vehicle status.
+    await dataSource.query(
+      'UPDATE vehicle_blocks SET "startAt" = $1, "endAt" = $2 WHERE id = $3',
+      [new Date(Date.now() - 86_400_000), new Date(Date.now() + 86_400_000), maintenanceId],
+    );
+    const duringMaintenance = await request('/admin/dashboard', { cookie: adminCookie });
+    assert.equal(duringMaintenance.response.status, 200);
+    assert.equal(getObject(duringMaintenance.body).maintenanceVehicles, 1);
+    assert.equal(getObject(duringMaintenance.body).availableVehicles, 0);
+    await dataSource.query(
+      'UPDATE vehicle_blocks SET "startAt" = $1, "endAt" = $2 WHERE id = $3',
+      [maintenanceStart, maintenanceEnd, maintenanceId],
+    );
+
     const maintenanceDeleted = await request(`/reservations/admin/vehicles/${vehicleId}/maintenance/${maintenanceId}`, {
       method: 'DELETE', cookie: adminCookie,
     });

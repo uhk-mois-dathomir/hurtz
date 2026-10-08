@@ -8,6 +8,7 @@ import {
   ReservationStatus,
 } from '../../modules/reservations/entities/reservation.entity';
 import { VehicleBlock } from '../../modules/reservations/entities/vehicle-block.entity';
+import { PublicVehicleResponseDto } from '../../modules/vehicles/dto/public-vehicle-response.dto';
 import {
   FuelType,
   Transmission,
@@ -90,12 +91,14 @@ describe('reservation overlap database constraint', () => {
       }),
     );
 
+    const vehicleSnapshot = PublicVehicleResponseDto.fromEntity(vehicle);
     const startAt = new Date('2026-11-01T09:00:00Z');
     const endAt = new Date('2026-11-03T09:00:00Z');
 
     await reservationRepository.save(
       reservationRepository.create({
         vehicleId: vehicle.id,
+        vehicleSnapshot,
         customerUserId: null,
         customerName: 'First Customer',
         customerEmail: 'first@example.com',
@@ -117,6 +120,7 @@ describe('reservation overlap database constraint', () => {
       reservationRepository.save(
         reservationRepository.create({
           vehicleId: vehicle.id,
+          vehicleSnapshot,
           customerUserId: null,
           customerName: 'Second Customer',
           customerEmail: 'second@example.com',
@@ -139,6 +143,7 @@ describe('reservation overlap database constraint', () => {
     const cancelled = await reservationRepository.save(
       reservationRepository.create({
         vehicleId: vehicle.id,
+        vehicleSnapshot,
         customerUserId: null,
         customerName: 'Cancelled Customer',
         customerEmail: 'cancelled@example.com',

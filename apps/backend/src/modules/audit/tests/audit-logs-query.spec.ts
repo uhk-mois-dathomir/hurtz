@@ -20,6 +20,17 @@ describe('Audit log pagination and input validation', () => {
     );
   });
 
+  it('accepts pagination defaults and valid search parameters', async () => {
+    const query = plainToInstance(AuditLogsQueryDto, {
+      source: 'REST', page: '2', limit: '25',
+      createdFrom: '2026-10-01T00:00:00Z',
+      createdTo: '2026-10-08T16:00:00Z',
+    });
+    assert.equal(query.page, 2);
+    assert.equal(query.limit, 25);
+    assert.deepEqual(await validate(query), []);
+  });
+
   it('rejects an inverted date range before accessing persistence', async () => {
     let called = false;
     const repository = {
