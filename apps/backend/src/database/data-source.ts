@@ -3,9 +3,6 @@ import { resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { DataSource } from 'typeorm';
 
-import { AssistantConversation } from '../assistant/entities/assistant-conversation.entity';
-import { AssistantMessage } from '../assistant/entities/assistant-message.entity';
-import { AssistantPendingAction } from '../modules/approvals/entities/pending-action.entity';
 import { environmentSchema } from '../config/environment.schema';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { Branch } from '../modules/branches/entities/branch.entity';
@@ -39,9 +36,6 @@ const dataSource = new DataSource({
     AuthSession,
     AuditLog,
     Branch,
-    AssistantConversation,
-    AssistantMessage,
-    AssistantPendingAction,
     VehicleEvent,
   ],
   migrations: [`${__dirname}/migrations/*.{ts,js}`],

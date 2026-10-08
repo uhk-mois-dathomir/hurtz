@@ -52,27 +52,7 @@ export const environmentSchema = z.object({
     .positive()
     .max(3600)
     .default(600),
-  OPENAI_API_KEY: z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z.string().min(1).optional(),
-  ),
-  OPENAI_MODEL: z.string().min(1).default('gpt-4.1-mini'),
-  OPENAI_RESPONSES_URL: z
-    .url()
-    .default('https://api.openai.com/v1/responses'),
-  LLM_TIMEOUT_MS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(120_000)
-    .default(30_000),
   DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
-  ASSISTANT_MAX_TOOL_ROUNDS: z.coerce
-    .number()
-    .int()
-    .positive()
-    .max(10)
-    .default(5),
 }).superRefine((environment, ctx) => {
   if (environment.NODE_ENV !== 'production') return;
   if (!environment.AUTH_COOKIE_SECURE) {

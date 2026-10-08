@@ -51,7 +51,6 @@ apps/backend/src/
       services/
       <integration>.module.ts
   modules/
-    assistant/         # conversation and LLM/MCP orchestration
     mcp/               # authenticated MCP protocol endpoint
     health/            # operational health endpoint
     maintenance/       # scheduled data retention and cleanup
@@ -125,8 +124,8 @@ pnpm --filter backend migration:revert           # revert the last migration (lo
 - `integrations/` may depend on `common/`, but must not depend on domain modules.
 - A domain module may depend on `common/`, integrations and another module only through that module's exported service/API.
 - A domain module must never reach into another module's repository or internal entity implementation.
-- `assistant` and `mcp` may call exported domain services.
-- Domain modules must not depend on `assistant` or `mcp`.
+- `mcp` may call exported domain services.
+- Domain modules must not depend on `mcp`.
 - Public backend module API is defined through `exports` in `@Module`.
 - Avoid cyclic module dependencies. `forwardRef` is a warning that module boundaries are probably wrong; prefer extracting a shared module or using events.
 - On the frontend, import another feature through its public `index.ts` when such an API exists.
@@ -146,30 +145,21 @@ Controller -> Service -> Repository -> PostgreSQL
 - Do not return TypeORM entities directly from controllers. Map them to response DTOs.
 - Foreign keys between modules are allowed in the database, but application access to another module's data goes through that module's public service.
 
-## MCP and AI
+## External MCP integration
 
-Use the flow:
+The user converses with ChatGPT or another external MCP host. Hurtz exposes tools, not an embedded LLM or internal chat.
 
 ```text
-React assistant -> Assistant service -> LLM -> MCP tool -> Domain service -> Repository -> PostgreSQL
-External MCP client ---------------------> MCP tool -> Domain service -> Repository -> PostgreSQL
+External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQL
 ```
 
-Rules:
-
-- MCP tools never access repositories or the database directly.
-- REST controllers and MCP tools must reuse the same domain services so business rules exist only once.
-- Separate concerns:
-  - LLM integration is a thin provider client and knows nothing about Hurtz business rules.
-  - `assistant` owns chat orchestration, conversation state and tool-call loop.
-  - `mcp` owns the MCP endpoint and tool registration.
-- Runtime-validate every MCP tool input (Zod).
-- AI actions run with the permissions of the current authenticated user, never as an implicit superuser.
-- Destructive or bulk-changing AI actions require explicit user confirmation.
-- Keep an audit trail of AI write actions when assistant functionality is implemented.
-- Treat content loaded from the database and external APIs as untrusted with respect to prompt injection.
-- Apply limits to AI/tool loops, timeouts and conversation size.
-- After an AI write, invalidate affected TanStack Query keys so the visible UI reflects the change.
+- MCP tools must call exported domain services and never access repositories directly.
+- Validate tool input with Zod and derive customer identity from the authenticated server context.
+- Publish read-only search/quote tools separately from state-changing booking and cancellation tools.
+- Mark write tools accurately for MCP-host approval; clients must obtain explicit user consent before calling them.
+- Never trust a model-supplied boolean confirmation as proof of user consent.
+- Revalidate quoted terms, enforce transactional booking rules, and audit successful writes.
+- Do not reintroduce an embedded AI chat or provider-specific LLM dependencies without a requirement.
 
 ## General clean code
 
@@ -431,4 +421,4 @@ Before considering a change complete, as applicable:
 
 ## Placement of NestJS modules
 
-Keep every NestJS application module (including assistant, MCP, health, scheduled maintenance, and business features) under `src/modules/<feature>/`. This is an organizational rule, not a restriction on which modules may call other exported services. Keep `src/integrations/` for vendor-facing external adapters such as OpenAI and weather, `src/common/` for domain-independent infrastructure, `src/config/` for environment configuration, and `src/database/` for shared TypeORM setup, migrations, seeds, and database-wide tests. Root `app.module.ts` and `main.ts` remain composition/bootstrap entry points. Avoid parallel top-level feature-module directories. Do not move infrastructure into `modules/` simply because it uses NestJS decorators.
+Keep every NestJS application module (including MCP, health, scheduled maintenance, and business features) under `src/modules/<feature>/`. This is an organizational rule, not a restriction on which modules may call other exported services. Keep `src/integrations/` for vendor-facing external adapters such as OpenAI and weather, `src/common/` for domain-independent infrastructure, `src/config/` for environment configuration, and `src/database/` for shared TypeORM setup, migrations, seeds, and database-wide tests. Root `app.module.ts` and `main.ts` remain composition/bootstrap entry points. Avoid parallel top-level feature-module directories. Do not move infrastructure into `modules/` simply because it uses NestJS decorators.

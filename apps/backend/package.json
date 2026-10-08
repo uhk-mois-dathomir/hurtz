@@ -8,7 +8,7 @@
     "start": "node dist/main.js",
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "test": "node -r ts-node/register --test src/modules/maintenance/tests/*.spec.ts src/common/security/*.spec.ts src/mcp/tests/*.spec.ts src/modules/*/tests/*.spec.ts src/assistant/tests/*.spec.ts src/config/*.spec.ts",
+    "test": "node -r ts-node/register --test src/modules/maintenance/tests/*.spec.ts src/common/security/*.spec.ts src/mcp/tests/*.spec.ts src/modules/*/tests/*.spec.ts src/config/*.spec.ts",
     "test:e2e": "node -r ts-node/register --test --test-concurrency=1 src/database/tests/*.e2e-spec.ts",
     "migration:generate": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:generate src/database/migrations/AutoMigration",
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",

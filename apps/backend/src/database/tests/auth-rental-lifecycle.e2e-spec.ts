@@ -20,7 +20,7 @@ async function cleanDatabase(): Promise<void> {
   assertSafeE2eDatabase();
   await dataSource.query(
     'TRUNCATE TABLE ' +
-      'assistant_pending_actions, assistant_messages, assistant_conversations, audit_logs, auth_sessions, ' +
+      'audit_logs, auth_sessions, ' +
       'reservation_idempotency, vehicle_blocks, reservations, vehicle_events, vehicles, branches, users ' +
       'RESTART IDENTITY CASCADE',
   );
