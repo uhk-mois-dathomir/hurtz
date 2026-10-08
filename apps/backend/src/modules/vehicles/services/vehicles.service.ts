@@ -87,6 +87,7 @@ export class VehiclesService {
     manager: EntityManager,
     id: string,
     odometerKm: number,
+    actorUserId?: string,
   ): Promise<void> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
@@ -107,6 +108,8 @@ export class VehiclesService {
       manager,
       vehicle,
       VehicleEventType.RENTAL_PICKUP,
+      undefined,
+      actorUserId,
     );
   }
 
@@ -114,6 +117,7 @@ export class VehiclesService {
     manager: EntityManager,
     id: string,
     odometerKm: number,
+    actorUserId?: string,
   ): Promise<void> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
@@ -135,6 +139,8 @@ export class VehiclesService {
       manager,
       vehicle,
       VehicleEventType.RENTAL_RETURN,
+      undefined,
+      actorUserId,
     );
   }
 
@@ -173,6 +179,7 @@ export class VehiclesService {
   async createFleetVehicle(
     input: CreateFleetVehicleInput,
     manager?: EntityManager,
+    actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
     const now = new Date();
     const vehicle = this.vehiclesRepository.create({
@@ -189,7 +196,7 @@ export class VehiclesService {
     const save = async (transactionManager: EntityManager): Promise<FleetVehicleResponseDto> => {
       const saved = await this.vehiclesRepository.saveWithManager(transactionManager, vehicle);
       await this.vehicleEventsRepository.recordWithManager(
-        transactionManager, saved, VehicleEventType.VEHICLE_CREATED,
+        transactionManager, saved, VehicleEventType.VEHICLE_CREATED, undefined, actorUserId,
       );
       return FleetVehicleResponseDto.fromEntity(saved);
     };
@@ -200,12 +207,13 @@ export class VehiclesService {
     id: string,
     update: FleetVehicleUpdate,
     manager?: EntityManager,
+    actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
     if (manager !== undefined) {
-      return this.updateFleetVehicleWithManager(manager, id, update);
+      return this.updateFleetVehicleWithManager(manager, id, update, actorUserId);
     }
     return this.dataSource.transaction((transactionManager) =>
-      this.updateFleetVehicleWithManager(transactionManager, id, update),
+      this.updateFleetVehicleWithManager(transactionManager, id, update, actorUserId),
     );
   }
 
@@ -213,6 +221,7 @@ export class VehiclesService {
     manager: EntityManager,
     id: string,
     update: FleetVehicleUpdate,
+    actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
@@ -261,7 +270,7 @@ export class VehiclesService {
     vehicle.updatedAt = new Date();
 
     const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
-    await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.FLEET_UPDATED);
+    await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.FLEET_UPDATED, undefined, actorUserId);
     return FleetVehicleResponseDto.fromEntity(saved);
   }
 

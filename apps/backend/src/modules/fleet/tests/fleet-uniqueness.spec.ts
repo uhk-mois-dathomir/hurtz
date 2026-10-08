@@ -24,7 +24,7 @@ describe('FleetService unique registration plate errors', () => {
         FleetService,
         { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}) } },
         { provide: VehiclesService, useValue: { createFleetVehicle: async () => { throw uniqueViolation(); } } },
-        { provide: ReservationsService, useValue: {} },
+        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
       ],
     }).compile();
@@ -40,7 +40,7 @@ describe('FleetService unique registration plate errors', () => {
         FleetService,
         { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}) } },
         { provide: VehiclesService, useValue: { createFleetVehicle: async () => { throw uniqueViolation('idx_vehicles_vin'); } } },
-        { provide: ReservationsService, useValue: {} },
+        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
       ],
     }).compile();
@@ -59,7 +59,7 @@ describe('FleetService unique registration plate errors', () => {
           getReservationVehicleForUpdate: async () => ({ status: VehicleStatus.AVAILABLE, branchName: 'Praha' }),
           updateFleetVehicle: async () => { throw uniqueViolation(); },
         } },
-        { provide: ReservationsService, useValue: {} },
+        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
         { provide: BranchesService, useValue: {} },
       ],
     }).compile();
@@ -78,7 +78,7 @@ describe('FleetService unique registration plate errors', () => {
           getReservationVehicleForUpdate: async () => ({ status: VehicleStatus.AVAILABLE, branchName: 'Praha' }),
           updateFleetVehicle: async () => { throw uniqueViolation('idx_vehicles_vin'); },
         } },
-        { provide: ReservationsService, useValue: {} },
+        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
         { provide: BranchesService, useValue: {} },
       ],
     }).compile();

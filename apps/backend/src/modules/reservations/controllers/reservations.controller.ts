@@ -135,8 +135,9 @@ export class ReservationsController {
   pickupForAdmin(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PickupReservationDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.pickupForAdmin(id, dto);
+    return this.reservationsService.pickupForAdmin(id, dto, user.id);
   }
 
   @Patch('admin/:id/return')
@@ -147,8 +148,9 @@ export class ReservationsController {
   returnForAdmin(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReturnReservationDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.returnForAdmin(id, dto);
+    return this.reservationsService.returnForAdmin(id, dto, user.id);
   }
 
   @Patch('admin/:id/no-show')

@@ -19,9 +19,10 @@ export class VehicleEventsRepository {
     vehicle: Vehicle,
     eventType: VehicleEventType,
     metadata?: Record<string, unknown>,
+    actorUserId?: string,
   ): Promise<void> {
     await this.repository.save(
-      this.repository.create(this.toEvent(vehicle, eventType, metadata)),
+      this.repository.create(this.toEvent(vehicle, eventType, metadata, actorUserId)),
     );
   }
 
@@ -30,10 +31,11 @@ export class VehicleEventsRepository {
     vehicle: Vehicle,
     eventType: VehicleEventType,
     metadata?: Record<string, unknown>,
+    actorUserId?: string,
   ): Promise<void> {
     const repository = manager.getRepository(VehicleEvent);
     await repository.save(
-      repository.create(this.toEvent(vehicle, eventType, metadata)),
+      repository.create(this.toEvent(vehicle, eventType, metadata, actorUserId)),
     );
   }
 
@@ -49,8 +51,10 @@ export class VehicleEventsRepository {
     vehicle: Vehicle,
     eventType: VehicleEventType,
     metadata?: Record<string, unknown>,
+    actorUserId?: string,
   ) {
     return {
+      actorUserId: actorUserId ?? null,
       vehicleId: vehicle.id,
       eventType,
       status: vehicle.status,

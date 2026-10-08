@@ -16,7 +16,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
+import type { AuthenticatedUser } from '../../auth/services/auth.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
@@ -59,8 +61,8 @@ export class FleetController {
 
   @Post()
   @ApiCreatedResponse({ type: FleetVehicleResponseDto })
-  create(@Body() dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
-    return this.fleetService.create(dto);
+  create(@Body() dto: CreateFleetVehicleDto, @CurrentUser() user: AuthenticatedUser): Promise<FleetVehicleResponseDto> {
+    return this.fleetService.create(dto, user.id);
   }
 
   @Patch(':id')
@@ -68,7 +70,8 @@ export class FleetController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateFleetVehicleDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<FleetVehicleResponseDto> {
-    return this.fleetService.update(id, dto);
+    return this.fleetService.update(id, dto, user.id);
   }
 }

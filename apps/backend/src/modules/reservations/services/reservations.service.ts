@@ -287,6 +287,7 @@ export class ReservationsService {
   async pickupForAdmin(
     id: string,
     dto: PickupReservationDto,
+    actorUserId?: string,
   ): Promise<ReservationResponseDto> {
     await this.dataSource.transaction(async (manager) => {
       const reservation = await this.reservationsRepository.findByIdForUpdate(
@@ -319,6 +320,7 @@ export class ReservationsService {
         manager,
         reservation.vehicleId,
         dto.odometerKm,
+        actorUserId,
       );
 
       reservation.pickupAt = now;
@@ -332,6 +334,7 @@ export class ReservationsService {
   async returnForAdmin(
     id: string,
     dto: ReturnReservationDto,
+    actorUserId?: string,
   ): Promise<ReservationResponseDto> {
     await this.dataSource.transaction(async (manager) => {
       const reservation = await this.reservationsRepository.findByIdForUpdate(
@@ -360,6 +363,7 @@ export class ReservationsService {
         manager,
         reservation.vehicleId,
         dto.odometerKm,
+        actorUserId,
       );
 
       reservation.returnAt = new Date();

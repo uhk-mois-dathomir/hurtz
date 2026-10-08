@@ -26,7 +26,7 @@ export class FleetService {
     return this.vehiclesService.listFleet(query.page, query.limit);
   }
 
-  async create(dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
+  async create(dto: CreateFleetVehicleDto, actorUserId?: string): Promise<FleetVehicleResponseDto> {
     try {
       return await this.dataSource.transaction(async (manager) => {
       await this.branchesService.assertActive(dto.branchName, manager);
@@ -46,7 +46,7 @@ export class FleetService {
       branchName: dto.branchName,
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
-      }, manager);
+      }, manager, actorUserId);
       });
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
@@ -70,6 +70,7 @@ export class FleetService {
   async update(
     id: string,
     dto: UpdateFleetVehicleDto,
+    actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -110,7 +111,7 @@ export class FleetService {
         }
       }
 
-      return this.vehiclesService.updateFleetVehicle(id, dto, manager);
+      return this.vehiclesService.updateFleetVehicle(id, dto, manager, actorUserId);
       });
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {

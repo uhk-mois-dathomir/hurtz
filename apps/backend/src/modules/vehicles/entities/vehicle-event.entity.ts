@@ -22,6 +22,9 @@ export class VehicleEvent {
   @Column({ type: 'varchar', length: 32 })
   eventType!: VehicleEventType;
 
+  @Column({ type: 'uuid', nullable: true })
+  actorUserId!: string | null;
+
   @Column({ type: 'varchar', length: 32, nullable: true })
   status!: VehicleStatus | null;
 

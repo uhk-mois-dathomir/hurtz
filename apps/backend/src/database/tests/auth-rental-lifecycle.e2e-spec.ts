@@ -183,9 +183,13 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(vehicleResult.response.status, 201);
     const vehicle = getObject(vehicleResult.body);
+    const adminUser = await dataSource.getRepository(User).findOneByOrFail({ email: 'admin-e2e@example.com' });
     const vehicleId = vehicle.id;
     assert.equal(typeof vehicleId, 'string');
     assert.equal(vehicle.vin, 'TMBJG7NE7L0123456');
+    const creationHistory = await request(`/fleet/${vehicleId}/history`, { cookie: adminCookie });
+    assert.equal(creationHistory.response.status, 200);
+    assert.equal(getObject(getArray(creationHistory.body)[0]).actorUserId, adminUser.id);
 
     const missingVin = await request('/fleet', {
       method: 'POST',
@@ -290,6 +294,11 @@ describe('authenticated rental lifecycle e2e', () => {
     );
     assert.equal(returned.response.status, 200);
     assert.equal(getObject(returned.body).status, 'COMPLETED');
+    const completedHistory = await request(`/fleet/${vehicleId}/history`, { cookie: adminCookie });
+    assert.equal(completedHistory.response.status, 200);
+    const history = getArray(completedHistory.body).map(getObject);
+    assert.equal(history.length, 3);
+    assert.equal(history.every((event) => event.actorUserId === adminUser.id), true);
 
     const futureStart = new Date(Date.now() + 2 * 86_400_000);
     const futureEnd = new Date(Date.now() + 3 * 86_400_000);

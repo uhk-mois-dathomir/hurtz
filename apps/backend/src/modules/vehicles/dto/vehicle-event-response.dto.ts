@@ -13,6 +13,9 @@ export class VehicleEventResponseDto {
   @ApiProperty({ enum: VehicleEventType })
   eventType!: VehicleEventType;
 
+  @ApiProperty({ nullable: true, format: 'uuid' })
+  actorUserId!: string | null;
+
   @ApiProperty({ enum: VehicleStatus, nullable: true })
   status!: VehicleStatus | null;
 
@@ -35,6 +38,7 @@ export class VehicleEventResponseDto {
     return {
       id: event.id,
       eventType: event.eventType,
+      actorUserId: event.actorUserId,
       status: event.status,
       odometerKm: event.odometerKm,
       branchName: event.branchName,
