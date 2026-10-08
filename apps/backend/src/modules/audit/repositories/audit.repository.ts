@@ -33,8 +33,7 @@ export class AuditRepository {
   ) {}
 
   count(filter: AuditLogsFilter): Promise<number> {
-    const query = this.repository.createQueryBuilder('audit')
-      ;
+    const query = this.repository.createQueryBuilder('audit');
 
     if (filter.actorUserId !== undefined) {
       query.andWhere('audit.actorUserId = :actorUserId', { actorUserId: filter.actorUserId });

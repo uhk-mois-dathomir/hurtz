@@ -226,8 +226,7 @@ export class ReservationsRepository {
   async countForAdmin(filter: AdminReservationsFilter): Promise<number> {
     const queryBuilder = this.repository
       .createQueryBuilder('reservation')
-       .innerJoin('reservation.vehicle', 'vehicle')
-      ;
+      .innerJoin('reservation.vehicle', 'vehicle');
 
     if (filter.status !== undefined) {
       queryBuilder.andWhere('reservation.status = :status', {
