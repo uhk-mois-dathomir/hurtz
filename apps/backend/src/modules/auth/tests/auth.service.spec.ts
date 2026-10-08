@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
 
 import { UserRole } from '../entities/user.entity';
 import { AuthSessionsRepository } from '../repositories/auth-sessions.repository';
@@ -18,6 +19,7 @@ describe('AuthService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
+        { provide: DataSource, useValue: {} },
         {
           provide: UsersRepository,
           useValue: {
@@ -85,6 +87,7 @@ describe('AuthService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
+        { provide: DataSource, useValue: {} },
         {
           provide: UsersRepository,
           useValue: {
@@ -136,6 +139,7 @@ describe('AuthService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
+        { provide: DataSource, useValue: {} },
         { provide: UsersRepository, useValue: {} },
         {
           provide: AuthSessionsRepository,
@@ -178,5 +182,73 @@ describe('AuthService', () => {
       UnauthorizedException,
     );
     assert.equal(deleted, true);
+  });
+});
+
+describe('atomic password change', () => {
+  it('locks user and revokes sessions in one transaction', async () => {
+    const oldHash = await hashPassword('old-valid-password');
+    const user = { id: '11111111-1111-4111-8111-111111111111', isActive: true,
+      passwordHash: oldHash, updatedAt: new Date() };
+    const manager = {};
+    const events: string[] = [];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: ConfigService, useValue: {} },
+        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<void>) => {
+          events.push('begin'); await callback(manager); events.push('commit');
+        } } },
+        { provide: UsersRepository, useValue: {
+          findByIdForUpdate: async (value: object) => {
+            assert.equal(value, manager); events.push('lock'); return user;
+          },
+          save: async (_user: object, value: object) => {
+            assert.equal(value, manager); events.push('save');
+          },
+        } },
+        { provide: AuthSessionsRepository, useValue: {
+          deleteByUserId: async (_id: string, value: object) => {
+            assert.equal(value, manager); events.push('revoke');
+          },
+        } },
+      ],
+    }).compile();
+    await moduleRef.get(AuthService).changePassword(user.id, {
+      currentPassword: 'old-valid-password', newPassword: 'new-valid-password',
+    });
+    assert.deepEqual(events, ['begin', 'lock', 'save', 'revoke', 'commit']);
+    assert.notEqual(user.passwordHash, oldHash);
+  });
+
+  it('does not revoke sessions when old password verification fails', async () => {
+    const oldHash = await hashPassword('old-valid-password');
+    let revoked = false;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: ConfigService, useValue: {} },
+        { provide: DataSource, useValue: {
+          transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
+        } },
+        { provide: UsersRepository, useValue: {
+          findByIdForUpdate: async () => ({
+            id: '11111111-1111-4111-8111-111111111111',
+            isActive: true, passwordHash: oldHash,
+          }),
+        } },
+        { provide: AuthSessionsRepository, useValue: {
+          deleteByUserId: async () => { revoked = true; },
+        } },
+      ],
+    }).compile();
+    await assert.rejects(
+      () => moduleRef.get(AuthService).changePassword(
+        '11111111-1111-4111-8111-111111111111',
+        { currentPassword: 'incorrect-password', newPassword: 'new-valid-password' },
+      ),
+      UnauthorizedException,
+    );
+    assert.equal(revoked, false);
   });
 });

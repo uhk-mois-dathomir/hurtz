@@ -17,6 +17,22 @@ export class AssistantRepository {
     private readonly messages: Repository<AssistantMessage>,
   ) {}
 
+  async deleteOldConversations(cutoff: Date, limit: number): Promise<number> {
+    const stale = await this.conversations.createQueryBuilder('conversation')
+      .select('conversation.id')
+      .where('conversation.updatedAt < :cutoff', { cutoff })
+      .andWhere(`NOT EXISTS (
+        SELECT 1 FROM assistant_pending_actions action
+        WHERE action."conversationId" = conversation.id AND action.status = 'PENDING'
+      )`)
+      .orderBy('conversation.updatedAt', 'ASC')
+      .take(limit)
+      .getMany();
+    if (stale.length === 0) return 0;
+    const result = await this.conversations.delete(stale.map((item) => item.id));
+    return result.affected ?? 0;
+  }
+
   async createConversation(userId: string): Promise<AssistantConversation> {
     return this.conversations.save(
       this.conversations.create({

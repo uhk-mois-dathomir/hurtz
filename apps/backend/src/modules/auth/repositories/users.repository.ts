@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 
 import { User, UserRole } from '../entities/user.entity';
 
@@ -26,8 +26,15 @@ export class UsersRepository {
     return this.repository.findOne({ where: { id } });
   }
 
-  async save(user: User): Promise<User> {
-    return this.repository.save(user);
+  findByIdForUpdate(manager: EntityManager, id: string): Promise<User | null> {
+    return manager.getRepository(User).findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  async save(user: User, manager?: EntityManager): Promise<User> {
+    return (manager?.getRepository(User) ?? this.repository).save(user);
   }
 
   async create(input: CreateUserInput): Promise<User> {

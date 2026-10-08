@@ -21,5 +21,6 @@ import { AssistantService } from './services/assistant.service';
   ],
   controllers: [AssistantController],
   providers: [AssistantRepository, AssistantService],
+  exports: [AssistantRepository],
 })
 export class AssistantModule {}

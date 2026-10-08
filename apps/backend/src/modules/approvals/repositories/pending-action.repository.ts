@@ -14,6 +14,25 @@ export class AssistantActionRepository {
     private readonly dataSource: DataSource,
   ) {}
 
+  async expirePendingActions(now: Date): Promise<number> {
+    const result = await this.repository.createQueryBuilder()
+      .update()
+      .set({ status: PendingActionStatus.FAILED, resultText: 'Confirmation expired without execution.' })
+      .where('status = :status', { status: PendingActionStatus.PENDING })
+      .andWhere('"expiresAt" <= :now', { now })
+      .execute();
+    return result.affected ?? 0;
+  }
+
+  async deleteOldResolvedActions(cutoff: Date): Promise<number> {
+    const result = await this.repository.createQueryBuilder()
+      .delete()
+      .where('"createdAt" < :cutoff', { cutoff })
+      .andWhere('status <> :pendingStatus', { pendingStatus: PendingActionStatus.PENDING })
+      .execute();
+    return result.affected ?? 0;
+  }
+
   findOwned(userId: string, actionId: string): Promise<AssistantPendingAction | null> {
     return this.repository.findOne({ where: { id: actionId, userId } });
   }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 
 import { AuthSession } from '../entities/auth-session.entity';
 
@@ -35,8 +35,8 @@ export class AuthSessionsRepository {
     await this.repository.delete({ tokenHash });
   }
 
-  async deleteByUserId(userId: string): Promise<void> {
-    await this.repository.delete({ userId });
+  async deleteByUserId(userId: string, manager?: EntityManager): Promise<void> {
+    await (manager?.getRepository(AuthSession) ?? this.repository).delete({ userId });
   }
 
   async deleteExpired(now: Date): Promise<number> {

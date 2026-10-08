@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { QueryFailedError } from 'typeorm';
+import { DataSource, QueryFailedError } from 'typeorm';
 
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
@@ -51,6 +51,7 @@ export class AuthService {
     private readonly usersRepository: UsersRepository,
     private readonly sessionsRepository: AuthSessionsRepository,
     private readonly config: ConfigService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async register(dto: RegisterDto): Promise<LoginResult> {
@@ -121,19 +122,20 @@ export class AuthService {
     userId: string,
     dto: ChangePasswordDto,
   ): Promise<void> {
-    const user = await this.usersRepository.findById(userId);
-    if (
-      user === null ||
-      !user.isActive ||
-      !(await verifyPassword(dto.currentPassword, user.passwordHash))
-    ) {
-      throw new UnauthorizedException('Current password is invalid');
-    }
-
-    user.passwordHash = await hashPassword(dto.newPassword);
-    user.updatedAt = new Date();
-    await this.usersRepository.save(user);
-    await this.sessionsRepository.deleteByUserId(user.id);
+    await this.dataSource.transaction(async (manager) => {
+      const user = await this.usersRepository.findByIdForUpdate(manager, userId);
+      if (
+        user === null ||
+        !user.isActive ||
+        !(await verifyPassword(dto.currentPassword, user.passwordHash))
+      ) {
+        throw new UnauthorizedException('Current password is invalid');
+      }
+      user.passwordHash = await hashPassword(dto.newPassword);
+      user.updatedAt = new Date();
+      await this.usersRepository.save(user, manager);
+      await this.sessionsRepository.deleteByUserId(user.id, manager);
+    });
   }
 
   async logoutAll(userId: string): Promise<void> {
