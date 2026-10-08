@@ -7,7 +7,7 @@
     "dev": "pnpm --parallel --filter @hurtz/backend --filter @hurtz/frontend dev",
     "dev:backend": "pnpm --filter @hurtz/backend dev",
     "dev:frontend": "pnpm --filter @hurtz/frontend dev",
-    "db:up": "docker compose up -d postgres",
+    "db:up": "docker compose up -d --wait postgres",
     "db:down": "docker compose down",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
@@ -16,7 +16,11 @@
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "db:migrate": "pnpm --filter @hurtz/backend migration:run",
+    "db:init": "pnpm db:up && pnpm db:migrate",
+    "db:seed:demo": "pnpm --filter @hurtz/backend seed:demo",
+    "db:seed:admin": "pnpm --filter @hurtz/backend seed:admin"
   },
   "devDependencies": {
     "prettier": "^3.6.2",

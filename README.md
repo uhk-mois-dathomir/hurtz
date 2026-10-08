@@ -1,68 +1,76 @@
 # Hurtz
 
-## Spuštění projektu
+## První spuštění
 
 ### Požadavky
+- Node.js 22+, Corepack
+- Docker Desktop s Docker Compose
 
-- Node.js 22+
-- Corepack
-- Docker + Docker Compose
-
-### 1. Instalace závislostí
+### 1. Nainstalujte závislosti
 
 ```bash
 corepack enable
 pnpm install
 ```
 
-### 2. Konfigurace prostředí
+### 2. Vytvořte lokální konfiguraci
 
 ```bash
 cp .env.example .env
 ```
 
-Výchozí hodnoty v `.env.example` fungují s lokálním PostgreSQL z `docker-compose.yml`.
+V PowerShellu lze použít také `Copy-Item .env.example .env`. Výchozí DB údaje odpovídají `docker-compose.yml`.
 
-### 3. Spuštění PostgreSQL
+### 3. Inicializujte strukturu PostgreSQL – bez demo dat
+
+```bash
+pnpm db:init
+```
+
+To spustí PostgreSQL, počká na dokončení jeho healthchecku a aplikuje pouze TypeORM migrace. **Nevloží žádné demo vozidlo, pobočku ani uživatelský účet.**
+
+Samostatné příkazy pro další práci:
 
 ```bash
 pnpm db:up
+pnpm db:migrate
 ```
 
-### 4. Spuštění databázových migrací
+Migrace jsou v `apps/backend/src/database/migrations/`. Spravují tabulky, cizí klíče, indexy a případné nutné převody starších dat. Struktura se nemění pomocí seedu ani automaticky při startu backendu (`synchronize: false`).
+
+### 4. Založte administrátora – samostatný krok
+
+Pro správu flotily odkomentujte v `.env` položky `SEED_ADMIN_EMAIL` a `SEED_ADMIN_PASSWORD` a nastavte vlastní dostatečně silné heslo. Poté:
 
 ```bash
-pnpm --filter @hurtz/backend migration:run
+pnpm db:seed:admin
 ```
 
-### 5. Naplnění databáze ukázkovými daty
+Tento příkaz **pouze vytvoří administrátorský účet**, pokud ještě neexistuje. Heslo existujícího administrátora nemění. Administrátorský účet nevzniká při migracích.
+
+### 5. Volitelné demo pobočky a vozidla
 
 ```bash
-pnpm --filter @hurtz/backend seed
+pnpm db:seed:demo
 ```
 
-### 6. Spuštění aplikace
+Vloží ukázkové pobočky a vozidla s VIN. Příkaz **nevytváří žádné uživatele**, nepřepisuje existující záznamy a lze jej opakovat. V produkčním režimu je zakázán.
 
-Backend a frontend současně:
+Pokud chcete prázdnou databázi, **demo seed přeskočte**. Reálná vozidla pak založte přes administrátorské API.
+
+### 6. Spusťte aplikaci
 
 ```bash
 pnpm dev
 ```
 
-Nebo samostatně:
+Případně jednotlivě: `pnpm dev:backend` a `pnpm dev:frontend`.
 
-```bash
-pnpm dev:backend
-pnpm dev:frontend
-```
-
-Po spuštění jsou dostupné:
-
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:3000`
-- Swagger: `http://localhost:3000/api/docs`
-- Health check: `http://localhost:3000/api/health`
-- MCP endpoint: `http://localhost:3000/mcp`
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3000
+- Swagger: http://localhost:3000/api/docs
+- Health check: http://localhost:3000/api/health
+- MCP endpoint: http://localhost:3000/mcp
 
 ### Kontroly projektu
 
@@ -71,22 +79,18 @@ pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
-pnpm test:e2e
 pnpm build
 ```
 
-### Bezpečné spuštění integračních testů
+### E2E testy (destruktivní)
 
-E2E testy mažou data. Používejte proto pouze samostatnou databázi s názvem
-`hurtz_test` a explicitně potvrďte spuštění destruktivních testů:
+Spouštějte pouze nad **samostatně vytvořenou** databází `hurtz_test`:
 
 ```bash
 DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e
 ```
 
-Databázi `hurtz_test` je nutné nejdříve vytvořit v PostgreSQL.
-Při nesprávné konfiguraci se testy odmítnou spustit před migracemi
-i mazáním tabulek.
+V PowerShellu nejdřív nastavte `$env:DB_NAME='hurtz_test'` a `$env:HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS='true'`, potom spusťte `pnpm test:e2e`.
 
 ### Zastavení databáze
 
@@ -94,8 +98,4 @@ i mazáním tabulek.
 pnpm db:down
 ```
 
-Pro odstranění databázových dat včetně Docker volume:
-
-```bash
-docker compose down -v
-```
+**Pozor:** `docker compose down -v` navíc nevratně odstraní celý lokální databázový volume.

@@ -1,15 +1,9 @@
 import { environmentSchema } from '../../config/environment.schema';
-import { User, UserRole } from '../../modules/auth/entities/user.entity';
 import { Branch } from '../../modules/branches/entities/branch.entity';
-import { hashPassword } from '../../modules/auth/security/password-hash';
-import dataSource from '../data-source';
 import {
-  FuelType,
-  Transmission,
-  Vehicle,
-  VehicleCategory,
-  VehicleStatus,
+  FuelType, Transmission, Vehicle, VehicleCategory, VehicleStatus,
 } from '../../modules/vehicles/entities/vehicle.entity';
+import dataSource from '../data-source';
 
 const environment = environmentSchema.parse(process.env);
 
@@ -107,86 +101,48 @@ const demoBranches = [
   { name: 'Praha', latitude: 50.0755, longitude: 14.4378 },
 ] as const;
 
-async function seedBranches(): Promise<void> {
-  const repository = dataSource.getRepository(Branch);
 
-  for (const branch of demoBranches) {
-    const existing = await repository.findOne({ where: { name: branch.name } });
-    if (existing === null) {
-      await repository.save(
-        repository.create({
-          name: branch.name,
-          address: null,
-          latitude: branch.latitude,
-          longitude: branch.longitude,
-          isActive: true,
-        }),
-      );
-      continue;
-    }
-
-    // Fill missing demo coordinates without replacing locations edited by an admin.
-    if (existing.latitude === null || existing.longitude === null) {
-      existing.latitude ??= branch.latitude;
-      existing.longitude ??= branch.longitude;
-      await repository.save(existing);
-    }
-  }
-}
-
-async function seedAdmin(): Promise<void> {
-  const email = environment.SEED_ADMIN_EMAIL?.trim().toLowerCase();
-  const password = environment.SEED_ADMIN_PASSWORD;
-
-  if (email === undefined && password === undefined) {
-    return;
-  }
-  if (email === undefined || password === undefined) {
-    throw new Error(
-      'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must be configured together',
-    );
+async function seedDemo(): Promise<void> {
+  if (environment.NODE_ENV === 'production') {
+    throw new Error('Demo data seeding is disabled in production');
   }
 
-  const repository = dataSource.getRepository(User);
-  const existing = await repository.findOne({ where: { email } });
-
-  if (existing !== null) {
-    if (existing.role !== UserRole.ADMIN) {
-      throw new Error(
-        'SEED_ADMIN_EMAIL belongs to an existing non-admin account',
-      );
-    }
-    return;
-  }
-
-  const user = repository.create({
-    fullName: environment.SEED_ADMIN_FULL_NAME.trim(),
-    email,
-    passwordHash: await hashPassword(password),
-    role: UserRole.ADMIN,
-    isActive: true,
-  });
-  await repository.save(user);
-}
-
-async function seed(): Promise<void> {
   await dataSource.initialize();
-
   try {
-    await seedBranches();
-
-    const vehicleRepository = dataSource.getRepository(Vehicle);
-
-    if ((await vehicleRepository.count()) === 0) {
-      await vehicleRepository.save(
-        vehicles.map((vehicle) => vehicleRepository.create(vehicle)),
-      );
+    if (await dataSource.showMigrations()) {
+      throw new Error('Pending database migrations. Run pnpm db:migrate before seeding.');
     }
 
-    await seedAdmin();
+    // Never overwrite real vehicles or branches, even on repeated runs.
+    await dataSource.transaction(async (manager) => {
+      for (const branch of demoBranches) {
+        await manager.createQueryBuilder()
+          .insert()
+          .into(Branch)
+          .values({
+            name: branch.name, address: null, latitude: branch.latitude,
+            longitude: branch.longitude, isActive: true,
+          })
+          .orIgnore()
+          .execute();
+      }
+
+      for (const vehicle of vehicles) {
+        await manager.createQueryBuilder()
+          .insert()
+          .into(Vehicle)
+          .values(vehicle)
+          .orIgnore()
+          .execute();
+      }
+    });
+    console.info('Demo vehicles and branches ensured; existing rows were not changed.');
   } finally {
     await dataSource.destroy();
   }
 }
 
-void seed();
+void seedDemo().catch((error: unknown) => {
+  console.error('Demo seed failed:', error);
+  process.exitCode = 1;
+});
