@@ -64,14 +64,16 @@ export class AuthService {
     const passwordHash = await hashPassword(dto.password);
 
     try {
-      const user = await this.usersRepository.create({
-        fullName: dto.fullName.trim(),
-        email,
-        passwordHash,
-        role: UserRole.CUSTOMER,
-      });
+      return await this.dataSource.transaction(async (manager) => {
+        const user = await this.usersRepository.create({
+          fullName: dto.fullName.trim(),
+          email,
+          passwordHash,
+          role: UserRole.CUSTOMER,
+        }, manager);
 
-      return this.createLoginResult(user);
+        return this.createLoginResult(user, manager);
+      });
     } catch (error: unknown) {
       if (hasDatabaseErrorCode(error, UNIQUE_VIOLATION_SQLSTATE)) {
         throw new ConflictException('Account with this e-mail already exists');
@@ -147,7 +149,14 @@ export class AuthService {
   }
 
   async logoutAll(userId: string): Promise<void> {
-    await this.sessionsRepository.deleteByUserId(userId);
+    await this.dataSource.transaction(async (manager) => {
+      // Serialize revocation with login session issuance and password changes.
+      const user = await this.usersRepository.findByIdForUpdate(manager, userId);
+      if (user === null || !user.isActive) {
+        throw new UnauthorizedException('Authentication is required');
+      }
+      await this.sessionsRepository.deleteByUserId(userId, manager);
+    });
   }
 
   async cleanupExpiredSessions(): Promise<number> {

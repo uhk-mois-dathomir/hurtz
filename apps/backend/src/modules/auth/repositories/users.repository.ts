@@ -37,11 +37,12 @@ export class UsersRepository {
     return (manager?.getRepository(User) ?? this.repository).save(user);
   }
 
-  async create(input: CreateUserInput): Promise<User> {
-    const user = this.repository.create({
+  async create(input: CreateUserInput, manager?: EntityManager): Promise<User> {
+    const repository = manager?.getRepository(User) ?? this.repository;
+    const user = repository.create({
       ...input,
       isActive: true,
     });
-    return this.repository.save(user);
+    return repository.save(user);
   }
 }

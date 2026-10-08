@@ -15,11 +15,20 @@ describe('AuthService', () => {
   it('registers a customer and creates a server-side session', async () => {
     let createdRole: UserRole | undefined;
     let storedTokenHash: string | undefined;
+    const manager = {};
+    const steps: string[] = [];
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: DataSource, useValue: {} },
+        { provide: DataSource, useValue: {
+          transaction: async (callback: (manager: object) => Promise<unknown>) => {
+            steps.push('begin');
+            const result = await callback(manager);
+            steps.push('commit');
+            return result;
+          },
+        } },
         {
           provide: UsersRepository,
           useValue: {
@@ -31,6 +40,7 @@ describe('AuthService', () => {
               role: UserRole;
             }) => {
               createdRole = input.role;
+              steps.push('create-user');
               return {
                 id: '11111111-1111-4111-8111-111111111111',
                 fullName: input.fullName,
@@ -54,6 +64,7 @@ describe('AuthService', () => {
               _expiresAt: Date,
             ) => {
               storedTokenHash = tokenHash;
+              steps.push('create-session');
             },
           },
         },
@@ -78,6 +89,7 @@ describe('AuthService', () => {
     assert.equal(result.user.fullName, 'Test User');
     assert.equal(storedTokenHash?.length, 64);
     assert.notEqual(result.sessionToken, storedTokenHash);
+    assert.deepEqual(steps, ['begin', 'create-user', 'create-session', 'commit']);
   });
 
   it('rejects an invalid password without creating a session', async () => {
@@ -346,5 +358,104 @@ describe('atomic password change', () => {
       UnauthorizedException,
     );
     assert.equal(revoked, false);
+  });
+});
+
+
+describe('registration rollback and logout-all serialization', () => {
+  it('rolls back registration if its session cannot be persisted', async () => {
+    const manager = {};
+    const events: string[] = [];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: DataSource, useValue: {
+          transaction: async (callback: (manager: object) => Promise<unknown>) => {
+            events.push('begin');
+            try {
+              const result = await callback(manager);
+              events.push('commit');
+              return result;
+            } catch (error: unknown) {
+              events.push('rollback');
+              throw error;
+            }
+          },
+        } },
+        { provide: UsersRepository, useValue: {
+          findByEmail: async () => null,
+          create: async (_input: unknown, value: object) => {
+            assert.equal(value, manager);
+            events.push('create-user');
+            return {
+              id: '11111111-1111-4111-8111-111111111111',
+              fullName: 'Test User',
+              email: 'test@example.com',
+              passwordHash: 'hashed',
+              role: UserRole.CUSTOMER,
+              isActive: true,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            };
+          },
+        } },
+        { provide: AuthSessionsRepository, useValue: {
+          deleteExpired: async () => 0,
+          create: async (_id: string, _token: string, _expiresAt: Date, value: object) => {
+            assert.equal(value, manager);
+            events.push('create-session');
+            throw new Error('session insert failed');
+          },
+        } },
+        { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
+      ],
+    }).compile();
+
+    await assert.rejects(
+      () => moduleRef.get(AuthService).register({
+        fullName: 'Test User',
+        email: 'test@example.com',
+        password: 'long-enough-password',
+      }),
+      /session insert failed/,
+    );
+    assert.deepEqual(events, ['begin', 'create-user', 'create-session', 'rollback']);
+  });
+
+  it('locks the user and revokes all sessions in the same transaction', async () => {
+    const manager = {};
+    const events: string[] = [];
+    const userId = '11111111-1111-4111-8111-111111111111';
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: DataSource, useValue: {
+          transaction: async (callback: (manager: object) => Promise<void>) => {
+            events.push('begin');
+            await callback(manager);
+            events.push('commit');
+          },
+        } },
+        { provide: UsersRepository, useValue: {
+          findByIdForUpdate: async (value: object, id: string) => {
+            assert.equal(value, manager);
+            assert.equal(id, userId);
+            events.push('lock');
+            return { id: userId, isActive: true };
+          },
+        } },
+        { provide: AuthSessionsRepository, useValue: {
+          deleteByUserId: async (id: string, value: object) => {
+            assert.equal(id, userId);
+            assert.equal(value, manager);
+            events.push('revoke');
+          },
+        } },
+        { provide: ConfigService, useValue: {} },
+      ],
+    }).compile();
+
+    await moduleRef.get(AuthService).logoutAll(userId);
+    assert.deepEqual(events, ['begin', 'lock', 'revoke', 'commit']);
   });
 });

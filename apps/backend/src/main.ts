@@ -174,6 +174,7 @@ async function bootstrap(): Promise<void> {
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
   }
 
+  app.enableShutdownHooks();
   await app.listen(config.getOrThrow<number>('PORT'));
 }
 
