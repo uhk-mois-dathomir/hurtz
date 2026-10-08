@@ -99,6 +99,20 @@ export class AuthService {
     });
   }
 
+  async authenticateCredentials(email: string, password: string): Promise<AuthenticatedUser> {
+    const user = await this.usersRepository.findByEmail(email.trim().toLowerCase());
+    if (user === null || !user.isActive || !(await verifyPassword(password, user.passwordHash))) {
+      throw new UnauthorizedException('Invalid e-mail or password');
+    }
+    return { id: user.id, email: user.email, fullName: user.fullName, role: user.role };
+  }
+
+  async findActiveUser(userId: string): Promise<AuthenticatedUser | null> {
+    const user = await this.usersRepository.findById(userId);
+    if (user === null || !user.isActive) return null;
+    return { id: user.id, email: user.email, fullName: user.fullName, role: user.role };
+  }
+
   async authenticate(sessionToken: string): Promise<AuthenticatedUser> {
     const tokenHash = hashSessionToken(sessionToken);
     const session = await this.sessionsRepository.findByTokenHash(tokenHash);
