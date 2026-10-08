@@ -44,6 +44,11 @@ export class VehiclesService {
     return vehicles.map(PublicVehicleResponseDto.fromEntity);
   }
 
+  async searchAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<PublicVehicleResponseDto[]> {
+    return (await this.vehiclesRepository.findAvailable(query, startAt, endAt))
+      .map(PublicVehicleResponseDto.fromEntity);
+  }
+
   async getReservationVehicleForUpdate(
     manager: EntityManager,
     id: string,

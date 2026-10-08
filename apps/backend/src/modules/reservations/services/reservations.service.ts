@@ -58,7 +58,7 @@ export class ReservationsService {
   ): Promise<PublicVehicleResponseDto[]> {
     this.assertValidInterval(query.startAt, query.endAt);
 
-    const vehicles = await this.vehiclesService.search({
+    return this.vehiclesService.searchAvailable({
       page: query.page,
       limit: query.limit,
       query: query.query,
@@ -68,16 +68,7 @@ export class ReservationsService {
       seats: query.seats,
       maxDailyRate: query.maxDailyRate,
       branch: query.branch,
-    });
-
-    const blockedVehicleIds =
-      await this.reservationsRepository.findOverlappingVehicleIds(
-        vehicles.map((vehicle) => vehicle.id),
-        query.startAt,
-        query.endAt,
-      );
-
-    return vehicles.filter((vehicle) => !blockedVehicleIds.has(vehicle.id));
+    }, query.startAt, query.endAt);
   }
 
   async create(dto: CreateReservationInput): Promise<ReservationResponseDto> {

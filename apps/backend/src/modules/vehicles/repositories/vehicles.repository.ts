@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
+import { ReservationStatus } from '../../reservations/entities/reservation.entity';
 
 import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
@@ -85,6 +86,36 @@ export class VehiclesRepository {
       qb.andWhere('vehicle.branchName = :branch', { branch: query.branch.trim() });
     }
 
+    return qb.getMany();
+  }
+
+  async findAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<Vehicle[]> {
+    const qb = this.repository.createQueryBuilder('vehicle')
+      .select([...VEHICLE_SELECT])
+      .where('vehicle.isActive = true')
+      .andWhere('vehicle.status NOT IN (:...blockedStatuses)', {
+        blockedStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
+      })
+      .andWhere(`NOT EXISTS (
+        SELECT 1 FROM reservations r
+        WHERE r."vehicleId" = vehicle.id
+          AND r.status = :confirmedStatus
+          AND r."startAt" < :endAt
+          AND r."endAt" > :startAt
+      )`, { confirmedStatus: ReservationStatus.CONFIRMED, startAt, endAt })
+      .orderBy('vehicle.dailyRate', 'ASC')
+      .addOrderBy('vehicle.id', 'ASC')
+      .skip((query.page - 1) * query.limit)
+      .take(query.limit);
+
+    const searchText = query.query?.trim();
+    if (searchText) qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", {searchText: `%${searchText}%`});
+    if (query.category !== undefined) qb.andWhere('vehicle.category = :category', {category: query.category});
+    if (query.transmission !== undefined) qb.andWhere('vehicle.transmission = :transmission', {transmission: query.transmission});
+    if (query.fuelType !== undefined) qb.andWhere('vehicle.fuelType = :fuelType', {fuelType: query.fuelType});
+    if (query.seats !== undefined) qb.andWhere('vehicle.seats >= :seats', {seats: query.seats});
+    if (query.maxDailyRate !== undefined) qb.andWhere('vehicle.dailyRate <= :maxDailyRate', {maxDailyRate: query.maxDailyRate});
+    if (query.branch?.trim()) qb.andWhere('vehicle.branchName = :branch', {branch: query.branch.trim()});
     return qb.getMany();
   }
 
