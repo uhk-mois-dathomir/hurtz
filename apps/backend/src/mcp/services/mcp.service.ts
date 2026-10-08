@@ -4,6 +4,8 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import { AuditSource } from '../../modules/audit/entities/audit-log.entity';
+import { PendingActionType } from '../../modules/approvals/entities/pending-action.entity';
+import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
 import { AuditService } from '../../modules/audit/services/audit.service';
 import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
 import { ReservationsService } from '../../modules/reservations/services/reservations.service';
@@ -83,7 +85,7 @@ const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
     type: 'function',
     name: 'create_reservation',
     description:
-      'Create a reservation only after explicit user confirmation. Set confirmed=true only after the user explicitly approves the booking.',
+      'Propose a reservation; never execute it. The customer approves the pending operation via authenticated REST endpoint.',
     strict: true,
     parameters: {
       type: 'object',
@@ -101,7 +103,7 @@ const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
     type: 'function',
     name: 'cancel_reservation',
     description:
-      'Cancel a future reservation only after explicit user confirmation. Set confirmed=true only after the user explicitly approves the cancellation.',
+      'Propose cancellation; never execute it. The customer approves the pending operation via authenticated REST endpoint.',
     strict: true,
     parameters: {
       type: 'object',
@@ -127,6 +129,7 @@ export class McpService implements OnModuleDestroy {
     private readonly reservationsService: ReservationsService,
     private readonly authContext: RequestAuthContextService,
     private readonly auditService: AuditService,
+    private readonly actionRepository: AssistantActionRepository,
   ) {}
 
   validateWriteToolInput(name: 'create_reservation' | 'cancel_reservation', rawInput: unknown): void {
@@ -146,12 +149,9 @@ export class McpService implements OnModuleDestroy {
     rawInput: unknown,
     serverApproved = false,
   ): Promise<McpExecutionResult> {
-    // A model-supplied "confirmed" boolean is never proof of user consent.
+    // A model-controlled confirmation flag cannot authorize a database write.
     if ((name === 'create_reservation' || name === 'cancel_reservation') && !serverApproved) {
-      return {
-        text: 'This write requires approval through the Hurtz assistant pending-action endpoint.',
-        isError: true,
-      };
+      return this.proposeWrite(name, rawInput);
     }
     switch (name) {
       case 'search_vehicles':
@@ -166,6 +166,36 @@ export class McpService implements OnModuleDestroy {
           isError: true,
         };
     }
+  }
+
+  private async proposeWrite(
+    name: 'create_reservation' | 'cancel_reservation',
+    rawInput: unknown,
+  ): Promise<McpExecutionResult> {
+    const user = this.authContext.getRequired();
+    const input = name === 'create_reservation'
+      ? createReservationInput.parse(rawInput)
+      : cancelReservationInput.parse(rawInput);
+    const { confirmed: _ignored, ...argumentsWithoutApproval } = input;
+    const actionType = name === 'create_reservation'
+      ? PendingActionType.CREATE_RESERVATION
+      : PendingActionType.CANCEL_RESERVATION;
+    const action = await this.actionRepository.propose(
+      user.id,
+      null,
+      actionType,
+      argumentsWithoutApproval,
+    );
+    return {
+      text: 'Action proposed, not executed. Pending ID: ' + action.id +
+        '. Approve or reject with POST /api/assistant/actions/' + action.id + '/resolve.',
+      structuredContent: {
+        pendingActionId: action.id,
+        status: action.status,
+        expiresAt: action.expiresAt.toISOString(),
+        approvalEndpoint: '/api/assistant/actions/' + action.id + '/resolve',
+      },
+    };
   }
 
   async onModuleDestroy(): Promise<void> {

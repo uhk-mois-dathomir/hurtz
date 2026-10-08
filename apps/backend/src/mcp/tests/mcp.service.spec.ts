@@ -3,6 +3,7 @@ import { afterEach, describe, it } from 'node:test';
 import { Test } from '@nestjs/testing';
 
 import { McpService } from '../services/mcp.service';
+import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
 import { AuditService } from '../../modules/audit/services/audit.service';
 import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
 import { UserRole } from '../../modules/auth/entities/user.entity';
@@ -27,6 +28,7 @@ describe('McpService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         McpService,
+        { provide: AssistantActionRepository, useValue: { propose: async () => ({ id: '44444444-4444-4444-8444-444444444444', status: 'PENDING', expiresAt: new Date(Date.now() + 600_000) }) } },
         {
           provide: ReservationsService,
           useValue: {
@@ -56,7 +58,8 @@ describe('McpService', () => {
       confirmed: false,
     });
 
-    assert.equal(result.isError, true);
+    assert.equal(result.isError, undefined);
+    assert.equal(result.structuredContent?.status, 'PENDING');
     assert.equal(createCalled, false);
   });
 
@@ -65,6 +68,7 @@ describe('McpService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         McpService,
+        { provide: AssistantActionRepository, useValue: { propose: async () => ({ id: '44444444-4444-4444-8444-444444444444', status: 'PENDING', expiresAt: new Date(Date.now() + 600_000) }) } },
         { provide: ReservationsService, useValue: { create: async () => { wrote = true; } } },
         { provide: RequestAuthContextService, useValue: { getRequired: () => user } },
         { provide: AuditService, useValue: { record: async () => undefined } },
@@ -78,7 +82,8 @@ describe('McpService', () => {
       endAt: '2026-11-02T09:00:00.000Z',
       confirmed: true,
     });
-    assert.equal(result.isError, true);
+    assert.equal(result.isError, undefined);
+    assert.equal(result.structuredContent?.status, 'PENDING');
     assert.equal(wrote, false);
   });
 
@@ -89,6 +94,7 @@ describe('McpService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         McpService,
+        { provide: AssistantActionRepository, useValue: { propose: async () => ({ id: '44444444-4444-4444-8444-444444444444', status: 'PENDING', expiresAt: new Date(Date.now() + 600_000) }) } },
         {
           provide: ReservationsService,
           useValue: {
