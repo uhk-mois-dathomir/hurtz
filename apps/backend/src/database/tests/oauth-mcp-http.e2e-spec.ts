@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { after, before, describe, it } from 'node:test';
+
+import type { INestApplication } from '@nestjs/common';
+import { OAuthGrant, OAuthGrantType } from '../../modules/oauth/entities/oauth-grant.entity';
+import { User } from '../../modules/auth/entities/user.entity';
+import { bootstrap } from '../../main';
+import dataSource from '../data-source';
+import { assertSafeE2eDatabase } from './test-database.guard';
+
+const issuer = 'http://127.0.0.1:3000';
+const resource = issuer + '/mcp';
+const callback = 'http://127.0.0.1:9999/callback';
+const password = 'test-correct-horse-battery-staple';
+let app: INestApplication;
+let url = '';
+
+async function post(path: string, body: Record<string, string>, cookie?: string) {
+  return fetch(url + path, {
+    method: 'POST',
+    headers: {
+      origin: issuer,
+      'content-type': 'application/x-www-form-urlencoded',
+      ...(cookie === undefined ? {} : { cookie }),
+    },
+    body: new URLSearchParams(body),
+    redirect: 'manual',
+  });
+}
+
+async function registerUser(email: string): Promise<string> {
+  const response = await fetch(url + '/api/auth/register', {
+    method: 'POST',
+    headers: { origin: issuer, 'content-type': 'application/json' },
+    body: JSON.stringify({ fullName: email, email, password }),
+  });
+  assert.equal(response.status, 201);
+  const cookie = response.headers.get('set-cookie')?.split(';')[0];
+  assert.ok(cookie);
+  return cookie;
+}
+
+async function newClient() {
+  const response = await post('/oauth/register', {
+    client_name: 'Hurtz integration test',
+    redirect_uris: callback,
+  });
+  // The actual dynamic-client registration uses JSON, not a browser form.
+  assert.equal(response.status, 400);
+  const registered = await fetch(url + '/oauth/register', {
+    method: 'POST',
+    headers: { origin: issuer, 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: 'Test MCP client', redirect_uris: [callback] }),
+  });
+  assert.equal(registered.status, 201);
+  const result: unknown = await registered.json();
+  assert.ok(result && typeof result === 'object' && 'client_id' in result);
+  const clientId = result.client_id;
+  assert.equal(typeof clientId, 'string');
+  return clientId as string;
+}
+
+async function authorize(clientId: string) {
+  const verifier = randomBytes(32).toString('base64url');
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  const params = new URLSearchParams({
+    response_type: 'code', client_id: clientId, redirect_uri: callback,
+    code_challenge: challenge, code_challenge_method: 'S256', resource,
+    scope: 'mcp:read mcp:write', state: 'state-123',
+  });
+  const response = await fetch(url + '/oauth/authorize?' + params, { redirect: 'manual' });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const ticket = /name="ticket" value="([A-Za-z0-9_-]{43})"/.exec(html)?.[1];
+  assert.ok(ticket);
+  return { ticket, verifier, html };
+}
+
+async function exchange(clientId: string, code: string, verifier: string) {
+  return post('/oauth/token', {
+    grant_type: 'authorization_code', client_id: clientId, code,
+    code_verifier: verifier, redirect_uri: callback, resource,
+  });
+}
+
+describe('real HTTP OAuth and MCP endpoints', () => {
+  before(async () => {
+    assertSafeE2eDatabase();
+    process.env.CORS_ORIGIN = issuer;
+    process.env.MCP_PUBLIC_URL = resource;
+    process.env.MCP_OAUTH_ISSUER = issuer;
+    process.env.AUTH_COOKIE_SECURE = 'false';
+    if (!dataSource.isInitialized) await dataSource.initialize();
+    await dataSource.runMigrations();
+    app = await bootstrap({ port: 0, host: '127.0.0.1' });
+    const address = app.getHttpServer().address();
+    assert.ok(address && typeof address !== 'string');
+    url = 'http://127.0.0.1:' + address.port;
+  });
+
+  after(async () => {
+    if (app !== undefined) await app.close();
+    if (dataSource.isInitialized) await dataSource.destroy();
+  });
+
+  it('selects explicitly entered account B instead of cookie account A', async () => {
+    const cookieA = await registerUser('oauth-a@example.com');
+    await registerUser('oauth-b@example.com');
+    const clientId = await newClient();
+    const auth = await authorize(clientId);
+    const consentPage = await fetch(url + '/oauth/authorize?' + new URLSearchParams({
+      response_type: 'code', client_id: clientId, redirect_uri: callback,
+      code_challenge: createHash('sha256').update(auth.verifier).digest('base64url'),
+      code_challenge_method: 'S256', resource,
+    }), { headers: { cookie: cookieA } });
+    assert.match(await consentPage.text(), /oauth-a@example.com/);
+    const approved = await post('/oauth/consent', {
+      ticket: auth.ticket, approved: 'yes',
+      email: 'oauth-b@example.com', password,
+    }, cookieA);
+    assert.equal(approved.status, 303);
+    const redirect = new URL(approved.headers.get('location') ?? '');
+    const code = redirect.searchParams.get('code');
+    assert.ok(code);
+    const token = await exchange(clientId, code, auth.verifier);
+    assert.equal(token.status, 200);
+    const grant = await dataSource.getRepository(OAuthGrant).findOneByOrFail({
+      type: OAuthGrantType.ACCESS,
+    });
+    const userB = await dataSource.getRepository(User).findOneByOrFail({
+      email: 'oauth-b@example.com',
+    });
+    assert.equal(grant.userId, userB.id);
+    const result: unknown = await token.json();
+    assert.ok(result && typeof result === 'object' && 'access_token' in result);
+    const bearer = result.access_token;
+    assert.equal(typeof bearer, 'string');
+    const unauthorized = await fetch(url + '/mcp', { method: 'POST',
+      headers: { origin: issuer, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
+    assert.equal(unauthorized.status, 401);
+    const mcp = await fetch(url + '/mcp', { method: 'POST',
+      headers: { authorization: 'Bearer ' + bearer, origin: issuer, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+    });
+    assert.equal(mcp.status, 200);
+    assert.match(await mcp.text(), /search_vehicles/);
+  });
+
+  it('denies consent even with a valid existing session', async () => {
+    const clientId = await newClient();
+    const { ticket } = await authorize(clientId);
+    const cookie = await registerUser('oauth-denied@example.com');
+    const response = await post('/oauth/consent', { ticket, approved: 'no' }, cookie);
+    assert.equal(response.status, 303);
+    assert.equal(new URL(response.headers.get('location') ?? '').searchParams.get('error'), 'access_denied');
+  });
+});
