@@ -12,6 +12,7 @@ import { Branch } from '../modules/branches/entities/branch.entity';
 import { AuthSession } from '../modules/auth/entities/auth-session.entity';
 import { User } from '../modules/auth/entities/user.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
+import { ReservationIdempotency } from '../modules/reservations/entities/reservation-idempotency.entity';
 import { VehicleBlock } from '../modules/reservations/entities/vehicle-block.entity';
 import { VehicleEvent } from '../modules/vehicles/entities/vehicle-event.entity';
 import { Vehicle } from '../modules/vehicles/entities/vehicle.entity';
@@ -32,6 +33,7 @@ const dataSource = new DataSource({
   entities: [
     Vehicle,
     Reservation,
+    ReservationIdempotency,
     VehicleBlock,
     User,
     AuthSession,

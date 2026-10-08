@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   BadRequestException,
   ConflictException,
@@ -51,6 +53,7 @@ export interface CreateReservationInput {
   readonly quotedTotalPriceCents?: number;
   readonly quotedCurrency?: string;
   readonly quoteFingerprint?: string;
+  readonly idempotencyKey?: string;
   readonly customerUserId: string;
   readonly customerName: string;
   readonly customerEmail: string;
@@ -59,6 +62,18 @@ export interface CreateReservationInput {
 }
 
 const RESERVATION_OVERLAP_SQLSTATE = '23P01';
+const IDEMPOTENCY_KEY_PATTERN = /^[!-~]{1,128}$/;
+
+function reservationRequestHash(input: CreateReservationInput): string {
+  return createHash('sha256').update(JSON.stringify([
+    input.vehicleId,
+    input.startAt.toISOString(),
+    input.endAt.toISOString(),
+    input.quoteFingerprint ?? null,
+    input.quotedTotalPriceCents ?? null,
+    input.quotedCurrency ?? null,
+  ])).digest('hex');
+}
 
 function hasDatabaseErrorCode(error: unknown): error is { code: string } {
   return (
@@ -120,17 +135,26 @@ export class ReservationsService {
   }
 
   async create(dto: CreateReservationInput, manager?: EntityManager): Promise<ReservationResponseDto> {
-    const rentalDays = validateRentalWindow(
-      dto.startAt, dto.endAt,
-      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
-      new Date(),
-    );
+    if (dto.idempotencyKey !== undefined && !IDEMPOTENCY_KEY_PATTERN.test(dto.idempotencyKey)) {
+      throw new BadRequestException('Idempotency-Key must be 1-128 printable ASCII characters without whitespace');
+    }
     try {
       const isExternalTransaction = manager !== undefined;
       const performCreate = async (transactionManager: EntityManager): Promise<string> => {
-        const manager = transactionManager;
+        const transaction = transactionManager;
+        if (dto.idempotencyKey !== undefined) {
+          const priorReservationId = await this.reservationsRepository.claimIdempotencyKey(
+            transaction, dto.customerUserId, dto.idempotencyKey, reservationRequestHash(dto),
+          );
+          if (priorReservationId !== null) return priorReservationId;
+        }
+        const rentalDays = validateRentalWindow(
+          dto.startAt, dto.endAt,
+          this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+          new Date(),
+        );
         const quote = await this.prepareQuote(
-          manager, dto.vehicleId, dto.startAt, dto.endAt, rentalDays,
+          transaction, dto.vehicleId, dto.startAt, dto.endAt, rentalDays,
         );
         if (dto.quotedTotalPriceCents !== undefined &&
           (dto.quotedTotalPriceCents !== quote.totalPriceCents ||
@@ -146,7 +170,7 @@ export class ReservationsService {
           );
         }
 
-        const reservation = await this.reservationsRepository.create(manager, {
+        const reservation = await this.reservationsRepository.create(transaction, {
           vehicleId: quote.vehicleId,
           vehicleSnapshot: quote.vehicleSnapshot,
           customerUserId: dto.customerUserId,
@@ -168,9 +192,14 @@ export class ReservationsService {
             entityType: 'reservation',
             entityId: reservation.id,
             metadata: { vehicleId: quote.vehicleId },
-          }, transactionManager);
+          }, transaction);
         }
 
+        if (dto.idempotencyKey !== undefined) {
+          await this.reservationsRepository.completeIdempotencyKey(
+            transaction, dto.customerUserId, dto.idempotencyKey, reservation.id,
+          );
+        }
         return reservation.id;
       };
       const reservationId = manager === undefined

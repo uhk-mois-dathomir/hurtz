@@ -7,13 +7,14 @@ import { BranchesModule } from '../branches/branches.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { ReservationsController } from './controllers/reservations.controller';
 import { Reservation } from './entities/reservation.entity';
+import { ReservationIdempotency } from './entities/reservation-idempotency.entity';
 import { VehicleBlock } from './entities/vehicle-block.entity';
 import { ReservationsRepository } from './repositories/reservations.repository';
 import { VehicleBlocksRepository } from './repositories/vehicle-blocks.repository';
 import { ReservationsService } from './services/reservations.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Reservation, VehicleBlock]), AuthModule, AuditModule, BranchesModule, VehiclesModule],
+  imports: [TypeOrmModule.forFeature([Reservation, ReservationIdempotency, VehicleBlock]), AuthModule, AuditModule, BranchesModule, VehiclesModule],
   controllers: [ReservationsController],
   providers: [ReservationsRepository, VehicleBlocksRepository, ReservationsService],
   exports: [ReservationsService],

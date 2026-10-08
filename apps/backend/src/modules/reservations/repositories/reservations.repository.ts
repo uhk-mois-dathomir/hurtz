@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
 import { Reservation, ReservationStatus, type ReservationVehicleSnapshot } from '../entities/reservation.entity';
+import { ReservationIdempotency } from '../entities/reservation-idempotency.entity';
+import { ConflictException } from '@nestjs/common';
 
 interface ReservationInsert {
   readonly vehicleId: string;
@@ -49,6 +51,45 @@ export class ReservationsRepository {
     @InjectRepository(Reservation)
     private readonly repository: Repository<Reservation>,
   ) {}
+
+
+  async claimIdempotencyKey(
+    manager: EntityManager,
+    userId: string,
+    key: string,
+    requestHash: string,
+  ): Promise<string | null> {
+    const repository = manager.getRepository(ReservationIdempotency);
+    // PostgreSQL waits for a concurrent insertion of the same unique key.
+    // Both claim and booking complete in a single transaction.
+    await repository.createQueryBuilder()
+      .insert()
+      .values({ userId, key, requestHash, reservationId: null })
+      .orIgnore()
+      .execute();
+
+    const request = await repository.createQueryBuilder('request')
+      .setLock('pessimistic_write')
+      .where('request.userId = :userId AND request.key = :key', { userId, key })
+      .getOneOrFail();
+    if (request.requestHash !== requestHash) {
+      throw new ConflictException('Idempotency-Key was already used with different reservation details');
+    }
+    if (request.reservationId !== null) return request.reservationId;
+    return null;
+  }
+
+  async completeIdempotencyKey(
+    manager: EntityManager,
+    userId: string,
+    key: string,
+    reservationId: string,
+  ): Promise<void> {
+    await manager.getRepository(ReservationIdempotency).update(
+      { userId, key },
+      { reservationId },
+    );
+  }
 
   async findOverlappingVehicleIds(
     vehicleIds: readonly string[],

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Headers,
   Delete,
   Get,
   HttpCode,
@@ -140,12 +141,14 @@ export class ReservationsController {
   create(
     @Body() dto: ConfirmReservationDto,
     @CurrentUser() user: AuthenticatedUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<ReservationResponseDto> {
     return this.reservationsService.create({
       ...dto,
       customerUserId: user.id,
       customerName: user.fullName,
       customerEmail: user.email,
+      idempotencyKey,
     });
   }
 
