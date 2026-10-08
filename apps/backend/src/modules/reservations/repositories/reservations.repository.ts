@@ -26,11 +26,18 @@ export interface AdminReservationsFilter {
   readonly startTo?: Date;
 }
 
+export interface RevenueByCurrency {
+  readonly currency: string;
+  readonly amount: number;
+}
+
 export interface ReservationAdminStats {
   readonly totalReservations: number;
   readonly activeReservations: number;
   readonly todayPickups: number;
+  /** CZK-only metric kept for the existing dashboard contract. */
   readonly bookedRevenue: number;
+  readonly bookedRevenueByCurrency: readonly RevenueByCurrency[];
 }
 
 const ACTIVE_STATUSES = [ReservationStatus.CONFIRMED] as const;
@@ -218,6 +225,7 @@ export class ReservationsRepository {
       .addSelect(
         `COALESCE(SUM(reservation.totalPrice) FILTER (
           WHERE reservation.status NOT IN (:cancelledStatus, :noShowStatus)
+            AND reservation.currency = :baseCurrency
         ), 0)`,
         'bookedRevenue',
       )
@@ -227,6 +235,7 @@ export class ReservationsRepository {
         noShowStatus: ReservationStatus.NO_SHOW,
         dayStart,
         dayEnd,
+        baseCurrency: 'CZK',
       })
       .getRawOne<{
         totalReservations: string;
@@ -235,11 +244,26 @@ export class ReservationsRepository {
         bookedRevenue: string;
       }>();
 
+    const revenues = await this.repository
+      .createQueryBuilder('reservation')
+      .select('reservation.currency', 'currency')
+      .addSelect('COALESCE(SUM(reservation.totalPrice), 0)', 'amount')
+      .where('reservation.status NOT IN (:...excludedStatuses)', {
+        excludedStatuses: [ReservationStatus.CANCELLED, ReservationStatus.NO_SHOW],
+      })
+      .groupBy('reservation.currency')
+      .orderBy('reservation.currency', 'ASC')
+      .getRawMany<{ currency: string; amount: string }>();
+
     return {
       totalReservations: Number(row?.totalReservations ?? 0),
       activeReservations: Number(row?.activeReservations ?? 0),
       todayPickups: Number(row?.todayPickups ?? 0),
       bookedRevenue: Number(row?.bookedRevenue ?? 0),
+      bookedRevenueByCurrency: revenues.map(({ currency, amount }) => ({
+        currency: currency.trim(),
+        amount: Number(amount),
+      })),
     };
   }
 

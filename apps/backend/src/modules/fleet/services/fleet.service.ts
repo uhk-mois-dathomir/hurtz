@@ -1,6 +1,8 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
+import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
+
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
@@ -25,7 +27,8 @@ export class FleetService {
   }
 
   async create(dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
-    return this.dataSource.transaction(async (manager) => {
+    try {
+      return await this.dataSource.transaction(async (manager) => {
       await this.branchesService.assertActive(dto.branchName, manager);
       return this.vehiclesService.createFleetVehicle({
       make: dto.make,
@@ -43,7 +46,13 @@ export class FleetService {
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
       }, manager);
-    });
+      });
+    } catch (error: unknown) {
+      if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
+        throw new ConflictException('Vehicle registration plate already exists');
+      }
+      throw error;
+    }
   }
 
   getById(id: string): Promise<FleetVehicleResponseDto> {
@@ -58,7 +67,8 @@ export class FleetService {
     id: string,
     dto: UpdateFleetVehicleDto,
   ): Promise<FleetVehicleResponseDto> {
-    return this.dataSource.transaction(async (manager) => {
+    try {
+      return await this.dataSource.transaction(async (manager) => {
       // Reservation creation locks the same vehicle row before inserting a booking.
       // Lock first so the availability check and state update cannot race.
       const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(manager, id);
@@ -87,6 +97,12 @@ export class FleetService {
       }
 
       return this.vehiclesService.updateFleetVehicle(id, dto, manager);
-    });
+      });
+    } catch (error: unknown) {
+      if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
+        throw new ConflictException('Vehicle registration plate already exists');
+      }
+      throw error;
+    }
   }
 }

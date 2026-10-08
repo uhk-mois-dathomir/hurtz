@@ -54,6 +54,7 @@ export class CreateFleetVehicleDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(99_999_999.99)
   dailyRate!: number;
 
   @IsOptional()
@@ -69,6 +70,7 @@ export class CreateFleetVehicleDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   odometerKm!: number;
 
   @IsString()

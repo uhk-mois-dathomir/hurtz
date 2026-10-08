@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
 import { BranchResponseDto } from '../dto/branch-response.dto';
 import { CreateBranchDto } from '../dto/create-branch.dto';
 import { UpdateBranchDto } from '../dto/update-branch.dto';
@@ -41,9 +42,16 @@ export class BranchesService {
     branch.latitude = dto.latitude ?? null;
     branch.longitude = dto.longitude ?? null;
 
-    return BranchResponseDto.fromEntity(
-      await this.branchesRepository.save(branch),
-    );
+    try {
+      return BranchResponseDto.fromEntity(
+        await this.branchesRepository.save(branch),
+      );
+    } catch (error: unknown) {
+      if (isUniqueConstraintViolation(error, 'branches_pkey')) {
+        throw new ConflictException('Branch already exists');
+      }
+      throw error;
+    }
   }
 
   async update(

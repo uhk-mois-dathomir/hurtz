@@ -20,6 +20,9 @@ export function validateRentalWindow(
   if (endAt.getTime() <= startAt.getTime()) {
     throw new BadRequestException('Reservation end must be after reservation start');
   }
+  if (startAt.getTime() <= now.getTime()) {
+    throw new BadRequestException('Reservation start must be in the future');
+  }
   if (startAt.getTime() - now.getTime() > MAX_BOOKING_AHEAD_DAYS * MILLISECONDS_PER_DAY) {
     throw new BadRequestException('Reservation start is too far in the future');
   }

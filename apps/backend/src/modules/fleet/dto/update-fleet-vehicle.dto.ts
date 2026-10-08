@@ -29,7 +29,7 @@ export class UpdateFleetVehicleDto {
   fuelType?: FuelType;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20)
   seats?: number;
-  @IsOptional() @Type(() => Number) @IsNumber({maxDecimalPlaces:2}) @Min(0)
+  @IsOptional() @Type(() => Number) @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(99_999_999.99)
   dailyRate?: number;
 
   @IsOptional()
@@ -42,6 +42,7 @@ export class UpdateFleetVehicleDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(2_147_483_647)
   odometerKm?: number;
 
   @IsOptional()

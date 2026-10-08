@@ -19,6 +19,12 @@ describe('rental window rules', () => {
     );
   });
 
+  it('rejects rental availability queries for past and current starts', () => {
+    const end = new Date(NOW.getTime() + 86_400_000);
+    assert.throws(() => validateRentalWindow(new Date(NOW.getTime() - 1), end, TIME_ZONE, NOW), BadRequestException);
+    assert.throws(() => validateRentalWindow(NOW, end, TIME_ZONE, NOW), BadRequestException);
+  });
+
   it('rejects booking more than one year ahead', () => {
     assert.throws(() => validateRentalWindow(
       new Date('2028-01-01T09:00:00Z'),
