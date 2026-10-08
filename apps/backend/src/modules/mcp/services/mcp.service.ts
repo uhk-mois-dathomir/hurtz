@@ -33,13 +33,13 @@ const myReservationsInput = z.object({
 
 const rentalPeriodInput = z.object({
   vehicleId: z.uuid(),
-  startAt: z.iso.datetime(),
-  endAt: z.iso.datetime(),
+  startAt: z.iso.datetime({ offset: true }),
+  endAt: z.iso.datetime({ offset: true }),
 });
 
 const searchVehiclesInput = z.object({
-  startAt: z.iso.datetime(),
-  endAt: z.iso.datetime(),
+  startAt: z.iso.datetime({ offset: true }),
+  endAt: z.iso.datetime({ offset: true }),
   query: z.string().max(100).optional(),
   category: z.enum(VehicleCategory).optional(),
   transmission: z.enum(Transmission).optional(),

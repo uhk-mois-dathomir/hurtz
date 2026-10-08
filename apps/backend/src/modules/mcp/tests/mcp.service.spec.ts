@@ -157,6 +157,48 @@ describe('standalone MCP rental tools', () => {
     assert.equal(creates, 0);
   });
 
+  it('accepts timezone offsets for quotes, searches and confirmed bookings', async () => {
+    const offsetPeriod = {
+      vehicleId,
+      startAt: '2026-11-01T10:00:00+01:00',
+      endAt: '2026-11-02T10:00:00+01:00',
+    };
+    const expectedStart = new Date('2026-11-01T09:00:00.000Z').toISOString();
+    const expectedEnd = new Date('2026-11-02T09:00:00.000Z').toISOString();
+    let calls = 0;
+    const checkDates = (input: { startAt: Date; endAt: Date }) => {
+      assert.equal(input.startAt.toISOString(), expectedStart);
+      assert.equal(input.endAt.toISOString(), expectedEnd);
+      calls += 1;
+    };
+    const { service } = await setup({
+      quote: async (input: { startAt: Date; endAt: Date }) => {
+        checkDates(input);
+        return { vehicleId, totalPriceCents: 100000, currency: 'CZK', fingerprint };
+      },
+      findAvailableVehicles: async (input: { startAt: Date; endAt: Date }) => {
+        checkDates(input);
+        return [];
+      },
+      create: async (input: { startAt: Date; endAt: Date }) => {
+        checkDates(input);
+        return { id: '33333333-3333-4333-8333-333333333333' };
+      },
+    });
+    await service.executeTool('quote_reservation', offsetPeriod);
+    await service.executeTool('search_vehicles', {
+      startAt: offsetPeriod.startAt, endAt: offsetPeriod.endAt,
+    });
+    await service.executeTool('create_reservation', {
+      ...offsetPeriod, quoteFingerprint: fingerprint,
+      quotedTotalPriceCents: 100000, quotedCurrency: 'CZK',
+    });
+    assert.equal(calls, 3);
+    await assert.rejects(() => service.executeTool('quote_reservation', {
+      ...offsetPeriod, startAt: '2026-11-01T10:00:00',
+    }));
+  });
+
   it('requires a server quote before executing the booking operation', async () => {
     let creates = 0;
     const { service } = await setup({ create: async () => { creates += 1; } });
