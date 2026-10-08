@@ -284,70 +284,46 @@ export class ReservationsService {
     return this.getRequiredById(id);
   }
 
-  async cancel(
-    id: string,
-    customerUserId: string,
-  ): Promise<ReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-
-    if (
-      reservation === null ||
-      reservation.customerUserId !== customerUserId
-    ) {
-      throw new NotFoundException('Reservation not found');
-    }
-    if (reservation.status === ReservationStatus.CANCELLED) {
-      return ReservationResponseDto.fromEntity(reservation);
-    }
-    if (
-      reservation.status === ReservationStatus.COMPLETED ||
-      reservation.status === ReservationStatus.NO_SHOW
-    ) {
-      throw new ConflictException('Closed reservation cannot be cancelled');
-    }
-    if (reservation.pickupAt !== null) {
-      throw new ConflictException('Picked-up reservation cannot be cancelled');
-    }
-    if (reservation.startAt.getTime() <= Date.now()) {
-      throw new ConflictException(
-        'Reservation can no longer be cancelled after pick-up time',
-      );
-    }
-
-    reservation.status = ReservationStatus.CANCELLED;
-    return ReservationResponseDto.fromEntity(
-      await this.reservationsRepository.save(reservation),
-    );
+  async cancel(id: string, customerUserId: string): Promise<ReservationResponseDto> {
+    await this.dataSource.transaction(async manager => {
+      const reservation = await this.reservationsRepository.findByIdForUpdate(manager, id);
+      if (reservation === null || reservation.customerUserId !== customerUserId) {
+        throw new NotFoundException('Reservation not found');
+      }
+      if (reservation.status === ReservationStatus.CANCELLED) return;
+      if (reservation.status !== ReservationStatus.CONFIRMED) {
+        throw new ConflictException('Closed reservation cannot be cancelled');
+      }
+      if (reservation.pickupAt !== null) {
+        throw new ConflictException('Picked-up reservation cannot be cancelled');
+      }
+      if (reservation.startAt.getTime() <= Date.now()) {
+        throw new ConflictException('Reservation can no longer be cancelled after pick-up time');
+      }
+      reservation.status = ReservationStatus.CANCELLED;
+      await this.reservationsRepository.saveWithManager(manager, reservation);
+    });
+    return this.getRequiredById(id);
   }
 
   async markNoShowForAdmin(id: string): Promise<ReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) {
-      throw new NotFoundException('Reservation not found');
-    }
-    if (reservation.status === ReservationStatus.NO_SHOW) {
-      return ReservationResponseDto.fromEntity(reservation);
-    }
-    if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException(
-        'Only confirmed reservations can be marked as no-show',
-      );
-    }
-    if (reservation.pickupAt !== null) {
-      throw new ConflictException(
-        'Picked-up reservation cannot be marked as no-show',
-      );
-    }
-    if (reservation.startAt.getTime() > Date.now()) {
-      throw new ConflictException(
-        'Reservation cannot be marked as no-show before pick-up time',
-      );
-    }
-
-    reservation.status = ReservationStatus.NO_SHOW;
-    return ReservationResponseDto.fromEntity(
-      await this.reservationsRepository.save(reservation),
-    );
+    await this.dataSource.transaction(async manager => {
+      const reservation = await this.reservationsRepository.findByIdForUpdate(manager, id);
+      if (reservation === null) throw new NotFoundException('Reservation not found');
+      if (reservation.status === ReservationStatus.NO_SHOW) return;
+      if (reservation.status !== ReservationStatus.CONFIRMED) {
+        throw new ConflictException('Only confirmed reservations can be marked as no-show');
+      }
+      if (reservation.pickupAt !== null) {
+        throw new ConflictException('Picked-up reservation cannot be marked as no-show');
+      }
+      if (reservation.startAt.getTime() > Date.now()) {
+        throw new ConflictException('Reservation cannot be marked as no-show before pick-up time');
+      }
+      reservation.status = ReservationStatus.NO_SHOW;
+      await this.reservationsRepository.saveWithManager(manager, reservation);
+    });
+    return this.getRequiredById(id);
   }
 
   private async getRequiredById(id: string): Promise<ReservationResponseDto> {

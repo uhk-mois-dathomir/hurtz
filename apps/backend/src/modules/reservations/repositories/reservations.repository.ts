@@ -100,6 +100,18 @@ export class ReservationsRepository {
     });
   }
 
+  async findByIdForUpdateWithVehicle(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Reservation | null> {
+    // Lock the reservation first; load the vehicle separately to avoid PostgreSQL outer-join locking errors.
+    const reservation = await this.findByIdForUpdate(manager, id);
+    if (reservation === null) return null;
+    const vehicle = await manager.getRepository(Reservation)
+      .findOne({ where: { id }, relations: { vehicle: true } });
+    return vehicle;
+  }
+
   async findByIdForUpdate(
     manager: EntityManager,
     id: string,

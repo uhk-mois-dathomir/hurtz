@@ -23,14 +23,14 @@ export function AccountPage() {
     mutationFn: () => mode === 'login' ? login(email, password) : register(fullName, email, password),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['auth-user'] });
-      await navigate(destination);
+      void navigate(destination);
     },
   });
   const signOutMutation = useMutation({
     mutationFn: logout,
     onSuccess: async () => {
       queryClient.clear();
-      await navigate('/');
+      void navigate('/');
     },
   });
 

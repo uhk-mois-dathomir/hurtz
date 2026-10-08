@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
 
 import { VehicleStatus } from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
@@ -20,6 +21,7 @@ describe('VehiclesService fleet status rules', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         VehiclesService,
+        { provide: DataSource, useValue: {} },
         {
           provide: VehiclesRepository,
           useValue: {

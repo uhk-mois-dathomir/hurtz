@@ -98,13 +98,14 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: DataSource, useValue: {} },
+        { provide: DataSource, useValue: { transaction: async (cb: (manager: object) => Promise<void>) => cb({}) } },
         { provide: VehiclesService, useValue: {} },
         {
           provide: ReservationsRepository,
           useValue: {
+            findByIdForUpdate: async () => reservation,
             findById: async () => reservation,
-            save: async (value: typeof reservation) => {
+            saveWithManager: async (_manager: object, value: typeof reservation) => {
               savedStatus = value.status;
               return value;
             },
