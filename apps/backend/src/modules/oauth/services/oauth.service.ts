@@ -111,6 +111,7 @@ export class OAuthService {
       clientId: client.clientId, userId: null,
       resource: args.resource, scope,
       redirectUri: args.redirect_uri, codeChallenge: args.code_challenge,
+      authVersion: null, familyId: null, usedAt: null,
       state: args.state ?? null, expiresAt: new Date(Date.now() + 600_000),
     }));
     return { ticket, clientName: client.clientName, scope };
@@ -152,6 +153,8 @@ export class OAuthService {
   private async finishAuthorization(ticket: string, user: AuthenticatedUser | null): Promise<string> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
 
+    const authVersion = user === null ? null : await this.auth.getActiveCredentialVersion(user.id);
+    if (user !== null && authVersion === null) throw new OAuthError('access_denied');
     return this.repository.transaction(async (manager) => {
       const grant = await this.repository.consumeGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket), manager);
       if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
@@ -163,6 +166,7 @@ export class OAuthService {
           tokenHash: hash(code), type: OAuthGrantType.CODE,
           clientId: grant.clientId, userId: user.id, resource: grant.resource,
           scope: grant.scope, redirectUri: grant.redirectUri, codeChallenge: grant.codeChallenge,
+          authVersion, familyId: null, usedAt: null,
           state: null, expiresAt: new Date(Date.now() + 300_000),
         }), manager);
         redirect.searchParams.set('code', code);
@@ -178,7 +182,7 @@ export class OAuthService {
     const args = parsed.data;
     const client = await this.repository.findClient(args.client_id);
     if (client === null) throw new OAuthError('invalid_client');
-    return this.repository.transaction(async (manager) => {
+    const issued = await this.repository.transaction(async (manager) => {
       const isCode = args.grant_type === 'authorization_code';
       const value = isCode ? args.code : args.refresh_token;
       if (value === undefined) throw new OAuthError('invalid_request');
@@ -197,12 +201,21 @@ export class OAuthService {
           throw new OAuthError('invalid_grant');
         }
       }
-      if (await this.auth.findActiveUser(grant.userId) === null) throw new OAuthError('invalid_grant');
+      const version = await this.auth.getActiveCredentialVersion(grant.userId);
+      if (version === null || grant.authVersion !== version) throw new OAuthError('invalid_grant');
+      if (!isCode && grant.usedAt !== null) {
+        // Commit the revocation; raising here would roll back the deletion.
+        if (grant.familyId === null) await this.repository.revokeClientForUser(grant.userId, grant.clientId, manager);
+        else await this.repository.revokeFamily(manager, grant.familyId, grant.userId, grant.clientId);
+        return { replayed: true as const };
+      }
+      const familyId = isCode ? randomUUID() : (grant.familyId ?? randomUUID());
       const access = secret();
       await this.repository.saveGrant(Object.assign(new OAuthGrant(), {
         tokenHash: hash(access), type: OAuthGrantType.ACCESS,
         clientId: client.clientId, userId: grant.userId, resource: grant.resource,
         scope: grant.scope, redirectUri: null, codeChallenge: null, state: null,
+        authVersion: version, familyId, usedAt: null,
         expiresAt: new Date(Date.now() + 3_600_000),
       }), manager);
       const result: { access_token: string; token_type: string; expires_in: number; scope: string; refresh_token?: string } =
@@ -213,12 +226,15 @@ export class OAuthService {
           tokenHash: hash(refresh), type: OAuthGrantType.REFRESH,
           clientId: client.clientId, userId: grant.userId, resource: grant.resource,
           scope: grant.scope, redirectUri: null, codeChallenge: null, state: null,
+          authVersion: version, familyId, usedAt: null,
           expiresAt: new Date(Date.now() + 30 * 86_400_000),
         }), manager);
         result.refresh_token = refresh;
       }
-      return result;
+      return { replayed: false as const, result };
     });
+    if (issued.replayed) throw new OAuthError('invalid_grant');
+    return issued.result;
   }
 
   async authenticate(header: string | undefined): Promise<OAuthBearer> {
@@ -227,9 +243,23 @@ export class OAuthService {
     const grant = await this.repository.findGrant(OAuthGrantType.ACCESS, hash(match[1]));
     if (grant === null || grant.expiresAt.getTime() <= Date.now() ||
       grant.resource !== this.resource() || grant.userId === null) throw new UnauthorizedException('Invalid token');
-    const user = await this.auth.findActiveUser(grant.userId);
-    if (user === null) throw new UnauthorizedException('User unavailable');
+    const [user, version] = await Promise.all([
+      this.auth.findActiveUser(grant.userId),
+      this.auth.getActiveCredentialVersion(grant.userId),
+    ]);
+    if (user === null || version === null || version !== grant.authVersion) {
+      throw new UnauthorizedException('Token has been revoked');
+    }
     return { user, scope: new Set(grant.scope.split(' ')) };
+  }
+
+  async listConnectedApps(userId: string): Promise<readonly { clientId: string; clientName: string }[]> {
+    const clients = await this.repository.listConnectedClients(userId);
+    return clients.map(({ clientId, clientName }) => ({ clientId, clientName }));
+  }
+
+  async revokeConnectedApp(userId: string, clientId: string): Promise<void> {
+    await this.repository.revokeClientForUser(userId, clientId);
   }
 
   async revoke(clientId: string, token: string): Promise<void> {

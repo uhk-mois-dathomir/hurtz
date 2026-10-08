@@ -34,9 +34,24 @@ function createFixture() {
     consumeGrant: async (type: OAuthGrantType, token: string) => {
       const grant = grants.get(token);
       if (grant?.type !== type || grant.expiresAt.getTime() <= Date.now()) return null;
+      if (type === OAuthGrantType.REFRESH) {
+        const before = { ...grant } as OAuthGrant;
+        if (grant.usedAt === null) grant.usedAt = new Date();
+        return before;
+      }
       grants.delete(token);
       return grant;
     },
+    revokeFamily: async (_manager: object, familyId: string) => {
+      for (const [key, grant] of grants) if (grant.familyId === familyId) grants.delete(key);
+    },
+    revokeClientForUser: async (userId: string, clientId: string) => {
+      for (const [key, grant] of grants) if (grant.userId === userId && grant.clientId === clientId) grants.delete(key);
+    },
+    listConnectedClients: async (userId: string) => [...clients.values()].filter((client) =>
+      [...grants.values()].some((grant) => grant.clientId === client.clientId &&
+        grant.userId === userId && grant.expiresAt.getTime() > Date.now() &&
+        [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH].includes(grant.type))),
     deleteGrant: async (_type: OAuthGrantType, token: string) => { grants.delete(token); },
     transaction: async <T>(fn: (manager: object) => Promise<T>) => fn({}),
     deleteExpired: async (now: Date) => {
@@ -47,12 +62,14 @@ function createFixture() {
       return count;
     },
   };
+  let authVersion = 0;
   const auth = {
     authenticateCredentials: async (email: string, password: string) => {
       if (email !== user.email || password !== 'password') throw new UnauthorizedException();
       return user;
     },
     findActiveUser: async (id: string) => id === user.id ? user : null,
+    getActiveCredentialVersion: async (id: string) => id === user.id ? authVersion : null,
     register: async (input: { fullName: string; email: string; password: string }) => ({
       user: { id: 'new-id', fullName: input.fullName, email: input.email },
       sessionToken: 'new-session', expiresAt: new Date(Date.now() + 3600000),
@@ -67,7 +84,7 @@ function createFixture() {
     auth as unknown as AuthService,
     config as unknown as ConfigService,
   );
-  return { service, grants, clients, user };
+  return { service, grants, clients, user, invalidateCredentials: () => { authVersion += 1; } };
 }
 
 async function begin(service: OAuthService, scope = 'mcp:read mcp:write offline_access') {
@@ -180,6 +197,62 @@ describe('OAuth authorization for external MCP clients', () => {
     await assert.rejects(() => service.authenticate('Bearer ' + rotated.access_token), UnauthorizedException);
   });
 
+  it('revokes all tokens in a family after refresh-token reuse', async () => {
+    const { service, user } = createFixture();
+    const { client, authorization } = await begin(service);
+    const redirect = new URL(await service.approve(authorization.ticket, true, user.email, 'password'));
+    const initial = await service.token({
+      grant_type: 'authorization_code', client_id: client.client_id,
+      code: redirect.searchParams.get('code'), code_verifier: VERIFIER,
+      redirect_uri: client.redirect_uris[0], resource: RESOURCE,
+    });
+    const rotated = await service.token({
+      grant_type: 'refresh_token', client_id: client.client_id,
+      refresh_token: initial.refresh_token, resource: RESOURCE,
+    });
+    await assert.rejects(() => service.token({
+      grant_type: 'refresh_token', client_id: client.client_id,
+      refresh_token: initial.refresh_token, resource: RESOURCE,
+    }), (error: unknown) => error instanceof OAuthError && error.code === 'invalid_grant');
+    await assert.rejects(() => service.authenticate('Bearer ' + rotated.access_token), UnauthorizedException);
+    assert.deepEqual(await service.listConnectedApps(user.id), []);
+  });
+
+  it('invalidates access and refresh tokens on an account credential change', async () => {
+    const { service, user, invalidateCredentials } = createFixture();
+    const { client, authorization } = await begin(service);
+    const redirect = new URL(await service.approve(authorization.ticket, true, user.email, 'password'));
+    const initial = await service.token({
+      grant_type: 'authorization_code', client_id: client.client_id,
+      code: redirect.searchParams.get('code'), code_verifier: VERIFIER,
+      redirect_uri: client.redirect_uris[0], resource: RESOURCE,
+    });
+    invalidateCredentials();
+    await assert.rejects(() => service.authenticate('Bearer ' + initial.access_token), UnauthorizedException);
+    await assert.rejects(() => service.token({
+      grant_type: 'refresh_token', client_id: client.client_id,
+      refresh_token: initial.refresh_token, resource: RESOURCE,
+    }), (error: unknown) => error instanceof OAuthError && error.code === 'invalid_grant');
+  });
+
+  it('lists and disconnects only the authenticated customers clients', async () => {
+    const { service, user } = createFixture();
+    const { client, authorization } = await begin(service);
+    const redirect = new URL(await service.approve(authorization.ticket, true, user.email, 'password'));
+    const token = await service.token({
+      grant_type: 'authorization_code', client_id: client.client_id,
+      code: redirect.searchParams.get('code'), code_verifier: VERIFIER,
+      redirect_uri: client.redirect_uris[0], resource: RESOURCE,
+    });
+    assert.deepEqual(await service.listConnectedApps('someone-else'), []);
+    assert.deepEqual(await service.listConnectedApps(user.id), [
+      { clientId: client.client_id, clientName: 'AI test' },
+    ]);
+    await service.revokeConnectedApp(user.id, client.client_id);
+    await assert.rejects(() => service.authenticate('Bearer ' + token.access_token), UnauthorizedException);
+    assert.deepEqual(await service.listConnectedApps(user.id), []);
+  });
+
   it('does not issue a token for another resource or a missing consent', async () => {
     const { service, user } = createFixture();
     const { client, authorization } = await begin(service);
@@ -214,7 +287,8 @@ describe('OAuth authorization for external MCP clients', () => {
       tokenHash: hash(token), type: OAuthGrantType.ACCESS,
       clientId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', userId: USER_ID,
       resource: RESOURCE, scope: 'mcp:read', redirectUri: null, codeChallenge: null,
-      state: null, expiresAt: new Date(Date.now() - 1000),
+      state: null, authVersion: 0, familyId: null, usedAt: null,
+      expiresAt: new Date(Date.now() - 1000),
     });
     grants.set(grant.tokenHash, grant);
     await assert.rejects(() => service.authenticate('Bearer ' + token), UnauthorizedException);

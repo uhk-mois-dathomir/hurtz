@@ -107,8 +107,8 @@ MCP_OAUTH_ISSUER=https://hurtz.example.com
 ```
 
 Příklad adres nahraďte skutečnou HTTPS doménou. OAuth issuer musí být přesně
-stejný origin jako veřejné MCP URL. HTTPS/TLS musí poskytovat reverse proxy
-nebo hosting; backend sám nevytváří certifikáty. Spusťte `pnpm db:migrate`
+stejný origin jako veřejné MCP URL. Veřejné HTTPS musí zajistit hosting. Backend sám nevytváří certifikáty;
+pro školní projekt není potřeba přidávat vlastní síťovou infrastrukturu. Spusťte `pnpm db:migrate`
 pro tabulky OAuth klientů a tokenů.
 
 Externímu MCP klientovi nastavte URL **`https://hurtz.example.com/mcp`**.
@@ -121,13 +121,14 @@ OAuth používá Authorization Code s `S256` PKCE a povinným `resource`
 parametrem při autorizaci i výměně tokenů. Uživatel se přihlásí vlastními
 údaji Hurtzu a výslovně povolí propojení. Pokud účet zatím nemá, může
 z OAuth obrazovky založit standardní zákaznický účet a následně zvlášť
-potvrdit propojení. Samotná registrace přístup externímu klientovi neuděluje. Pokud účet ještě nemá, může na
-autorizační stránce zvolit **Vytvořit účet Hurtz**. Po registraci se vrátí
-k samostatnému potvrzení oprávnění; samotná registrace žádný OAuth souhlas
-neuděluje. Přístupový token je vázán na účet,
+potvrdit propojení. Samotná registrace přístup externímu klientovi neuděluje. Přístupový token je vázán na účet,
 klienta, zdroj a rozsah oprávnění. Přístupové tokeny platí jednu hodinu.
 Volitelný `offline_access` poskytne obnovovací token s rotací a platností
-30 dní; tokeny jsou v databázi uloženy pouze jako SHA-256 otisky.
+30 dní; tokeny jsou v databázi uloženy pouze jako SHA-256 otisky. Po změně
+hesla či odhlášení ze všech zařízení se starší OAuth tokeny zneplatní.
+Opakované použití otočeného refresh tokenu odvolá celou rodinu tokenů.
+Zákazník může zobrazit propojené klienty na `GET /api/auth/connected-apps`
+a odpojit je na `DELETE /api/auth/connected-apps/:clientId`.
 
 Oprávnění `mcp:read` umožňuje vyhledávání vozidel a cenové nabídky.
 Oprávnění `mcp:write` umožňuje vytváření a rušení rezervací. Externí

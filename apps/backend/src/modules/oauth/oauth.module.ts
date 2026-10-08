@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+
+import { ConnectedAppsController } from './controllers/connected-apps.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from '../auth/auth.module';
@@ -9,6 +11,7 @@ import { OAuthService } from './services/oauth.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([OAuthClient, OAuthGrant]), AuthModule],
+  controllers: [ConnectedAppsController],
   providers: [OAuthRepository, OAuthService],
   exports: [OAuthService],
 })

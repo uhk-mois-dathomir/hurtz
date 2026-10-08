@@ -28,6 +28,10 @@ export class User {
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 
+  // Security epoch: invalidates all older OAuth grants on password change or logout-all.
+  @Column({ type: 'integer', default: 0 })
+  authVersion!: number;
+
   @OneToMany(() => AuthSession, (session) => session.user)
   sessions!: AuthSession[];
 

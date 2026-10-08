@@ -107,6 +107,11 @@ export class AuthService {
     return { id: user.id, email: user.email, fullName: user.fullName, role: user.role };
   }
 
+  async getActiveCredentialVersion(userId: string): Promise<number | null> {
+    const user = await this.usersRepository.findById(userId);
+    return user !== null && user.isActive ? user.authVersion : null;
+  }
+
   async findActiveUser(userId: string): Promise<AuthenticatedUser | null> {
     const user = await this.usersRepository.findById(userId);
     if (user === null || !user.isActive) return null;
@@ -150,6 +155,7 @@ export class AuthService {
         throw new UnauthorizedException('Current password is invalid');
       }
       user.passwordHash = await hashPassword(dto.newPassword);
+      user.authVersion = (user.authVersion ?? 0) + 1;
       user.updatedAt = new Date();
       await this.usersRepository.save(user, manager);
       await this.sessionsRepository.deleteByUserId(user.id, manager);
@@ -163,6 +169,9 @@ export class AuthService {
       if (user === null || !user.isActive) {
         throw new UnauthorizedException('Authentication is required');
       }
+      user.authVersion = (user.authVersion ?? 0) + 1;
+      user.updatedAt = new Date();
+      await this.usersRepository.save(user, manager);
       await this.sessionsRepository.deleteByUserId(userId, manager);
     });
   }

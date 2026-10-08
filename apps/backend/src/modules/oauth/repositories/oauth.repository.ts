@@ -40,8 +40,32 @@ export class OAuthRepository {
       lock: { mode: 'pessimistic_write' },
     });
     if (grant === null || grant.expiresAt.getTime() <= Date.now()) return null;
-    await repository.remove(grant);
+    if (type === OAuthGrantType.REFRESH) {
+      // Keep spent refresh grants to detect replay. Row lock serializes refreshes.
+      if (grant.usedAt === null) await repository.update({ tokenHash }, { usedAt: new Date() });
+    } else {
+      await repository.remove(grant);
+    }
     return grant;
+  }
+
+  listConnectedClients(userId: string): Promise<OAuthClient[]> {
+    return this.clients.createQueryBuilder('client')
+      .innerJoin(OAuthGrant, 'grant', 'grant.clientId = client.clientId')
+      .where('grant.userId = :userId', { userId })
+      .andWhere('grant.type IN (:...types)', { types: [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH] })
+      .andWhere('grant.expiresAt > :now', { now: new Date() })
+      .distinct(true)
+      .orderBy('client.clientName', 'ASC')
+      .getMany();
+  }
+
+  async revokeClientForUser(userId: string, clientId: string, manager?: EntityManager): Promise<void> {
+    await (manager?.getRepository(OAuthGrant) ?? this.grants).delete({ userId, clientId });
+  }
+
+  async revokeFamily(manager: EntityManager, familyId: string, userId: string, clientId: string): Promise<void> {
+    await manager.getRepository(OAuthGrant).delete({ familyId, userId, clientId });
   }
 
   async deleteGrant(type: OAuthGrantType, tokenHash: string): Promise<void> {

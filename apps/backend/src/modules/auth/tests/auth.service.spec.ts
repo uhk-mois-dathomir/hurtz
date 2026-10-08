@@ -327,6 +327,7 @@ describe('atomic password change', () => {
     });
     assert.deepEqual(events, ['begin', 'lock', 'save', 'revoke', 'commit']);
     assert.notEqual(user.passwordHash, oldHash);
+    assert.equal((user as { authVersion?: number }).authVersion, 1);
   });
 
   it('does not revoke sessions when old password verification fails', async () => {
@@ -441,7 +442,12 @@ describe('registration rollback and logout-all serialization', () => {
             assert.equal(value, manager);
             assert.equal(id, userId);
             events.push('lock');
-            return { id: userId, isActive: true };
+            return { id: userId, isActive: true, authVersion: 0 };
+          },
+          save: async (user: { authVersion: number }, tx: object) => {
+            assert.equal(tx, manager);
+            assert.equal(user.authVersion, 1);
+            events.push('save');
           },
         } },
         { provide: AuthSessionsRepository, useValue: {
@@ -456,6 +462,6 @@ describe('registration rollback and logout-all serialization', () => {
     }).compile();
 
     await moduleRef.get(AuthService).logoutAll(userId);
-    assert.deepEqual(events, ['begin', 'lock', 'revoke', 'commit']);
+    assert.deepEqual(events, ['begin', 'lock', 'save', 'revoke', 'commit']);
   });
 });

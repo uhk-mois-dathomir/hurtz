@@ -22,6 +22,17 @@ export class OAuthGrant {
   @Column({ type: 'uuid', nullable: true })
   userId!: string | null;
 
+  // The account credential epoch at the time the grant was issued.
+  @Column({ type: 'integer', nullable: true })
+  authVersion!: number | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  familyId!: string | null;
+
+  // Spent refresh tokens remain stored until expiry to detect reuse.
+  @Column({ type: 'timestamptz', nullable: true })
+  usedAt!: Date | null;
+
   @Column({ type: 'varchar', length: 2048 })
   resource!: string;
 
