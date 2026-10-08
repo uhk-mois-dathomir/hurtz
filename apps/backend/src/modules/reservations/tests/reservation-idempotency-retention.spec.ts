@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { DataSource } from 'typeorm';
-
 import { ReservationIdempotency } from '../entities/reservation-idempotency.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 
