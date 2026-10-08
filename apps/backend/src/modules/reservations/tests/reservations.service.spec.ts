@@ -26,15 +26,8 @@ const firstVehicle = {
   longitude: 15.8,
 };
 
-const secondVehicle = {
-  ...firstVehicle,
-  id: '22222222-2222-4222-8222-222222222222',
-  model: 'Fabia',
-  dailyRate: 890,
-};
-
 describe('ReservationsService', () => {
-  it('removes vehicles with an overlapping reservation from availability', async () => {
+  it('delegates interval availability to the database-backed vehicle search', async () => {
     let searchCalled = false;
 
     const moduleRef = await Test.createTestingModule({
@@ -50,10 +43,7 @@ describe('ReservationsService', () => {
         {
           provide: ReservationsRepository,
           useValue: {
-            findOverlappingVehicleIds: async (vehicleIds: readonly string[]) => {
-              requestedVehicleIds = vehicleIds;
-              return new Set([secondVehicle.id]);
-            },
+  
           },
         },
       ],

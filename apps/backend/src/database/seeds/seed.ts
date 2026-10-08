@@ -96,23 +96,35 @@ const vehicles: ReadonlyArray<Partial<Vehicle>> = [
   },
 ];
 
-const branchNames = ['Hradec Kralove', 'Pardubice', 'Praha'] as const;
+const demoBranches = [
+  { name: 'Hradec Kralove', latitude: 50.2092, longitude: 15.8328 },
+  { name: 'Pardubice', latitude: 50.0343, longitude: 15.7812 },
+  { name: 'Praha', latitude: 50.0755, longitude: 14.4378 },
+] as const;
 
 async function seedBranches(): Promise<void> {
   const repository = dataSource.getRepository(Branch);
 
-  for (const name of branchNames) {
-    const existing = await repository.findOne({ where: { name } });
+  for (const branch of demoBranches) {
+    const existing = await repository.findOne({ where: { name: branch.name } });
     if (existing === null) {
       await repository.save(
         repository.create({
-          name,
+          name: branch.name,
           address: null,
-          latitude: null,
-          longitude: null,
+          latitude: branch.latitude,
+          longitude: branch.longitude,
           isActive: true,
         }),
       );
+      continue;
+    }
+
+    // Fill missing demo coordinates without replacing locations edited by an admin.
+    if (existing.latitude === null || existing.longitude === null) {
+      existing.latitude ??= branch.latitude;
+      existing.longitude ??= branch.longitude;
+      await repository.save(existing);
     }
   }
 }

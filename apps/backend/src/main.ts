@@ -10,7 +10,7 @@ import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { RateLimitService } from './common/rate-limit/rate-limit.service';
 import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
-import { AuthService } from './modules/auth/services/auth.service';
+import { AuthService, type AuthenticatedUser } from './modules/auth/services/auth.service';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
 import { McpService } from './mcp/services/mcp.service';
 
@@ -137,15 +137,26 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
+    let user: AuthenticatedUser;
     try {
-      const user = await authService.authenticate(sessionToken);
-      authContext.run(user, () => {
-        // Nest/Express has already parsed JSON, so pass the body to MCP instead of re-reading the consumed stream.
-        const parsedBody: unknown = request.body;
-        void mcpService.nodeHandler(request, response, parsedBody);
-      });
+      user = await authService.authenticate(sessionToken);
     } catch {
       sendProblem(response, request, 401, 'Authentication is required');
+      return;
+    }
+
+    try {
+      // Express has already consumed the JSON stream. Await protocol errors rather
+      // than losing rejected promises or reporting handler failures as HTTP 401.
+      const parsedBody: unknown = request.body;
+      await authContext.run(user, () => mcpService.nodeHandler(request, response, parsedBody));
+    } catch (error: unknown) {
+      logger.error('MCP request failed', error instanceof Error ? error.stack : undefined);
+      if (!response.headersSent) {
+        sendProblem(response, request, 500, 'MCP request failed');
+      } else if (!response.writableEnded) {
+        response.end();
+      }
     }
   });
 

@@ -1,4 +1,6 @@
-import 'dotenv/config';
+import { resolve } from 'node:path';
+
+import { config as loadEnv } from 'dotenv';
 import { DataSource } from 'typeorm';
 
 import { AssistantConversation } from '../assistant/entities/assistant-conversation.entity';
@@ -11,6 +13,9 @@ import { User } from '../modules/auth/entities/user.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
 import { VehicleEvent } from '../modules/vehicles/entities/vehicle-event.entity';
 import { Vehicle } from '../modules/vehicles/entities/vehicle.entity';
+
+// pnpm --filter runs scripts from apps/backend, while the .env is at the workspace root.
+loadEnv({ path: resolve(__dirname, '../../../../.env') });
 
 const environment = environmentSchema.parse(process.env);
 

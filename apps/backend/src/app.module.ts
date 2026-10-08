@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -20,6 +22,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
+      envFilePath: resolve(__dirname, '../../../.env'),
       validate: (config: Record<string, unknown>) => environmentSchema.parse(config),
     }),
     TypeOrmModule.forRootAsync({

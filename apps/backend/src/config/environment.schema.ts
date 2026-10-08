@@ -39,7 +39,7 @@ export const environmentSchema = z.object({
     (value) => (value === '' ? undefined : value),
     z.string().min(1).optional(),
   ),
-  OPENAI_MODEL: z.string().min(1).default('chat-latest'),
+  OPENAI_MODEL: z.string().min(1).default('gpt-4.1-mini'),
   OPENAI_RESPONSES_URL: z
     .url()
     .default('https://api.openai.com/v1/responses'),
