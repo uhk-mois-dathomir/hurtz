@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
@@ -82,17 +82,25 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<LoginResult> {
     const email = dto.email.trim().toLowerCase();
-    const user = await this.usersRepository.findByEmail(email);
-
-    if (
-      user === null ||
-      !user.isActive ||
-      !(await verifyPassword(dto.password, user.passwordHash))
-    ) {
+    const candidate = await this.usersRepository.findByEmail(email);
+    if (candidate === null || !candidate.isActive) {
       throw new UnauthorizedException('Invalid e-mail or password');
     }
 
-    return this.createLoginResult(user);
+    // Serialize session creation with password changes and session revocation.
+    // Re-read the password while holding the user row lock, never trust the
+    // possibly stale user data fetched before acquiring it.
+    return this.dataSource.transaction(async (manager) => {
+      const user = await this.usersRepository.findByIdForUpdate(manager, candidate.id);
+      if (
+        user === null ||
+        !user.isActive ||
+        !(await verifyPassword(dto.password, user.passwordHash))
+      ) {
+        throw new UnauthorizedException('Invalid e-mail or password');
+      }
+      return this.createLoginResult(user, manager);
+    });
   }
 
   async authenticate(sessionToken: string): Promise<AuthenticatedUser> {
@@ -154,6 +162,7 @@ export class AuthService {
 
   private async createLoginResult(
     user: Awaited<ReturnType<UsersRepository['create']>>,
+    manager?: EntityManager,
   ): Promise<LoginResult> {
     await this.cleanupExpiredSessions();
 
@@ -167,6 +176,7 @@ export class AuthService {
       user.id,
       hashSessionToken(sessionToken),
       expiresAt,
+      manager,
     );
 
     return {

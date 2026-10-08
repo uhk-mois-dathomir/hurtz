@@ -15,13 +15,15 @@ export class AuthSessionsRepository {
     userId: string,
     tokenHash: string,
     expiresAt: Date,
+    manager?: EntityManager,
   ): Promise<AuthSession> {
-    const session = this.repository.create({
+    const repository = manager?.getRepository(AuthSession) ?? this.repository;
+    const session = repository.create({
       userId,
       tokenHash,
       expiresAt,
     });
-    return this.repository.save(session);
+    return repository.save(session);
   }
 
   findByTokenHash(tokenHash: string): Promise<AuthSession | null> {

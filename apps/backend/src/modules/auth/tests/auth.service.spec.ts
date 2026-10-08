@@ -185,6 +185,102 @@ describe('AuthService', () => {
   });
 });
 
+describe('atomic login session creation', () => {
+  it('locks and verifies the current password before saving a session in the transaction', async () => {
+    const oldHash = await hashPassword('old-valid-password');
+    const updatedHash = await hashPassword('updated-password');
+    const user = {
+      id: '11111111-1111-4111-8111-111111111111',
+      fullName: 'Test User',
+      email: 'test@example.com',
+      passwordHash: updatedHash,
+      role: UserRole.CUSTOMER,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const manager = {};
+    const events: string[] = [];
+    let created = false;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
+        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => {
+          events.push('begin');
+          try { return await callback(manager); } finally { events.push('end'); }
+        } } },
+        { provide: UsersRepository, useValue: {
+          findByEmail: async () => ({ ...user, passwordHash: oldHash }),
+          findByIdForUpdate: async (value: object, id: string) => {
+            assert.equal(value, manager);
+            assert.equal(id, user.id);
+            events.push('lock');
+            return user;
+          },
+        } },
+        { provide: AuthSessionsRepository, useValue: {
+          deleteExpired: async () => 0,
+          create: async () => { created = true; },
+        } },
+      ],
+    }).compile();
+
+    await assert.rejects(
+      () => moduleRef.get(AuthService).login({
+        email: 'test@example.com',
+        password: 'old-valid-password',
+      }),
+      UnauthorizedException,
+    );
+    assert.deepEqual(events, ['begin', 'lock', 'end']);
+    assert.equal(created, false);
+  });
+
+  it('passes the locked transaction manager to session creation', async () => {
+    const passwordHash = await hashPassword('correct-password');
+    const user = {
+      id: '11111111-1111-4111-8111-111111111111',
+      fullName: 'Test User',
+      email: 'test@example.com',
+      passwordHash,
+      role: UserRole.CUSTOMER,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const manager = {};
+    let savedWithinTransaction = false;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
+        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback(manager) } },
+        { provide: UsersRepository, useValue: {
+          findByEmail: async () => user,
+          findByIdForUpdate: async (value: object) => {
+            assert.equal(value, manager);
+            return user;
+          },
+        } },
+        { provide: AuthSessionsRepository, useValue: {
+          deleteExpired: async () => 0,
+          create: async (_id: string, _tokenHash: string, _expiresAt: Date, value: object) => {
+            assert.equal(value, manager);
+            savedWithinTransaction = true;
+          },
+        } },
+      ],
+    }).compile();
+    const result = await moduleRef.get(AuthService).login({
+      email: 'test@example.com',
+      password: 'correct-password',
+    });
+    assert.equal(result.user.email, user.email);
+    assert.equal(savedWithinTransaction, true);
+  });
+});
+
 describe('atomic password change', () => {
   it('locks user and revokes sessions in one transaction', async () => {
     const oldHash = await hashPassword('old-valid-password');
