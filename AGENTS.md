@@ -51,7 +51,8 @@ apps/backend/src/
       services/
       <integration>.module.ts
   modules/
-    mcp/               # authenticated MCP protocol endpoint
+    mcp/               # OAuth/cookie authenticated MCP tools for external AI clients
+    oauth/             # OAuth 2.1 authorization, PKCE, grants and client registration
     health/            # operational health endpoint
     maintenance/       # scheduled data retention and cleanup
     <feature>/
@@ -111,11 +112,11 @@ pnpm format:check                              # Prettier check
 pnpm lint                                      # ESLint (backend + frontend)
 pnpm typecheck                                 # tsc --noEmit (backend + frontend)
 pnpm test                                      # unit tests (backend + frontend)
-pnpm test:e2e                                  # PostgreSQL-backed integration/e2e tests, once added
+pnpm test:e2e                                  # PostgreSQL-backed integration/e2e tests (destructive: use dedicated test DB)
 pnpm build                                     # production build of both apps
-pnpm --filter backend migration:generate <name>  # generate migration from entity changes
-pnpm --filter backend migration:run              # apply pending migrations
-pnpm --filter backend migration:revert           # revert the last migration (local only)
+pnpm --filter @hurtz/backend migration:generate <name>  # generate migration from entity changes
+pnpm --filter @hurtz/backend migration:run              # apply pending migrations
+pnpm --filter @hurtz/backend migration:revert           # revert the last migration (local only)
 ```
 
 ## Module boundaries
@@ -155,7 +156,9 @@ External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQ
 
 - MCP tools must call exported domain services and never access repositories directly.
 - Validate tool input with Zod and derive customer identity from the authenticated server context.
-- Publish read-only search/quote tools separately from state-changing booking and cancellation tools.
+- Publish read-only `list_branches`, `get_vehicle_details`, `search_vehicles`, `quote_reservation`, `list_my_reservations`, `get_reservation_details` separately from `create_reservation` and `cancel_reservation`.
+- Do not expose administrator-only vehicle GPS, mileage, operational status or other fleet-private fields in public MCP responses.
+- Reservation detail/list queries must derive ownership from the authenticated customer and return no foreign bookings.
 - Mark write tools accurately for MCP-host approval; clients must obtain explicit user consent before calling them.
 - Never trust a model-supplied boolean confirmation as proof of user consent.
 - Revalidate quoted terms, enforce transactional booking rules, and audit successful writes.
@@ -315,7 +318,7 @@ new ValidationPipe({
 
 ## Authentication and authorization
 
-Authentication is implemented with server-side sessions:
+Web authentication uses server-side sessions. Remote MCP clients use OAuth 2.1 bearer access tokens with Authorization Code + PKCE:
 
 - Store the opaque session token only in a secure `httpOnly` cookie. Store only a SHA-256 hash of that token in PostgreSQL; never persist the raw token.
 - Passwords are hashed with Node.js `scrypt` and a per-password random salt. Never store or log plaintext passwords.
@@ -323,7 +326,11 @@ Authentication is implemented with server-side sessions:
 - Public registration always creates `CUSTOMER`. Admin accounts are created only through the environment-controlled seed workflow; never accept a role from public request data.
 - Protect fleet/admin endpoints with `AuthGuard` + `RolesGuard`.
 - Customer reservation reads/cancellations derive customer identity from the authenticated session, never from an e-mail/user ID supplied by the request.
-- MCP requires the same authenticated session. MCP write tools derive user identity from the authenticated request context and must never accept an arbitrary customer identity from the model.
+- MCP accepts an authenticated Hurtz browser session for same-origin local use, or an OAuth bearer token bound to the configured MCP resource for remote AI assistants. Never accept a raw user ID, role, or customer email as MCP authentication.
+- OAuth requires PKCE S256, exact client redirect URI matching, resource binding, one-time authorization codes, explicit account consent, token expiration and refresh rotation. Persist only token hashes.
+- MCP read tools require `mcp:read`; reservation creation and cancellation require `mcp:write`. Enforce the scope on the server, not only through descriptions or tool annotations.
+- Preserve separation between signup/login and permission grant. Account registration during an OAuth flow never constitutes consent.
+- Protect OAuth authorization and registration forms from CSRF and account abuse, and do not log passwords, authorization codes or bearer credentials.
 - Keep CORS credentials enabled only for configured origins and preserve CSRF protections when cookie behavior changes.
 - Never trust a role or user ID supplied only by frontend request data.
 
@@ -333,7 +340,7 @@ Authentication is implemented with server-side sessions:
 - Frontend should map server validation errors to forms and other errors to appropriate user feedback.
 - Use structured logging when the logging layer is expanded.
 - Carry a correlation/request ID through important request paths.
-- AI actions should also carry conversation/tool-call identifiers for auditability.
+- MCP write actions must carry actor, source and entity identifiers in audit records; add request/tool-call identifiers when reliably available.
 
 ## External integrations
 

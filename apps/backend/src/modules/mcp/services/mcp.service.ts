@@ -4,17 +4,17 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { DataSource } from 'typeorm';
 import { z } from 'zod';
 
-import { AuditSource } from '../../modules/audit/entities/audit-log.entity';
-import { AuditService } from '../../modules/audit/services/audit.service';
-import { BranchesService } from '../../modules/branches/services/branches.service';
-import { VehiclesService } from '../../modules/vehicles/services/vehicles.service';
-import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
-import { ReservationsService } from '../../modules/reservations/services/reservations.service';
+import { AuditSource } from '../../audit/entities/audit-log.entity';
+import { AuditService } from '../../audit/services/audit.service';
+import { BranchesService } from '../../branches/services/branches.service';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
+import { ReservationsService } from '../../reservations/services/reservations.service';
 import {
   FuelType,
   Transmission,
   VehicleCategory,
-} from '../../modules/vehicles/entities/vehicle.entity';
+} from '../../vehicles/entities/vehicle.entity';
 
 const emptyInput = z.object({}).strict();
 

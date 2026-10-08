@@ -8,7 +8,7 @@ import { environmentSchema } from './config/environment.schema';
 import { HealthModule } from './modules/health/health.module';
 import { WeatherModule } from './integrations/weather/weather.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
-import { McpModule } from './mcp/mcp.module';
+import { McpModule } from './modules/mcp/mcp.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BranchesModule } from './modules/branches/branches.module';

@@ -4,13 +4,13 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 
 import { McpService } from '../services/mcp.service';
-import { BranchesService } from '../../modules/branches/services/branches.service';
-import { VehiclesService } from '../../modules/vehicles/services/vehicles.service';
+import { BranchesService } from '../../branches/services/branches.service';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ForbiddenException } from '@nestjs/common';
-import { AuditService } from '../../modules/audit/services/audit.service';
-import { RequestAuthContextService } from '../../modules/auth/services/request-auth-context.service';
-import { UserRole } from '../../modules/auth/entities/user.entity';
-import { ReservationsService } from '../../modules/reservations/services/reservations.service';
+import { AuditService } from '../../audit/services/audit.service';
+import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
+import { UserRole } from '../../auth/entities/user.entity';
+import { ReservationsService } from '../../reservations/services/reservations.service';
 
 const user = {
   id: '11111111-1111-4111-8111-111111111111',

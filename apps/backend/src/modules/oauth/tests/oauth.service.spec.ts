@@ -6,6 +6,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { AuthService } from '../../auth/services/auth.service';
+import { UserRole } from '../../auth/entities/user.entity';
 import { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
 import { OAuthRepository } from '../repositories/oauth.repository';
@@ -21,7 +22,7 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 function createFixture() {
   const clients = new Map<string, OAuthClient>();
   const grants = new Map<string, OAuthGrant>();
-  const user = { id: USER_ID, fullName: 'Customer', email: 'customer@example.com', role: 'CUSTOMER' };
+  const user = { id: USER_ID, fullName: 'Customer', email: 'customer@example.com', role: UserRole.CUSTOMER };
   const repository = {
     findClient: async (id: string) => clients.get(id) ?? null,
     saveClient: async (client: OAuthClient) => { clients.set(client.clientId, client); return client; },
@@ -129,7 +130,7 @@ describe('OAuth authorization for external MCP clients', () => {
   it('retains the OAuth client, scopes and state after post-registration approval', async () => {
     const { service, user } = createFixture();
     const { client, authorization } = await begin(service);
-    const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user as never));
+    const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user));
     assert.equal(redirect.searchParams.get('state'), 'csrf-state');
     const code = redirect.searchParams.get('code');
     assert.ok(code);

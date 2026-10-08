@@ -14,7 +14,7 @@ import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
 import { AuthService } from './modules/auth/services/auth.service';
 import type { AuthenticatedUser } from './modules/auth/types/authenticated-user';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
-import { McpService } from './mcp/services/mcp.service';
+import { McpService } from './modules/mcp/services/mcp.service';
 import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service';
 
 function sendProblem(
@@ -131,27 +131,6 @@ async function bootstrap(): Promise<void> {
   const oauth = app.get(OAuthService);
 
   expressApp.disable('x-powered-by');
-
-  const publicMcpUrl = config.get<string>('MCP_PUBLIC_URL');
-  const oauthIssuer = config.get<string>('MCP_OAUTH_ISSUER');
-  if (publicMcpUrl !== undefined && oauthIssuer !== undefined) {
-    const resource = new URL(publicMcpUrl).toString();
-    const origin = new URL(resource).origin;
-    const resourceMetadata = {
-      resource,
-      authorization_servers: [oauthIssuer],
-      bearer_methods_supported: ['header'],
-    };
-    expressApp.get('/.well-known/oauth-protected-resource', (_request: Request, response: Response) => {
-      response.json(resourceMetadata);
-    });
-    expressApp.get('/.well-known/oauth-protected-resource/mcp', (_request: Request, response: Response) => {
-      response.json(resourceMetadata);
-    });
-    expressApp.get('/.well-known/oauth-authorization-server', (_request: Request, response: Response) => {
-      response.redirect(302, new URL('/.well-known/oauth-authorization-server', oauthIssuer).toString());
-    });
-  }
 
   const publicMcpUrl = config.get<string>('MCP_PUBLIC_URL');
   const oauthIssuer = config.get<string>('MCP_OAUTH_ISSUER');
