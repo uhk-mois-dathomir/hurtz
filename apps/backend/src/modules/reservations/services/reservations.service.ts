@@ -16,8 +16,11 @@ import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
+import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
 import { ReservationStatus } from '../entities/reservation.entity';
+import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import {
   ReservationsRepository,
   type ReservationAdminStats,
@@ -50,6 +53,7 @@ export class ReservationsService {
     private readonly dataSource: DataSource,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
+    private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     @Optional() private readonly config?: ConfigService,
   ) {}
 
@@ -73,16 +77,16 @@ export class ReservationsService {
 
   async create(dto: CreateReservationInput): Promise<ReservationResponseDto> {
     this.assertValidInterval(dto.startAt, dto.endAt);
-    if (dto.startAt.getTime() < Date.now() - 60_000) {
-      throw new BadRequestException('Reservation start cannot be in the past');
-    }
-
     try {
       const reservationId = await this.dataSource.transaction(async (manager) => {
+        // Recheck after acquiring the lock: the start may expire while waiting.
         const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
           manager,
           dto.vehicleId,
         );
+        if (dto.startAt.getTime() <= Date.now()) {
+          throw new BadRequestException('Reservation start must be in the future');
+        }
         if (
           !vehicle.isActive ||
           vehicle.status === VehicleStatus.INACTIVE ||
@@ -103,6 +107,12 @@ export class ReservationsService {
           throw new ConflictException(
             'Vehicle is already reserved for the selected interval',
           );
+        }
+
+        if (await this.vehicleBlocksRepository.hasOverlap(
+          manager, vehicle.id, dto.startAt, dto.endAt,
+        )) {
+          throw new ConflictException('Vehicle has planned maintenance in this interval');
         }
 
         const rentalDays = Math.max(
@@ -144,6 +154,65 @@ export class ReservationsService {
       }
       throw error;
     }
+  }
+
+  async listVehicleBlocksForAdmin(vehicleId: string): Promise<VehicleBlockResponseDto[]> {
+    await this.vehiclesService.getFleetVehicleById(vehicleId);
+    return (await this.vehicleBlocksRepository.listByVehicle(vehicleId))
+      .map(VehicleBlockResponseDto.fromEntity);
+  }
+
+  async createVehicleBlockForAdmin(
+    vehicleId: string,
+    dto: CreateVehicleBlockDto,
+  ): Promise<VehicleBlockResponseDto> {
+    this.assertValidInterval(dto.startAt, dto.endAt);
+    if (dto.startAt.getTime() <= Date.now()) {
+      throw new BadRequestException('Maintenance start must be in the future');
+    }
+    if (dto.reason.trim() === '') {
+      throw new BadRequestException('Maintenance reason is required');
+    }
+
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        // Reservation creation locks this same vehicle row.
+        await this.vehiclesService.getReservationVehicleForUpdate(manager, vehicleId);
+        if (dto.startAt.getTime() <= Date.now()) {
+          throw new BadRequestException('Maintenance start must be in the future');
+        }
+        if (await this.reservationsRepository.hasOverlap(
+          manager, vehicleId, dto.startAt, dto.endAt,
+        )) {
+          throw new ConflictException('A confirmed reservation overlaps planned maintenance');
+        }
+        if (await this.vehicleBlocksRepository.hasOverlap(
+          manager, vehicleId, dto.startAt, dto.endAt,
+        )) {
+          throw new ConflictException('Planned maintenance overlaps another block');
+        }
+        const block = await this.vehicleBlocksRepository.insert(
+          manager, vehicleId, dto.startAt, dto.endAt, dto.reason.trim(),
+        );
+        return VehicleBlockResponseDto.fromEntity(block);
+      });
+    } catch (error: unknown) {
+      if (error instanceof QueryFailedError &&
+          hasDatabaseErrorCode(error.driverError) &&
+          error.driverError.code === RESERVATION_OVERLAP_SQLSTATE) {
+        throw new ConflictException('Planned maintenance overlaps another block');
+      }
+      throw error;
+    }
+  }
+
+  async deleteVehicleBlockForAdmin(vehicleId: string, blockId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      await this.vehiclesService.getReservationVehicleForUpdate(manager, vehicleId);
+      if (!await this.vehicleBlocksRepository.delete(manager, blockId, vehicleId)) {
+        throw new NotFoundException('Maintenance block not found');
+      }
+    });
   }
 
   async findByCustomerUserId(

@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -28,6 +30,8 @@ import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
+import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
 import { ReservationsService } from '../services/reservations.service';
 
@@ -51,6 +55,39 @@ export class ReservationsController {
     @Query() query: AdminReservationsQueryDto,
   ): Promise<ReservationResponseDto[]> {
     return this.reservationsService.findForAdmin(query);
+  }
+
+  @Get('admin/vehicles/:vehicleId/maintenance')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: VehicleBlockResponseDto, isArray: true })
+  listMaintenance(@Param('vehicleId', ParseUUIDPipe) vehicleId: string): Promise<VehicleBlockResponseDto[]> {
+    return this.reservationsService.listVehicleBlocksForAdmin(vehicleId);
+  }
+
+  @Post('admin/vehicles/:vehicleId/maintenance')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiCreatedResponse({ type: VehicleBlockResponseDto })
+  createMaintenance(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Body() dto: CreateVehicleBlockDto,
+  ): Promise<VehicleBlockResponseDto> {
+    return this.reservationsService.createVehicleBlockForAdmin(vehicleId, dto);
+  }
+
+  @Delete('admin/vehicles/:vehicleId/maintenance/:blockId')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @HttpCode(204)
+  deleteMaintenance(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('blockId', ParseUUIDPipe) blockId: string,
+  ): Promise<void> {
+    return this.reservationsService.deleteVehicleBlockForAdmin(vehicleId, blockId);
   }
 
   @Get()

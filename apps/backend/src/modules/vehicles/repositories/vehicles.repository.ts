@@ -102,6 +102,12 @@ export class VehiclesRepository {
           AND r."startAt" < :endAt
           AND r."endAt" > :startAt
       )`, { confirmedStatus: 'CONFIRMED', startAt, endAt })
+      .andWhere(`NOT EXISTS (
+        SELECT 1 FROM vehicle_blocks b
+        WHERE b."vehicleId" = vehicle.id
+          AND b."startAt" < :endAt
+          AND b."endAt" > :startAt
+      )`)
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)

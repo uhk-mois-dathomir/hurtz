@@ -5,13 +5,15 @@ import { AuthModule } from '../auth/auth.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { ReservationsController } from './controllers/reservations.controller';
 import { Reservation } from './entities/reservation.entity';
+import { VehicleBlock } from './entities/vehicle-block.entity';
 import { ReservationsRepository } from './repositories/reservations.repository';
+import { VehicleBlocksRepository } from './repositories/vehicle-blocks.repository';
 import { ReservationsService } from './services/reservations.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Reservation]), AuthModule, VehiclesModule],
+  imports: [TypeOrmModule.forFeature([Reservation, VehicleBlock]), AuthModule, VehiclesModule],
   controllers: [ReservationsController],
-  providers: [ReservationsRepository, ReservationsService],
+  providers: [ReservationsRepository, VehicleBlocksRepository, ReservationsService],
   exports: [ReservationsService],
 })
 export class ReservationsModule {}

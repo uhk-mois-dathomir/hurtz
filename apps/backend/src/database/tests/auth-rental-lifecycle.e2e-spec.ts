@@ -18,7 +18,7 @@ async function cleanDatabase(): Promise<void> {
   await dataSource.query(
     'TRUNCATE TABLE ' +
       'assistant_messages, assistant_conversations, audit_logs, auth_sessions, ' +
-      'reservations, vehicle_events, vehicles, branches, users ' +
+      'vehicle_blocks, reservations, vehicle_events, vehicles, branches, users ' +
       'RESTART IDENTITY CASCADE',
   );
 }
@@ -204,9 +204,7 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(forbiddenFleet.response.status, 403);
 
-    // The booking API permits a small clock-skew grace period. Starting
-    // slightly before now lets the test immediately exercise pickup.
-    const startAt = new Date(Date.now() - 15_000);
+    const startAt = new Date(Date.now() + 60_000);
     const endAt = new Date(startAt.getTime() + 86_400_000);
     const created = await request('/reservations', {
       method: 'POST',
@@ -236,6 +234,11 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(ownReservations.response.status, 200);
     assert.equal(getArray(ownReservations.body).length, 1);
+
+    // Move the reservation start into the past to exercise its pickup lifecycle.
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1_000), reservationId,
+    ]);
 
     const pickup = await request(
       `/reservations/admin/${reservationId}/pickup`,
