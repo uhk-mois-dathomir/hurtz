@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
 import { getWeatherForecast } from '../../weather';
-import { getVehicle } from '../api/vehicles.api';
+import { getVehicle, getBranchDetails } from '../api/vehicles.api';
 
 function weatherLabel(code: number): string {
   if (code === 0) return 'Clear';
@@ -24,24 +24,26 @@ export function VehicleDetailPage() {
   });
 
   const vehicle = vehicleQuery.data;
+  const branchesQuery = useQuery({ queryKey: ['branches'], queryFn: getBranchDetails, staleTime: 5 * 60_000 });
+  const branch = branchesQuery.data?.find((item) => item.name === vehicle?.branchName);
   const hasLocation =
-    vehicle?.latitude !== null &&
-    vehicle?.latitude !== undefined &&
-    vehicle.longitude !== null &&
-    vehicle.longitude !== undefined;
+    branch?.latitude !== null &&
+    branch?.latitude !== undefined &&
+    branch.longitude !== null &&
+    branch.longitude !== undefined;
 
   const weatherQuery = useQuery({
-    queryKey: ['weather', vehicle?.latitude, vehicle?.longitude],
+    queryKey: ['weather', branch?.latitude, branch?.longitude],
     queryFn: () => {
       if (
-        vehicle?.latitude === null ||
-        vehicle?.latitude === undefined ||
-        vehicle.longitude === null ||
-        vehicle.longitude === undefined
+        branch?.latitude === null ||
+        branch?.latitude === undefined ||
+        branch.longitude === null ||
+        branch.longitude === undefined
       ) {
         throw new Error('Vehicle location is not available');
       }
-      return getWeatherForecast(vehicle.latitude, vehicle.longitude);
+      return getWeatherForecast(branch.latitude, branch.longitude);
     },
     enabled: hasLocation,
     staleTime: 15 * 60_000,
@@ -100,7 +102,7 @@ export function VehicleDetailPage() {
           </div>
           {!hasLocation && (
             <p className="muted">
-              Add GPS coordinates in Fleet management to enable the forecast.
+              Add location coordinates to the pick-up branch to enable the forecast.
             </p>
           )}
           {weatherQuery.isLoading && <p className="muted">Loading forecast…</p>}
