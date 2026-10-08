@@ -58,8 +58,8 @@ describe('ReservationsService', () => {
     const result = await service.findAvailableVehicles({
       page: 1,
       limit: 20,
-      startAt: new Date('2026-10-10T08:00:00Z'),
-      endAt: new Date('2026-10-12T08:00:00Z'),
+      startAt: new Date(Date.now() + 2 * 86_400_000),
+      endAt: new Date(Date.now() + 4 * 86_400_000),
     });
 
     assert.equal(searchCalled, true);

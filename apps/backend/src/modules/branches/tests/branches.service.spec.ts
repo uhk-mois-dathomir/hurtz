@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { DataSource, QueryFailedError } from 'typeorm';
+
+import { BranchesRepository } from '../repositories/branches.repository';
+import { BranchesService } from '../services/branches.service';
+import { Branch } from '../entities/branch.entity';
+
+describe('BranchesService', () => {
+  function setup(branch: Branch | null, failOnSave = false) {
+    const manager = {};
+    const calls: string[] = [];
+    const repository = {
+      findByNameForUpdate: async (_manager: object, name: string) => {
+        assert.equal(_manager, manager);
+        calls.push('lock:' + name);
+        return branch;
+      },
+      save: async (value: Branch, tx: object) => {
+        assert.equal(tx, manager);
+        calls.push('save');
+        if (failOnSave) {
+          throw new QueryFailedError('UPDATE branches', [], {
+            code: '23514',
+            constraint: 'branch_active_rentals',
+          });
+        }
+        return value;
+      },
+    };
+    const dataSource = {
+      transaction: async (callback: (transactionManager: object) => Promise<unknown>) =>
+        callback(manager),
+    };
+    return {
+      repository,
+      dataSource,
+      calls,
+    };
+  }
+
+  it('updates a branch under a row lock in one transaction', async () => {
+    const branch = Object.assign(new Branch(), {
+      name: 'Praha',
+      address: null,
+      latitude: null,
+      longitude: null,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const mocks = setup(branch);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BranchesService,
+        { provide: BranchesRepository, useValue: mocks.repository },
+        { provide: DataSource, useValue: mocks.dataSource },
+      ],
+    }).compile();
+
+    const updated = await moduleRef.get(BranchesService).update('Praha', { isActive: false });
+    assert.equal(updated.isActive, false);
+    assert.deepEqual(mocks.calls, ['lock:Praha', 'save']);
+  });
+
+  it('returns conflict when database denies branch deactivation', async () => {
+    const branch = Object.assign(new Branch(), {
+      name: 'Praha',
+      address: null,
+      latitude: null,
+      longitude: null,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const mocks = setup(branch, true);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BranchesService,
+        { provide: BranchesRepository, useValue: mocks.repository },
+        { provide: DataSource, useValue: mocks.dataSource },
+      ],
+    }).compile();
+
+    await assert.rejects(
+      () => moduleRef.get(BranchesService).update('Praha', { isActive: false }),
+      ConflictException,
+    );
+  });
+
+  it('returns not found when the branch does not exist', async () => {
+    const mocks = setup(null);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BranchesService,
+        { provide: BranchesRepository, useValue: mocks.repository },
+        { provide: DataSource, useValue: mocks.dataSource },
+      ],
+    }).compile();
+
+    await assert.rejects(
+      () => moduleRef.get(BranchesService).update('Missing', { isActive: false }),
+      NotFoundException,
+    );
+  });
+});
