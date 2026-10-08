@@ -167,3 +167,59 @@ describe('FleetService booked vehicle specification changes', () => {
     assert.deepEqual(edits, [{ dailyRate: 1400 }]);
   });
 });
+
+
+describe('FleetService effective maintenance status', () => {
+  it('shows currently blocked available vehicles as maintenance in a batched fleet list', async () => {
+    const availableId = '11111111-1111-4111-8111-111111111111';
+    const rentedId = '22222222-2222-4222-8222-222222222222';
+    const vehicles = [
+      { id: availableId, status: VehicleStatus.AVAILABLE },
+      { id: rentedId, status: VehicleStatus.RENTED },
+    ];
+    const calls: string[][] = [];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        FleetService,
+        { provide: DataSource, useValue: {} },
+        { provide: BranchesService, useValue: {} },
+        { provide: VehiclesService, useValue: {
+          listFleet: async () => vehicles,
+        } },
+        { provide: ReservationsService, useValue: {
+          findActiveMaintenanceVehicleIds: async (ids: string[]) => {
+            calls.push(ids);
+            return new Set([availableId, rentedId]);
+          },
+        } },
+      ],
+    }).compile();
+
+    const result = await moduleRef.get(FleetService).list({ page: 1, limit: 10 });
+    assert.deepEqual(calls, [[availableId]]);
+    assert.deepEqual(result.map((vehicle) => vehicle.status), [
+      VehicleStatus.MAINTENANCE,
+      VehicleStatus.RENTED,
+    ]);
+    assert.equal(vehicles[0]?.status, VehicleStatus.AVAILABLE);
+  });
+
+  it('projects maintenance status in fleet detail without changing persisted state', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const vehicle = { id, status: VehicleStatus.AVAILABLE };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        FleetService,
+        { provide: DataSource, useValue: {} },
+        { provide: BranchesService, useValue: {} },
+        { provide: VehiclesService, useValue: { getFleetVehicleById: async () => vehicle } },
+        { provide: ReservationsService, useValue: {
+          findActiveMaintenanceVehicleIds: async () => new Set([id]),
+        } },
+      ],
+    }).compile();
+    const projected = await moduleRef.get(FleetService).getById(id);
+    assert.equal(projected.status, VehicleStatus.MAINTENANCE);
+    assert.equal(vehicle.status, VehicleStatus.AVAILABLE);
+  });
+});
