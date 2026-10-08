@@ -15,6 +15,8 @@ import {
 } from '@nestjs/swagger';
 
 import { Roles } from '../../auth/decorators/roles.decorator';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../../auth/services/auth.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
@@ -39,8 +41,8 @@ export class BranchesController {
   @Roles(UserRole.ADMIN)
   @ApiCookieAuth('hurtz-session')
   @ApiCreatedResponse({ type: BranchResponseDto })
-  create(@Body() dto: CreateBranchDto): Promise<BranchResponseDto> {
-    return this.branchesService.create(dto);
+  create(@Body() dto: CreateBranchDto, @CurrentUser() user: AuthenticatedUser): Promise<BranchResponseDto> {
+    return this.branchesService.create(dto, user.id);
   }
 
   @Patch(':name')
@@ -51,7 +53,8 @@ export class BranchesController {
   update(
     @Param('name') name: string,
     @Body() dto: UpdateBranchDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<BranchResponseDto> {
-    return this.branchesService.update(name, dto);
+    return this.branchesService.update(name, dto, user.id);
   }
 }

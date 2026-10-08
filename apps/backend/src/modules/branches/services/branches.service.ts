@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 
 import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
+import { AuditSource } from '../../audit/entities/audit-log.entity';
+import { AuditService } from '../../audit/services/audit.service';
 import { BranchResponseDto } from '../dto/branch-response.dto';
 import { CreateBranchDto } from '../dto/create-branch.dto';
 import { UpdateBranchDto } from '../dto/update-branch.dto';
@@ -18,6 +20,7 @@ export class BranchesService {
   constructor(
     private readonly branchesRepository: BranchesRepository,
     private readonly dataSource: DataSource,
+    private readonly auditService: AuditService,
   ) {}
 
   async listActive(): Promise<BranchResponseDto[]> {
@@ -32,7 +35,7 @@ export class BranchesService {
     }
   }
 
-  async create(dto: CreateBranchDto): Promise<BranchResponseDto> {
+  async create(dto: CreateBranchDto, actorUserId?: string): Promise<BranchResponseDto> {
     const name = dto.name.trim();
     if (name === '') {
       throw new BadRequestException('Branch name cannot be blank');
@@ -47,9 +50,20 @@ export class BranchesService {
     branch.longitude = dto.longitude ?? null;
 
     try {
-      return BranchResponseDto.fromEntity(
-        await this.branchesRepository.save(branch),
-      );
+      return await this.dataSource.transaction(async (manager) => {
+        const saved = await this.branchesRepository.save(branch, manager);
+        if (actorUserId !== undefined) {
+          await this.auditService.record({
+            actorUserId,
+            source: AuditSource.REST,
+            action: 'create_branch',
+            entityType: 'branch',
+            entityId: saved.name,
+            metadata: { name: saved.name, isActive: saved.isActive },
+          }, manager);
+        }
+        return BranchResponseDto.fromEntity(saved);
+      });
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'branches_pkey')) {
         throw new ConflictException('Branch already exists');
@@ -61,6 +75,7 @@ export class BranchesService {
   async update(
     name: string,
     dto: UpdateBranchDto,
+    actorUserId?: string,
   ): Promise<BranchResponseDto> {
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -75,9 +90,18 @@ export class BranchesService {
         if (dto.isActive !== undefined) branch.isActive = dto.isActive;
         branch.updatedAt = new Date();
 
-        return BranchResponseDto.fromEntity(
-          await this.branchesRepository.save(branch, manager),
-        );
+        const saved = await this.branchesRepository.save(branch, manager);
+        if (actorUserId !== undefined) {
+          await this.auditService.record({
+            actorUserId,
+            source: AuditSource.REST,
+            action: 'update_branch',
+            entityType: 'branch',
+            entityId: saved.name,
+            metadata: { changes: Object.keys(dto), isActive: saved.isActive },
+          }, manager);
+        }
+        return BranchResponseDto.fromEntity(saved);
       });
     } catch (error: unknown) {
       if (error instanceof QueryFailedError) {

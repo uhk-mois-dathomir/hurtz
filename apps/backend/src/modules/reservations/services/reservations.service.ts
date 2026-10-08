@@ -126,6 +126,7 @@ export class ReservationsService {
       new Date(),
     );
     try {
+      const isExternalTransaction = manager !== undefined;
       const performCreate = async (transactionManager: EntityManager): Promise<string> => {
         const manager = transactionManager;
         const quote = await this.prepareQuote(
@@ -158,6 +159,17 @@ export class ReservationsService {
           currency: quote.currency,
           totalPrice: quote.totalPrice,
         });
+        // Record REST creation here; MCP writes have their own audit source.
+        if (this.auditService !== undefined && !isExternalTransaction) {
+          await this.auditService.record({
+            actorUserId: dto.customerUserId,
+            source: AuditSource.REST,
+            action: 'create_reservation',
+            entityType: 'reservation',
+            entityId: reservation.id,
+            metadata: { vehicleId: quote.vehicleId },
+          }, transactionManager);
+        }
 
         return reservation.id;
       };
@@ -418,6 +430,7 @@ export class ReservationsService {
     customerUserId: string,
     manager?: EntityManager,
   ): Promise<ReservationResponseDto> {
+    const isExternalTransaction = manager !== undefined;
     const performCancel = async (transactionManager: EntityManager): Promise<void> => {
       const manager = transactionManager;
       const reservation = await this.reservationsRepository.findByIdForUpdate(manager, id);
@@ -436,6 +449,16 @@ export class ReservationsService {
       }
       reservation.status = ReservationStatus.CANCELLED;
       await this.reservationsRepository.saveWithManager(manager, reservation);
+      if (this.auditService !== undefined && !isExternalTransaction) {
+        await this.auditService.record({
+          actorUserId: customerUserId,
+          source: AuditSource.REST,
+          action: 'cancel_reservation',
+          entityType: 'reservation',
+          entityId: reservation.id,
+          metadata: { vehicleId: reservation.vehicleId },
+        }, manager);
+      }
     };
     if (manager === undefined) {
       await this.dataSource.transaction(performCancel);
