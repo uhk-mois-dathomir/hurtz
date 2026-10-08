@@ -39,10 +39,11 @@ export class VehicleEventsRepository {
     );
   }
 
-  findByVehicleId(vehicleId: string, limit = 100): Promise<VehicleEvent[]> {
+  findByVehicleId(vehicleId: string, page = 1, limit = 100): Promise<VehicleEvent[]> {
     return this.repository.find({
       where: { vehicleId },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      skip: (page - 1) * limit,
       take: limit,
     });
   }

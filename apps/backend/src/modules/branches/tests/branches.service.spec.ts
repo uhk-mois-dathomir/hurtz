@@ -120,7 +120,7 @@ describe('BranchesService', () => {
       providers: [
         BranchesService,
         { provide: BranchesRepository, useValue: repository },
-        { provide: DataSource, useValue: {} },
+        { provide: DataSource, useValue: { transaction: async (action: (manager: object) => Promise<unknown>) => action({}) } },
       ],
     }).compile();
 

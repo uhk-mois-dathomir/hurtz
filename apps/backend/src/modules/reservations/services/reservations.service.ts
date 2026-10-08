@@ -318,8 +318,8 @@ export class ReservationsService {
     return reservations.map(ReservationResponseDto.fromEntity);
   }
 
-  async findOverdueRentalsForAdmin(): Promise<ReservationResponseDto[]> {
-    return (await this.reservationsRepository.findOverdueRentals(new Date()))
+  async findOverdueRentalsForAdmin(page = 1, limit = 100): Promise<ReservationResponseDto[]> {
+    return (await this.reservationsRepository.findOverdueRentals(new Date(), page, limit))
       .map(ReservationResponseDto.fromEntity);
   }
 

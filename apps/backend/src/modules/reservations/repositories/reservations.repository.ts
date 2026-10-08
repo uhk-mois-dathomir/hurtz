@@ -156,7 +156,7 @@ export class ReservationsRepository {
       .getExists();
   }
 
-  findOverdueRentals(now: Date, limit = 100): Promise<Reservation[]> {
+  findOverdueRentals(now: Date, page = 1, limit = 100): Promise<Reservation[]> {
     return this.repository.createQueryBuilder('reservation')
       .innerJoinAndSelect('reservation.vehicle', 'vehicle')
       .where('reservation.status = :status', { status: ReservationStatus.CONFIRMED })
@@ -165,6 +165,7 @@ export class ReservationsRepository {
       .andWhere('reservation.endAt < :now', { now })
       .orderBy('reservation.endAt', 'ASC')
       .addOrderBy('reservation.id', 'ASC')
+      .skip((page - 1) * limit)
       .take(limit)
       .getMany();
   }

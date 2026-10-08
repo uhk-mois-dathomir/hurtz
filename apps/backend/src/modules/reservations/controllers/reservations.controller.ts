@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -65,8 +66,16 @@ export class ReservationsController {
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
-  findOverdueRentalsForAdmin(): Promise<ReservationResponseDto[]> {
-    return this.reservationsService.findOverdueRentalsForAdmin();
+  findOverdueRentalsForAdmin(
+    @Query('page') pageValue?: string,
+    @Query('limit') limitValue?: string,
+  ): Promise<ReservationResponseDto[]> {
+    const page = pageValue === undefined ? 1 : Number(pageValue);
+    const limit = limitValue === undefined ? 100 : Number(limitValue);
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('Invalid overdue reservation pagination');
+    }
+    return this.reservationsService.findOverdueRentalsForAdmin(page, limit);
   }
 
   @Get('admin/vehicles/:vehicleId/maintenance')

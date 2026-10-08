@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -55,8 +56,15 @@ export class FleetController {
   @ApiOkResponse({ type: VehicleEventResponseDto, isArray: true })
   history(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query('page') pageValue?: string,
+    @Query('limit') limitValue?: string,
   ): Promise<VehicleEventResponseDto[]> {
-    return this.fleetService.history(id);
+    const page = pageValue === undefined ? 1 : Number(pageValue);
+    const limit = limitValue === undefined ? 100 : Number(limitValue);
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new BadRequestException('Invalid vehicle history pagination');
+    }
+    return this.fleetService.history(id, page, limit);
   }
 
   @Post()

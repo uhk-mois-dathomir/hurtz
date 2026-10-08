@@ -295,11 +295,11 @@ export class VehiclesService {
     return FleetVehicleResponseDto.fromEntity(saved);
   }
 
-  async getHistory(id: string): Promise<VehicleEventResponseDto[]> {
+  async getHistory(id: string, page = 1, limit = 100): Promise<VehicleEventResponseDto[]> {
     if ((await this.vehiclesRepository.findById(id)) === null) {
       throw new NotFoundException('Vehicle not found');
     }
-    const events = await this.vehicleEventsRepository.findByVehicleId(id);
+    const events = await this.vehicleEventsRepository.findByVehicleId(id, page, limit);
     return events.map(VehicleEventResponseDto.fromEntity);
   }
 }

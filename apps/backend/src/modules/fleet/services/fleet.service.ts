@@ -63,8 +63,8 @@ export class FleetService {
     return this.vehiclesService.getFleetVehicleById(id);
   }
 
-  history(id: string): Promise<VehicleEventResponseDto[]> {
-    return this.vehiclesService.getHistory(id);
+  history(id: string, page = 1, limit = 100): Promise<VehicleEventResponseDto[]> {
+    return this.vehiclesService.getHistory(id, page, limit);
   }
 
   async update(
