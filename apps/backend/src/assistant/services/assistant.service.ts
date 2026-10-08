@@ -81,6 +81,37 @@ export class AssistantService {
     };
   }
 
+  async getAction(userId: string, actionId: string): Promise<{
+    id: string;
+    actionType: PendingActionType;
+    status: string;
+    expiresAt: Date;
+    result: string | null;
+  }> {
+    const action = await this.actionRepository.findOwned(userId, actionId);
+    if (action === null) {
+      throw new NotFoundException('Pending action not found');
+    }
+    return {
+      id: action.id,
+      actionType: action.actionType,
+      status: action.status,
+      expiresAt: action.expiresAt,
+      result: action.resultText,
+    };
+  }
+
+  async listActions(userId: string): Promise<Awaited<ReturnType<AssistantService['getAction']>>[]> {
+    const actions = await this.actionRepository.listOwned(userId);
+    return actions.map(action => ({
+      id: action.id,
+      actionType: action.actionType,
+      status: action.status,
+      expiresAt: action.expiresAt,
+      result: action.resultText,
+    }));
+  }
+
   async resolveAction(
     user: AuthenticatedUser,
     actionId: string,

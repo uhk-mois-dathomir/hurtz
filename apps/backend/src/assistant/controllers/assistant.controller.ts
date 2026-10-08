@@ -1,4 +1,4 @@
-import { Body, Controller, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../modules/auth/decorators/current-user.decorator';
@@ -15,6 +15,19 @@ import { AssistantService } from '../services/assistant.service';
 @Controller('assistant')
 export class AssistantController {
   constructor(private readonly assistantService: AssistantService) {}
+
+  @Get('actions')
+  listActions(@CurrentUser() user: AuthenticatedUser) {
+    return this.assistantService.listActions(user.id);
+  }
+
+  @Get('actions/:id')
+  getAction(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.assistantService.getAction(user.id, id);
+  }
 
   @Post('actions/:id/resolve')
   resolveAction(

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { BranchesService } from '../../branches/services/branches.service';
@@ -118,5 +119,42 @@ describe('ReservationsService', () => {
 
     assert.equal(savedStatus, ReservationStatus.CANCELLED);
     assert.equal(result.status, ReservationStatus.CANCELLED);
+  });
+
+  it('blocks reservation creation while an overdue rental remains open', async () => {
+    const manager = {};
+    let created = false;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
+        { provide: DataSource, useValue: {
+          transaction: async (callback: (manager: object) => Promise<unknown>) => callback(manager),
+        } },
+        { provide: VehiclesService, useValue: { getReservationVehicleForUpdate: async () => ({
+          id: firstVehicle.id,
+          dailyRate: 1290,
+          currency: 'CZK',
+          isActive: true,
+          status: VehicleStatus.RENTED,
+          branchName: 'Hradec Kralove',
+        }) } },
+        { provide: ReservationsRepository, useValue: {
+          hasOverdueOpenRental: async () => true,
+          create: async () => { created = true; },
+        } },
+      ],
+    }).compile();
+    const startAt = new Date(Date.now() + 2 * 86_400_000);
+    await assert.rejects(() => moduleRef.get(ReservationsService).create({
+      vehicleId: firstVehicle.id,
+      customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      customerName: 'Customer',
+      customerEmail: 'customer@example.com',
+      startAt,
+      endAt: new Date(startAt.getTime() + 86_400_000),
+    }), ConflictException);
+    assert.equal(created, false);
   });
 });

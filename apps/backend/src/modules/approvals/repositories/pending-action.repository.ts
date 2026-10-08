@@ -14,6 +14,18 @@ export class AssistantActionRepository {
     private readonly dataSource: DataSource,
   ) {}
 
+  findOwned(userId: string, actionId: string): Promise<AssistantPendingAction | null> {
+    return this.repository.findOne({ where: { id: actionId, userId } });
+  }
+
+  listOwned(userId: string): Promise<AssistantPendingAction[]> {
+    return this.repository.find({
+      where: { userId },
+      order: { createdAt: 'DESC' },
+      take: 50,
+    });
+  }
+
   async propose(
     userId: string,
     conversationId: string | null,

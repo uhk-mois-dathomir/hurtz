@@ -58,4 +58,34 @@ describe('FleetService', () => {
     );
     assert.deepEqual(steps, ['begin', 'lock', 'check']);
   });
+
+  it('rejects branch moves with upcoming reservations and odometer changes while rented', async () => {
+    const manager = {};
+    const calls: string[] = [];
+    const vehicle = { id: '11111111-1111-4111-8111-111111111111', status: VehicleStatus.AVAILABLE, branchName: 'Original' };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        FleetService,
+        { provide: DataSource, useValue: {
+          transaction: async (action: (manager: object) => Promise<unknown>) => action(manager),
+        } },
+        { provide: VehiclesService, useValue: {
+          getReservationVehicleForUpdate: async () => vehicle,
+          updateFleetVehicle: async () => { calls.push('update'); },
+        } },
+        { provide: BranchesService, useValue: {
+          assertActive: async () => { calls.push('branch'); },
+        } },
+        { provide: ReservationsService, useValue: {
+          hasFutureConfirmedReservation: async () => true,
+        } },
+      ],
+    }).compile();
+    const service = moduleRef.get(FleetService);
+    await assert.rejects(() => service.update(vehicle.id, { branchName: 'Other' }), ConflictException);
+    assert.deepEqual(calls, ['branch']);
+    vehicle.status = VehicleStatus.RENTED;
+    await assert.rejects(() => service.update(vehicle.id, { odometerKm: 12000 }), ConflictException);
+    assert.deepEqual(calls, ['branch']);
+  });
 });
