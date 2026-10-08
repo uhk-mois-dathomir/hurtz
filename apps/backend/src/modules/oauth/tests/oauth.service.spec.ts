@@ -52,6 +52,10 @@ function createFixture() {
       return user;
     },
     findActiveUser: async (id: string) => id === user.id ? user : null,
+    register: async (input: { fullName: string; email: string; password: string }) => ({
+      user: { id: 'new-id', fullName: input.fullName, email: input.email },
+      sessionToken: 'new-session', expiresAt: new Date(Date.now() + 3600000),
+    }),
   };
   const config = {
     get: (key: string) => key === 'MCP_PUBLIC_URL' ? RESOURCE :
@@ -81,6 +85,63 @@ async function begin(service: OAuthService, scope = 'mcp:read mcp:write offline_
 }
 
 describe('OAuth authorization for external MCP clients', () => {
+  it('registers a new customer with a valid ticket but requires separate OAuth consent', async () => {
+    const { service, grants } = createFixture();
+    const { authorization } = await begin(service);
+    const pending = await service.getPendingAuthorization(authorization.ticket);
+    assert.equal(pending.clientName, 'AI test');
+
+    const beforeCount = grants.size;
+    const result = await service.registerCustomer(authorization.ticket, {
+      fullName: 'New Customer',
+      email: 'new@example.com',
+      password: 'long-password-123',
+    });
+    assert.equal(result.user.email, 'new@example.com');
+    assert.equal(result.sessionToken, 'new-session');
+    assert.equal(grants.size, beforeCount, 'registration must not grant OAuth consent');
+    assert.equal(
+      [...grants.values()].filter((grant) => grant.type === OAuthGrantType.CODE).length, 0,
+    );
+  });
+
+  it('rejects registration on consumed, malformed and expired authorization tickets', async () => {
+    const { service, grants } = createFixture();
+    const { authorization } = await begin(service);
+    await assert.rejects(
+      () => service.registerCustomer('invalid', {
+        fullName: 'New Customer', email: 'new@example.com', password: 'long-password-123',
+      }),
+      (error: unknown) => error instanceof OAuthError && error.code === 'invalid_request',
+    );
+    const key = hash(authorization.ticket);
+    const grant = grants.get(key);
+    assert.ok(grant);
+    grant.expiresAt = new Date(Date.now() - 1000);
+    await assert.rejects(
+      () => service.registerCustomer(authorization.ticket, {
+        fullName: 'New Customer', email: 'new@example.com', password: 'long-password-123',
+      }),
+      (error: unknown) => error instanceof OAuthError && error.code === 'invalid_request',
+    );
+  });
+
+  it('retains the OAuth client, scopes and state after post-registration approval', async () => {
+    const { service, user } = createFixture();
+    const { client, authorization } = await begin(service);
+    const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user as never));
+    assert.equal(redirect.searchParams.get('state'), 'csrf-state');
+    const code = redirect.searchParams.get('code');
+    assert.ok(code);
+    const token = await service.token({
+      grant_type: 'authorization_code',
+      client_id: client.client_id,
+      resource: RESOURCE,
+      code, code_verifier: VERIFIER, redirect_uri: client.redirect_uris[0],
+    });
+    assert.ok(token.access_token);
+  });
+
   it('issues a user-bound bearer after explicit consent and PKCE verification', async () => {
     const { service, user } = createFixture();
     const { client, authorization } = await begin(service);

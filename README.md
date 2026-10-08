@@ -115,7 +115,10 @@ autorizačního endpointu, token endpointu a dynamické registrace klientů.
 
 OAuth používá Authorization Code s `S256` PKCE a povinným `resource`
 parametrem při autorizaci i výměně tokenů. Uživatel se přihlásí vlastními
-údaji Hurtzu a výslovně povolí propojení. Přístupový token je vázán na účet,
+údaji Hurtzu a výslovně povolí propojení. Pokud účet ještě nemá, může na
+autorizační stránce zvolit **Vytvořit účet Hurtz**. Po registraci se vrátí
+k samostatnému potvrzení oprávnění; samotná registrace žádný OAuth souhlas
+neuděluje. Přístupový token je vázán na účet,
 klienta, zdroj a rozsah oprávnění. Přístupové tokeny platí jednu hodinu.
 Volitelný `offline_access` poskytne obnovovací token s rotací a platností
 30 dní; tokeny jsou v databázi uloženy pouze jako SHA-256 otisky.

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import { Logger, UnauthorizedException, ValidationPipe } from '@nestjs/common';
+import { ConflictException, Logger, UnauthorizedException, ValidationPipe } from '@nestjs/common';
+import { z } from 'zod';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -211,6 +212,7 @@ async function bootstrap(): Promise<void> {
 <p>Aplikace <strong>${escapeHtml(details.clientName)}</strong> žádá o přístup v rozsahu: ${escapeHtml(details.scope)}.</p>
 <p>Povolením přístupu umožníte asistentovi pracovat s vaším účtem podle udělených oprávnění.
 Zápisové operace může provádět jen s oprávněním mcp:write.</p>
+<p>Nemáte účet? <a href="/oauth/register?ticket=${encodeURIComponent(details.ticket)}">Vytvořit účet Hurtz</a></p>
 <form method="post" action="/oauth/consent">
 <input type="hidden" name="ticket" value="${escapeHtml(details.ticket)}">
 <label>E-mail Hurtz <input type="email" name="email" required autocomplete="username"></label>
@@ -220,6 +222,80 @@ Zápisové operace může provádět jen s oprávněním mcp:write.</p>
 </form></main></body></html>`);
       } catch (error: unknown) { handleOAuthError(error, response); }
     });
+    expressApp.get('/oauth/register', async (request: Request, response: Response) => {
+      try {
+        const ticket = request.query.ticket;
+        if (typeof ticket !== 'string') throw new OAuthError('invalid_request');
+        const authorization = await oauth.getPendingAuthorization(ticket);
+        response.setHeader('cache-control', 'no-store');
+        response.setHeader('content-security-policy',
+          "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+        response.type('html').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – registrace</title></head>
+<body><main><h1>Vytvořit účet Hurtz</h1>
+<p>Registrace umožní pokračovat v propojení s <strong>${escapeHtml(authorization.clientName)}</strong>
+(${escapeHtml(authorization.scope)}). Registrace sama o sobě přístup neuděluje.</p>
+<form method="post" action="/oauth/register-account">
+<input type="hidden" name="ticket" value="${escapeHtml(ticket)}">
+<label>Jméno <input type="text" name="fullName" required minlength="2" maxlength="120"></label>
+<label>E-mail <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+<label>Heslo <input type="password" name="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+<button type="submit">Založit účet a pokračovat</button>
+</form></main></body></html>`);
+      } catch (error: unknown) { handleOAuthError(error, response); }
+    });
+
+    expressApp.post('/oauth/register-account', async (request: Request, response: Response) => {
+      try {
+        const registrationSchema = z.object({
+          ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+          fullName: z.string().trim().min(2).max(120),
+          email: z.email().max(254),
+          password: z.string().min(10).max(128),
+        });
+        const input = registrationSchema.safeParse(request.body);
+        if (!input.success) throw new OAuthError('invalid_request');
+        const login = await oauth.registerCustomer(input.data.ticket, {
+          fullName: input.data.fullName,
+          email: input.data.email,
+          password: input.data.password,
+        });
+        response.cookie(AUTH_COOKIE_NAME, login.sessionToken, {
+          httpOnly: true, secure: config.getOrThrow<boolean>('AUTH_COOKIE_SECURE'),
+          sameSite: 'strict', path: '/', expires: login.expiresAt,
+        });
+        response.setHeader('cache-control', 'no-store');
+        response.redirect(303, '/oauth/continue?ticket=' + encodeURIComponent(input.data.ticket));
+      } catch (error: unknown) {
+        if (error instanceof ConflictException) {
+          response.status(409).type('text/plain').send('Tento e-mail už existuje. Vraťte se a použijte přihlášení.');
+        } else { handleOAuthError(error, response); }
+      }
+    });
+
+    expressApp.get('/oauth/continue', async (request: Request, response: Response) => {
+      try {
+        const ticket = request.query.ticket;
+        if (typeof ticket !== 'string') throw new OAuthError('invalid_request');
+        const authorization = await oauth.getPendingAuthorization(ticket);
+        const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+        if (session === null) throw new UnauthorizedException('Authentication required');
+        const user = await authService.authenticate(session);
+        response.setHeader('cache-control', 'no-store');
+        response.setHeader('content-security-policy',
+          "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        response.type('html').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – souhlas</title></head>
+<body><main><h1>Propojit Hurtz?</h1>
+<p>Účet: <strong>${escapeHtml(user.email)}</strong></p>
+<p>Klient: <strong>${escapeHtml(authorization.clientName)}</strong></p>
+<p>Oprávnění: <strong>${escapeHtml(authorization.scope)}</strong></p>
+<form method="post" action="/oauth/consent">
+<input type="hidden" name="ticket" value="${escapeHtml(ticket)}">
+<button type="submit" name="approved" value="yes">Povolit přístup</button>
+<button type="submit" name="approved" value="no">Zamítnout</button>
+</form></main></body></html>`);
+      } catch (error: unknown) { handleOAuthError(error, response); }
+    });
+
     expressApp.post('/oauth/consent', async (request: Request, response: Response) => {
       try {
         const body: unknown = request.body;
@@ -229,7 +305,11 @@ Zápisové operace může provádět jen s oprávněním mcp:write.</p>
         const approve = form.approved === 'yes';
         const email = typeof form.email === 'string' ? form.email : '';
         const password = typeof form.password === 'string' ? form.password : '';
-        const redirect = await oauth.approve(form.ticket, approve, email, password);
+        const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+        const user = approve && session !== null ? await authService.authenticate(session) : null;
+        const redirect = user !== null
+          ? await oauth.approveAuthenticated(form.ticket, user)
+          : await oauth.approve(form.ticket, approve, email, password);
         response.redirect(303, redirect);
       } catch (error: unknown) { handleOAuthError(error, response); }
     });

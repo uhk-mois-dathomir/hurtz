@@ -3,7 +3,8 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 
-import { AuthService } from '../../auth/services/auth.service';
+import { AuthService, type LoginResult } from '../../auth/services/auth.service';
+import type { RegisterDto } from '../../auth/dto/register.dto';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
@@ -115,13 +116,47 @@ export class OAuthService {
     return { ticket, clientName: client.clientName, scope };
   }
 
+  /** Never trust an unverified ticket: only a live authorization request may enter registration. */
+  async getPendingAuthorization(ticket: string): Promise<{
+    readonly clientName: string;
+    readonly scope: string;
+  }> {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
+    const request = await this.repository.findGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket));
+    if (request === null || request.expiresAt.getTime() <= Date.now() || request.redirectUri === null) {
+      throw new OAuthError('invalid_request');
+    }
+    const client = await this.repository.findClient(request.clientId);
+    if (client === null || !client.redirectUris.includes(request.redirectUri)) {
+      throw new OAuthError('invalid_request');
+    }
+    return { clientName: client.clientName, scope: request.scope };
+  }
+
+  /** Registration creates a normal Hurtz account/session, but never grants OAuth consent. */
+  async registerCustomer(ticket: string, registration: RegisterDto): Promise<LoginResult> {
+    await this.getPendingAuthorization(ticket);
+    return this.auth.register(registration);
+  }
+
+  /** The user must approve separately, in the Hurtz browser, after signing up. */
+  async approveAuthenticated(ticket: string, user: AuthenticatedUser): Promise<string> {
+    return this.finishAuthorization(ticket, user);
+  }
+
   async approve(ticket: string, approved: boolean, email: string, password: string): Promise<string> {
     const user = approved ? await this.auth.authenticateCredentials(email, password) : null;
+    return this.finishAuthorization(ticket, user);
+  }
+
+  private async finishAuthorization(ticket: string, user: AuthenticatedUser | null): Promise<string> {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
+
     return this.repository.transaction(async (manager) => {
       const grant = await this.repository.consumeGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket), manager);
       if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
       const redirect = new URL(grant.redirectUri);
-      if (!approved || user === null) redirect.searchParams.set('error', 'access_denied');
+      if (user === null) redirect.searchParams.set('error', 'access_denied');
       else {
         const code = secret();
         await this.repository.saveGrant(Object.assign(new OAuthGrant(), {
