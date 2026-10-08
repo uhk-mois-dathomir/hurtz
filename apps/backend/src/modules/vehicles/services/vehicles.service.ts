@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 
 import { CreateFleetVehicleInput } from '../dto/create-fleet-vehicle.input';
@@ -17,6 +18,14 @@ import { VehicleEventsRepository } from '../repositories/vehicle-events.reposito
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
 
 export interface FleetVehicleUpdate {
+  readonly make?: string;
+  readonly model?: string;
+  readonly registrationPlate?: string;
+  readonly category?: import('../entities/vehicle.entity').VehicleCategory;
+  readonly transmission?: import('../entities/vehicle.entity').Transmission;
+  readonly fuelType?: import('../entities/vehicle.entity').FuelType;
+  readonly seats?: number;
+  readonly dailyRate?: number;
   readonly branchName?: string;
   readonly odometerKm?: number;
   readonly status?: VehicleStatus;
@@ -37,6 +46,7 @@ export class VehiclesService {
   constructor(
     private readonly vehiclesRepository: VehiclesRepository,
     private readonly vehicleEventsRepository: VehicleEventsRepository,
+    private readonly dataSource: DataSource,
   ) {}
 
   async search(query: SearchVehiclesQueryDto): Promise<PublicVehicleResponseDto[]> {
@@ -157,16 +167,16 @@ export class VehiclesService {
     vehicle.createdAt = now;
     vehicle.updatedAt = now;
 
-    const saved = await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      saved,
-      VehicleEventType.VEHICLE_CREATED,
-    );
-    return FleetVehicleResponseDto.fromEntity(saved);
+    return this.dataSource.transaction(async manager => {
+      const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
+      await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.VEHICLE_CREATED);
+      return FleetVehicleResponseDto.fromEntity(saved);
+    });
   }
 
   async updateFleetVehicle(id: string, update: FleetVehicleUpdate): Promise<FleetVehicleResponseDto> {
-    const vehicle = await this.vehiclesRepository.findById(id);
+    return this.dataSource.transaction(async manager => {
+    const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
       throw new NotFoundException('Vehicle not found');
     }
@@ -182,6 +192,14 @@ export class VehiclesService {
       );
     }
 
+    if (update.make !== undefined) vehicle.make = update.make.trim();
+    if (update.model !== undefined) vehicle.model = update.model.trim();
+    if (update.registrationPlate !== undefined) vehicle.registrationPlate = update.registrationPlate.trim().toUpperCase();
+    if (update.category !== undefined) vehicle.category = update.category;
+    if (update.transmission !== undefined) vehicle.transmission = update.transmission;
+    if (update.fuelType !== undefined) vehicle.fuelType = update.fuelType;
+    if (update.seats !== undefined) vehicle.seats = update.seats;
+    if (update.dailyRate !== undefined) vehicle.dailyRate = update.dailyRate;
     if (update.branchName !== undefined) {
       vehicle.branchName = update.branchName.trim();
     }
@@ -203,12 +221,10 @@ export class VehiclesService {
     }
     vehicle.updatedAt = new Date();
 
-    const saved = await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      saved,
-      VehicleEventType.FLEET_UPDATED,
-    );
+    const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
+    await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.FLEET_UPDATED);
     return FleetVehicleResponseDto.fromEntity(saved);
+    });
   }
 
   async getHistory(id: string): Promise<VehicleEventResponseDto[]> {

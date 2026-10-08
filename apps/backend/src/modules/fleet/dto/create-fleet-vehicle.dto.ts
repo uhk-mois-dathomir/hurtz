@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -62,6 +63,7 @@ export class CreateFleetVehicleDto {
 
   @IsOptional()
   @IsEnum(VehicleStatus)
+  @IsIn([VehicleStatus.AVAILABLE, VehicleStatus.MAINTENANCE, VehicleStatus.INACTIVE])
   status: VehicleStatus = VehicleStatus.AVAILABLE;
 
   @Type(() => Number)

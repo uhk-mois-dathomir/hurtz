@@ -11,9 +11,26 @@ import {
   MinLength,
 } from 'class-validator';
 
-import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
+import { FuelType, Transmission, VehicleCategory, VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 
 export class UpdateFleetVehicleDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(80)
+  make?: string;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(80)
+  model?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(20)
+  registrationPlate?: string;
+  @IsOptional() @IsEnum(VehicleCategory)
+  category?: VehicleCategory;
+  @IsOptional() @IsEnum(Transmission)
+  transmission?: Transmission;
+  @IsOptional() @IsEnum(FuelType)
+  fuelType?: FuelType;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20)
+  seats?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({maxDecimalPlaces:2}) @Min(0)
+  dailyRate?: number;
+
   @IsOptional()
   @IsString()
   @MinLength(1)
