@@ -1,3 +1,4 @@
+import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   Body,
@@ -47,36 +48,36 @@ export class ReservationsController {
 
   @Get('availability')
   @ApiOkResponse({ type: PublicVehicleResponseDto, isArray: true })
-  findAvailable(@Query() query: AvailabilityQueryDto): Promise<PublicVehicleResponseDto[]> {
-    return this.reservationsService.findAvailableVehicles(query);
+  findAvailable(@Query() query: AvailabilityQueryDto): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+    return this.reservationsService.findAvailableVehiclesPage(query);
   }
 
   @Get('admin')
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
+  @ApiOkResponse({ type: PaginatedResponseDto })
   findForAdmin(
     @Query() query: AdminReservationsQueryDto,
-  ): Promise<ReservationResponseDto[]> {
-    return this.reservationsService.findForAdmin(query);
+  ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+    return this.reservationsService.findForAdminPage(query);
   }
 
   @Get('admin/overdue')
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
+  @ApiOkResponse({ type: PaginatedResponseDto })
   findOverdueRentalsForAdmin(
     @Query('page') pageValue?: string,
     @Query('limit') limitValue?: string,
-  ): Promise<ReservationResponseDto[]> {
+  ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     const page = pageValue === undefined ? 1 : Number(pageValue);
     const limit = limitValue === undefined ? 100 : Number(limitValue);
     if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new BadRequestException('Invalid overdue reservation pagination');
     }
-    return this.reservationsService.findOverdueRentalsForAdmin(page, limit);
+    return this.reservationsService.findOverdueRentalsForAdminPage(page, limit);
   }
 
   @Get('admin/vehicles/:vehicleId/maintenance')
@@ -117,12 +118,12 @@ export class ReservationsController {
   @Get()
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard)
-  @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
+  @ApiOkResponse({ type: PaginatedResponseDto })
   findByCustomer(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: CustomerReservationsQueryDto,
-  ): Promise<ReservationResponseDto[]> {
-    return this.reservationsService.findByCustomerUserId(user.id, query);
+  ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+    return this.reservationsService.findByCustomerPage(user.id, query);
   }
 
   @Post('quote')

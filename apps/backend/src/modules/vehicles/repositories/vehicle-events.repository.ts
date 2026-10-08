@@ -39,6 +39,10 @@ export class VehicleEventsRepository {
     );
   }
 
+  countByVehicleId(vehicleId: string): Promise<number> {
+    return this.repository.count({ where: { vehicleId } });
+  }
+
   findByVehicleId(vehicleId: string, page = 1, limit = 100): Promise<VehicleEvent[]> {
     return this.repository.find({
       where: { vehicleId },

@@ -32,6 +32,34 @@ export class AuditRepository {
     private readonly repository: Repository<AuditLog>,
   ) {}
 
+  count(filter: AuditLogsFilter): Promise<number> {
+    const query = this.repository.createQueryBuilder('audit')
+      ;
+
+    if (filter.actorUserId !== undefined) {
+      query.andWhere('audit.actorUserId = :actorUserId', { actorUserId: filter.actorUserId });
+    }
+    if (filter.source !== undefined) {
+      query.andWhere('audit.source = :source', { source: filter.source });
+    }
+    if (filter.action !== undefined) {
+      query.andWhere('audit.action = :action', { action: filter.action });
+    }
+    if (filter.entityType !== undefined) {
+      query.andWhere('audit.entityType = :entityType', { entityType: filter.entityType });
+    }
+    if (filter.entityId !== undefined) {
+      query.andWhere('audit.entityId = :entityId', { entityId: filter.entityId });
+    }
+    if (filter.createdFrom !== undefined) {
+      query.andWhere('audit.createdAt >= :createdFrom', { createdFrom: filter.createdFrom });
+    }
+    if (filter.createdTo !== undefined) {
+      query.andWhere('audit.createdAt <= :createdTo', { createdTo: filter.createdTo });
+    }
+    return query.getCount();
+  }
+
   list(filter: AuditLogsFilter): Promise<AuditLog[]> {
     const query = this.repository.createQueryBuilder('audit')
       .orderBy('audit.createdAt', 'DESC')

@@ -1,3 +1,4 @@
+import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
@@ -21,6 +22,20 @@ export class FleetService {
     private readonly branchesService: BranchesService,
     private readonly dataSource: DataSource,
   ) {}
+
+  async listPage(query: FleetVehiclesQueryDto): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
+    const [items, total] = await Promise.all([
+      this.list(query), this.vehiclesService.countFleet(),
+    ]);
+    return toPage(items, total, query.page, query.limit);
+  }
+
+  async historyPage(id: string, page: number, limit: number): Promise<PaginatedResponseDto<VehicleEventResponseDto>> {
+    const [items, total] = await Promise.all([
+      this.history(id, page, limit), this.vehiclesService.countHistory(id),
+    ]);
+    return toPage(items, total, page, limit);
+  }
 
   async list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
     const vehicles = await this.vehiclesService.listFleet(query.page, query.limit);

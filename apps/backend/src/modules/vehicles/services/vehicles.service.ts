@@ -1,3 +1,4 @@
+import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -67,9 +68,21 @@ export class VehiclesService {
     private readonly dataSource: DataSource,
   ) {}
 
+  async searchPage(query: SearchVehiclesQueryDto): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+    const [items, total] = await Promise.all([
+      this.search(query),
+      this.vehiclesRepository.countSearch(query),
+    ]);
+    return toPage(items, total, query.page, query.limit);
+  }
+
   async search(query: SearchVehiclesQueryDto): Promise<PublicVehicleResponseDto[]> {
     const vehicles = await this.vehiclesRepository.search(query);
     return vehicles.map(PublicVehicleResponseDto.fromEntity);
+  }
+
+  countAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<number> {
+    return this.vehiclesRepository.countAvailable(query, startAt, endAt);
   }
 
   async searchAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<PublicVehicleResponseDto[]> {
@@ -186,6 +199,14 @@ export class VehiclesService {
   ): Promise<FleetVehicleResponseDto[]> {
     const vehicles = await this.vehiclesRepository.findFleet(page, limit);
     return vehicles.map(FleetVehicleResponseDto.fromEntity);
+  }
+
+  countFleet(): Promise<number> {
+    return this.vehiclesRepository.countFleet();
+  }
+
+  countHistory(id: string): Promise<number> {
+    return this.vehicleEventsRepository.countByVehicleId(id);
   }
 
   getFleetStats(): Promise<FleetStats> {

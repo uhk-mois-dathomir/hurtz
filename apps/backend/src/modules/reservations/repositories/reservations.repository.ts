@@ -170,6 +170,19 @@ export class ReservationsRepository {
       .getOne();
   }
 
+  countByCustomerUserId(customerUserId: string): Promise<number> {
+    return this.repository.count({ where: { customerUserId } });
+  }
+
+  countOverdueRentals(now: Date): Promise<number> {
+    return this.repository.createQueryBuilder('reservation')
+      .where('reservation.status = :status', { status: ReservationStatus.CONFIRMED })
+      .andWhere('reservation.pickupAt IS NOT NULL')
+      .andWhere('reservation.returnAt IS NULL')
+      .andWhere('reservation.endAt < :now', { now })
+      .getCount();
+  }
+
   async findByCustomerUserId(
     customerUserId: string, page = 1, limit = 100,
   ): Promise<Reservation[]> {
@@ -209,6 +222,41 @@ export class ReservationsRepository {
       .skip((page - 1) * limit)
       .take(limit)
       .getMany();
+  }
+
+  async countForAdmin(filter: AdminReservationsFilter): Promise<number> {
+    const queryBuilder = this.repository
+      .createQueryBuilder('reservation')
+       .innerJoin('reservation.vehicle', 'vehicle')
+      ;
+
+    if (filter.status !== undefined) {
+      queryBuilder.andWhere('reservation.status = :status', {
+        status: filter.status,
+      });
+    }
+
+    const searchText = filter.query?.trim();
+    if (searchText !== undefined && searchText !== '') {
+      queryBuilder.andWhere(
+        "concat_ws(' ', reservation.customerName, reservation.customerEmail, vehicle.make, vehicle.model) ILIKE :searchText",
+        { searchText: `%${searchText}%` },
+      );
+    }
+
+    if (filter.startFrom !== undefined) {
+      queryBuilder.andWhere('reservation.startAt >= :startFrom', {
+        startFrom: filter.startFrom,
+      });
+    }
+
+    if (filter.startTo !== undefined) {
+      queryBuilder.andWhere('reservation.startAt <= :startTo', {
+        startTo: filter.startTo,
+      });
+    }
+
+    return queryBuilder.getCount();
   }
 
   async findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {

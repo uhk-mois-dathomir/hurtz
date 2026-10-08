@@ -1,3 +1,4 @@
+import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
 import { createHash } from 'node:crypto';
 
 import {
@@ -95,6 +96,43 @@ export class ReservationsService {
     @Optional() private readonly config?: ConfigService,
     @Optional() private readonly auditService?: AuditService,
   ) {}
+
+  async findAvailableVehiclesPage(query: AvailabilityQueryDto): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+    const [items, total] = await Promise.all([
+      this.findAvailableVehicles(query),
+      this.vehiclesService.countAvailable(query, query.startAt, query.endAt),
+    ]);
+    return toPage(items, total, query.page, query.limit);
+  }
+
+  async findByCustomerPage(userId: string, query: CustomerReservationsQueryDto): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+    const [items, total] = await Promise.all([
+      this.findByCustomerUserId(userId, query),
+      this.reservationsRepository.countByCustomerUserId(userId),
+    ]);
+    return toPage(items, total, query.page, query.limit);
+  }
+
+  async findForAdminPage(query: AdminReservationsQueryDto): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+    const [items, total] = await Promise.all([
+      this.findForAdmin(query),
+      this.reservationsRepository.countForAdmin({
+        page: query.page, limit: query.limit, status: query.status, query: query.query,
+        startFrom: query.startFrom === undefined ? undefined : new Date(query.startFrom),
+        startTo: query.startTo === undefined ? undefined : new Date(query.startTo),
+      }),
+    ]);
+    return toPage(items, total, query.page, query.limit);
+  }
+
+  async findOverdueRentalsForAdminPage(page: number, limit: number): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+    const now = new Date();
+    const [rows, total] = await Promise.all([
+      this.reservationsRepository.findOverdueRentals(now, page, limit),
+      this.reservationsRepository.countOverdueRentals(now),
+    ]);
+    return toPage(rows.map(ReservationResponseDto.fromEntity), total, page, limit);
+  }
 
   async findAvailableVehicles(
     query: AvailabilityQueryDto,

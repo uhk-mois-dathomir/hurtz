@@ -1,3 +1,4 @@
+import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   Body,
@@ -39,11 +40,11 @@ export class FleetController {
   constructor(private readonly fleetService: FleetService) {}
 
   @Get()
-  @ApiOkResponse({ type: FleetVehicleResponseDto, isArray: true })
+  @ApiOkResponse({ type: PaginatedResponseDto })
   list(
     @Query() query: FleetVehiclesQueryDto,
-  ): Promise<FleetVehicleResponseDto[]> {
-    return this.fleetService.list(query);
+  ): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
+    return this.fleetService.listPage(query);
   }
 
   @Get(':id')
@@ -53,18 +54,18 @@ export class FleetController {
   }
 
   @Get(':id/history')
-  @ApiOkResponse({ type: VehicleEventResponseDto, isArray: true })
+  @ApiOkResponse({ type: PaginatedResponseDto })
   history(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('page') pageValue?: string,
     @Query('limit') limitValue?: string,
-  ): Promise<VehicleEventResponseDto[]> {
+  ): Promise<PaginatedResponseDto<VehicleEventResponseDto>> {
     const page = pageValue === undefined ? 1 : Number(pageValue);
     const limit = limitValue === undefined ? 100 : Number(limitValue);
     if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new BadRequestException('Invalid vehicle history pagination');
     }
-    return this.fleetService.history(id, page, limit);
+    return this.fleetService.historyPage(id, page, limit);
   }
 
   @Post()
