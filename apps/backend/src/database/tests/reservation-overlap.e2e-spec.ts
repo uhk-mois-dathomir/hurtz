@@ -7,6 +7,7 @@ import {
   Reservation,
   ReservationStatus,
 } from '../../modules/reservations/entities/reservation.entity';
+import { VehicleBlock } from '../../modules/reservations/entities/vehicle-block.entity';
 import {
   FuelType,
   Transmission,
@@ -151,5 +152,53 @@ describe('reservation overlap database constraint', () => {
     );
 
     assert.equal(cancelled.status, ReservationStatus.CANCELLED);
+  });
+
+  it('prevents overlapping maintenance blocks while allowing adjacent intervals', async () => {
+    const branchRepo = dataSource.getRepository(Branch);
+    const vehicleRepo = dataSource.getRepository(Vehicle);
+    const blockRepo = dataSource.getRepository(VehicleBlock);
+
+    await branchRepo.save(branchRepo.create({
+      name: 'Maintenance branch',
+      address: null,
+      latitude: null,
+      longitude: null,
+      isActive: true,
+    }));
+    const vehicle = await vehicleRepo.save(vehicleRepo.create({
+      make: 'Skoda',
+      model: 'Scala',
+      registrationPlate: 'BLOCK-TEST-1',
+      category: VehicleCategory.COMPACT,
+      transmission: Transmission.MANUAL,
+      fuelType: FuelType.PETROL,
+      seats: 5,
+      dailyRate: 900,
+      currency: 'CZK',
+      status: VehicleStatus.AVAILABLE,
+      isActive: true,
+      odometerKm: 0,
+      branchName: 'Maintenance branch',
+      latitude: null,
+      longitude: null,
+    }));
+
+    const createBlock = (start: string, end: string) => blockRepo.create({
+      vehicleId: vehicle.id,
+      startAt: new Date(start),
+      endAt: new Date(end),
+      reason: 'Scheduled inspection',
+    });
+
+    await blockRepo.save(createBlock('2026-12-01T09:00:00Z', '2026-12-02T09:00:00Z'));
+    await assert.rejects(
+      blockRepo.save(createBlock('2026-12-02T08:00:00Z', '2026-12-03T09:00:00Z')),
+      (error: unknown) => hasDatabaseErrorCode(error, '23P01'),
+    );
+    const adjacent = await blockRepo.save(
+      createBlock('2026-12-02T09:00:00Z', '2026-12-03T09:00:00Z'),
+    );
+    assert.ok(adjacent.id);
   });
 });
