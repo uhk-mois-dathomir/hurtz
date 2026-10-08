@@ -77,7 +77,7 @@ async function bootstrap(): Promise<void> {
         JSON.stringify({
           requestId,
           method: request.method,
-          path: request.originalUrl,
+          path: request.path,
           statusCode: response.statusCode,
           durationMs: Date.now() - startedAt,
         }),

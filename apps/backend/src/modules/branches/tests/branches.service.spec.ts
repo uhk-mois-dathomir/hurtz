@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource, QueryFailedError } from 'typeorm';
 
@@ -10,6 +10,20 @@ import { BranchesService } from '../services/branches.service';
 import { Branch } from '../entities/branch.entity';
 
 describe('BranchesService', () => {
+  it('rejects a whitespace-only branch name', async () => {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BranchesService,
+        { provide: BranchesRepository, useValue: {} },
+        { provide: DataSource, useValue: {} },
+      ],
+    }).compile();
+    await assert.rejects(
+      () => moduleRef.get(BranchesService).create({ name: '   ' }),
+      BadRequestException,
+    );
+  });
+
   function setup(branch: Branch | null, failOnSave = false) {
     const manager = {};
     const calls: string[] = [];

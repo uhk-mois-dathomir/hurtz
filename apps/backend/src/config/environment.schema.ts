@@ -26,7 +26,14 @@ export const environmentSchema = z.object({
   SEED_ADMIN_EMAIL: z.email().optional(),
   SEED_ADMIN_PASSWORD: z.string().min(10).max(128).optional(),
   SEED_ADMIN_FULL_NAME: z.string().min(2).max(120).default('Hurtz Admin'),
-  BUSINESS_TIME_ZONE: z.string().min(1).default('Europe/Prague'),
+  BUSINESS_TIME_ZONE: z.string().min(1).refine((timeZone) => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'BUSINESS_TIME_ZONE must be a valid IANA time zone').default('Europe/Prague'),
   WEATHER_API_BASE_URL: z
     .url()
     .default('https://api.open-meteo.com/v1/forecast'),

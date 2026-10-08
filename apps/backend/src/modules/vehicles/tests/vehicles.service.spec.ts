@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 
@@ -10,6 +10,22 @@ import { VehiclesRepository } from '../repositories/vehicles.repository';
 import { VehiclesService } from '../services/vehicles.service';
 
 describe('VehiclesService fleet status rules', () => {
+  it('rejects blank vehicle identifiers and names before persisting', async () => {
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        VehiclesService,
+        { provide: DataSource, useValue: {} },
+        { provide: VehiclesRepository, useValue: { create: () => { throw new Error('unexpected persistence'); } } },
+        { provide: VehicleEventsRepository, useValue: {} },
+      ],
+    }).compile();
+    const service = moduleRef.get(VehiclesService);
+    await assert.rejects(() => service.createFleetVehicle({
+      make: '  ', model: 'Fabia', registrationPlate: 'AB123',
+      vin: 'TMBJG7NE7L0123456', branchName: 'Praha',
+    } as never), BadRequestException);
+  });
+
   for (const status of [VehicleStatus.AVAILABLE, VehicleStatus.RENTED]) {
     it(`rejects fleet transitions involving RENTED from ${status}`, async () => {
       const vehicle = {

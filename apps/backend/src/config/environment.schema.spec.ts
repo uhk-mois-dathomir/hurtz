@@ -15,4 +15,9 @@ describe('production environment validation', () => {
   it('allows local development defaults', () => {
     assert.equal(environmentSchema.safeParse({}).success, true);
   });
+
+  it('rejects an invalid business time zone before startup', () => {
+    assert.equal(environmentSchema.safeParse({ BUSINESS_TIME_ZONE: 'Invalid/Zone' }).success, false);
+    assert.equal(environmentSchema.safeParse({ BUSINESS_TIME_ZONE: 'Europe/Prague' }).success, true);
+  });
 });

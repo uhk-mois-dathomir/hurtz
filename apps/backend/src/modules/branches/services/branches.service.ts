@@ -1,6 +1,7 @@
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -33,6 +34,9 @@ export class BranchesService {
 
   async create(dto: CreateBranchDto): Promise<BranchResponseDto> {
     const name = dto.name.trim();
+    if (name === '') {
+      throw new BadRequestException('Branch name cannot be blank');
+    }
     if ((await this.branchesRepository.findByName(name)) !== null) {
       throw new ConflictException('Branch already exists');
     }

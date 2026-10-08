@@ -34,6 +34,14 @@ export interface FleetVehicleUpdate {
   readonly longitude?: number;
 }
 
+function requireNonBlank(value: string, label: string): string {
+  const trimmed = value.trim();
+  if (trimmed === '') {
+    throw new BadRequestException(`${label} cannot be blank`);
+  }
+  return trimmed;
+}
+
 export interface ReservationVehicleSnapshot {
   readonly id: string;
   readonly dailyRate: number;
@@ -184,11 +192,11 @@ export class VehiclesService {
     const now = new Date();
     const vehicle = this.vehiclesRepository.create({
       ...input,
-      make: input.make.trim(),
-      model: input.model.trim(),
-      registrationPlate: input.registrationPlate.trim().toUpperCase(),
+      make: requireNonBlank(input.make, 'Make'),
+      model: requireNonBlank(input.model, 'Model'),
+      registrationPlate: requireNonBlank(input.registrationPlate, 'Registration plate').toUpperCase(),
       vin: normalizeVin(input.vin),
-      branchName: input.branchName.trim(),
+      branchName: requireNonBlank(input.branchName, 'Branch name'),
     });
     vehicle.createdAt = now;
     vehicle.updatedAt = now;
@@ -239,9 +247,10 @@ export class VehiclesService {
       );
     }
 
-    if (update.make !== undefined) vehicle.make = update.make.trim();
-    if (update.model !== undefined) vehicle.model = update.model.trim();
-    if (update.registrationPlate !== undefined) vehicle.registrationPlate = update.registrationPlate.trim().toUpperCase();
+    if (update.make !== undefined) vehicle.make = requireNonBlank(update.make, 'Make');
+    if (update.model !== undefined) vehicle.model = requireNonBlank(update.model, 'Model');
+    if (update.registrationPlate !== undefined) vehicle.registrationPlate =
+      requireNonBlank(update.registrationPlate, 'Registration plate').toUpperCase();
     if (update.vin !== undefined) vehicle.vin = normalizeVin(update.vin);
     if (update.category !== undefined) vehicle.category = update.category;
     if (update.transmission !== undefined) vehicle.transmission = update.transmission;
@@ -249,7 +258,7 @@ export class VehiclesService {
     if (update.seats !== undefined) vehicle.seats = update.seats;
     if (update.dailyRate !== undefined) vehicle.dailyRate = update.dailyRate;
     if (update.branchName !== undefined) {
-      vehicle.branchName = update.branchName.trim();
+      vehicle.branchName = requireNonBlank(update.branchName, 'Branch name');
     }
     if (update.odometerKm !== undefined) {
       if (update.odometerKm < vehicle.odometerKm) {
