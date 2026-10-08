@@ -8,7 +8,7 @@ export class HardenRentalDomain1791410400000 implements MigrationInterface {
       'ALTER TABLE vehicles ADD COLUMN "registrationPlate" varchar(20)',
     );
     await queryRunner.query(
-      "UPDATE vehicles SET "registrationPlate" = 'LEGACY-' || substring(replace(id::text, '-', '') from 1 for 8) WHERE "registrationPlate" IS NULL",
+      `UPDATE vehicles SET "registrationPlate" = 'LEGACY-' || substring(replace(id::text, '-', '') from 1 for 8) WHERE "registrationPlate" IS NULL`,
     );
     await queryRunner.query(
       'ALTER TABLE vehicles ALTER COLUMN "registrationPlate" SET NOT NULL',

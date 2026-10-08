@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, QueryFailedError } from 'typeorm';
 
 import { getLocalDayBounds } from '../../../common/time/time-zone';
-import { PublicPublicVehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';

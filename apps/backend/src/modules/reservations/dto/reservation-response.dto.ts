@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { PublicPublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
+import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 
 export class ReservationResponseDto {

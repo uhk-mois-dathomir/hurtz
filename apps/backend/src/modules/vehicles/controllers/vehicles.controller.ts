@@ -3,7 +3,7 @@ import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { RateLimit } from '../../../common/rate-limit/rate-limit.decorator';
 
-import { PublicPublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
+import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
 import { VehiclesService } from '../services/vehicles.service';
 

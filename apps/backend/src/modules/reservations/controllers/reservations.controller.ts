@@ -22,7 +22,7 @@ import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/services/auth.service';
-import { VehicleResponseDto } from '../../vehicles/dto/vehicle-response.dto';
+import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
@@ -37,8 +37,8 @@ export class ReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 
   @Get('availability')
-  @ApiOkResponse({ type: VehicleResponseDto, isArray: true })
-  findAvailable(@Query() query: AvailabilityQueryDto): Promise<VehicleResponseDto[]> {
+  @ApiOkResponse({ type: PublicVehicleResponseDto, isArray: true })
+  findAvailable(@Query() query: AvailabilityQueryDto): Promise<PublicVehicleResponseDto[]> {
     return this.reservationsService.findAvailableVehicles(query);
   }
 
