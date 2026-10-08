@@ -204,7 +204,9 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(forbiddenFleet.response.status, 403);
 
-    const startAt = new Date();
+    // The booking API permits a small clock-skew grace period. Starting
+    // slightly before now lets the test immediately exercise pickup.
+    const startAt = new Date(Date.now() - 15_000);
     const endAt = new Date(startAt.getTime() + 86_400_000);
     const created = await request('/reservations', {
       method: 'POST',
