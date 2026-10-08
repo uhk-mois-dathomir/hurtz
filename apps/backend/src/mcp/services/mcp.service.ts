@@ -71,6 +71,7 @@ export class McpService implements OnModuleDestroy {
   ) {}
 
   async executeTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
+    this.authContext.requireScope(name === 'create_reservation' || name === 'cancel_reservation' ? 'mcp:write' : 'mcp:read');
     switch (name) {
       case 'search_vehicles':
         return this.searchVehicles(rawInput);

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { AuthService } from '../../auth/services/auth.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
+import { OAuthService } from '../../oauth/services/oauth.service';
 
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 const IDEMPOTENCY_BATCH_SIZE = 500;
@@ -18,6 +19,7 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     private readonly authService: AuthService,
     private readonly config: ConfigService,
     private readonly reservations: ReservationsService,
+    private readonly oauth: OAuthService,
   ) {}
 
   onModuleInit(): void {
@@ -34,6 +36,7 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     const retentionDays = this.config.getOrThrow<number>('DATA_RETENTION_DAYS');
     const cutoff = new Date(now.getTime() - retentionDays * DAY_MS);
     await this.authService.cleanupExpiredSessions();
+    await this.oauth.cleanupExpired(now);
     const removedIdempotency = await this.reservations.deleteExpiredIdempotencyKeys(cutoff, IDEMPOTENCY_BATCH_SIZE);
     this.logger.log(`Old reservation idempotency keys removed: ${removedIdempotency}`);
   }

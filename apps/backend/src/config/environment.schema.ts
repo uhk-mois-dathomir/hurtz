@@ -56,6 +56,19 @@ export const environmentSchema = z.object({
   MCP_OAUTH_ISSUER: z.url().optional(),
   DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 }).superRefine((environment, ctx) => {
+  if ((environment.MCP_PUBLIC_URL === undefined) !== (environment.MCP_OAUTH_ISSUER === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['MCP_PUBLIC_URL'], message: 'Configure both MCP_PUBLIC_URL and MCP_OAUTH_ISSUER together' });
+  }
+  if (environment.MCP_PUBLIC_URL !== undefined && environment.MCP_OAUTH_ISSUER !== undefined) {
+    const resource = new URL(environment.MCP_PUBLIC_URL);
+    const issuer = new URL(environment.MCP_OAUTH_ISSUER);
+    if (resource.origin !== issuer.origin || issuer.pathname !== '/' || issuer.search || issuer.hash) {
+      ctx.addIssue({ code: 'custom', path: ['MCP_OAUTH_ISSUER'], message: 'OAuth issuer must match public MCP origin (without path)' });
+    }
+    if (environment.NODE_ENV === 'production' && resource.protocol !== 'https:') {
+      ctx.addIssue({ code: 'custom', path: ['MCP_PUBLIC_URL'], message: 'Production OAuth requires public HTTPS' });
+    }
+  }
   if (environment.NODE_ENV !== 'production') return;
   if (!environment.AUTH_COOKIE_SECURE) {
     ctx.addIssue({ code: 'custom', path: ['AUTH_COOKIE_SECURE'], message: 'Production requires secure session cookies' });

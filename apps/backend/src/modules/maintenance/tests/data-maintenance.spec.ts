@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 
 import { AuthService } from '../../auth/services/auth.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
+import { OAuthService } from '../../oauth/services/oauth.service';
 import { DataMaintenanceService } from '../services/data-maintenance.service';
 
 describe('data retention cleanup', () => {
@@ -19,6 +20,7 @@ describe('data retention cleanup', () => {
         events.push('idempotency');
         return 1;
       } } as ReservationsService,
+      { cleanupExpired: async () => 0 } as OAuthService,
     );
     await service.runOnce(now);
     assert.deepEqual(events, ['sessions', 'idempotency']);

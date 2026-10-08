@@ -14,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BranchesModule } from './modules/branches/branches.module';
 import { FleetModule } from './modules/fleet/fleet.module';
 import { ReservationsModule } from './modules/reservations/reservations.module';
+import { OAuthModule } from './modules/oauth/oauth.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 
 @Module({
@@ -47,6 +48,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
     AdminModule,
     WeatherModule,
     McpModule,
+    OAuthModule,
     MaintenanceModule,
   ],
 })

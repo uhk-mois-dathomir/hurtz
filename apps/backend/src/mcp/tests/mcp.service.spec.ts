@@ -36,7 +36,7 @@ async function setup(
     providers: [
       McpService,
       { provide: ReservationsService, useValue: reservations },
-      { provide: RequestAuthContextService, useValue: { getRequired: () => user } },
+      { provide: RequestAuthContextService, useValue: { getRequired: () => user, requireScope: () => undefined } },
       { provide: AuditService, useValue: audit },
       { provide: DataSource, useValue: {
         transaction: async (cb: (manager: object) => Promise<unknown>) => cb(transactionManager),

@@ -14,6 +14,7 @@ import { AuthService } from './modules/auth/services/auth.service';
 import type { AuthenticatedUser } from './modules/auth/types/authenticated-user';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
 import { McpService } from './mcp/services/mcp.service';
+import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service';
 
 function sendProblem(
   response: Response,
@@ -122,6 +123,7 @@ async function bootstrap(): Promise<void> {
   const mcpService = app.get(McpService);
   const authService = app.get(AuthService);
   const authContext = app.get(RequestAuthContextService);
+  const oauth = app.get(OAuthService);
 
   expressApp.disable('x-powered-by');
 
@@ -147,17 +149,125 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  expressApp.all('/mcp', async (request: Request, response: Response) => {
-    const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
-    if (sessionToken === null || sessionToken === '') {
-      sendProblem(response, request, 401, 'Authentication is required');
-      return;
-    }
+  const publicMcpUrl = config.get<string>('MCP_PUBLIC_URL');
+  const oauthIssuer = config.get<string>('MCP_OAUTH_ISSUER');
 
+  if (publicMcpUrl !== undefined && oauthIssuer !== undefined) {
+    const resource = publicMcpUrl.replace(/\/$/, '');
+    const issuer = oauthIssuer.replace(/\/$/, '');
+    const authorizationMetadata = {
+      issuer,
+      authorization_endpoint: issuer + '/oauth/authorize',
+      token_endpoint: issuer + '/oauth/token',
+      registration_endpoint: issuer + '/oauth/register',
+      revocation_endpoint: issuer + '/oauth/revoke',
+      response_types_supported: ['code'],
+      grant_types_supported: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_methods_supported: ['none'],
+      code_challenge_methods_supported: ['S256'],
+      scopes_supported: ['mcp:read', 'mcp:write', 'offline_access'],
+    };
+    const resourceMetadata = {
+      resource,
+      authorization_servers: [issuer],
+      bearer_methods_supported: ['header'],
+      scopes_supported: ['mcp:read', 'mcp:write'],
+    };
+    expressApp.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'],
+      (_request: Request, response: Response) => response.json(resourceMetadata));
+    expressApp.get('/.well-known/oauth-authorization-server',
+      (_request: Request, response: Response) => response.json(authorizationMetadata));
+
+    const handleOAuthError = (error: unknown, response: Response): void => {
+      if (error instanceof OAuthError) {
+        response.status(error.status).json({ error: error.code });
+      } else {
+        logger.error('OAuth flow failed', error instanceof Error ? error.stack : undefined);
+        response.status(500).json({ error: 'server_error' });
+      }
+    };
+    const escapeHtml = (value: string): string =>
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    expressApp.post('/oauth/register', async (request: Request, response: Response) => {
+      try {
+        const client = await oauth.register(request.body);
+        response.status(201).json(client);
+      } catch (error: unknown) { handleOAuthError(error, response); }
+    });
+    expressApp.get('/oauth/authorize', async (request: Request, response: Response) => {
+      try {
+        const details = await oauth.authorize(request.query);
+        response.setHeader('cache-control', 'no-store');
+        response.setHeader('content-security-policy', "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+        response.type('html').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz MCP – souhlas</title></head>
+<body><main><h1>Propojit Hurtz s externím asistentem?</h1>
+<p>Aplikace <strong>${escapeHtml(details.clientName)}</strong> žádá o přístup v rozsahu: ${escapeHtml(details.scope)}.</p>
+<p>Povolením přístupu umožníte asistentovi pracovat s vaším účtem podle udělených oprávnění.
+Zápisové operace může provádět jen s oprávněním mcp:write.</p>
+<form method="post" action="/oauth/consent">
+<input type="hidden" name="ticket" value="${escapeHtml(details.ticket)}">
+<label>E-mail Hurtz <input type="email" name="email" required autocomplete="username"></label>
+<label>Heslo Hurtz <input type="password" name="password" required autocomplete="current-password"></label>
+<button type="submit" name="approved" value="yes">Povolit</button>
+<button type="submit" name="approved" value="no">Zamítnout</button>
+</form></main></body></html>`);
+      } catch (error: unknown) { handleOAuthError(error, response); }
+    });
+    expressApp.post('/oauth/consent', async (request: Request, response: Response) => {
+      try {
+        const body: unknown = request.body;
+        if (typeof body !== 'object' || body === null) throw new OAuthError('invalid_request');
+        const form = body as Record<string, unknown>;
+        if (typeof form.ticket !== 'string' || form.ticket.length !== 43) throw new OAuthError('invalid_request');
+        const approve = form.approved === 'yes';
+        const email = typeof form.email === 'string' ? form.email : '';
+        const password = typeof form.password === 'string' ? form.password : '';
+        const redirect = await oauth.approve(form.ticket, approve, email, password);
+        response.redirect(303, redirect);
+      } catch (error: unknown) { handleOAuthError(error, response); }
+    });
+    expressApp.post('/oauth/token', async (request: Request, response: Response) => {
+      try {
+        const result = await oauth.token(request.body);
+        response.setHeader('cache-control', 'no-store');
+        response.setHeader('pragma', 'no-cache');
+        response.json(result);
+      } catch (error: unknown) { handleOAuthError(error, response); }
+    });
+    expressApp.post('/oauth/revoke', async (request: Request, response: Response) => {
+      try {
+        const body: unknown = request.body;
+        if (typeof body !== 'object' || body === null) throw new OAuthError('invalid_request');
+        const params = body as Record<string, unknown>;
+        if (typeof params.client_id !== 'string' || typeof params.token !== 'string') throw new OAuthError('invalid_request');
+        await oauth.revoke(params.client_id, params.token);
+        response.status(200).send();
+      } catch (error: unknown) { handleOAuthError(error, response); }
+    });
+  }
+
+  expressApp.all('/mcp', async (request: Request, response: Response) => {
     let user: AuthenticatedUser;
+    let scopes: ReadonlySet<string> = new Set(['mcp:read', 'mcp:write']);
     try {
-      user = await authService.authenticate(sessionToken);
+      const bearer = request.header('authorization');
+      if (publicMcpUrl !== undefined && oauthIssuer !== undefined && bearer !== undefined) {
+        const authorized = await oauth.authenticate(bearer);
+        user = authorized.user;
+        scopes = authorized.scope;
+      } else {
+        const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+        if (sessionToken === null || sessionToken === '') throw new Error('Missing credential');
+        user = await authService.authenticate(sessionToken);
+      }
     } catch {
+      if (publicMcpUrl !== undefined && oauthIssuer !== undefined) {
+        const origin = new URL(publicMcpUrl).origin;
+        response.setHeader('WWW-Authenticate',
+          `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`);
+      }
       sendProblem(response, request, 401, 'Authentication is required');
       return;
     }
@@ -166,7 +276,7 @@ async function bootstrap(): Promise<void> {
       // Express has already consumed the JSON stream. Await protocol errors rather
       // than losing rejected promises or reporting handler failures as HTTP 401.
       const parsedBody: unknown = request.body;
-      await authContext.run(user, () => mcpService.nodeHandler(request, response, parsedBody));
+      await authContext.run(user, () => mcpService.nodeHandler(request, response, parsedBody), scopes);
     } catch (error: unknown) {
       logger.error('MCP request failed', error instanceof Error ? error.stack : undefined);
       if (!response.headersSent) {
