@@ -92,6 +92,21 @@ DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e
 
 V PowerShellu nejdřív nastavte `$env:DB_NAME='hurtz_test'` a `$env:HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS='true'`, potom spusťte `pnpm test:e2e`.
 
+### Retence idempotentních rezervací
+
+Hlavičku `Idempotency-Key` lze poslat při `POST /api/reservations`. Stejný zákazník
+se stejným klíčem a totožnými podmínkami dostane původní rezervaci, nikoliv druhou.
+Při použití klíče s jinými podmínkami dostane `409 Conflict`.
+
+Klíče dokončených rezervací se uchovávají po dobu `DATA_RETENTION_DAYS` (výchozí
+hodnota 30 dní), stejně jako další retenční data aplikace. Údržba běží při startu
+backendu a poté každou hodinu. Staré klíče se mažou dávkově (max. 500 na běh)
+a samotné rezervace se **nikdy** nemažou. Nedokončené klíče se neodstraňují;
+jejich transakce se musí nejprve dokončit nebo vrátit zpět.
+
+Po vypršení retenční doby může být stejný klíč znovu použit, proto klienti
+nemají opakovat staré požadavky po této době.
+
 ### Zastavení databáze
 
 ```bash

@@ -52,6 +52,25 @@ export class ReservationsRepository {
   ) {}
 
 
+  async deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {
+    const expiredIds = this.repository.manager.getRepository(ReservationIdempotency)
+      .createQueryBuilder('request')
+      .select('request.id')
+      .where('request.createdAt < :cutoff', { cutoff })
+      .andWhere('request.reservationId IS NOT NULL')
+      .orderBy('request.createdAt', 'ASC')
+      .addOrderBy('request.id', 'ASC')
+      .limit(limit);
+
+    const deleted = await this.repository.manager.getRepository(ReservationIdempotency)
+      .createQueryBuilder()
+      .delete()
+      .where(`id IN (${expiredIds.getQuery()})`)
+      .setParameters(expiredIds.getParameters())
+      .execute();
+    return deleted.affected ?? 0;
+  }
+
   async claimIdempotencyKey(
     manager: EntityManager,
     userId: string,

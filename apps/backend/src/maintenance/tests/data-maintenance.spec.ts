@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { AssistantRepository } from '../../assistant/repositories/assistant.repository';
 import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
 import { AuthService } from '../../modules/auth/services/auth.service';
+import { ReservationsService } from '../../modules/reservations/services/reservations.service';
 import { DataMaintenanceService } from '../services/data-maintenance.service';
 
 describe('data retention cleanup', () => {
@@ -23,8 +24,14 @@ describe('data retention cleanup', () => {
         events.push('conversations'); return 1;
       } } as AssistantRepository,
       { getOrThrow: () => 30 } as ConfigService,
+      { deleteExpiredIdempotencyKeys: async (cutoff: Date, limit: number) => {
+        assert.equal(cutoff.toISOString(), '2026-09-08T12:00:00.000Z');
+        assert.equal(limit, 500);
+        events.push('idempotency');
+        return 1;
+      } } as ReservationsService,
     );
     await service.runOnce(now);
-    assert.deepEqual(events, ['sessions', 'expire', 'actions', 'conversations']);
+    assert.deepEqual(events, ['sessions', 'expire', 'actions', 'idempotency', 'conversations']);
   });
 });

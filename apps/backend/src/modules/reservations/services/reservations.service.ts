@@ -172,6 +172,10 @@ export class ReservationsService {
     );
   }
 
+  deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {
+    return this.reservationsRepository.deleteExpiredIdempotencyKeys(cutoff, limit);
+  }
+
   async create(dto: CreateReservationInput, manager?: EntityManager): Promise<ReservationResponseDto> {
     if (dto.idempotencyKey !== undefined && !IDEMPOTENCY_KEY_PATTERN.test(dto.idempotencyKey)) {
       throw new BadRequestException('Idempotency-Key must be 1-128 printable ASCII characters without whitespace');

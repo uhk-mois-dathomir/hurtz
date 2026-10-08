@@ -4,9 +4,11 @@ import { ConfigService } from '@nestjs/config';
 import { AssistantRepository } from '../../assistant/repositories/assistant.repository';
 import { AssistantActionRepository } from '../../modules/approvals/repositories/pending-action.repository';
 import { AuthService } from '../../modules/auth/services/auth.service';
+import { ReservationsService } from '../../modules/reservations/services/reservations.service';
 
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 const CONVERSATION_BATCH_SIZE = 500;
+const IDEMPOTENCY_BATCH_SIZE = 500;
 const DAY_MS = 86_400_000;
 
 @Injectable()
@@ -20,6 +22,7 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     private readonly actions: AssistantActionRepository,
     private readonly conversations: AssistantRepository,
     private readonly config: ConfigService,
+    private readonly reservations: ReservationsService,
   ) {}
 
   onModuleInit(): void {
@@ -38,6 +41,8 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     await this.authService.cleanupExpiredSessions();
     await this.actions.expirePendingActions(now);
     await this.actions.deleteOldResolvedActions(cutoff);
+    const removedIdempotency = await this.reservations.deleteExpiredIdempotencyKeys(cutoff, IDEMPOTENCY_BATCH_SIZE);
+    this.logger.log(`Old reservation idempotency keys removed: ${removedIdempotency}`);
     const removed = await this.conversations.deleteOldConversations(cutoff, CONVERSATION_BATCH_SIZE);
     this.logger.log(`Old assistant conversations removed: ${removed}`);
   }

@@ -3,6 +3,7 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 /** A completed booking request is replayed, never executed a second time. */
 @Entity({ name: 'reservation_idempotency' })
 @Index('idx_reservation_idempotency_owner_key', ['userId', 'key'], { unique: true })
+@Index('idx_reservation_idempotency_created_at', ['createdAt'])
 export class ReservationIdempotency {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
