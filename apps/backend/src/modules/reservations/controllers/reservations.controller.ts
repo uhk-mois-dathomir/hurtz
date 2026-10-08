@@ -84,8 +84,9 @@ export class ReservationsController {
   createMaintenance(
     @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
     @Body() dto: CreateVehicleBlockDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<VehicleBlockResponseDto> {
-    return this.reservationsService.createVehicleBlockForAdmin(vehicleId, dto);
+    return this.reservationsService.createVehicleBlockForAdmin(vehicleId, dto, user.id);
   }
 
   @Delete('admin/vehicles/:vehicleId/maintenance/:blockId')
@@ -96,8 +97,9 @@ export class ReservationsController {
   deleteMaintenance(
     @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
     @Param('blockId', ParseUUIDPipe) blockId: string,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    return this.reservationsService.deleteVehicleBlockForAdmin(vehicleId, blockId);
+    return this.reservationsService.deleteVehicleBlockForAdmin(vehicleId, blockId, user.id);
   }
 
   @Get()
@@ -160,8 +162,9 @@ export class ReservationsController {
   @ApiOkResponse({ type: ReservationResponseDto })
   markNoShowForAdmin(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.markNoShowForAdmin(id);
+    return this.reservationsService.markNoShowForAdmin(id, user.id);
   }
 
   @Patch(':id/cancel')

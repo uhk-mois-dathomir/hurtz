@@ -4,6 +4,8 @@ import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { BranchesService } from '../../branches/services/branches.service';
+import { AuditService } from '../../audit/services/audit.service';
+import { AuditSource } from '../../audit/entities/audit-log.entity';
 
 import {
   FuelType,
@@ -112,5 +114,93 @@ describe('ReservationsService admin operations', () => {
       () => service.markNoShowForAdmin(reservation.id),
       ConflictException,
     );
+  });
+});
+
+describe('ReservationsService admin audit', () => {
+  const actorUserId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  it('writes a no-show audit record in the same transaction', async () => {
+    const reservation = createReservation(new Date(Date.now() - 60_000));
+    const manager = {};
+    const events: string[] = [];
+    const auditEntries: Array<{ source: AuditSource; action: string; actorUserId: string; entityId: string }> = [];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        { provide: BranchesService, useValue: {} },
+        { provide: VehicleBlocksRepository, useValue: {} },
+        { provide: DataSource, useValue: {
+          transaction: async (fn: (manager: object) => Promise<unknown>) => {
+            events.push('begin');
+            const result = await fn(manager);
+            events.push('commit');
+            return result;
+          },
+        } },
+        { provide: VehiclesService, useValue: {} },
+        { provide: ReservationsRepository, useValue: {
+          findByIdForUpdate: async () => reservation,
+          findById: async () => reservation,
+          saveWithManager: async () => { events.push('save'); return reservation; },
+        } },
+        { provide: AuditService, useValue: { record: async (
+          input: { source: AuditSource; action: string; actorUserId: string; entityId: string },
+          receivedManager: object,
+        ) => {
+          assert.equal(receivedManager, manager);
+          auditEntries.push(input);
+          events.push('audit');
+        } } },
+      ],
+    }).compile();
+
+    const result = await moduleRef.get(ReservationsService).markNoShowForAdmin(
+      reservation.id, actorUserId,
+    );
+    assert.equal(result.status, ReservationStatus.NO_SHOW);
+    assert.deepEqual(events, ['begin', 'save', 'audit', 'commit']);
+    assert.deepEqual(auditEntries.map(({ action, source, actorUserId: userId, entityId }) =>
+      ({ action, source, actorUserId: userId, entityId })), [{
+      action: 'mark_reservation_no_show',
+      source: AuditSource.REST,
+      actorUserId,
+      entityId: reservation.id,
+    }]);
+  });
+
+  it('rolls back a no-show when audit logging fails', async () => {
+    const reservation = createReservation(new Date(Date.now() - 60_000));
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        { provide: BranchesService, useValue: {} },
+        { provide: VehicleBlocksRepository, useValue: {} },
+        { provide: DataSource, useValue: {
+          transaction: async (fn: (manager: object) => Promise<void>) => {
+            const previousStatus = reservation.status;
+            try {
+              await fn({});
+            } catch (error: unknown) {
+              reservation.status = previousStatus;
+              throw error;
+            }
+          },
+        } },
+        { provide: VehiclesService, useValue: {} },
+        { provide: ReservationsRepository, useValue: {
+          findByIdForUpdate: async () => reservation,
+          saveWithManager: async () => reservation,
+        } },
+        { provide: AuditService, useValue: {
+          record: async () => { throw new Error('Audit unavailable'); },
+        } },
+      ],
+    }).compile();
+
+    await assert.rejects(() => moduleRef.get(ReservationsService).markNoShowForAdmin(
+      reservation.id, actorUserId,
+    ), /Audit unavailable/);
+    assert.equal(reservation.status, ReservationStatus.CONFIRMED);
   });
 });

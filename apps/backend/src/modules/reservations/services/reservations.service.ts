@@ -9,6 +9,8 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
 import { getLocalDayBounds } from '../../../common/time/time-zone';
+import { AuditSource } from '../../audit/entities/audit-log.entity';
+import { AuditService } from '../../audit/services/audit.service';
 import { validateRentalWindow, MAX_TOTAL_PRICE_CENTS } from './rental-policy';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
@@ -72,6 +74,7 @@ export class ReservationsService {
     private readonly branchesService: BranchesService,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     @Optional() private readonly config?: ConfigService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   async findAvailableVehicles(
@@ -175,6 +178,7 @@ export class ReservationsService {
   async createVehicleBlockForAdmin(
     vehicleId: string,
     dto: CreateVehicleBlockDto,
+    actorUserId?: string,
   ): Promise<VehicleBlockResponseDto> {
     this.assertValidInterval(dto.startAt, dto.endAt);
     if (dto.startAt.getTime() <= Date.now()) {
@@ -204,6 +208,8 @@ export class ReservationsService {
         const block = await this.vehicleBlocksRepository.insert(
           manager, vehicleId, dto.startAt, dto.endAt, dto.reason.trim(),
         );
+        await this.recordAdminAudit(actorUserId, 'create_vehicle_maintenance',
+          'vehicle_block', block.id, { vehicleId }, manager);
         return VehicleBlockResponseDto.fromEntity(block);
       });
     } catch (error: unknown) {
@@ -216,12 +222,18 @@ export class ReservationsService {
     }
   }
 
-  async deleteVehicleBlockForAdmin(vehicleId: string, blockId: string): Promise<void> {
+  async deleteVehicleBlockForAdmin(
+    vehicleId: string,
+    blockId: string,
+    actorUserId?: string,
+  ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       await this.vehiclesService.getReservationVehicleForUpdate(manager, vehicleId);
       if (!await this.vehicleBlocksRepository.delete(manager, blockId, vehicleId)) {
         throw new NotFoundException('Maintenance block not found');
       }
+      await this.recordAdminAudit(actorUserId, 'delete_vehicle_maintenance',
+        'vehicle_block', blockId, { vehicleId }, manager);
     });
   }
 
@@ -326,6 +338,8 @@ export class ReservationsService {
       reservation.pickupAt = now;
       reservation.pickupOdometerKm = dto.odometerKm;
       await this.reservationsRepository.saveWithManager(manager, reservation);
+      await this.recordAdminAudit(actorUserId, 'pickup_reservation', 'reservation',
+        reservation.id, { vehicleId: reservation.vehicleId, odometerKm: dto.odometerKm }, manager);
     });
 
     return this.getRequiredById(id);
@@ -370,6 +384,8 @@ export class ReservationsService {
       reservation.returnOdometerKm = dto.odometerKm;
       reservation.status = ReservationStatus.COMPLETED;
       await this.reservationsRepository.saveWithManager(manager, reservation);
+      await this.recordAdminAudit(actorUserId, 'return_reservation', 'reservation',
+        reservation.id, { vehicleId: reservation.vehicleId, odometerKm: dto.odometerKm }, manager);
     });
 
     return this.getRequiredById(id);
@@ -407,7 +423,7 @@ export class ReservationsService {
     return this.getRequiredById(id, manager);
   }
 
-  async markNoShowForAdmin(id: string): Promise<ReservationResponseDto> {
+  async markNoShowForAdmin(id: string, actorUserId?: string): Promise<ReservationResponseDto> {
     await this.dataSource.transaction(async manager => {
       const reservation = await this.reservationsRepository.findByIdForUpdate(manager, id);
       if (reservation === null) throw new NotFoundException('Reservation not found');
@@ -423,6 +439,8 @@ export class ReservationsService {
       }
       reservation.status = ReservationStatus.NO_SHOW;
       await this.reservationsRepository.saveWithManager(manager, reservation);
+      await this.recordAdminAudit(actorUserId, 'mark_reservation_no_show',
+        'reservation', reservation.id, { vehicleId: reservation.vehicleId }, manager);
     });
     return this.getRequiredById(id);
   }
@@ -481,6 +499,30 @@ export class ReservationsService {
       totalPriceCents,
       totalPrice: totalPriceCents / 100,
     };
+  }
+
+  private async recordAdminAudit(
+    actorUserId: string | undefined,
+    action: string,
+    entityType: string,
+    entityId: string,
+    metadata: Record<string, unknown>,
+    manager: EntityManager,
+  ): Promise<void> {
+    // Keep the write and its audit entry in the same transaction.
+    if (actorUserId !== undefined) {
+      if (this.auditService === undefined) {
+        throw new Error('AuditService is required for authenticated admin writes');
+      }
+      await this.auditService.record({
+        actorUserId,
+        source: AuditSource.REST,
+        action,
+        entityType,
+        entityId,
+        metadata,
+      }, manager);
+    }
   }
 
   private assertValidInterval(startAt: Date, endAt: Date): void {
