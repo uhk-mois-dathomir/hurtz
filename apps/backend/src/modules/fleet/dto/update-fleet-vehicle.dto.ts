@@ -1,4 +1,5 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEnum,
   IsIn,
@@ -10,9 +11,12 @@ import {
   MaxLength,
   Min,
   MinLength,
+  Matches,
+  ValidateIf,
 } from 'class-validator';
 
 import { FuelType, Transmission, VehicleCategory, VehicleStatus } from '../../vehicles/entities/vehicle.entity';
+import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 
 export class UpdateFleetVehicleDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(80)
@@ -21,6 +25,16 @@ export class UpdateFleetVehicleDto {
   model?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(20)
   registrationPlate?: string;
+
+  // Old fleet records can be updated to supply VIN; a client cannot clear a known VIN.
+  @ApiPropertyOptional({ example: 'TMBJG7NE7L0123456', minLength: 17, maxLength: 17 })
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? normalizeVin(value) : value,
+  )
+  @IsString()
+  @Matches(VIN_PATTERN, { message: 'VIN must be exactly 17 characters without I, O or Q' })
+  vin?: string;
   @IsOptional() @IsEnum(VehicleCategory)
   category?: VehicleCategory;
   @IsOptional() @IsEnum(Transmission)

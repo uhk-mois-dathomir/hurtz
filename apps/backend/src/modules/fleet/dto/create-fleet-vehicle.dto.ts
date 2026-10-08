@@ -1,4 +1,5 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsEnum,
   IsIn,
@@ -19,6 +20,7 @@ import {
   VehicleCategory,
   VehicleStatus,
 } from '../../vehicles/entities/vehicle.entity';
+import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 
 export class CreateFleetVehicleDto {
   @IsString()
@@ -35,6 +37,14 @@ export class CreateFleetVehicleDto {
   @MinLength(2)
   @MaxLength(20)
   registrationPlate!: string;
+
+  @ApiProperty({ example: 'TMBJG7NE7L0123456', minLength: 17, maxLength: 17 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? normalizeVin(value) : value,
+  )
+  @IsString()
+  @Matches(VIN_PATTERN, { message: 'VIN must be exactly 17 characters without I, O or Q' })
+  vin!: string;
 
   @IsEnum(VehicleCategory)
   category!: VehicleCategory;

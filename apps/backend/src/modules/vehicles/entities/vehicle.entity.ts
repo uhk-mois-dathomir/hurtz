@@ -34,6 +34,7 @@ export enum FuelType {
 @Index('idx_vehicles_category_daily_rate', ['category', 'dailyRate'])
 @Index('idx_vehicles_branch_name', ['branchName'])
 @Index('idx_vehicles_registration_plate', ['registrationPlate'], { unique: true })
+@Index('idx_vehicles_vin', ['vin'], { unique: true, where: 'vin IS NOT NULL' })
 export class Vehicle {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -46,6 +47,10 @@ export class Vehicle {
 
   @Column({ type: 'varchar', length: 20 })
   registrationPlate!: string;
+
+  // Vehicles created before VIN migration may temporarily have NULL VIN.
+  @Column({ type: 'varchar', length: 17, nullable: true })
+  vin!: string | null;
 
   @Column({ type: 'varchar', length: 32 })
   category!: VehicleCategory;

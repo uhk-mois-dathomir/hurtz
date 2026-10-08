@@ -15,11 +15,13 @@ import { VehicleEventType } from '../entities/vehicle-event.entity';
 import { FuelType, Transmission, VehicleCategory, VehicleStatus } from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
+import { normalizeVin } from '../validation/vin';
 
 export interface FleetVehicleUpdate {
   readonly make?: string;
   readonly model?: string;
   readonly registrationPlate?: string;
+  readonly vin?: string;
   readonly category?: VehicleCategory;
   readonly transmission?: Transmission;
   readonly fuelType?: FuelType;
@@ -174,6 +176,7 @@ export class VehiclesService {
       make: input.make.trim(),
       model: input.model.trim(),
       registrationPlate: input.registrationPlate.trim().toUpperCase(),
+      vin: normalizeVin(input.vin),
       branchName: input.branchName.trim(),
     });
     vehicle.createdAt = now;
@@ -226,6 +229,7 @@ export class VehiclesService {
     if (update.make !== undefined) vehicle.make = update.make.trim();
     if (update.model !== undefined) vehicle.model = update.model.trim();
     if (update.registrationPlate !== undefined) vehicle.registrationPlate = update.registrationPlate.trim().toUpperCase();
+    if (update.vin !== undefined) vehicle.vin = normalizeVin(update.vin);
     if (update.category !== undefined) vehicle.category = update.category;
     if (update.transmission !== undefined) vehicle.transmission = update.transmission;
     if (update.fuelType !== undefined) vehicle.fuelType = update.fuelType;

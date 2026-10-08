@@ -21,6 +21,9 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   registrationPlate!: string;
 
+  @ApiProperty({ nullable: true, example: 'TMBJG7NE7L0123456' })
+  vin!: string | null;
+
   @ApiProperty({ enum: VehicleCategory })
   category!: VehicleCategory;
 
@@ -63,6 +66,7 @@ export class FleetVehicleResponseDto {
       make: vehicle.make,
       model: vehicle.model,
       registrationPlate: vehicle.registrationPlate,
+      vin: vehicle.vin,
       category: vehicle.category,
       transmission: vehicle.transmission,
       fuelType: vehicle.fuelType,

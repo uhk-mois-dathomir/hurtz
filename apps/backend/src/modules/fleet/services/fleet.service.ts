@@ -34,6 +34,7 @@ export class FleetService {
       make: dto.make,
       model: dto.model,
       registrationPlate: dto.registrationPlate,
+      vin: dto.vin,
       category: dto.category,
       transmission: dto.transmission,
       fuelType: dto.fuelType,
@@ -50,6 +51,9 @@ export class FleetService {
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
         throw new ConflictException('Vehicle registration plate already exists');
+      }
+      if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
+        throw new ConflictException('Vehicle VIN already exists');
       }
       throw error;
     }
@@ -101,6 +105,9 @@ export class FleetService {
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
         throw new ConflictException('Vehicle registration plate already exists');
+      }
+      if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
+        throw new ConflictException('Vehicle VIN already exists');
       }
       throw error;
     }

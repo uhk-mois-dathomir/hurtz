@@ -11,6 +11,7 @@ const VEHICLE_SELECT = [
   'vehicle.make',
   'vehicle.model',
   'vehicle.registrationPlate',
+  'vehicle.vin',
   'vehicle.category',
   'vehicle.transmission',
   'vehicle.fuelType',

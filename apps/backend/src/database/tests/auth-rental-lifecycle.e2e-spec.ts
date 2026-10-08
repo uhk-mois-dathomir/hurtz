@@ -167,6 +167,7 @@ describe('authenticated rental lifecycle e2e', () => {
         make: 'Skoda',
         model: 'Octavia',
         registrationPlate: 'E2E-0001',
+        vin: 'tmbjg7ne7l0123456',
         category: 'COMPACT',
         transmission: 'AUTOMATIC',
         fuelType: 'PETROL',
@@ -184,6 +185,31 @@ describe('authenticated rental lifecycle e2e', () => {
     const vehicle = getObject(vehicleResult.body);
     const vehicleId = vehicle.id;
     assert.equal(typeof vehicleId, 'string');
+    assert.equal(vehicle.vin, 'TMBJG7NE7L0123456');
+
+    const missingVin = await request('/fleet', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        make: 'Skoda', model: 'Fabia', registrationPlate: 'E2E-0002',
+        category: 'ECONOMY', transmission: 'MANUAL', fuelType: 'PETROL',
+        seats: 5, dailyRate: 800, odometerKm: 0, branchName: 'E2E Branch',
+      },
+    });
+    assert.equal(missingVin.response.status, 400);
+
+    const duplicateVin = await request('/fleet', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        make: 'Skoda', model: 'Fabia', registrationPlate: 'E2E-0002',
+        vin: 'TMBJG7NE7L0123456', category: 'ECONOMY', transmission: 'MANUAL',
+        fuelType: 'PETROL', seats: 5, dailyRate: 800,
+        odometerKm: 0, branchName: 'E2E Branch',
+      },
+    });
+    assert.equal(duplicateVin.response.status, 409);
+
 
     const publicVehicleResult = await request(`/vehicles/${vehicleId}`);
     assert.equal(publicVehicleResult.response.status, 200);
@@ -192,6 +218,7 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal('latitude' in publicVehicle, false);
     assert.equal('longitude' in publicVehicle, false);
     assert.equal('status' in publicVehicle, false);
+    assert.equal('vin' in publicVehicle, false);
 
     const customerCookie = await register(
       'customer-e2e@example.com',
