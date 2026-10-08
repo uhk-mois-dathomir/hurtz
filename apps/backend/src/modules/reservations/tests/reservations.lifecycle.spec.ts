@@ -115,6 +115,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
           useValue: {
