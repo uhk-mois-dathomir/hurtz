@@ -9,6 +9,8 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
 import { getLocalDayBounds } from '../../../common/time/time-zone';
+import { getRentalDays } from '../../../common/time/rental-days';
+import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
@@ -35,7 +37,6 @@ export interface CreateReservationInput {
   readonly endAt: Date;
 }
 
-const MILLISECONDS_PER_DAY = 86_400_000;
 const RESERVATION_OVERLAP_SQLSTATE = '23P01';
 
 function hasDatabaseErrorCode(error: unknown): error is { code: string } {
@@ -53,6 +54,7 @@ export class ReservationsService {
     private readonly dataSource: DataSource,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
+    private readonly branchesService: BranchesService,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     @Optional() private readonly config?: ConfigService,
   ) {}
@@ -87,6 +89,7 @@ export class ReservationsService {
         if (dto.startAt.getTime() <= Date.now()) {
           throw new BadRequestException('Reservation start must be in the future');
         }
+        await this.branchesService.assertActive(vehicle.branchName, manager);
         if (
           !vehicle.isActive ||
           vehicle.status === VehicleStatus.INACTIVE ||
@@ -115,12 +118,11 @@ export class ReservationsService {
           throw new ConflictException('Vehicle has planned maintenance in this interval');
         }
 
-        const rentalDays = Math.max(
-          1,
-          Math.ceil(
-            (dto.endAt.getTime() - dto.startAt.getTime()) /
-              MILLISECONDS_PER_DAY,
-          ),
+        // Bill by local wall-clock rental days, not elapsed UTC hours.
+        const rentalDays = getRentalDays(
+          dto.startAt,
+          dto.endAt,
+          this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
         );
         const dailyRateCents = Math.round(vehicle.dailyRate * 100);
         const totalPrice = (dailyRateCents * rentalDays) / 100;

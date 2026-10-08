@@ -50,6 +50,7 @@ export class VehiclesRepository {
       .andWhere('vehicle.status NOT IN (:...unavailableStatuses)', {
         unavailableStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
+      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
@@ -95,6 +96,7 @@ export class VehiclesRepository {
       .andWhere('vehicle.status NOT IN (:...blockedStatuses)', {
         blockedStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
+      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
       .andWhere(`NOT EXISTS (
         SELECT 1 FROM reservations r
         WHERE r."vehicleId" = vehicle.id
@@ -122,6 +124,17 @@ export class VehiclesRepository {
     if (query.maxDailyRate !== undefined) qb.andWhere('vehicle.dailyRate <= :maxDailyRate', {maxDailyRate: query.maxDailyRate});
     if (query.branch?.trim()) qb.andWhere('vehicle.branchName = :branch', {branch: query.branch.trim()});
     return qb.getMany();
+  }
+
+  async findPublicById(id: string): Promise<Vehicle | null> {
+    return this.repository.createQueryBuilder('vehicle')
+      .where('vehicle.id = :id', { id })
+      .andWhere('vehicle.isActive = true')
+      .andWhere('vehicle.status NOT IN (:...unavailableStatuses)', {
+        unavailableStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
+      })
+      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
+      .getOne();
   }
 
   async findById(id: string): Promise<Vehicle | null> {

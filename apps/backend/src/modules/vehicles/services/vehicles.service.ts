@@ -38,6 +38,7 @@ export interface ReservationVehicleSnapshot {
   readonly currency: string;
   readonly status: VehicleStatus;
   readonly isActive: boolean;
+  readonly branchName: string;
 }
 
 @Injectable()
@@ -72,6 +73,7 @@ export class VehiclesService {
       currency: vehicle.currency,
       status: vehicle.status,
       isActive: vehicle.isActive,
+      branchName: vehicle.branchName,
     };
   }
 
@@ -131,8 +133,8 @@ export class VehiclesService {
   }
 
   async getById(id: string): Promise<PublicVehicleResponseDto> {
-    const vehicle = await this.vehiclesRepository.findById(id);
-    if (vehicle === null || !vehicle.isActive || vehicle.status === VehicleStatus.INACTIVE) {
+    const vehicle = await this.vehiclesRepository.findPublicById(id);
+    if (vehicle === null) {
       throw new NotFoundException('Vehicle not found');
     }
     return PublicVehicleResponseDto.fromEntity(vehicle);
@@ -178,6 +180,7 @@ export class VehiclesService {
       const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
       await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.VEHICLE_CREATED);
       return FleetVehicleResponseDto.fromEntity(saved);
+    });
   }
 
   async updateFleetVehicle(
@@ -246,7 +249,6 @@ export class VehiclesService {
     const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
     await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.FLEET_UPDATED);
     return FleetVehicleResponseDto.fromEntity(saved);
-    });
   }
 
   async getHistory(id: string): Promise<VehicleEventResponseDto[]> {

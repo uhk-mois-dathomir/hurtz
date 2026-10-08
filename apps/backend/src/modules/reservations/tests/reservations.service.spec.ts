@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { BranchesService } from '../../branches/services/branches.service';
 
 import { FuelType, VehicleCategory, VehicleStatus, Transmission } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
@@ -34,6 +35,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         { provide: DataSource, useValue: {} },
         {
@@ -90,6 +92,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         { provide: DataSource, useValue: { transaction: async (cb: (manager: object) => Promise<void>) => cb({}) } },
         { provide: VehiclesService, useValue: {} },

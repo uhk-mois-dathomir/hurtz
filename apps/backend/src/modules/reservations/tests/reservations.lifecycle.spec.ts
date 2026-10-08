@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { BranchesService } from '../../branches/services/branches.service';
 
 import {
   FuelType,
@@ -64,6 +65,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
@@ -115,6 +117,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,

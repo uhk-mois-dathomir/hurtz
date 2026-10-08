@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { BranchesService } from '../../branches/services/branches.service';
 
 import {
   FuelType,
@@ -63,6 +64,7 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<void>) => callback({}) } },
         { provide: VehiclesService, useValue: {} },
@@ -91,6 +93,7 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<void>) => callback({}) } },
         { provide: VehiclesService, useValue: {} },

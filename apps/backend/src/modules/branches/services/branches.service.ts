@@ -1,3 +1,5 @@
+import type { EntityManager } from 'typeorm';
+
 import {
   ConflictException,
   Injectable,
@@ -18,8 +20,8 @@ export class BranchesService {
     return branches.map(BranchResponseDto.fromEntity);
   }
 
-  async assertActive(name: string): Promise<void> {
-    const branch = await this.branchesRepository.findByName(name.trim());
+  async assertActive(name: string, manager?: EntityManager): Promise<void> {
+    const branch = await this.branchesRepository.findByName(name.trim(), manager);
     if (branch === null || !branch.isActive) {
       throw new ConflictException('Branch does not exist or is inactive');
     }

@@ -46,7 +46,7 @@ describe('VehiclesService fleet status rules', () => {
       providers: [
         VehiclesService,
         { provide: DataSource, useValue: {} },
-        { provide: VehiclesRepository, useValue: { findById: async () => ({ isActive: false }) } },
+        { provide: VehiclesRepository, useValue: { findPublicById: async () => null } },
         { provide: VehicleEventsRepository, useValue: {} },
       ],
     }).compile();

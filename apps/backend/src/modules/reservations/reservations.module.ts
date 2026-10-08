@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from '../auth/auth.module';
+import { BranchesModule } from '../branches/branches.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { ReservationsController } from './controllers/reservations.controller';
 import { Reservation } from './entities/reservation.entity';
@@ -11,7 +12,7 @@ import { VehicleBlocksRepository } from './repositories/vehicle-blocks.repositor
 import { ReservationsService } from './services/reservations.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Reservation, VehicleBlock]), AuthModule, VehiclesModule],
+  imports: [TypeOrmModule.forFeature([Reservation, VehicleBlock]), AuthModule, BranchesModule, VehiclesModule],
   controllers: [ReservationsController],
   providers: [ReservationsRepository, VehicleBlocksRepository, ReservationsService],
   exports: [ReservationsService],

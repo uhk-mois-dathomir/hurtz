@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 
 import { Branch } from '../entities/branch.entity';
 
@@ -11,8 +11,8 @@ export class BranchesRepository {
     private readonly repository: Repository<Branch>,
   ) {}
 
-  findByName(name: string): Promise<Branch | null> {
-    return this.repository.findOne({ where: { name } });
+  findByName(name: string, manager?: EntityManager): Promise<Branch | null> {
+    return (manager?.getRepository(Branch) ?? this.repository).findOne({ where: { name } });
   }
 
   findActive(): Promise<Branch[]> {
