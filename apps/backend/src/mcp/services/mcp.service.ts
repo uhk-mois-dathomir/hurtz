@@ -196,6 +196,7 @@ export class McpService implements OnModuleDestroy {
         quotedCurrency: quote.currency,
         quotedDailyRate: quote.dailyRate,
         quotedRentalDays: quote.rentalDays,
+        quoteFingerprint: quote.fingerprint,
       };
     } else {
       const input = cancelReservationInput.parse(rawInput);
@@ -254,6 +255,7 @@ export class McpService implements OnModuleDestroy {
     const input = createReservationInput.extend({
       quotedTotalPriceCents: z.number().int().nonnegative(),
       quotedCurrency: z.string().regex(/^[A-Z]{3}$/),
+      quoteFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
     }).parse(rawInput);
     if (!input.confirmed) {
       return {
@@ -272,6 +274,7 @@ export class McpService implements OnModuleDestroy {
       endAt: new Date(input.endAt),
       quotedTotalPriceCents: input.quotedTotalPriceCents,
       quotedCurrency: input.quotedCurrency,
+      quoteFingerprint: input.quoteFingerprint,
     }, manager);
 
     await this.auditService.record({
