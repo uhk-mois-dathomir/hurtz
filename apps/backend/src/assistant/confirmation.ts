@@ -23,7 +23,7 @@ export function isExplicitlyConfirmedWrite(
     );
   }
 
-  const match = /^CONFIRM RESERVATION ([0-9a-f-]{36}) (\\S+) (\\S+)$/i.exec(userMessage.trim());
+  const match = /^CONFIRM RESERVATION ([0-9a-f-]{36}) (\S+) (\S+)$/i.exec(userMessage.trim());
   return (
     match !== null &&
     'vehicleId' in input &&
