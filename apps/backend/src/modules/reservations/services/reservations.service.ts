@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
 import { getLocalDayBounds } from '../../../common/time/time-zone';
-import { getRentalDays } from '../../../common/time/rental-days';
+import { validateRentalWindow, MAX_TOTAL_PRICE_CENTS } from './rental-policy';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
@@ -62,7 +62,11 @@ export class ReservationsService {
   async findAvailableVehicles(
     query: AvailabilityQueryDto,
   ): Promise<PublicVehicleResponseDto[]> {
-    this.assertValidInterval(query.startAt, query.endAt);
+    validateRentalWindow(
+      query.startAt, query.endAt,
+      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+      new Date(),
+    );
 
     return this.vehiclesService.searchAvailable({
       page: query.page,
@@ -78,7 +82,11 @@ export class ReservationsService {
   }
 
   async create(dto: CreateReservationInput): Promise<ReservationResponseDto> {
-    this.assertValidInterval(dto.startAt, dto.endAt);
+    const rentalDays = validateRentalWindow(
+      dto.startAt, dto.endAt,
+      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+      new Date(),
+    );
     try {
       const reservationId = await this.dataSource.transaction(async (manager) => {
         // Recheck after acquiring the lock: the start may expire while waiting.
@@ -122,13 +130,12 @@ export class ReservationsService {
         }
 
         // Bill by local wall-clock rental days, not elapsed UTC hours.
-        const rentalDays = getRentalDays(
-          dto.startAt,
-          dto.endAt,
-          this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
-        );
         const dailyRateCents = Math.round(vehicle.dailyRate * 100);
-        const totalPrice = (dailyRateCents * rentalDays) / 100;
+        const totalCents = dailyRateCents * rentalDays;
+        if (!Number.isSafeInteger(totalCents) || totalCents > MAX_TOTAL_PRICE_CENTS) {
+          throw new BadRequestException('Rental price exceeds the supported maximum');
+        }
+        const totalPrice = totalCents / 100;
 
         const reservation = await this.reservationsRepository.create(manager, {
           vehicleId: vehicle.id,

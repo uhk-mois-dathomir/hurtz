@@ -1,4 +1,4 @@
-import type { EntityManager } from 'typeorm';
+import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
 import {
   ConflictException,
@@ -13,7 +13,10 @@ import { BranchesRepository } from '../repositories/branches.repository';
 
 @Injectable()
 export class BranchesService {
-  constructor(private readonly branchesRepository: BranchesRepository) {}
+  constructor(
+    private readonly branchesRepository: BranchesRepository,
+    private readonly dataSource: DataSource,
+  ) {}
 
   async listActive(): Promise<BranchResponseDto[]> {
     const branches = await this.branchesRepository.findActive();
@@ -47,27 +50,36 @@ export class BranchesService {
     name: string,
     dto: UpdateBranchDto,
   ): Promise<BranchResponseDto> {
-    const branch = await this.branchesRepository.findByName(name);
-    if (branch === null) {
-      throw new NotFoundException('Branch not found');
-    }
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const branch = await this.branchesRepository.findByNameForUpdate(manager, name);
+        if (branch === null) {
+          throw new NotFoundException('Branch not found');
+        }
 
-    if (dto.address !== undefined) {
-      branch.address = dto.address.trim();
-    }
-    if (dto.latitude !== undefined) {
-      branch.latitude = dto.latitude;
-    }
-    if (dto.longitude !== undefined) {
-      branch.longitude = dto.longitude;
-    }
-    if (dto.isActive !== undefined) {
-      branch.isActive = dto.isActive;
-    }
-    branch.updatedAt = new Date();
+        if (dto.address !== undefined) branch.address = dto.address.trim();
+        if (dto.latitude !== undefined) branch.latitude = dto.latitude;
+        if (dto.longitude !== undefined) branch.longitude = dto.longitude;
+        if (dto.isActive !== undefined) branch.isActive = dto.isActive;
+        branch.updatedAt = new Date();
 
-    return BranchResponseDto.fromEntity(
-      await this.branchesRepository.save(branch),
-    );
+        return BranchResponseDto.fromEntity(
+          await this.branchesRepository.save(branch, manager),
+        );
+      });
+    } catch (error: unknown) {
+      if (error instanceof QueryFailedError) {
+        const cause: unknown = error.driverError;
+        if (
+          typeof cause === 'object' && cause !== null &&
+          'constraint' in cause && cause.constraint === 'branch_active_rentals'
+        ) {
+          throw new ConflictException(
+            'Branch cannot be deactivated while rentals or future reservations exist',
+          );
+        }
+      }
+      throw error;
+    }
   }
 }

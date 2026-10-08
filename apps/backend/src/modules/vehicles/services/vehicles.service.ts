@@ -164,7 +164,10 @@ export class VehiclesService {
     return this.vehiclesRepository.findBranchNames();
   }
 
-  async createFleetVehicle(input: CreateFleetVehicleInput): Promise<FleetVehicleResponseDto> {
+  async createFleetVehicle(
+    input: CreateFleetVehicleInput,
+    manager?: EntityManager,
+  ): Promise<FleetVehicleResponseDto> {
     const now = new Date();
     const vehicle = this.vehiclesRepository.create({
       ...input,
@@ -176,11 +179,14 @@ export class VehiclesService {
     vehicle.createdAt = now;
     vehicle.updatedAt = now;
 
-    return this.dataSource.transaction(async manager => {
-      const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
-      await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.VEHICLE_CREATED);
+    const save = async (transactionManager: EntityManager): Promise<FleetVehicleResponseDto> => {
+      const saved = await this.vehiclesRepository.saveWithManager(transactionManager, vehicle);
+      await this.vehicleEventsRepository.recordWithManager(
+        transactionManager, saved, VehicleEventType.VEHICLE_CREATED,
+      );
       return FleetVehicleResponseDto.fromEntity(saved);
-    });
+    };
+    return manager === undefined ? this.dataSource.transaction(save) : save(manager);
   }
 
   async updateFleetVehicle(

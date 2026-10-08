@@ -25,9 +25,9 @@ export class FleetService {
   }
 
   async create(dto: CreateFleetVehicleDto): Promise<FleetVehicleResponseDto> {
-    await this.branchesService.assertActive(dto.branchName);
-
-    return this.vehiclesService.createFleetVehicle({
+    return this.dataSource.transaction(async (manager) => {
+      await this.branchesService.assertActive(dto.branchName, manager);
+      return this.vehiclesService.createFleetVehicle({
       make: dto.make,
       model: dto.model,
       registrationPlate: dto.registrationPlate,
@@ -42,6 +42,7 @@ export class FleetService {
       branchName: dto.branchName,
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
+      }, manager);
     });
   }
 

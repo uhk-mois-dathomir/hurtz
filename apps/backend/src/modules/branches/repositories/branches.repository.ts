@@ -12,7 +12,22 @@ export class BranchesRepository {
   ) {}
 
   findByName(name: string, manager?: EntityManager): Promise<Branch | null> {
-    return (manager?.getRepository(Branch) ?? this.repository).findOne({ where: { name } });
+    if (manager !== undefined) {
+      // Hold a shared lock until the booking transaction commits.
+      // A concurrent branch deactivation must wait for the booking to finish.
+      return manager.getRepository(Branch).findOne({
+        where: { name },
+        lock: { mode: 'pessimistic_read' },
+      });
+    }
+    return this.repository.findOne({ where: { name } });
+  }
+
+  findByNameForUpdate(manager: EntityManager, name: string): Promise<Branch | null> {
+    return manager.getRepository(Branch).findOne({
+      where: { name },
+      lock: { mode: 'pessimistic_write' },
+    });
   }
 
   findActive(): Promise<Branch[]> {
@@ -22,8 +37,8 @@ export class BranchesRepository {
     });
   }
 
-  async save(branch: Branch): Promise<Branch> {
-    return this.repository.save(branch);
+  async save(branch: Branch, manager?: EntityManager): Promise<Branch> {
+    return (manager?.getRepository(Branch) ?? this.repository).save(branch);
   }
 
   create(name: string): Branch {
