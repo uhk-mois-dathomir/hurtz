@@ -57,6 +57,15 @@ export class ReservationsController {
     return this.reservationsService.findForAdmin(query);
   }
 
+  @Get('admin/overdue')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: ReservationResponseDto, isArray: true })
+  findOverdueRentalsForAdmin(): Promise<ReservationResponseDto[]> {
+    return this.reservationsService.findOverdueRentalsForAdmin();
+  }
+
   @Get('admin/vehicles/:vehicleId/maintenance')
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)

@@ -136,6 +136,19 @@ export class ReservationsRepository {
       .getExists();
   }
 
+  findOverdueRentals(now: Date, limit = 100): Promise<Reservation[]> {
+    return this.repository.createQueryBuilder('reservation')
+      .innerJoinAndSelect('reservation.vehicle', 'vehicle')
+      .where('reservation.status = :status', { status: ReservationStatus.CONFIRMED })
+      .andWhere('reservation.pickupAt IS NOT NULL')
+      .andWhere('reservation.returnAt IS NULL')
+      .andWhere('reservation.endAt < :now', { now })
+      .orderBy('reservation.endAt', 'ASC')
+      .addOrderBy('reservation.id', 'ASC')
+      .take(limit)
+      .getMany();
+  }
+
   async findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
     const queryBuilder = this.repository
       .createQueryBuilder('reservation')

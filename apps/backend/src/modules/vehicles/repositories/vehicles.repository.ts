@@ -94,7 +94,7 @@ export class VehiclesRepository {
       .select([...VEHICLE_SELECT])
       .where('vehicle.isActive = true')
       .andWhere('vehicle.status NOT IN (:...blockedStatuses)', {
-        blockedStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
+        blockedStatuses: [VehicleStatus.INACTIVE],
       })
       .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
       .andWhere(`NOT EXISTS (

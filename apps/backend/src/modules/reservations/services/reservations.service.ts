@@ -92,8 +92,7 @@ export class ReservationsService {
         await this.branchesService.assertActive(vehicle.branchName, manager);
         if (
           !vehicle.isActive ||
-          vehicle.status === VehicleStatus.INACTIVE ||
-          vehicle.status === VehicleStatus.MAINTENANCE
+          vehicle.status === VehicleStatus.INACTIVE
         ) {
           throw new ConflictException(
             'Vehicle is not available for the selected rental period',
@@ -261,6 +260,11 @@ export class ReservationsService {
       startTo,
     });
     return reservations.map(ReservationResponseDto.fromEntity);
+  }
+
+  async findOverdueRentalsForAdmin(): Promise<ReservationResponseDto[]> {
+    return (await this.reservationsRepository.findOverdueRentals(new Date()))
+      .map(ReservationResponseDto.fromEntity);
   }
 
   getAdminStats(): Promise<ReservationAdminStats> {
