@@ -10,7 +10,8 @@ import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { createOriginProtectionMiddleware, parseAllowedOrigins } from './common/security/origin-policy';
 import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
-import { AuthService, type AuthenticatedUser } from './modules/auth/services/auth.service';
+import { AuthService } from './modules/auth/services/auth.service';
+import type { AuthenticatedUser } from './modules/auth/types/authenticated-user';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
 import { McpService } from './mcp/services/mcp.service';
 

@@ -72,6 +72,22 @@ Případně jednotlivě: `pnpm dev:backend` a `pnpm dev:frontend`.
 - Health check: http://localhost:3000/api/health
 - MCP endpoint: http://localhost:3000/mcp
 
+### MCP pro externí ChatGPT klienty
+
+Hurtz poskytuje samostatné MCP rozhraní na `/mcp`. Integrovaný chat a přímé
+volání OpenAI API nejsou součástí backendu a není potřeba `OPENAI_API_KEY`.
+
+Nástroje MCP:
+- `search_vehicles`: dostupnost a filtrování vozidel
+- `quote_reservation`: aktuální cenová nabídka se serverovým otiskem
+- `create_reservation`: vytvoření rezervace s potvrzenými podmínkami nabídky
+- `cancel_reservation`: storno vlastní rezervace
+
+Zápisové nástroje musí externí MCP klient vyžadující souhlas uživatele
+prezentovat k potvrzení před voláním. MCP nyní vyžaduje přihlašovací
+cookie Hurtzu; pro připojení běžným účtem ChatGPT bude nutné dořešit
+OAuth propojení účtu a veřejně dostupné HTTPS.
+
 ### Kontroly projektu
 
 ```bash
