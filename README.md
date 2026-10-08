@@ -75,6 +75,19 @@ pnpm test:e2e
 pnpm build
 ```
 
+### Bezpečné spuštění integračních testů
+
+E2E testy mažou data. Používejte proto pouze samostatnou databázi s názvem
+`hurtz_test` a explicitně potvrďte spuštění destruktivních testů:
+
+```bash
+DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e
+```
+
+Databázi `hurtz_test` je nutné nejdříve vytvořit v PostgreSQL.
+Při nesprávné konfiguraci se testy odmítnou spustit před migracemi
+i mazáním tabulek.
+
 ### Zastavení databáze
 
 ```bash

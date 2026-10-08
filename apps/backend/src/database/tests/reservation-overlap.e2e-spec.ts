@@ -16,6 +16,7 @@ import {
   VehicleStatus,
 } from '../../modules/vehicles/entities/vehicle.entity';
 import dataSource from '../data-source';
+import { assertSafeE2eDatabase } from './test-database.guard';
 
 function hasDatabaseErrorCode(error: unknown, code: string): boolean {
   if (!(error instanceof QueryFailedError)) {
@@ -32,6 +33,7 @@ function hasDatabaseErrorCode(error: unknown, code: string): boolean {
 
 describe('reservation overlap database constraint', () => {
   before(async () => {
+    assertSafeE2eDatabase();
     if (!dataSource.isInitialized) {
       await dataSource.initialize();
     }
@@ -39,6 +41,8 @@ describe('reservation overlap database constraint', () => {
   });
 
   afterEach(async () => {
+    if (!dataSource.isInitialized) return;
+    assertSafeE2eDatabase();
     await dataSource.query(
       'TRUNCATE TABLE reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
     );

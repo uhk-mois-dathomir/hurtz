@@ -10,11 +10,13 @@ import { AppModule } from '../../app.module';
 import { ProblemDetailsFilter } from '../../common/filters/problem-details.filter';
 import { User, UserRole } from '../../modules/auth/entities/user.entity';
 import dataSource from '../data-source';
+import { assertSafeE2eDatabase } from './test-database.guard';
 
-let app: INestApplication;
+let app: INestApplication | undefined;
 let baseUrl = '';
 
 async function cleanDatabase(): Promise<void> {
+  assertSafeE2eDatabase();
   await dataSource.query(
     'TRUNCATE TABLE ' +
       'assistant_pending_actions, assistant_messages, assistant_conversations, audit_logs, auth_sessions, ' +
@@ -95,6 +97,7 @@ async function register(
 
 describe('authenticated rental lifecycle e2e', () => {
   before(async () => {
+    assertSafeE2eDatabase();
     if (!dataSource.isInitialized) {
       await dataSource.initialize();
     }
@@ -125,9 +128,9 @@ describe('authenticated rental lifecycle e2e', () => {
   });
 
   after(async () => {
-    await app.close();
-    await cleanDatabase();
+    if (app !== undefined) await app.close();
     if (dataSource.isInitialized) {
+      await cleanDatabase();
       await dataSource.destroy();
     }
   });
