@@ -150,10 +150,11 @@ export class McpService implements OnModuleDestroy {
     rawInput: unknown,
     serverApproved = false,
     manager?: EntityManager,
+    conversationId: string | null = null,
   ): Promise<McpExecutionResult> {
     // A model-controlled confirmation flag cannot authorize a database write.
     if ((name === 'create_reservation' || name === 'cancel_reservation') && !serverApproved) {
-      return this.proposeWrite(name, rawInput);
+      return this.proposeWrite(name, rawInput, conversationId);
     }
     switch (name) {
       case 'search_vehicles':
@@ -173,20 +174,39 @@ export class McpService implements OnModuleDestroy {
   private async proposeWrite(
     name: 'create_reservation' | 'cancel_reservation',
     rawInput: unknown,
+    conversationId: string | null,
   ): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
-    const input = name === 'create_reservation'
-      ? createReservationInput.parse(rawInput)
-      : cancelReservationInput.parse(rawInput);
-    const { confirmed: _ignored, ...argumentsWithoutApproval } = input;
+    let proposedArguments: Record<string, unknown>;
+    let quote: Awaited<ReturnType<ReservationsService['quote']>> | undefined;
+
+    if (name === 'create_reservation') {
+      const input = createReservationInput.parse(rawInput);
+      quote = await this.reservationsService.quote({
+        vehicleId: input.vehicleId,
+        startAt: new Date(input.startAt),
+        endAt: new Date(input.endAt),
+      });
+      // The price is calculated server-side; user/LLM-provided quote fields are ignored.
+      proposedArguments = {
+        vehicleId: input.vehicleId,
+        startAt: input.startAt,
+        endAt: input.endAt,
+        quotedTotalPriceCents: quote.totalPriceCents,
+        quotedCurrency: quote.currency,
+        quotedDailyRate: quote.dailyRate,
+        quotedRentalDays: quote.rentalDays,
+      };
+    } else {
+      const input = cancelReservationInput.parse(rawInput);
+      proposedArguments = { reservationId: input.reservationId };
+    }
+
     const actionType = name === 'create_reservation'
       ? PendingActionType.CREATE_RESERVATION
       : PendingActionType.CANCEL_RESERVATION;
     const action = await this.actionRepository.propose(
-      user.id,
-      null,
-      actionType,
-      argumentsWithoutApproval,
+      user.id, conversationId, actionType, proposedArguments,
     );
     return {
       text: 'Action proposed, not executed. Pending ID: ' + action.id +
@@ -196,6 +216,7 @@ export class McpService implements OnModuleDestroy {
         status: action.status,
         expiresAt: action.expiresAt.toISOString(),
         approvalEndpoint: '/api/assistant/actions/' + action.id + '/resolve',
+        ...(quote === undefined ? {} : { quote }),
       },
     };
   }
@@ -230,7 +251,10 @@ export class McpService implements OnModuleDestroy {
     rawInput: unknown,
     manager?: EntityManager,
   ): Promise<McpExecutionResult> {
-    const input = createReservationInput.parse(rawInput);
+    const input = createReservationInput.extend({
+      quotedTotalPriceCents: z.number().int().nonnegative(),
+      quotedCurrency: z.string().regex(/^[A-Z]{3}$/),
+    }).parse(rawInput);
     if (!input.confirmed) {
       return {
         text: 'Reservation was not created because explicit user confirmation is required.',
@@ -246,6 +270,8 @@ export class McpService implements OnModuleDestroy {
       customerEmail: user.email,
       startAt: new Date(input.startAt),
       endAt: new Date(input.endAt),
+      quotedTotalPriceCents: input.quotedTotalPriceCents,
+      quotedCurrency: input.quotedCurrency,
     }, manager);
 
     await this.auditService.record({

@@ -158,3 +158,44 @@ describe('ReservationsService', () => {
     assert.equal(created, false);
   });
 });
+
+describe('AI-approved quote revalidation', () => {
+  it('rejects changed pricing before creating the reservation', async () => {
+    const startAt = new Date(Date.now() + 2 * 86_400_000);
+    let created = false;
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
+        { provide: DataSource, useValue: {
+          transaction: async (run: (manager: object) => Promise<unknown>) => run({}),
+        } },
+        { provide: VehiclesService, useValue: { getReservationVehicleForUpdate: async () => ({
+          id: firstVehicle.id,
+          dailyRate: 1500,
+          currency: 'CZK',
+          isActive: true,
+          status: VehicleStatus.AVAILABLE,
+          branchName: firstVehicle.branchName,
+        }) } },
+        { provide: ReservationsRepository, useValue: {
+          hasOverdueOpenRental: async () => false,
+          hasOverlap: async () => false,
+          create: async () => { created = true; },
+        } },
+      ],
+    }).compile();
+    await assert.rejects(() => moduleRef.get(ReservationsService).create({
+      vehicleId: firstVehicle.id,
+      customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      customerName: 'Customer',
+      customerEmail: 'customer@example.com',
+      startAt,
+      endAt: new Date(startAt.getTime() + 86_400_000),
+      quotedTotalPriceCents: 129000,
+      quotedCurrency: 'CZK',
+    }), ConflictException);
+    assert.equal(created, false);
+  });
+});

@@ -28,8 +28,22 @@ import {
   type ReservationAdminStats,
 } from '../repositories/reservations.repository';
 
+export interface ReservationQuote {
+  readonly vehicleId: string;
+  readonly startAt: Date;
+  readonly endAt: Date;
+  readonly dailyRate: number;
+  readonly rentalDays: number;
+  readonly currency: string;
+  readonly totalPrice: number;
+  readonly totalPriceCents: number;
+}
+
 export interface CreateReservationInput {
   readonly vehicleId: string;
+  /** Server-calculated amount accepted by the user before AI approval. */
+  readonly quotedTotalPriceCents?: number;
+  readonly quotedCurrency?: string;
   readonly customerUserId: string;
   readonly customerName: string;
   readonly customerEmail: string;
@@ -81,6 +95,22 @@ export class ReservationsService {
     }, query.startAt, query.endAt);
   }
 
+  async quote(input: {
+    readonly vehicleId: string;
+    readonly startAt: Date;
+    readonly endAt: Date;
+  }): Promise<ReservationQuote> {
+    const rentalDays = validateRentalWindow(
+      input.startAt, input.endAt,
+      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+      new Date(),
+    );
+    // Use the same locked availability and pricing rules as the final booking.
+    return this.dataSource.transaction((manager) =>
+      this.prepareQuote(manager, input.vehicleId, input.startAt, input.endAt, rentalDays),
+    );
+  }
+
   async create(dto: CreateReservationInput, manager?: EntityManager): Promise<ReservationResponseDto> {
     const rentalDays = validateRentalWindow(
       dto.startAt, dto.endAt,
@@ -90,53 +120,16 @@ export class ReservationsService {
     try {
       const performCreate = async (transactionManager: EntityManager): Promise<string> => {
         const manager = transactionManager;
-        // Recheck after acquiring the lock: the start may expire while waiting.
-        const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
-          manager,
-          dto.vehicleId,
+        const quote = await this.prepareQuote(
+          manager, dto.vehicleId, dto.startAt, dto.endAt, rentalDays,
         );
-        if (dto.startAt.getTime() <= Date.now()) {
-          throw new BadRequestException('Reservation start must be in the future');
-        }
-        await this.branchesService.assertActive(vehicle.branchName, manager);
-        if (
-          !vehicle.isActive ||
-          (vehicle.status === VehicleStatus.INACTIVE || vehicle.status === VehicleStatus.MAINTENANCE)
-        ) {
+        if (dto.quotedTotalPriceCents !== undefined &&
+          (dto.quotedTotalPriceCents !== quote.totalPriceCents ||
+            dto.quotedCurrency !== quote.currency)) {
           throw new ConflictException(
-            'Vehicle is not available for the selected rental period',
+            'The rental price has changed since approval was requested. Please review a new quote.',
           );
         }
-
-        if (await this.reservationsRepository.hasOverdueOpenRental(manager, vehicle.id, new Date())) {
-          throw new ConflictException('Vehicle has an overdue rental awaiting return');
-        }
-
-        const hasOverlap = await this.reservationsRepository.hasOverlap(
-          manager,
-          vehicle.id,
-          dto.startAt,
-          dto.endAt,
-        );
-        if (hasOverlap) {
-          throw new ConflictException(
-            'Vehicle is already reserved for the selected interval',
-          );
-        }
-
-        if (await this.vehicleBlocksRepository.hasOverlap(
-          manager, vehicle.id, dto.startAt, dto.endAt,
-        )) {
-          throw new ConflictException('Vehicle has planned maintenance in this interval');
-        }
-
-        // Bill by local wall-clock rental days, not elapsed UTC hours.
-        const dailyRateCents = Math.round(vehicle.dailyRate * 100);
-        const totalCents = dailyRateCents * rentalDays;
-        if (!Number.isSafeInteger(totalCents) || totalCents > MAX_TOTAL_PRICE_CENTS) {
-          throw new BadRequestException('Rental price exceeds the supported maximum');
-        }
-        const totalPrice = totalCents / 100;
 
         const reservation = await this.reservationsRepository.create(manager, {
           vehicleId: vehicle.id,
@@ -145,10 +138,10 @@ export class ReservationsService {
           customerEmail: dto.customerEmail.trim().toLowerCase(),
           startAt: dto.startAt,
           endAt: dto.endAt,
-          dailyRateSnapshot: vehicle.dailyRate,
-          rentalDays,
-          currency: vehicle.currency,
-          totalPrice,
+          dailyRateSnapshot: quote.dailyRate,
+          rentalDays: quote.rentalDays,
+          currency: quote.currency,
+          totalPrice: quote.totalPrice,
         });
 
         return reservation.id;
@@ -437,6 +430,51 @@ export class ReservationsService {
       throw new NotFoundException('Reservation not found');
     }
     return ReservationResponseDto.fromEntity(reservation);
+  }
+
+  private async prepareQuote(
+    manager: EntityManager,
+    vehicleId: string,
+    startAt: Date,
+    endAt: Date,
+    rentalDays: number,
+  ): Promise<ReservationQuote> {
+    // Locking the vehicle serializes pricing, booking, maintenance and fleet updates.
+    const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(manager, vehicleId);
+    if (startAt.getTime() <= Date.now()) {
+      throw new BadRequestException('Reservation start must be in the future');
+    }
+    await this.branchesService.assertActive(vehicle.branchName, manager);
+    if (!vehicle.isActive ||
+      vehicle.status === VehicleStatus.INACTIVE ||
+      vehicle.status === VehicleStatus.MAINTENANCE) {
+      throw new ConflictException('Vehicle is not available for the selected rental period');
+    }
+    if (await this.reservationsRepository.hasOverdueOpenRental(manager, vehicle.id, new Date())) {
+      throw new ConflictException('Vehicle has an overdue rental awaiting return');
+    }
+    if (await this.reservationsRepository.hasOverlap(manager, vehicle.id, startAt, endAt)) {
+      throw new ConflictException('Vehicle is already reserved for the selected interval');
+    }
+    if (await this.vehicleBlocksRepository.hasOverlap(manager, vehicle.id, startAt, endAt)) {
+      throw new ConflictException('Vehicle has planned maintenance in this interval');
+    }
+
+    const dailyRateCents = Math.round(vehicle.dailyRate * 100);
+    const totalPriceCents = dailyRateCents * rentalDays;
+    if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
+      throw new BadRequestException('Rental price exceeds the supported maximum');
+    }
+    return {
+      vehicleId: vehicle.id,
+      startAt,
+      endAt,
+      dailyRate: vehicle.dailyRate,
+      rentalDays,
+      currency: vehicle.currency,
+      totalPriceCents,
+      totalPrice: totalPriceCents / 100,
+    };
   }
 
   private assertValidInterval(startAt: Date, endAt: Date): void {

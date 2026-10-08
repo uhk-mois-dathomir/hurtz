@@ -143,6 +143,15 @@ export class AssistantService {
         vehicleId: args.vehicleId,
         startAt: args.startAt,
         endAt: args.endAt,
+        ...(typeof args.quotedTotalPriceCents === 'number' &&
+          typeof args.quotedCurrency === 'string'
+          ? { quote: {
+              totalPrice: args.quotedTotalPriceCents / 100,
+              currency: args.quotedCurrency,
+              dailyRate: args.quotedDailyRate,
+              rentalDays: args.quotedRentalDays,
+            } }
+          : {}),
       };
     }
     return { reservationId: args.reservationId };
@@ -209,34 +218,17 @@ export class AssistantService {
         }
 
         try {
-          if (call.name === 'create_reservation' || call.name === 'cancel_reservation') {
-            const actionType = call.name === 'create_reservation'
-              ? PendingActionType.CREATE_RESERVATION
-              : PendingActionType.CANCEL_RESERVATION;
-            const argumentsObject = typeof parsedArguments === 'object' && parsedArguments !== null && !Array.isArray(parsedArguments)
-              ? parsedArguments as Record<string, unknown>
-              : {};
-            // Validate all arguments before persisting a proposed write.
-            this.mcpService.validateWriteToolInput(actionType, argumentsObject);
-            const proposal = await this.actionRepository.propose(userId, conversationId, actionType, argumentsObject);
-            pendingActions.push(proposal.id);
-            input.push({
-              type: 'function_call_output',
-              call_id: call.callId,
-              output: JSON.stringify({
-                text: 'Action is pending user approval. Do not say it is completed.',
-                pendingActionId: proposal.id,
-                expiresAt: proposal.expiresAt.toISOString(),
-                isError: false,
-              }),
-            });
-            continue;
-          }
-
           const result = await this.mcpService.executeTool(
             call.name,
             parsedArguments,
+            false,
+            undefined,
+            conversationId,
           );
+          const pendingActionId = result.structuredContent?.pendingActionId;
+          if (typeof pendingActionId === 'string') {
+            pendingActions.push(pendingActionId);
+          }
           input.push({
             type: 'function_call_output',
             call_id: call.callId,

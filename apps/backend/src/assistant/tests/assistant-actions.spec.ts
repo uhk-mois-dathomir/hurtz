@@ -24,7 +24,9 @@ describe('Assistant pending action details', () => {
             status: PendingActionStatus.PENDING,
             expiresAt: new Date('2026-12-01T00:00:00Z'),
             resultText: null,
-            arguments: { vehicleId: 'vehicle', startAt: 'start', endAt: 'end', secret: 'do not expose' },
+            arguments: { vehicleId: 'vehicle', startAt: 'start', endAt: 'end',
+              quotedTotalPriceCents: 258000, quotedCurrency: 'CZK',
+              quotedDailyRate: 1290, quotedRentalDays: 2, secret: 'do not expose' },
           }),
         } },
         { provide: OpenAiResponsesClient, useValue: {} },
@@ -34,6 +36,7 @@ describe('Assistant pending action details', () => {
       ],
     }).compile();
     const action = await moduleRef.get(AssistantService).getAction('owner', 'id');
-    assert.deepEqual(action.details, { vehicleId: 'vehicle', startAt: 'start', endAt: 'end' });
+    assert.deepEqual(action.details, { vehicleId: 'vehicle', startAt: 'start', endAt: 'end',
+      quote: { totalPrice: 2580, currency: 'CZK', dailyRate: 1290, rentalDays: 2 } });
   });
 });

@@ -32,6 +32,7 @@ describe('McpService', () => {
         {
           provide: ReservationsService,
           useValue: {
+            quote: async () => ({ totalPriceCents: 258000, currency: 'CZK', dailyRate: 1290, rentalDays: 2 }),
             create: async () => {
               createCalled = true;
             },
@@ -60,6 +61,9 @@ describe('McpService', () => {
 
     assert.equal(result.isError, undefined);
     assert.equal(result.structuredContent?.status, 'PENDING');
+    assert.deepEqual(result.structuredContent?.quote, {
+      totalPriceCents: 258000, currency: 'CZK', dailyRate: 1290, rentalDays: 2,
+    });
     assert.equal(createCalled, false);
   });
 
@@ -69,7 +73,10 @@ describe('McpService', () => {
       providers: [
         McpService,
         { provide: AssistantActionRepository, useValue: { propose: async () => ({ id: '44444444-4444-4444-8444-444444444444', status: 'PENDING', expiresAt: new Date(Date.now() + 600_000) }) } },
-        { provide: ReservationsService, useValue: { create: async () => { wrote = true; } } },
+        { provide: ReservationsService, useValue: {
+          quote: async () => ({ totalPriceCents: 258000, currency: 'CZK', dailyRate: 1290, rentalDays: 2 }),
+          create: async () => { wrote = true; },
+        } },
         { provide: RequestAuthContextService, useValue: { getRequired: () => user } },
         { provide: AuditService, useValue: { record: async () => undefined } },
       ],
@@ -129,6 +136,8 @@ describe('McpService', () => {
       startAt: '2026-11-01T09:00:00.000Z',
       endAt: '2026-11-02T09:00:00.000Z',
       confirmed: true,
+      quotedTotalPriceCents: 258000,
+      quotedCurrency: 'CZK',
     }, true);
 
     assert.equal(result.isError, undefined);
