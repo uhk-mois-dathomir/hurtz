@@ -51,10 +51,23 @@ export function getAdminReservations(
   );
 }
 
-export function completeAdminReservation(id: string): Promise<Reservation> {
-  return apiFetch(
-    `/api/reservations/admin/${encodeURIComponent(id)}/complete`,
-    reservationSchema,
-    { method: 'PATCH' },
-  );
+export function pickupAdminReservation(id: string, odometerKm: number): Promise<Reservation> {
+  return apiFetch('/api/reservations/admin/' + encodeURIComponent(id) + '/pickup', reservationSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ odometerKm }),
+  });
 }
+
+export function returnAdminReservation(id: string, odometerKm: number): Promise<Reservation> {
+  return apiFetch('/api/reservations/admin/' + encodeURIComponent(id) + '/return', reservationSchema, {
+    method: 'PATCH',
+    body: JSON.stringify({ odometerKm }),
+  });
+}
+
+export function markNoShowAdminReservation(id: string): Promise<Reservation> {
+  return apiFetch('/api/reservations/admin/' + encodeURIComponent(id) + '/no-show', reservationSchema, {
+    method: 'PATCH',
+  });
+}
+

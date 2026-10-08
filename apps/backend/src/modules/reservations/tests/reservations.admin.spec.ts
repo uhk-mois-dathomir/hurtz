@@ -62,13 +62,14 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: DataSource, useValue: {} },
+        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<void>) => callback({}) } },
         { provide: VehiclesService, useValue: {} },
         {
           provide: ReservationsRepository,
           useValue: {
+            findByIdForUpdate: async () => reservation,
             findById: async () => reservation,
-            save: async () => reservation,
+            saveWithManager: async () => reservation,
           },
         },
       ],
@@ -93,7 +94,7 @@ describe('ReservationsService admin operations', () => {
         {
           provide: ReservationsRepository,
           useValue: {
-            findById: async () => reservation,
+            findByIdForUpdate: async () => reservation,
           },
         },
       ],

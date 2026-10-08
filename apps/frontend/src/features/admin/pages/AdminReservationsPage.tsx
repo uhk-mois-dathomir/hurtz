@@ -7,14 +7,16 @@ import { z } from 'zod';
 import type { ReservationStatus } from '../../../shared/api/types';
 import { formatDateTime } from '../../../shared/utils/date';
 import {
-  completeAdminReservation,
+  pickupAdminReservation,
+  returnAdminReservation,
+  markNoShowAdminReservation,
   getAdminReservations,
   type AdminReservationFilters,
 } from '../api/admin.api';
 
 const filterSchema = z
   .object({
-    status: z.enum(['', 'CONFIRMED', 'CANCELLED', 'COMPLETED']),
+    status: z.enum(['', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
     query: z.string().max(120),
     startFrom: z.string(),
     startTo: z.string(),
@@ -72,7 +74,13 @@ export function AdminReservationsPage() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: completeAdminReservation,
+    mutationFn: async (action: { id: string; type: 'pickup' | 'return' | 'no-show'; odometerKm?: number }) => {
+      if (action.type === 'no-show') return markNoShowAdminReservation(action.id);
+      if (action.odometerKm === undefined) throw new Error('Odometer is required');
+      return action.type === 'pickup'
+        ? pickupAdminReservation(action.id, action.odometerKm)
+        : returnAdminReservation(action.id, action.odometerKm);
+    },
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin-reservations'] }),
@@ -109,6 +117,7 @@ export function AdminReservationsPage() {
             <option value="CONFIRMED">Confirmed</option>
             <option value="COMPLETED">Completed</option>
             <option value="CANCELLED">Cancelled</option>
+            <option value="NO_SHOW">No-show</option>
           </select>
         </label>
         <label>
@@ -151,8 +160,14 @@ export function AdminReservationsPage() {
           </thead>
           <tbody>
             {reservationsQuery.data?.map((reservation) => {
-              const canComplete =
-                reservation.status === 'CONFIRMED' &&
+              const canPickup = reservation.status === 'CONFIRMED' &&
+                reservation.pickupAt === null &&
+                new Date(reservation.startAt).getTime() <= Date.now() &&
+                new Date(reservation.endAt).getTime() > Date.now();
+              const canReturn = reservation.status === 'CONFIRMED' &&
+                reservation.pickupAt !== null;
+              const canNoShow = reservation.status === 'CONFIRMED' &&
+                reservation.pickupAt === null &&
                 new Date(reservation.startAt).getTime() <= Date.now();
 
               return (
@@ -181,15 +196,31 @@ export function AdminReservationsPage() {
                   </td>
                   <td>{reservation.totalPrice.toLocaleString('cs-CZ')} Kč</td>
                   <td>
-                    {canComplete && (
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={completeMutation.isPending}
-                        onClick={() => completeMutation.mutate(reservation.id)}
-                      >
-                        Complete
-                      </button>
+                    {canPickup && (
+                      <button className="button button-secondary" type="button" disabled={completeMutation.isPending}
+                        onClick={() => {
+                          const value = window.prompt('Pick-up odometer (km)');
+                          if (value !== null && /^\d+$/.test(value)) {
+                            completeMutation.mutate({ id: reservation.id, type: 'pickup', odometerKm: Number(value) });
+                          }
+                        }}>Pick up</button>
+                    )}
+                    {canReturn && (
+                      <button className="button button-secondary" type="button" disabled={completeMutation.isPending}
+                        onClick={() => {
+                          const value = window.prompt('Return odometer (km)');
+                          if (value !== null && /^\d+$/.test(value)) {
+                            completeMutation.mutate({ id: reservation.id, type: 'return', odometerKm: Number(value) });
+                          }
+                        }}>Return</button>
+                    )}
+                    {canNoShow && (
+                      <button className="button button-secondary" type="button" disabled={completeMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm('Mark booking as no-show?')) {
+                            completeMutation.mutate({ id: reservation.id, type: 'no-show' });
+                          }
+                        }}>No-show</button>
                     )}
                   </td>
                 </tr>
