@@ -12,6 +12,7 @@ import { getLocalDayBounds } from '../../../common/time/time-zone';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { validateRentalWindow, MAX_TOTAL_PRICE_CENTS } from './rental-policy';
+import { createReservationQuoteFingerprint } from './reservation-quote-fingerprint';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
@@ -41,6 +42,7 @@ export interface ReservationQuote {
   readonly currency: string;
   readonly totalPrice: number;
   readonly totalPriceCents: number;
+  readonly fingerprint: string;
 }
 
 export interface CreateReservationInput {
@@ -48,6 +50,7 @@ export interface CreateReservationInput {
   /** Server-calculated amount accepted by the user before AI approval. */
   readonly quotedTotalPriceCents?: number;
   readonly quotedCurrency?: string;
+  readonly quoteFingerprint?: string;
   readonly customerUserId: string;
   readonly customerName: string;
   readonly customerEmail: string;
@@ -133,6 +136,12 @@ export class ReservationsService {
             dto.quotedCurrency !== quote.currency)) {
           throw new ConflictException(
             'The rental price has changed since approval was requested. Please review a new quote.',
+          );
+        }
+
+        if (dto.quoteFingerprint !== undefined && dto.quoteFingerprint !== quote.fingerprint) {
+          throw new ConflictException(
+            'The vehicle or rental quote has changed. Please review a new quote.',
           );
         }
 
@@ -502,7 +511,7 @@ export class ReservationsService {
     if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
       throw new BadRequestException('Rental price exceeds the supported maximum');
     }
-    return {
+    const quote: Omit<ReservationQuote, 'fingerprint'> = {
       vehicleId: vehicle.id,
       vehicleSnapshot: PublicVehicleResponseDto.fromEntity(vehicle),
       startAt,
@@ -513,6 +522,7 @@ export class ReservationsService {
       totalPriceCents,
       totalPrice: totalPriceCents / 100,
     };
+    return { ...quote, fingerprint: createReservationQuoteFingerprint(quote) };
   }
 
   private async recordAdminAudit(

@@ -25,6 +25,9 @@ export class ReservationQuoteResponseDto {
   @ApiProperty()
   totalPrice!: number;
 
+  @ApiProperty({ description: 'Submit this fingerprint with the reservation to accept the displayed vehicle and price.' })
+  fingerprint!: string;
+
   static fromQuote(quote: ReservationQuote): ReservationQuoteResponseDto {
     return {
       vehicle: quote.vehicleSnapshot,
@@ -34,6 +37,7 @@ export class ReservationQuoteResponseDto {
       rentalDays: quote.rentalDays,
       currency: quote.currency,
       totalPrice: quote.totalPrice,
+      fingerprint: quote.fingerprint,
     };
   }
 }

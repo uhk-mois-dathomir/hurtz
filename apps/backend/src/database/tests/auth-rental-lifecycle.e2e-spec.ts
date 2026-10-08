@@ -269,6 +269,14 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(quoted.response.status, 200);
     assert.equal(getObject(quoted.body).totalPrice, 1000);
     assert.equal(getObject(getObject(quoted.body).vehicle).model, 'Octavia');
+    assert.match(getObject(quoted.body).fingerprint as string, /^[a-f0-9]{64}$/);
+
+    const missingConfirmation = await request('/reservations', {
+      method: 'POST',
+      cookie: customerCookie,
+      body: { vehicleId, startAt: startAt.toISOString(), endAt: endAt.toISOString() },
+    });
+    assert.equal(missingConfirmation.response.status, 400);
 
     const created = await request('/reservations', {
       method: 'POST',
@@ -277,6 +285,7 @@ describe('authenticated rental lifecycle e2e', () => {
         vehicleId,
         startAt: startAt.toISOString(),
         endAt: endAt.toISOString(),
+        quoteFingerprint: getObject(quoted.body).fingerprint,
       },
     });
     assert.equal(created.response.status, 201);
@@ -417,6 +426,7 @@ describe('authenticated rental lifecycle e2e', () => {
         vehicleId,
         startAt: futureStart.toISOString(),
         endAt: futureEnd.toISOString(),
+        quoteFingerprint: getObject(futureQuote.body).fingerprint,
       },
     });
     assert.equal(futureReservation.response.status, 201);

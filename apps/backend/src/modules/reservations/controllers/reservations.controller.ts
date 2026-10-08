@@ -29,6 +29,7 @@ import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
+import { ConfirmReservationDto } from '../dto/confirm-reservation.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.dto';
@@ -128,7 +129,7 @@ export class ReservationsController {
   @UseGuards(AuthGuard)
   @ApiCreatedResponse({ type: ReservationResponseDto })
   create(
-    @Body() dto: CreateReservationDto,
+    @Body() dto: ConfirmReservationDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
     return this.reservationsService.create({

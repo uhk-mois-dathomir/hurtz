@@ -20,7 +20,7 @@ export class AssistantPendingAction {
   id!: string;
   @Column({ type: 'uuid' })
   userId!: string;
-  @Column({ type: 'uuid' })
+  @Column({ type: 'uuid', nullable: true })
   conversationId!: string | null;
   @Column({ type: 'varchar', length: 32 })
   actionType!: PendingActionType;
