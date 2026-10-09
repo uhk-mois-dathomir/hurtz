@@ -149,6 +149,43 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     assert.match(await mcp.text(), /search_vehicles/);
   });
 
+  it('revokes previously issued access after revoking its refresh token over HTTP', async () => {
+    const clientId = await newClient();
+    const cookie = await registerUser('oauth-revoke@example.com');
+    const verifier = randomBytes(32).toString('base64url');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const authorization = await fetch(url + '/oauth/authorize?' + new URLSearchParams({
+      response_type: 'code', client_id: clientId, redirect_uri: callback,
+      code_challenge: challenge, code_challenge_method: 'S256',
+      resource, scope: 'mcp:read offline_access',
+    }));
+    assert.equal(authorization.status, 200);
+    const ticket = /name="ticket" value="([A-Za-z0-9_-]{43})"/.exec(await authorization.text())?.[1];
+    assert.ok(ticket);
+    const approved = await post('/oauth/consent', { ticket, approved: 'yes' }, cookie);
+    assert.equal(approved.status, 303);
+    const code = new URL(approved.headers.get('location') ?? '').searchParams.get('code');
+    assert.ok(code);
+    const tokenResponse = await exchange(clientId, code, verifier);
+    assert.equal(tokenResponse.status, 200);
+    const token: unknown = await tokenResponse.json();
+    assert.ok(token !== null && typeof token === 'object' &&
+      'access_token' in token && typeof token.access_token === 'string' &&
+      'refresh_token' in token && typeof token.refresh_token === 'string');
+    const valid = await fetch(url + '/mcp', { method: 'POST',
+      headers: { authorization: 'Bearer ' + token.access_token, origin: issuer, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} }),
+    });
+    assert.equal(valid.status, 200);
+    const revoked = await post('/oauth/revoke', { client_id: clientId, token: token.refresh_token });
+    assert.equal(revoked.status, 200);
+    const denied = await fetch(url + '/mcp', { method: 'POST',
+      headers: { authorization: 'Bearer ' + token.access_token, origin: issuer, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} }),
+    });
+    assert.equal(denied.status, 401);
+  });
+
   it('denies consent even with a valid existing session', async () => {
     const clientId = await newClient();
     const { ticket } = await authorize(clientId);

@@ -263,12 +263,28 @@ export class OAuthService {
   }
 
   async revoke(clientId: string, token: string): Promise<void> {
+    if (!z.uuid().safeParse(clientId).success) throw new OAuthError('invalid_client');
     const client = await this.repository.findClient(clientId);
     if (client === null) throw new OAuthError('invalid_client');
-    for (const type of [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH]) {
-      const grant = await this.repository.findGrant(type, hash(token));
-      if (grant !== null && grant.clientId === clientId) await this.repository.deleteGrant(type, hash(token));
-    }
+
+    // Unknown tokens must not disclose whether a grant ever existed.
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
+    const tokenHash = hash(token);
+    await this.repository.transaction(async (manager) => {
+      for (const type of [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH]) {
+        const grant = await this.repository.findGrantForUpdate(type, tokenHash, manager);
+        if (grant === null || grant.clientId !== client.clientId) continue;
+
+        // A refresh token can already have been rotated. Revoke its entire
+        // family, including issued access tokens, instead of this row alone.
+        if (grant.familyId !== null && grant.userId !== null) {
+          await this.repository.revokeFamily(manager, grant.familyId, grant.userId, grant.clientId);
+        } else {
+          await this.repository.deleteGrant(type, tokenHash, manager);
+        }
+        return;
+      }
+    });
   }
 
   cleanupExpired(now = new Date()): Promise<number> {

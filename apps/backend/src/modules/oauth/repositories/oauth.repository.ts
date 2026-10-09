@@ -29,6 +29,17 @@ export class OAuthRepository {
     return this.grants.findOneBy({ type, tokenHash });
   }
 
+  findGrantForUpdate(
+    type: OAuthGrantType,
+    tokenHash: string,
+    manager: EntityManager,
+  ): Promise<OAuthGrant | null> {
+    return manager.getRepository(OAuthGrant).findOne({
+      where: { type, tokenHash },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
   async consumeGrant(
     type: OAuthGrantType,
     tokenHash: string,
@@ -68,8 +79,8 @@ export class OAuthRepository {
     await manager.getRepository(OAuthGrant).delete({ familyId, userId, clientId });
   }
 
-  async deleteGrant(type: OAuthGrantType, tokenHash: string): Promise<void> {
-    await this.grants.delete({ type, tokenHash });
+  async deleteGrant(type: OAuthGrantType, tokenHash: string, manager?: EntityManager): Promise<void> {
+    await (manager?.getRepository(OAuthGrant) ?? this.grants).delete({ type, tokenHash });
   }
 
   async deleteExpired(now: Date): Promise<number> {

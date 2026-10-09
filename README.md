@@ -127,6 +127,8 @@ Volitelný `offline_access` poskytne obnovovací token s rotací a platností
 30 dní; tokeny jsou v databázi uloženy pouze jako SHA-256 otisky. Po změně
 hesla či odhlášení ze všech zařízení se starší OAuth tokeny zneplatní.
 Opakované použití otočeného refresh tokenu odvolá celou rodinu tokenů.
+Odvolání OAuth tokenu přes `/oauth/revoke` také zneplatní všechny
+access/refresh tokeny stejné rodiny, včetně už otočených refresh tokenů.
 Zákazník může zobrazit propojené klienty na `GET /api/auth/connected-apps`
 a odpojit je na `DELETE /api/auth/connected-apps/:clientId`.
 
@@ -138,7 +140,9 @@ Při zápisu se znovu kontroluje cena, termín i vlastnictví rezervace.
 
 **Poznámka:** Reálné připojení přes konkrétní verzi ChatGPT a celý
 prohlížečový OAuth tok je nutné vyzkoušet až na nasazeném HTTPS serveru.
-Bez veřejné URL běží lokální MCP dál se stávajícím cookie přihlášením.
+Bez veřejné URL běží lokální MCP dál se stávajícím cookie přihlášením,
+ale pouze v režimu `development` nebo `test`. V produkci `/mcp`
+vyžaduje OAuth bearer token; samotná webová session cookie nestačí.
 
 ### Kontroly projektu
 

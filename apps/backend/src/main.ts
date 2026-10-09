@@ -351,6 +351,11 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
         user = authorized.user;
         scopes = authorized.scope;
       } else {
+        // Production remote MCP clients must use OAuth bearer tokens. Session
+        // cookie authentication is only a local development/testing convenience.
+        if (config.getOrThrow<string>('NODE_ENV') === 'production') {
+          throw new Error('OAuth bearer token required');
+        }
         const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
         if (sessionToken === null || sessionToken === '') throw new Error('Missing credential');
         user = await authService.authenticate(sessionToken);

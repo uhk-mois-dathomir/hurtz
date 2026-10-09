@@ -31,6 +31,10 @@ function createFixture() {
       const grant = grants.get(token);
       return grant?.type === type ? grant : null;
     },
+    findGrantForUpdate: async (type: OAuthGrantType, token: string) => {
+      const grant = grants.get(token);
+      return grant?.type === type ? grant : null;
+    },
     consumeGrant: async (type: OAuthGrantType, token: string) => {
       const grant = grants.get(token);
       if (grant?.type !== type || grant.expiresAt.getTime() <= Date.now()) return null;
@@ -195,6 +199,48 @@ describe('OAuth authorization for external MCP clients', () => {
     assert.notEqual(rotated.access_token, token.access_token);
     await service.revoke(client.client_id, rotated.access_token);
     await assert.rejects(() => service.authenticate('Bearer ' + rotated.access_token), UnauthorizedException);
+  });
+
+  it('revokes the access and rotated refresh tokens when any family token is revoked', async () => {
+    const { service, user } = createFixture();
+    const { client, authorization } = await begin(service);
+    const redirect = new URL(await service.approve(authorization.ticket, true, user.email, 'password'));
+    const initial = await service.token({
+      grant_type: 'authorization_code', client_id: client.client_id,
+      code: redirect.searchParams.get('code'), code_verifier: VERIFIER,
+      redirect_uri: client.redirect_uris[0], resource: RESOURCE,
+    });
+    const rotated = await service.token({
+      grant_type: 'refresh_token', client_id: client.client_id,
+      refresh_token: initial.refresh_token, resource: RESOURCE,
+    });
+
+    // This refresh token has already been spent, but still belongs to the family.
+    await service.revoke(client.client_id, initial.refresh_token);
+    await assert.rejects(() => service.authenticate('Bearer ' + initial.access_token), UnauthorizedException);
+    await assert.rejects(() => service.authenticate('Bearer ' + rotated.access_token), UnauthorizedException);
+    await assert.rejects(() => service.token({
+      grant_type: 'refresh_token', client_id: client.client_id,
+      refresh_token: rotated.refresh_token, resource: RESOURCE,
+    }), (error: unknown) => error instanceof OAuthError && error.code === 'invalid_grant');
+    assert.deepEqual(await service.listConnectedApps(user.id), []);
+  });
+
+  it('does not revoke another client when given a token from a different client', async () => {
+    const { service, user } = createFixture();
+    const { client, authorization } = await begin(service);
+    const redirect = new URL(await service.approve(authorization.ticket, true, user.email, 'password'));
+    const token = await service.token({
+      grant_type: 'authorization_code', client_id: client.client_id,
+      code: redirect.searchParams.get('code'), code_verifier: VERIFIER,
+      redirect_uri: client.redirect_uris[0], resource: RESOURCE,
+    });
+    const other = await service.register({ client_name: 'Another client',
+      redirect_uris: ['http://localhost:9999/callback'] });
+    await service.revoke(other.client_id, token.refresh_token);
+    assert.equal((await service.authenticate('Bearer ' + token.access_token)).user.id, user.id);
+    await assert.rejects(() => service.revoke('not-a-uuid', token.access_token),
+      (error: unknown) => error instanceof OAuthError && error.code === 'invalid_client');
   });
 
   it('revokes all tokens in a family after refresh-token reuse', async () => {
