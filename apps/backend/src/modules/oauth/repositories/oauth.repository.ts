@@ -91,6 +91,29 @@ export class OAuthRepository {
     return result.affected ?? 0;
   }
 
+  async deleteOrphanedClients(cutoff: Date, limit: number): Promise<number> {
+    const rows: unknown = await this.dataSource.query(`
+      WITH candidates AS (
+        SELECT client."clientId"
+        FROM oauth_clients client
+        WHERE client."createdAt" < $1
+          AND NOT EXISTS (
+            SELECT 1 FROM oauth_grants grant
+            WHERE grant."clientId" = client."clientId"
+          )
+        ORDER BY client."createdAt", client."clientId"
+        LIMIT $2
+        FOR UPDATE OF client SKIP LOCKED
+      )
+      DELETE FROM oauth_clients client
+      USING candidates
+      WHERE client."clientId" = candidates."clientId"
+      RETURNING client."clientId"
+    `, [cutoff, limit]);
+    if (!Array.isArray(rows)) throw new Error('Unexpected OAuth cleanup result');
+    return rows.length;
+  }
+
   transaction<T>(operation: (manager: EntityManager) => Promise<T>): Promise<T> {
     return this.dataSource.transaction(operation);
   }

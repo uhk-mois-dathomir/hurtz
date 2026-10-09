@@ -58,6 +58,11 @@ export async function bootstrap(options: { readonly port?: number; readonly host
   const config = app.get(ConfigService);
   const logger = new Logger('HTTP');
 
+  // OAuth and MCP are registered directly on Express before Nest initialization.
+  // Install parsers first so their JSON and URL-encoded request bodies are available.
+  app.useBodyParser('json');
+  app.useBodyParser('urlencoded', { extended: true });
+
   app.use((request: Request, response: Response, next: NextFunction) => {
     const incomingRequestId = request.header('x-request-id');
     const requestId =

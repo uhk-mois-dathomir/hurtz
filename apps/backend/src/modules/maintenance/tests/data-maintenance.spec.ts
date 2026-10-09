@@ -20,9 +20,16 @@ describe('data retention cleanup', () => {
         events.push('idempotency');
         return 1;
       } } as ReservationsService,
-      { cleanupExpired: async () => 0 } as OAuthService,
+      { cleanupExpired: async () => { events.push('oauthGrants'); return 0; },
+        cleanupOrphanedClients: async (cutoff: Date, limit: number) => {
+          assert.equal(cutoff.toISOString(), '2026-09-08T12:00:00.000Z');
+          assert.equal(limit, 500);
+          events.push('oauthClients');
+          return 2;
+        },
+      } as OAuthService,
     );
     await service.runOnce(now);
-    assert.deepEqual(events, ['sessions', 'idempotency']);
+    assert.deepEqual(events, ['sessions', 'oauthGrants', 'idempotency', 'oauthClients']);
   });
 });

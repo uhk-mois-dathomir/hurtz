@@ -39,6 +39,8 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     await this.oauth.cleanupExpired(now);
     const removedIdempotency = await this.reservations.deleteExpiredIdempotencyKeys(cutoff, IDEMPOTENCY_BATCH_SIZE);
     this.logger.log(`Old reservation idempotency keys removed: ${removedIdempotency}`);
+    const removedClients = await this.oauth.cleanupOrphanedClients(cutoff, IDEMPOTENCY_BATCH_SIZE);
+    this.logger.log(`Unused OAuth clients removed: ${removedClients}`);
   }
 
   private async runSafe(): Promise<void> {

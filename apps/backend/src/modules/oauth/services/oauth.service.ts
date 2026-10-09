@@ -290,4 +290,8 @@ export class OAuthService {
   cleanupExpired(now = new Date()): Promise<number> {
     return this.repository.deleteExpired(now);
   }
+
+  cleanupOrphanedClients(cutoff: Date, limit: number): Promise<number> {
+    return this.repository.deleteOrphanedClients(cutoff, limit);
+  }
 }

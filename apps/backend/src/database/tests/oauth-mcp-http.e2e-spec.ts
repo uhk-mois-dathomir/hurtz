@@ -4,6 +4,8 @@ import { after, before, describe, it } from 'node:test';
 
 import type { INestApplication } from '@nestjs/common';
 import { OAuthGrant, OAuthGrantType } from '../../modules/oauth/entities/oauth-grant.entity';
+import { OAuthClient } from '../../modules/oauth/entities/oauth-client.entity';
+import { OAuthService } from '../../modules/oauth/services/oauth.service';
 import { User } from '../../modules/auth/entities/user.entity';
 import { bootstrap } from '../../main';
 import dataSource from '../data-source';
@@ -184,6 +186,52 @@ describe('real HTTP OAuth and MCP endpoints', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} }),
     });
     assert.equal(denied.status, 401);
+  });
+
+  it('parses signup forms and preserves a separate consent step', async () => {
+    const clientId = await newClient();
+    const { ticket, verifier } = await authorize(clientId);
+    const signupPage = await fetch(url + '/oauth/register?ticket=' + encodeURIComponent(ticket));
+    assert.equal(signupPage.status, 200);
+    assert.match(await signupPage.text(), /Vytvořit účet Hurtz/);
+
+    const registered = await post('/oauth/register-account', {
+      ticket, fullName: 'New OAuth customer', email: 'oauth-signup@example.com', password,
+    });
+    assert.equal(registered.status, 303);
+    const cookie = registered.headers.get('set-cookie')?.split(';')[0];
+    assert.ok(cookie);
+    const issuedCodes = await dataSource.getRepository(OAuthGrant).countBy({
+      clientId, type: OAuthGrantType.CODE,
+    });
+    assert.equal(issuedCodes, 0, 'registration does not grant OAuth consent');
+    const continuePage = await fetch(url + '/oauth/continue?ticket=' + encodeURIComponent(ticket), {
+      headers: { cookie },
+    });
+    assert.equal(continuePage.status, 200);
+    assert.match(await continuePage.text(), /oauth-signup@example.com/);
+
+    const approved = await post('/oauth/consent', { ticket, approved: 'yes' }, cookie);
+    assert.equal(approved.status, 303);
+    const code = new URL(approved.headers.get('location') ?? '').searchParams.get('code');
+    assert.ok(code);
+    assert.equal((await exchange(clientId, code, verifier)).status, 200);
+  });
+
+  it('deletes expired orphaned clients but retains clients with grants', async () => {
+    const orphan = await newClient();
+    const active = await newClient();
+    await authorize(active);
+    const clients = dataSource.getRepository(OAuthClient);
+    const old = new Date('2026-08-01T00:00:00.000Z');
+    await clients.update({ clientId: orphan }, { createdAt: old });
+    await clients.update({ clientId: active }, { createdAt: old });
+    const removed = await app.get(OAuthService).cleanupOrphanedClients(
+      new Date('2026-09-01T00:00:00.000Z'), 50,
+    );
+    assert.equal(removed, 1);
+    assert.equal(await clients.findOneBy({ clientId: orphan }), null);
+    assert.ok(await clients.findOneBy({ clientId: active }));
   });
 
   it('denies consent even with a valid existing session', async () => {

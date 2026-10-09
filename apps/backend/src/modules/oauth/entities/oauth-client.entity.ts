@@ -10,4 +10,7 @@ export class OAuthClient {
 
   @Column({ type: 'jsonb' })
   redirectUris!: string[];
+
+  @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
+  createdAt!: Date;
 }
