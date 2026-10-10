@@ -93,3 +93,27 @@ Nové migrace jsou `AddBirthDateReservationNumbersAndOpeningHours` a `StabilizeR
 `pnpm db:schema:check` porovná připojenou databázi s TypeORM metadaty: sloupce, výchozí hodnoty, cizí klíče, indexy a pravidla `CHECK` / `EXCLUDE`. Kontroluje také existenci indexů spravovaných SQL migracemi a výrazy omezení normalizuje přes PostgreSQL v dočasných tabulkách, které se následně zahodí. Triggery a funkce ověřují integrační testy; TypeORM pro ně nemá odpovídající dekorátory.
 
 Pro izolované integrační testy nejprve spusťte `pnpm db:test:prepare`, potom `DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e`. Testy mění pouze vyhrazenou testovací databázi. Shoda entit se schématem je rovněž součástí těchto testů.
+
+## Demo data – Hradec Králové
+
+Dvě **fiktivní** pobočky autopůjčovny Hurtz (Kukleny, Moravské Předměstí)
+a 34 fiktivních vozidel. Adresy a GPS jsou pouze orientační demo lokality;
+nejde o skutečná výdejní místa. VIN a registrační značky jsou syntetické.
+
+Po vytvoření databáze a aplikování migrací spusťte z kořene:
+
+```sh
+pnpm db:init
+pnpm db:seed
+```
+
+Seed vytváří 17 aut v každé pobočce: 30 dostupných, dvě v údržbě a dvě
+neaktivní. Žádná auta nejsou označena jako pronajatá bez rezervace.
+Nastavuje otevírací dobu (po–pá 08:00–18:00, so 09:00–13:00, ne zavřeno),
+denní nájemné, kauce, zahrnuté kilometry, sazby za překročení kilometrů
+a pozdní vrácení. Nově vytvořená auta mají událost `VEHICLE_CREATED`.
+
+Opakované spuštění zachová již existující pobočky i auta, včetně pozdějších
+ručních změn. Pokud identifikátor pobočky nebo VIN/RZ koliduje s cizím
+záznamem, seed skončí chybou a transakce se vrátí zpět. Seed nikdy
+neupravuje schéma a při `NODE_ENV=production` se odmítne spustit.

@@ -8,13 +8,14 @@
     "start": "node dist/main.js",
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "test": "node -r ts-node/register --test src/modules/maintenance/tests/*.spec.ts src/common/security/*.spec.ts src/modules/*/tests/*.spec.ts src/config/*.spec.ts",
+    "test": "node -r ts-node/register --test src/modules/maintenance/tests/*.spec.ts src/common/security/*.spec.ts src/modules/*/tests/*.spec.ts src/config/*.spec.ts src/database/seeds/*.spec.ts",
     "test:e2e": "node -r ts-node/register --test --test-concurrency=1 src/database/tests/*.e2e-spec.ts",
     "migration:generate": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:generate src/database/migrations/AutoMigration",
     "migration:run": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:run",
     "migration:revert": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:revert",
     "schema:check": "node -r ts-node/register src/database/scripts/check-schema.ts",
-    "db:test:prepare": "node -r ts-node/register src/database/scripts/prepare-test-database.ts"
+    "db:test:prepare": "node -r ts-node/register src/database/scripts/prepare-test-database.ts",
+    "db:seed": "node -r ts-node/register src/database/seeds/seed-demo-fleet.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.1",

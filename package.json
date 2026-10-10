@@ -23,7 +23,8 @@
     "db:schema:check": "pnpm --filter @hurtz/backend schema:check",
     "db:test:prepare": "pnpm --filter @hurtz/backend db:test:prepare",
     "format:files": "prettier --write",
-    "format:files:check": "prettier --check"
+    "format:files:check": "prettier --check",
+    "db:seed": "pnpm --filter @hurtz/backend db:seed"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
