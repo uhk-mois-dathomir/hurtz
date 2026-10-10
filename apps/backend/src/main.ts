@@ -4,12 +4,14 @@ import { ConflictException, Logger, UnauthorizedException, ValidationPipe } from
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { z } from 'zod';
+import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
+import { seedDemoFleet } from './database/seeds/seed-demo-fleet';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import {
   createOriginProtectionMiddleware,
@@ -58,6 +60,19 @@ export async function bootstrap(
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   const logger = new Logger('HTTP');
+
+  // Nest's data source is connected and its migrations have completed at this point.
+  if (config.getOrThrow<string>('NODE_ENV') === 'development') {
+    try {
+      const result = await seedDemoFleet(app.get(DataSource));
+      new Logger('DatabaseSeed').log(
+        `Demo fleet: ${result.branchesCreated} branches and ${result.vehiclesCreated} vehicles created; completed seeds are skipped.`,
+      );
+    } catch (error: unknown) {
+      await app.close();
+      throw error;
+    }
+  }
 
   // OAuth and MCP are registered directly on Express before Nest initialization.
   // Install parsers first so their JSON and URL-encoded request bodies are available.

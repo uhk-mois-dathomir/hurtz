@@ -53,7 +53,7 @@ docker compose down --volumes
 pnpm db:init
 ```
 
-Původní seedy i jejich příkazy byly odstraněny. Nové seedy budou připraveny samostatně; migrace nevytváří žádné účty ani demo data.
+Migrace nevytváří účty ani demo data. Backend v režimu `development` po dokončení migrací automaticky vloží dvě demo pobočky a 34 vozidel. Dokončení zaznamená v databázi a při dalších startech seed přeskočí, i když některé demo auto smažete. Ruční `pnpm db:seed` má stejné jednorázové chování. V režimech `test` a `production` se demo data automaticky nevkládají.
 
 ### 4. Spusťte aplikaci
 
@@ -83,7 +83,7 @@ Po startu backendu ověřte spojení s PostgreSQL:
 curl --fail http://localhost:3000/api/health
 ```
 
-Očekávaná odpověď obsahuje `"status":"ok"` a stav databáze `"up"`. REST API lze vyzkoušet ve Swaggeru na http://localhost:3000/api/docs. Databáze je po migraci prázdná. Pro zákaznický účet použijte registraci v aplikaci nebo `POST /api/auth/register`. Administrátorský účet bude možné založit novým seedem, až bude připraven.
+Očekávaná odpověď obsahuje `"status":"ok"` a stav databáze `"up"`. REST API lze vyzkoušet ve Swaggeru na http://localhost:3000/api/docs. Databáze po prvním vývojovém startu obsahuje demo pobočky a auta. Pro zákaznický účet použijte registraci v aplikaci nebo `POST /api/auth/register`. Administrátorský účet bude možné založit novým seedem, až bude připraven.
 
 Při dalším spuštění už nekopírujte konfiguraci ani nezakládejte účty znovu:
 
@@ -102,7 +102,7 @@ pnpm dev:frontend
 - **Cannot connect to the Docker daemon:** spusťte Docker Desktop a počkejte, až je připravený, potom zopakujte `pnpm db:init`.
 - **Port 5432 je obsazený:** nastavte v kořenovém `.env` například `DB_PORT=5433` a spusťte znovu `pnpm db:init`. Compose i backend použijí tento port.
 - **Port 3000 je obsazený:** ukončete druhou instanci backendu. Při změně `PORT` se musí upravit také cílová adresa frontendové proxy.
-- **Chybí tabulka nebo relace:** před startem backendu spusťte `pnpm db:migrate`; aplikace schéma sama nevytváří.
+- **Chybí tabulka nebo relace:** backend při startu aplikuje zbývající migrace před seedem. Zkontrolujte chybu migrace a připojení k PostgreSQL; samostatně lze spustit `pnpm db:migrate`.
 - **Přihlášení k PostgreSQL selže po změně hesla:** existující volume si ponechává původní heslo. Vraťte konfiguraci k původním údajům nebo změňte heslo přímo v databázi. Samotné přepsání `.env` heslo v databázi nezmění.
 - **Chyba Corepacku nebo jiná verze pnpm:** ověřte `pnpm --version` (11.25.0) a znovu aktivujte verzi uvedenou výše.
 

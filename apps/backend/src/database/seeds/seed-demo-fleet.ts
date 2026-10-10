@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { In, type DataSource } from 'typeorm';
 
 import dataSource from '../data-source';
+import { initializeDataSource } from '../initialize-data-source';
 import { Branch } from '../../modules/branches/entities/branch.entity';
 import { Vehicle } from '../../modules/vehicles/entities/vehicle.entity';
 import {
@@ -25,6 +26,13 @@ export async function seedDemoFleet(
     // Serialize only demo-seed runs without locking normal fleet or reservation writes.
     await manager.query('SELECT pg_advisory_xact_lock(145843, 20261010)');
 
+    const completed: unknown = await manager.query(
+      'SELECT name FROM database_seeds WHERE name = $1',
+      ['demo-fleet'],
+    );
+    if (!Array.isArray(completed)) throw new Error('Invalid seed history response');
+    if (completed.length > 0) return { branchesCreated: 0, vehiclesCreated: 0 };
+
     const branchRepository = manager.getRepository(Branch);
     const vehicleRepository = manager.getRepository(Vehicle);
     const eventRepository = manager.getRepository(VehicleEvent);
@@ -38,12 +46,7 @@ export async function seedDemoFleet(
     // Never replace manually edited branches or fleet rows during repeated seeding.
     for (const branch of branches) {
       if (!existingBranchIds.has(branch.id)) {
-        await branchRepository
-          .createQueryBuilder()
-          .insert()
-          .values(branch)
-          .orIgnore()
-          .execute();
+        await branchRepository.createQueryBuilder().insert().values(branch).orIgnore().execute();
       }
     }
 
@@ -152,6 +155,8 @@ export async function seedDemoFleet(
       );
     }
 
+    await manager.query('INSERT INTO database_seeds (name) VALUES ($1)', ['demo-fleet']);
+
     return {
       branchesCreated: branches.length - existingBranchIds.size,
       vehiclesCreated: missing.length,
@@ -163,18 +168,18 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Demo fleet seeding is disabled when NODE_ENV=production');
   }
-  await dataSource.initialize();
+  const source = await initializeDataSource(dataSource.options);
   try {
-    const result = await seedDemoFleet(dataSource);
+    const result = await seedDemoFleet(source);
     console.log(
       'Demo fleet seed: ' +
         result.branchesCreated +
         ' branches created, ' +
         result.vehiclesCreated +
-        ' vehicles created (existing entries preserved).',
+        ' vehicles created (completed seeds skipped).',
     );
   } finally {
-    await dataSource.destroy();
+    await source.destroy();
   }
 }
 

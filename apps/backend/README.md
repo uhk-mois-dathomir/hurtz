@@ -100,7 +100,7 @@ Dvě **fiktivní** pobočky autopůjčovny Hurtz (Kukleny, Moravské Předměst�
 a 34 fiktivních vozidel. Adresy a GPS jsou pouze orientační demo lokality;
 nejde o skutečná výdejní místa. VIN a registrační značky jsou syntetické.
 
-Po vytvoření databáze a aplikování migrací spusťte z kořene:
+Při startu backendu v `NODE_ENV=development` nejdřív doběhne připojení k PostgreSQL a všechny migrace, potom se jednou vloží demo data. Až poté backend začne přijímat požadavky. V režimech `test` a `production` se demo data automaticky nevkládají. Ručně lze z kořene spustit:
 
 ```sh
 pnpm db:init
@@ -113,13 +113,13 @@ Nastavuje otevírací dobu (po–pá 08:00–18:00, so 09:00–13:00, ne zavřen
 denní nájemné, kauce, zahrnuté kilometry, sazby za překročení kilometrů
 a pozdní vrácení. Nově vytvořená auta mají událost `VEHICLE_CREATED`.
 
-Opakované spuštění zachová již existující pobočky i auta, včetně pozdějších
-ručních změn. Původ již existujícího demo auta ověří v historii přes
-`VEHICLE_CREATED` s označením `demo-fleet-seed`. Při konfliktu UUID,
-VIN/SPZ nebo vazby na pobočku se celá transakce vrátí zpět.
+Úspěšné dokončení se uloží do tabulky `database_seeds` ve stejné transakci
+jako pobočky, auta a jejich historie. Každý další start i `pnpm db:seed`
+seed přeskočí, také po smazání auta nebo ruční změně pobočky. Při chybě
+se vrátí zpět data i záznam dokončení, takže další start může seed zopakovat.
+Dokončení je vázané na databázi a přežije restart backendu i PostgreSQL.
 
-Pokud administrátor deaktivuje pobočku, opakované spuštění beze změn
-projde; seed ale odmítne vytvářet chybějící auto v neaktivní pobočce.
-Současná spuštění seedu serializuje krátký databázový advisory lock
-(vázaný jen na seed, ne na rezervační operace). Seed nikdy nemění schéma
-a při `NODE_ENV=production` se odmítne spustit.
+Při prvním běhu se zachovají existující demo data a ověří jejich původ.
+Při konfliktu UUID či VIN/SPZ se celá transakce vrátí zpět.
+Současná spuštění seedu serializuje databázový advisory lock.
+Ruční příkaz nejdřív aplikuje migrace; v `NODE_ENV=production` se odmítne spustit.

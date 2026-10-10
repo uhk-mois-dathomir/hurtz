@@ -19,14 +19,14 @@ describe('demo fleet seed PostgreSQL regression', () => {
     await dataSource.runMigrations();
     // The first case must start empty, even after an interrupted earlier test run.
     await dataSource.query(
-      'TRUNCATE TABLE reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE database_seeds, reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
     );
   });
 
   afterEach(async () => {
     assertSafeE2eDatabase();
     await dataSource.query(
-      'TRUNCATE TABLE reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE database_seeds, reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
     );
   });
 
@@ -72,7 +72,7 @@ describe('demo fleet seed PostgreSQL regression', () => {
     assert.equal(await dataSource.getRepository(VehicleEvent).count(), 34);
   });
 
-  it('restores only a missing vehicle in an active branch', async () => {
+  it('does not restore a deleted vehicle after the first successful run', async () => {
     await seedDemoFleet(dataSource);
     const original = DEMO_VEHICLES[0]!;
     const vehicles = dataSource.getRepository(Vehicle);
@@ -80,10 +80,10 @@ describe('demo fleet seed PostgreSQL regression', () => {
     await vehicles.delete(original.id);
     assert.deepEqual(await seedDemoFleet(dataSource), {
       branchesCreated: 0,
-      vehiclesCreated: 1,
+      vehiclesCreated: 0,
     });
-    assert.equal(await vehicles.count(), 34);
-    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 34);
+    assert.equal(await vehicles.count(), 33);
+    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 33);
   });
 
   it('preserves manual changes to the vehicle VIN and odometer', async () => {
@@ -104,45 +104,47 @@ describe('demo fleet seed PostgreSQL regression', () => {
     assert.equal(saved.odometerKm, original.odometerKm + 500);
   });
 
-  it('recognizes a renamed seeded branch and uses its current name for restored cars', async () => {
+  it('skips seed validation and writes after branches are renamed or disabled', async () => {
     await seedDemoFleet(dataSource);
     const original = DEMO_VEHICLES[0]!;
-    const vehicles = dataSource.getRepository(Vehicle);
-    const renamed = 'Hurtz – Kukleny po úpravě';
-
     await dataSource.getRepository(Branch).update(original.branchId, {
-      name: renamed,
-      latitude: 50.206,
-      longitude: 15.796,
-    });
-    await vehicles.delete(original.id);
-
-    assert.deepEqual(await seedDemoFleet(dataSource), {
-      branchesCreated: 0,
-      vehiclesCreated: 1,
-    });
-    const restored = await vehicles.findOneByOrFail({ id: original.id });
-    assert.equal(restored.branchName, renamed);
-    assert.equal(restored.latitude, 50.206);
-    assert.equal(restored.longitude, 15.796);
-  });
-
-  it('allows a no-op rerun after branch deactivation but refuses missing cars there', async () => {
-    await seedDemoFleet(dataSource);
-    const original = DEMO_VEHICLES[0]!;
-    const vehicles = dataSource.getRepository(Vehicle);
-
-    await dataSource.getRepository(Branch).update(original.branchId, {
+      name: 'Renamed branch',
       isActive: false,
     });
+    await dataSource.getRepository(Vehicle).delete(original.id);
     assert.deepEqual(await seedDemoFleet(dataSource), {
       branchesCreated: 0,
       vehiclesCreated: 0,
     });
+    assert.equal(await dataSource.getRepository(Vehicle).count(), 33);
+  });
 
-    await vehicles.delete(original.id);
-    await assert.rejects(() => seedDemoFleet(dataSource), /Demo branch is inactive/);
-    assert.equal(await vehicles.count(), 33);
+  it('does not mark a failed seed complete and allows a corrected retry', async () => {
+    await dataSource.getRepository(Branch).insert({
+      id: DEMO_BRANCHES.kukleny.id,
+      name: 'Conflicting branch',
+    });
+    await assert.rejects(() => seedDemoFleet(dataSource), /Demo branch ID collides/);
+    const rows: unknown = await dataSource.query('SELECT name FROM database_seeds');
+    assert.deepEqual(rows, []);
+    await dataSource.getRepository(Branch).delete(DEMO_BRANCHES.kukleny.id);
+    assert.deepEqual(await seedDemoFleet(dataSource), {
+      branchesCreated: 2,
+      vehiclesCreated: 34,
+    });
+  });
+
+  it('keeps completion history across database reconnections', async () => {
+    await seedDemoFleet(dataSource);
+    const original = DEMO_VEHICLES[0]!;
+    await dataSource.getRepository(Vehicle).delete(original.id);
+    await dataSource.destroy();
+    await dataSource.initialize();
+    assert.deepEqual(await seedDemoFleet(dataSource), {
+      branchesCreated: 0,
+      vehiclesCreated: 0,
+    });
+    assert.equal(await dataSource.getRepository(Vehicle).count(), 33);
   });
 
   it('rejects a foreign branch that already uses a demo branch UUID', async () => {
@@ -158,47 +160,14 @@ describe('demo fleet seed PostgreSQL regression', () => {
   });
 
   it('rejects an unrelated vehicle even when its UUID, VIN and plate match', async () => {
-    await dataSource.getRepository(Branch).insert(
-      Object.values(DEMO_BRANCHES).map((branch) => ({ ...branch })),
-    );
+    await dataSource
+      .getRepository(Branch)
+      .insert(Object.values(DEMO_BRANCHES).map((branch) => ({ ...branch })));
     const original = DEMO_VEHICLES[0]!;
     await dataSource.getRepository(Vehicle).insert(original);
 
     await assert.rejects(() => seedDemoFleet(dataSource), /Demo vehicle ID collides/);
     assert.equal(await dataSource.getRepository(Vehicle).count(), 1);
     assert.equal(await dataSource.getRepository(VehicleEvent).count(), 0);
-  });
-
-  it('rejects a reused demo UUID with changed identifying data', async () => {
-    await seedDemoFleet(dataSource);
-    const original = DEMO_VEHICLES[0]!;
-    const vehicles = dataSource.getRepository(Vehicle);
-    await vehicles.delete(original.id);
-    await vehicles.insert({
-      ...original,
-      vin: 'TMB26HRTZ88888888',
-      registrationPlate: 'FOREIGN-1',
-    });
-
-    await assert.rejects(() => seedDemoFleet(dataSource), /Demo vehicle ID collides/);
-    assert.equal(await vehicles.count(), 34);
-  });
-
-  it('rejects a demo plate assigned to a different vehicle', async () => {
-    await seedDemoFleet(dataSource);
-    const original = DEMO_VEHICLES[0]!;
-    const vehicles = dataSource.getRepository(Vehicle);
-    await vehicles.delete(original.id);
-    await vehicles.insert({
-      ...original,
-      id: 'de9b8088-82b0-4780-8934-111111111111',
-      vin: 'TMB26HRTZ77777777',
-    });
-
-    await assert.rejects(
-      () => seedDemoFleet(dataSource),
-      /Demo VIN or registration plate belongs to another vehicle/,
-    );
-    assert.equal(await vehicles.count(), 34);
   });
 });

@@ -8,6 +8,7 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 
 import { environmentSchema } from './config/environment.schema';
+import { initializeDataSource } from './database/initialize-data-source';
 import { HealthModule } from './modules/health/health.module';
 import { WeatherModule } from './integrations/weather/weather.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
@@ -29,6 +30,10 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
       validate: (config: Record<string, unknown>) => environmentSchema.parse(config),
     }),
     TypeOrmModule.forRootAsync({
+      dataSourceFactory: (options) => {
+        if (options === undefined) throw new Error('Missing database configuration');
+        return initializeDataSource(options);
+      },
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
@@ -39,6 +44,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
         database: config.getOrThrow<string>('DB_NAME'),
         autoLoadEntities: true,
         synchronize: false,
+        migrations: [resolve(__dirname, 'database/migrations/*.{ts,js}')],
         logging: false,
       }),
     }),
