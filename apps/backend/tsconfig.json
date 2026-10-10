@@ -3,12 +3,13 @@
   "compilerOptions": {
     "module": "commonjs",
     "moduleResolution": "node",
+    "ignoreDeprecations": "6.0",
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "useDefineForClassFields": false,
     "esModuleInterop": true,
     "outDir": "./dist",
-    "baseUrl": "./",
+    "rootDir": "./src",
     "types": ["node", "express"]
   },
   "include": ["src/**/*.ts"],

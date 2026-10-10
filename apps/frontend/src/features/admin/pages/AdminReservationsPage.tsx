@@ -39,19 +39,10 @@ type FilterForm = z.infer<typeof filterSchema>;
 
 function toFilters(value: FilterForm): AdminReservationFilters {
   return {
-    status:
-      value.status === ''
-        ? undefined
-        : (value.status satisfies ReservationStatus),
+    status: value.status === '' ? undefined : (value.status satisfies ReservationStatus),
     query: value.query.trim() === '' ? undefined : value.query.trim(),
-    startFrom:
-      value.startFrom === ''
-        ? undefined
-        : new Date(value.startFrom).toISOString(),
-    startTo:
-      value.startTo === ''
-        ? undefined
-        : new Date(value.startTo).toISOString(),
+    startFrom: value.startFrom === '' ? undefined : new Date(value.startFrom).toISOString(),
+    startTo: value.startTo === '' ? undefined : new Date(value.startTo).toISOString(),
   };
 }
 
@@ -74,7 +65,11 @@ export function AdminReservationsPage() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: async (action: { id: string; type: 'pickup' | 'return' | 'no-show'; odometerKm?: number }) => {
+    mutationFn: async (action: {
+      id: string;
+      type: 'pickup' | 'return' | 'no-show';
+      odometerKm?: number;
+    }) => {
       if (action.type === 'no-show') return markNoShowAdminReservation(action.id);
       if (action.odometerKm === undefined) throw new Error('Odometer is required');
       return action.type === 'pickup'
@@ -101,14 +96,13 @@ export function AdminReservationsPage() {
 
       <form
         className="admin-filter-card"
-        onSubmit={form.handleSubmit((value) => setFilters(toFilters(value)))}
+        onSubmit={(event) => {
+          void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
+        }}
       >
         <label>
           Search
-          <input
-            placeholder="Customer, e-mail or vehicle"
-            {...form.register('query')}
-          />
+          <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
         </label>
         <label>
           Status
@@ -127,18 +121,14 @@ export function AdminReservationsPage() {
         <label>
           Pick-up to
           <input type="datetime-local" {...form.register('startTo')} />
-          <span className="field-error">
-            {form.formState.errors.startTo?.message}
-          </span>
+          <span className="field-error">{form.formState.errors.startTo?.message}</span>
         </label>
         <button className="button button-primary" type="submit">
           Apply filters
         </button>
       </form>
 
-      {reservationsQuery.isLoading && (
-        <div className="panel">Loading reservations…</div>
-      )}
+      {reservationsQuery.isLoading && <div className="panel">Loading reservations…</div>}
       {reservationsQuery.isError && (
         <div className="error-panel">{reservationsQuery.error.message}</div>
       )}
@@ -160,13 +150,14 @@ export function AdminReservationsPage() {
           </thead>
           <tbody>
             {reservationsQuery.data?.map((reservation) => {
-              const canPickup = reservation.status === 'CONFIRMED' &&
+              const canPickup =
+                reservation.status === 'CONFIRMED' &&
                 reservation.pickupAt === null &&
                 new Date(reservation.startAt).getTime() <= Date.now() &&
                 new Date(reservation.endAt).getTime() > Date.now();
-              const canReturn = reservation.status === 'CONFIRMED' &&
-                reservation.pickupAt !== null;
-              const canNoShow = reservation.status === 'CONFIRMED' &&
+              const canReturn = reservation.status === 'CONFIRMED' && reservation.pickupAt !== null;
+              const canNoShow =
+                reservation.status === 'CONFIRMED' &&
                 reservation.pickupAt === null &&
                 new Date(reservation.startAt).getTime() <= Date.now();
 
@@ -188,39 +179,63 @@ export function AdminReservationsPage() {
                     <span>to {formatDateTime(reservation.endAt)}</span>
                   </td>
                   <td>
-                    <span
-                      className={`status status-${reservation.status.toLowerCase()}`}
-                    >
+                    <span className={`status status-${reservation.status.toLowerCase()}`}>
                       {reservation.status}
                     </span>
                   </td>
                   <td>{reservation.totalPrice.toLocaleString('cs-CZ')} Kč</td>
                   <td>
                     {canPickup && (
-                      <button className="button button-secondary" type="button" disabled={completeMutation.isPending}
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={completeMutation.isPending}
                         onClick={() => {
                           const value = window.prompt('Pick-up odometer (km)');
                           if (value !== null && /^\d+$/.test(value)) {
-                            completeMutation.mutate({ id: reservation.id, type: 'pickup', odometerKm: Number(value) });
+                            completeMutation.mutate({
+                              id: reservation.id,
+                              type: 'pickup',
+                              odometerKm: Number(value),
+                            });
                           }
-                        }}>Pick up</button>
+                        }}
+                      >
+                        Pick up
+                      </button>
                     )}
                     {canReturn && (
-                      <button className="button button-secondary" type="button" disabled={completeMutation.isPending}
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={completeMutation.isPending}
                         onClick={() => {
                           const value = window.prompt('Return odometer (km)');
                           if (value !== null && /^\d+$/.test(value)) {
-                            completeMutation.mutate({ id: reservation.id, type: 'return', odometerKm: Number(value) });
+                            completeMutation.mutate({
+                              id: reservation.id,
+                              type: 'return',
+                              odometerKm: Number(value),
+                            });
                           }
-                        }}>Return</button>
+                        }}
+                      >
+                        Return
+                      </button>
                     )}
                     {canNoShow && (
-                      <button className="button button-secondary" type="button" disabled={completeMutation.isPending}
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={completeMutation.isPending}
                         onClick={() => {
                           if (window.confirm('Mark booking as no-show?')) {
                             completeMutation.mutate({ id: reservation.id, type: 'no-show' });
                           }
-                        }}>No-show</button>
+                        }}
+                      >
+                        No-show
+                      </button>
                     )}
                   </td>
                 </tr>

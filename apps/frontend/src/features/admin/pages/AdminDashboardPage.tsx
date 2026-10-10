@@ -15,7 +15,7 @@ export function AdminDashboardPage() {
     queryFn: () => getAdminReservations({ status: 'CONFIRMED' }),
   });
 
-  if (dashboardQuery.isLoading) {
+  if (dashboardQuery.isPending) {
     return <div className="panel">Loading dashboard…</div>;
   }
   if (dashboardQuery.isError) {
@@ -25,10 +25,7 @@ export function AdminDashboardPage() {
   const dashboard = dashboardQuery.data;
   const upcomingReservations = (reservationsQuery.data ?? [])
     .filter((reservation) => new Date(reservation.startAt).getTime() >= Date.now())
-    .sort(
-      (first, second) =>
-        new Date(first.startAt).getTime() - new Date(second.startAt).getTime(),
-    )
+    .sort((first, second) => new Date(first.startAt).getTime() - new Date(second.startAt).getTime())
     .slice(0, 5);
 
   return (
@@ -37,9 +34,7 @@ export function AdminDashboardPage() {
         <div>
           <p className="eyebrow">Admin · Overview</p>
           <h1>Operations dashboard</h1>
-          <p className="muted">
-            Fleet state and reservation workload without loading full tables.
-          </p>
+          <p className="muted">Fleet state and reservation workload without loading full tables.</p>
         </div>
         <div className="card-actions">
           <Link className="button button-secondary" to="/admin/reservations">

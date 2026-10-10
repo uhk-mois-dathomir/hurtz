@@ -123,3 +123,29 @@ Při prvním běhu se zachovají existující demo data a ověří jejich původ
 Při konfliktu UUID či VIN/SPZ se celá transakce vrátí zpět.
 Současná spuštění seedu serializuje databázový advisory lock.
 Ruční příkaz nejdřív aplikuje migrace; v `NODE_ENV=production` se odmítne spustit.
+
+## Výpadky externí služby počasí
+
+Počasí je doplňková integrace. Start aplikace, health check, vyhledávání aut,
+rezervace ani MCP nečekají na dostupnost Open-Meteo.
+`GET /api/weather/forecast` má časový limit `WEATHER_TIMEOUT_MS` (výchozí 5000 ms)
+včetně čtení těla odpovědi. Síťové chyby, timeout, HTTP chyby, chybný JSON
+nebo neúplná data od poskytovatele se ošetří bez obecné chyby 500.
+
+Čerstvá předpověď se uchovává `WEATHER_CACHE_TTL_SECONDS` (výchozí 600 s).
+Při výpadku lze použít poslední předpověď ještě po dobu
+`WEATHER_STALE_TTL_SECONDS` od vypršení čerstvé cache (výchozí 3600 s).
+Odpověď obsahuje `isStale: true` a původní čas načtení `fetchedAt`;
+čerstvá odpověď má `isStale: false`. Starší data nesmí UI prezentovat jako
+aktuální. Pokud cache chybí nebo je příliš stará, pouze endpoint počasí vrátí
+503 ve formátu Problem Details. Ostatní funkce zůstanou dostupné.
+
+Souběžné požadavky pro stejnou polohu sdílejí jedno volání poskytovatele.
+Po výpadku se nové pokusy na 30 sekund pozastaví; potom se poskytovatel
+znovu zkusí. Cache a tato prodleva jsou lokální pro jednu instanci backendu.
+Chování ověřují unit testy a HTTP integrační test s lokálním poskytovatelem,
+který přestane odpovídat úspěšně.
+
+## TypeScript toolchain
+
+Backend i frontend používají TypeScript `~6.0.3`; lockfile zajišťuje stejnou verzi při instalaci. Backend zachovává CommonJS a původní rozlišování modulů `node` kvůli stávajícím importům a spouštění přes `ts-node`. Volba `ignoreDeprecations: "6.0"` potlačuje upozornění na toto zastarávající rozlišování, nikoli typové chyby. Před přechodem na TypeScript 7 bude nutné rozlišování modulů migrovat a znovu ověřit CLI, testy i start aplikace. Explicitní `rootDir: "./src"` zachovává vstupní bod sestavení `dist/main.js`.

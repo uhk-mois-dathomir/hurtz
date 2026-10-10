@@ -1,8 +1,4 @@
-import {
-  BadGatewayException,
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadGatewayException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 
@@ -11,27 +7,34 @@ import {
   WeatherForecastResponseDto,
 } from '../dto/weather-forecast-response.dto';
 
-const WEATHER_TIMEOUT_MS = 5000;
 const FORECAST_DAYS = 5;
 
 const openMeteoResponseSchema = z.object({
-  daily: z.object({
-    time: z.array(z.string()),
-    weather_code: z.array(z.number()),
-    temperature_2m_min: z.array(z.number()),
-    temperature_2m_max: z.array(z.number()),
-    precipitation_probability_max: z.array(z.number().nullable()),
-  }),
+  daily: z
+    .object({
+      time: z.array(z.iso.date()).min(1).max(FORECAST_DAYS),
+      weather_code: z.array(z.number().int()),
+      temperature_2m_min: z.array(z.number()),
+      temperature_2m_max: z.array(z.number()),
+      precipitation_probability_max: z.array(z.number().min(0).max(100).nullable()),
+    })
+    .refine(
+      (daily) =>
+        [
+          daily.weather_code,
+          daily.temperature_2m_min,
+          daily.temperature_2m_max,
+          daily.precipitation_probability_max,
+        ].every((values) => values.length === daily.time.length),
+      'Forecast arrays must have equal lengths',
+    ),
 });
 
 @Injectable()
 export class WeatherClient {
   constructor(private readonly config: ConfigService) {}
 
-  async getForecast(
-    latitude: number,
-    longitude: number,
-  ): Promise<WeatherForecastResponseDto> {
+  async getForecast(latitude: number, longitude: number): Promise<WeatherForecastResponseDto> {
     const baseUrl = this.config.getOrThrow<string>('WEATHER_API_BASE_URL');
     const url = new URL(baseUrl);
     url.searchParams.set('latitude', String(latitude));
@@ -52,19 +55,25 @@ export class WeatherClient {
     try {
       response = await fetch(url, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(WEATHER_TIMEOUT_MS),
+        signal: AbortSignal.timeout(this.config.getOrThrow<number>('WEATHER_TIMEOUT_MS')),
       });
     } catch {
-      throw new ServiceUnavailableException(
-        'Weather provider is currently unavailable',
-      );
+      throw new ServiceUnavailableException('Weather provider is currently unavailable');
     }
 
     if (!response.ok) {
       throw new BadGatewayException('Weather provider returned an error');
     }
 
-    const payload: unknown = await response.json();
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch (error: unknown) {
+      if (error instanceof SyntaxError) {
+        throw new BadGatewayException('Weather provider returned invalid JSON');
+      }
+      throw new ServiceUnavailableException('Weather provider response could not be read');
+    }
     const parsed = openMeteoResponseSchema.safeParse(payload);
     if (!parsed.success) {
       throw new BadGatewayException('Weather provider returned invalid data');
@@ -77,8 +86,7 @@ export class WeatherClient {
       const weatherCode = daily.weather_code[index];
       const temperatureMin = daily.temperature_2m_min[index];
       const temperatureMax = daily.temperature_2m_max[index];
-      const precipitationProbabilityMax =
-        daily.precipitation_probability_max[index];
+      const precipitationProbabilityMax = daily.precipitation_probability_max[index];
 
       if (
         weatherCode === undefined ||

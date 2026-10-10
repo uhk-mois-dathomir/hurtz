@@ -95,7 +95,12 @@ export function CreateReservationPage() {
         </div>
       </aside>
 
-      <form className="form-card stack-md" onSubmit={form.handleSubmit((value) => mutation.mutate(value))}>
+      <form
+        className="form-card stack-md"
+        onSubmit={(event) => {
+          void form.handleSubmit((value) => mutation.mutate(value))(event);
+        }}
+      >
         <div>
           <p className="eyebrow">Reservation details</p>
           <h1>Book your car</h1>
@@ -112,10 +117,21 @@ export function CreateReservationPage() {
           </label>
         </div>
         {userQuery.error instanceof ApiError && userQuery.error.status === 401 && (
-          <div className="panel">Sign in to complete your booking. <Link to={`/account?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}>Sign in or register</Link></div>
+          <div className="panel">
+            Sign in to complete your booking.{' '}
+            <Link
+              to={`/account?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+            >
+              Sign in or register
+            </Link>
+          </div>
         )}
         {mutation.isError && <div className="error-panel">{mutation.error.message}</div>}
-        <button className="button button-primary" type="submit" disabled={mutation.isPending || userQuery.data === undefined}>
+        <button
+          className="button button-primary"
+          type="submit"
+          disabled={mutation.isPending || userQuery.data === undefined}
+        >
           {mutation.isPending ? 'Creating reservation…' : 'Confirm reservation'}
         </button>
       </form>

@@ -24,7 +24,11 @@ export function VehicleDetailPage() {
   });
 
   const vehicle = vehicleQuery.data;
-  const branchesQuery = useQuery({ queryKey: ['branches'], queryFn: getBranchDetails, staleTime: 5 * 60_000 });
+  const branchesQuery = useQuery({
+    queryKey: ['branches'],
+    queryFn: getBranchDetails,
+    staleTime: 5 * 60_000,
+  });
   const branch = branchesQuery.data?.find((item) => item.name === vehicle?.branchName);
   const hasLocation =
     branch?.latitude !== null &&
@@ -47,6 +51,7 @@ export function VehicleDetailPage() {
     },
     enabled: hasLocation,
     staleTime: 15 * 60_000,
+    retry: false,
   });
 
   if (vehicleQuery.isLoading) {
@@ -106,9 +111,21 @@ export function VehicleDetailPage() {
             </p>
           )}
           {weatherQuery.isLoading && <p className="muted">Loading forecast…</p>}
-          {weatherQuery.isError && (
+          {weatherQuery.isError && weatherQuery.data === undefined && (
             <p className="muted">Forecast is temporarily unavailable.</p>
           )}
+          {weatherQuery.data !== undefined &&
+            (weatherQuery.data.isStale || weatherQuery.isError) && (
+              <p className="muted" role="status">
+                Showing an older forecast because the weather provider is unavailable.
+                {weatherQuery.data.fetchedAt !== undefined && (
+                  <>
+                    {' '}
+                    Last updated: {new Date(weatherQuery.data.fetchedAt).toLocaleString('cs-CZ')}.
+                  </>
+                )}
+              </p>
+            )}
           {weatherQuery.data !== undefined && (
             <div className="weather-days">
               {weatherQuery.data.days.slice(0, 4).map((day) => (
@@ -122,9 +139,7 @@ export function VehicleDetailPage() {
                   <span>
                     {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
                   </span>
-                  <small>
-                    rain {day.precipitationProbabilityMax ?? '—'}%
-                  </small>
+                  <small>rain {day.precipitationProbabilityMax ?? '—'}%</small>
                 </div>
               ))}
             </div>

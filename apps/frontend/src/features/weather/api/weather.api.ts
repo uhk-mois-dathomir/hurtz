@@ -12,22 +12,18 @@ const weatherDaySchema = z.object({
 
 const weatherForecastSchema = z.object({
   source: z.string(),
+  isStale: z.boolean().default(false),
+  fetchedAt: z.iso.datetime().optional(),
   days: z.array(weatherDaySchema),
 });
 
 export type WeatherForecast = z.infer<typeof weatherForecastSchema>;
 
-export function getWeatherForecast(
-  latitude: number,
-  longitude: number,
-): Promise<WeatherForecast> {
+export function getWeatherForecast(latitude: number, longitude: number): Promise<WeatherForecast> {
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
   });
 
-  return apiFetch(
-    `/api/weather/forecast?${params.toString()}`,
-    weatherForecastSchema,
-  );
+  return apiFetch(`/api/weather/forecast?${params.toString()}`, weatherForecastSchema);
 }

@@ -12,14 +12,23 @@ const fleetUpdateSchema = z.object({
   odometerKm: z
     .string()
     .min(1, 'Odometer is required')
-    .refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0, 'Enter a valid odometer'),
+    .refine(
+      (value) => Number.isInteger(Number(value)) && Number(value) >= 0,
+      'Enter a valid odometer',
+    ),
   status: z.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
   latitude: z
     .string()
-    .refine((value) => value === '' || (Number(value) >= -90 && Number(value) <= 90), 'Invalid latitude'),
+    .refine(
+      (value) => value === '' || (Number(value) >= -90 && Number(value) <= 90),
+      'Invalid latitude',
+    ),
   longitude: z
     .string()
-    .refine((value) => value === '' || (Number(value) >= -180 && Number(value) <= 180), 'Invalid longitude'),
+    .refine(
+      (value) => value === '' || (Number(value) >= -180 && Number(value) <= 180),
+      'Invalid longitude',
+    ),
 });
 
 type FleetUpdateForm = z.infer<typeof fleetUpdateSchema>;
@@ -132,7 +141,12 @@ export function FleetPage() {
               <p className="muted">Choose a row or a point on the map to update its fleet data.</p>
             </div>
           ) : (
-            <form className="stack-md" onSubmit={form.handleSubmit((value) => updateMutation.mutate(value))}>
+            <form
+              className="stack-md"
+              onSubmit={(event) => {
+                void form.handleSubmit((value) => updateMutation.mutate(value))(event);
+              }}
+            >
               <div>
                 <p className="eyebrow">Vehicle editor</p>
                 <h2>
@@ -149,7 +163,9 @@ export function FleetPage() {
                 Status
                 <select {...form.register('status')}>
                   <option value="AVAILABLE">Available</option>
-                  <option value="RENTED" disabled>Rented (managed by pick-up)</option>
+                  <option value="RENTED" disabled>
+                    Rented (managed by pick-up)
+                  </option>
                   <option value="MAINTENANCE">Maintenance</option>
                   <option value="INACTIVE">Inactive</option>
                 </select>
@@ -164,9 +180,15 @@ export function FleetPage() {
                   <input inputMode="decimal" {...form.register('longitude')} />
                 </label>
               </div>
-              {updateMutation.isError && <div className="error-panel">{updateMutation.error.message}</div>}
+              {updateMutation.isError && (
+                <div className="error-panel">{updateMutation.error.message}</div>
+              )}
               {updateMutation.isSuccess && <div className="success-inline">Fleet data saved.</div>}
-              <button className="button button-primary" type="submit" disabled={updateMutation.isPending}>
+              <button
+                className="button button-primary"
+                type="submit"
+                disabled={updateMutation.isPending}
+              >
                 {updateMutation.isPending ? 'Saving…' : 'Save vehicle'}
               </button>
             </form>
@@ -200,7 +222,9 @@ export function FleetPage() {
                 </td>
                 <td>{vehicle.branchName}</td>
                 <td>
-                  <span className={`status status-${vehicle.status.toLowerCase()}`}>{vehicle.status}</span>
+                  <span className={`status status-${vehicle.status.toLowerCase()}`}>
+                    {vehicle.status}
+                  </span>
                 </td>
                 <td>{vehicle.odometerKm.toLocaleString('cs-CZ')} km</td>
                 <td>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč/day</td>

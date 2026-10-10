@@ -13,21 +13,36 @@ const createVehicleSchema = z.object({
   fuelType: z.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
   seats: z
     .string()
-    .refine((value) => Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 20, 'Seats must be between 1 and 20'),
+    .refine(
+      (value) => Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 20,
+      'Seats must be between 1 and 20',
+    ),
   dailyRate: z
     .string()
-    .refine((value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0, 'Enter a valid daily rate'),
+    .refine(
+      (value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0,
+      'Enter a valid daily rate',
+    ),
   status: z.enum(['AVAILABLE', 'MAINTENANCE', 'INACTIVE']),
   odometerKm: z
     .string()
-    .refine((value) => Number.isInteger(Number(value)) && Number(value) >= 0, 'Enter a valid odometer'),
+    .refine(
+      (value) => Number.isInteger(Number(value)) && Number(value) >= 0,
+      'Enter a valid odometer',
+    ),
   branchName: z.string().trim().min(1, 'Branch is required').max(120),
   latitude: z
     .string()
-    .refine((value) => value === '' || (Number(value) >= -90 && Number(value) <= 90), 'Invalid latitude'),
+    .refine(
+      (value) => value === '' || (Number(value) >= -90 && Number(value) <= 90),
+      'Invalid latitude',
+    ),
   longitude: z
     .string()
-    .refine((value) => value === '' || (Number(value) >= -180 && Number(value) <= 180), 'Invalid longitude'),
+    .refine(
+      (value) => value === '' || (Number(value) >= -180 && Number(value) <= 180),
+      'Invalid longitude',
+    ),
 });
 
 type CreateVehicleFormValues = z.infer<typeof createVehicleSchema>;
@@ -82,13 +97,19 @@ export function CreateFleetVehicleForm({
   });
 
   return (
-    <form className="form-card stack-md" onSubmit={submit}>
+    <form
+      className="form-card stack-md"
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+    >
       <div>
         <p className="eyebrow">Fleet administration</p>
         <h2>Add vehicle</h2>
       </div>
       <div className="form-grid">
-        <label>Registration plate
+        <label>
+          Registration plate
           <input {...form.register('registrationPlate')} />
           <span className="field-error">{form.formState.errors.registrationPlate?.message}</span>
         </label>

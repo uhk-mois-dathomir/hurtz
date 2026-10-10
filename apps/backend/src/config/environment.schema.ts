@@ -44,6 +44,8 @@ export const environmentSchema = z
       }, 'BUSINESS_TIME_ZONE must be a valid IANA time zone')
       .default('Europe/Prague'),
     WEATHER_API_BASE_URL: z.url().default('https://api.open-meteo.com/v1/forecast'),
+    WEATHER_TIMEOUT_MS: z.coerce.number().int().positive().max(30000).default(5000),
+    WEATHER_STALE_TTL_SECONDS: z.coerce.number().int().positive().max(86400).default(3600),
     WEATHER_CACHE_TTL_SECONDS: z.coerce.number().int().positive().max(3600).default(600),
     MCP_PUBLIC_URL: z.url().optional(),
     MCP_OAUTH_ISSUER: z.url().optional(),

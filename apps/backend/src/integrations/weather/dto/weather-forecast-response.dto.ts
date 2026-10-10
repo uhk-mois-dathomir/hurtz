@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class WeatherForecastDayDto {
   @ApiProperty({ example: '2026-10-08' }) date!: string;
@@ -10,6 +10,13 @@ export class WeatherForecastDayDto {
 
 export class WeatherForecastResponseDto {
   @ApiProperty() source!: string;
+  @ApiPropertyOptional({ description: 'True when serving cached data during a provider outage' })
+  isStale?: boolean;
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'When the provider response was fetched',
+  })
+  fetchedAt?: string;
   @ApiProperty({ type: WeatherForecastDayDto, isArray: true })
   days!: WeatherForecastDayDto[];
 }
