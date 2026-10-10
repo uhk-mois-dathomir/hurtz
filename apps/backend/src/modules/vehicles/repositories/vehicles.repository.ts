@@ -22,6 +22,7 @@ const VEHICLE_SELECT = [
   'vehicle.isActive',
   'vehicle.odometerKm',
   'vehicle.branchName',
+  'vehicle.branchId',
   'vehicle.latitude',
   'vehicle.longitude',
   'vehicle.createdAt',
@@ -47,36 +48,47 @@ export class VehiclesRepository {
     query: SearchVehiclesQueryDto,
     interval?: { readonly startAt: Date; readonly endAt: Date },
   ): SelectQueryBuilder<Vehicle> {
-    const qb = this.repository.createQueryBuilder('vehicle')
+    const qb = this.repository
+      .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
       .where('vehicle.isActive = :isActive', { isActive: true })
       .andWhere('vehicle.status NOT IN (:...unavailableStatuses)', {
         unavailableStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
-      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)');
+      .andWhere(
+        'EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)',
+      );
 
     if (interval !== undefined) {
       const { startAt, endAt } = interval;
-      qb.andWhere(`NOT EXISTS (
+      qb.andWhere(
+        `NOT EXISTS (
         SELECT 1 FROM reservations r
         WHERE r."vehicleId" = vehicle.id
           AND r.status = :confirmedStatus
           AND r."startAt" < :endAt
           AND r."endAt" > :startAt
-      )`, { confirmedStatus: 'CONFIRMED', startAt, endAt })
-        .andWhere(`NOT EXISTS (
+      )`,
+        { confirmedStatus: 'CONFIRMED', startAt, endAt },
+      )
+        .andWhere(
+          `NOT EXISTS (
         SELECT 1 FROM vehicle_blocks b
         WHERE b."vehicleId" = vehicle.id
           AND b."startAt" < :endAt
           AND b."endAt" > :startAt
-      )`)
-        .andWhere(`NOT EXISTS (
+      )`,
+        )
+        .andWhere(
+          `NOT EXISTS (
         SELECT 1 FROM reservations overdue
         WHERE overdue."vehicleId" = vehicle.id
           AND overdue."pickupAt" IS NOT NULL
           AND overdue."returnAt" IS NULL
           AND overdue."endAt" <= :now
-      )`, { now: new Date() });
+      )`,
+          { now: new Date() },
+        );
     }
 
     const searchText = query.query?.trim();
@@ -138,13 +150,16 @@ export class VehiclesRepository {
   }
 
   async findPublicById(id: string): Promise<Vehicle | null> {
-    return this.repository.createQueryBuilder('vehicle')
+    return this.repository
+      .createQueryBuilder('vehicle')
       .where('vehicle.id = :id', { id })
       .andWhere('vehicle.isActive = true')
       .andWhere('vehicle.status NOT IN (:...unavailableStatuses)', {
         unavailableStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
-      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
+      .andWhere(
+        'EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)',
+      )
       .getOne();
   }
 
@@ -152,10 +167,7 @@ export class VehiclesRepository {
     return this.repository.findOne({ where: { id } });
   }
 
-  async findByIdForUpdate(
-    manager: EntityManager,
-    id: string,
-  ): Promise<Vehicle | null> {
+  async findByIdForUpdate(manager: EntityManager, id: string): Promise<Vehicle | null> {
     return manager
       .getRepository(Vehicle)
       .createQueryBuilder('vehicle')
@@ -233,7 +245,9 @@ export class VehiclesRepository {
       .select('vehicle.branchName', 'branchName')
       .distinct(true)
       .where('vehicle.isActive = :isActive', { isActive: true })
-      .andWhere('EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)')
+      .andWhere(
+        'EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)',
+      )
       .orderBy('vehicle.branchName', 'ASC')
       .getRawMany<{ branchName: string }>();
 
@@ -251,10 +265,7 @@ export class VehiclesRepository {
     return this.repository.save(vehicle);
   }
 
-  async saveWithManager(
-    manager: EntityManager,
-    vehicle: Vehicle,
-  ): Promise<Vehicle> {
+  async saveWithManager(manager: EntityManager, vehicle: Vehicle): Promise<Vehicle> {
     return manager.getRepository(Vehicle).save(vehicle);
   }
 }

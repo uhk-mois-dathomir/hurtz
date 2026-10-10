@@ -5,7 +5,12 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { BranchesService } from '../../branches/services/branches.service';
 
-import { FuelType, VehicleCategory, VehicleStatus, Transmission } from '../../vehicles/entities/vehicle.entity';
+import {
+  FuelType,
+  VehicleCategory,
+  VehicleStatus,
+  Transmission,
+} from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
@@ -24,6 +29,7 @@ const firstVehicle = {
   currency: 'CZK',
   status: VehicleStatus.AVAILABLE,
   odometerKm: 10_000,
+  branchId: '22222222-2222-4222-8222-222222222222',
   branchName: 'Hradec Kralove',
   latitude: 50.2,
   longitude: 15.8,
@@ -81,14 +87,15 @@ describe('ReservationsService', () => {
         {
           provide: VehiclesService,
           useValue: {
-            searchAvailable: async () => { searchCalled = true; return [firstVehicle]; },
+            searchAvailable: async () => {
+              searchCalled = true;
+              return [firstVehicle];
+            },
           },
         },
         {
           provide: ReservationsRepository,
-          useValue: {
-  
-          },
+          useValue: {},
         },
       ],
     }).compile();
@@ -102,7 +109,10 @@ describe('ReservationsService', () => {
     });
 
     assert.equal(searchCalled, true);
-    assert.deepEqual(result.map((vehicle) => vehicle.id), [firstVehicle.id]);
+    assert.deepEqual(
+      result.map((vehicle) => vehicle.id),
+      [firstVehicle.id],
+    );
   });
 
   it('cancels a future reservation owned by the supplied customer account', async () => {
@@ -134,7 +144,10 @@ describe('ReservationsService', () => {
         ReservationsService,
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
-        { provide: DataSource, useValue: { transaction: async (cb: (manager: object) => Promise<void>) => cb({}) } },
+        {
+          provide: DataSource,
+          useValue: { transaction: async (cb: (manager: object) => Promise<void>) => cb({}) },
+        },
         { provide: VehiclesService, useValue: {} },
         {
           provide: ReservationsRepository,
@@ -151,10 +164,7 @@ describe('ReservationsService', () => {
     }).compile();
 
     const service = moduleRef.get(ReservationsService);
-    const result = await service.cancel(
-      reservation.id,
-      reservation.customerUserId,
-    );
+    const result = await service.cancel(reservation.id, reservation.customerUserId);
 
     assert.equal(savedStatus, ReservationStatus.CANCELLED);
     assert.equal(result.status, ReservationStatus.CANCELLED);
@@ -168,32 +178,50 @@ describe('ReservationsService', () => {
         ReservationsService,
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
-        { provide: DataSource, useValue: {
-          transaction: async (callback: (manager: object) => Promise<unknown>) => callback(manager),
-        } },
-        { provide: VehiclesService, useValue: { getReservationVehicleForUpdate: async () => ({
-          id: firstVehicle.id,
-          dailyRate: 1290,
-          currency: 'CZK',
-          isActive: true,
-          status: VehicleStatus.RENTED,
-          branchName: 'Hradec Kralove',
-        }) } },
-        { provide: ReservationsRepository, useValue: {
-          hasOverdueOpenRental: async () => true,
-          create: async () => { created = true; },
-        } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) =>
+              callback(manager),
+          },
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            getReservationVehicleForUpdate: async () => ({
+              id: firstVehicle.id,
+              dailyRate: 1290,
+              currency: 'CZK',
+              isActive: true,
+              status: VehicleStatus.RENTED,
+              branchName: 'Hradec Kralove',
+            }),
+          },
+        },
+        {
+          provide: ReservationsRepository,
+          useValue: {
+            hasOverdueOpenRental: async () => true,
+            create: async () => {
+              created = true;
+            },
+          },
+        },
       ],
     }).compile();
     const startAt = new Date(Date.now() + 2 * 86_400_000);
-    await assert.rejects(() => moduleRef.get(ReservationsService).create({
-      vehicleId: firstVehicle.id,
-      customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      customerName: 'Customer',
-      customerEmail: 'customer@example.com',
-      startAt,
-      endAt: new Date(startAt.getTime() + 86_400_000),
-    }), ConflictException);
+    await assert.rejects(
+      () =>
+        moduleRef.get(ReservationsService).create({
+          vehicleId: firstVehicle.id,
+          customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          customerName: 'Customer',
+          customerEmail: 'customer@example.com',
+          startAt,
+          endAt: new Date(startAt.getTime() + 86_400_000),
+        }),
+      ConflictException,
+    );
     assert.equal(created, false);
   });
 });
@@ -207,34 +235,53 @@ describe('AI-approved quote revalidation', () => {
         ReservationsService,
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
-        { provide: DataSource, useValue: {
-          transaction: async (run: (manager: object) => Promise<unknown>) => run({}),
-        } },
-        { provide: VehiclesService, useValue: { getReservationVehicleForUpdate: async () => ({
-          id: firstVehicle.id,
-          dailyRate: 1500,
-          currency: 'CZK',
-          isActive: true,
-          status: VehicleStatus.AVAILABLE,
-          branchName: firstVehicle.branchName,
-        }) } },
-        { provide: ReservationsRepository, useValue: {
-          hasOverdueOpenRental: async () => false,
-          hasOverlap: async () => false,
-          create: async () => { created = true; },
-        } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (run: (manager: object) => Promise<unknown>) => run({}),
+          },
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            getReservationVehicleForUpdate: async () => ({
+              id: firstVehicle.id,
+              dailyRate: 1500,
+              currency: 'CZK',
+              isActive: true,
+              status: VehicleStatus.AVAILABLE,
+              branchId: firstVehicle.branchId,
+              branchName: firstVehicle.branchName,
+            }),
+          },
+        },
+        {
+          provide: ReservationsRepository,
+          useValue: {
+            hasOverdueOpenRental: async () => false,
+            hasOverlap: async () => false,
+            hasBranchConflict: async () => false,
+            create: async () => {
+              created = true;
+            },
+          },
+        },
       ],
     }).compile();
-    await assert.rejects(() => moduleRef.get(ReservationsService).create({
-      vehicleId: firstVehicle.id,
-      customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      customerName: 'Customer',
-      customerEmail: 'customer@example.com',
-      startAt,
-      endAt: new Date(startAt.getTime() + 86_400_000),
-      quotedTotalPriceCents: 129000,
-      quotedCurrency: 'CZK',
-    }), ConflictException);
+    await assert.rejects(
+      () =>
+        moduleRef.get(ReservationsService).create({
+          vehicleId: firstVehicle.id,
+          customerUserId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          customerName: 'Customer',
+          customerEmail: 'customer@example.com',
+          startAt,
+          endAt: new Date(startAt.getTime() + 86_400_000),
+          quotedTotalPriceCents: 129000,
+          quotedCurrency: 'CZK',
+        }),
+      ConflictException,
+    );
     assert.equal(created, false);
   });
 });
@@ -249,18 +296,20 @@ describe('Customer reservation paging', () => {
         { provide: BranchesService, useValue: {} },
         { provide: VehiclesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
-        { provide: ReservationsRepository, useValue: {
-          findByCustomerUserId: async (id: string, page: number, limit: number) => {
-            captured = [id, page, limit];
-            return [];
+        {
+          provide: ReservationsRepository,
+          useValue: {
+            findByCustomerUserId: async (id: string, page: number, limit: number) => {
+              captured = [id, page, limit];
+              return [];
+            },
           },
-        } },
+        },
       ],
     }).compile();
-    const result = await moduleRef.get(ReservationsService).findByCustomerUserId(
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      { page: 3, limit: 25 },
-    );
+    const result = await moduleRef
+      .get(ReservationsService)
+      .findByCustomerUserId('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', { page: 3, limit: 25 });
     assert.deepEqual(result, []);
     assert.deepEqual(captured, ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 3, 25]);
   });

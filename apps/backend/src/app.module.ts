@@ -4,6 +4,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { CustomersModule } from './modules/customers/customers.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+
 import { environmentSchema } from './config/environment.schema';
 import { HealthModule } from './modules/health/health.module';
 import { WeatherModule } from './integrations/weather/weather.module';
@@ -39,6 +42,8 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
         logging: false,
       }),
     }),
+    CustomersModule,
+    PaymentsModule,
     HealthModule,
     AuthModule,
     BranchesModule,

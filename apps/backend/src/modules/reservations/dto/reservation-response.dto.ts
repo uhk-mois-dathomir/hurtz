@@ -49,9 +49,42 @@ export class ReservationResponseDto {
   @ApiProperty({ nullable: true })
   returnOdometerKm!: number | null;
 
+  @ApiProperty()
+  pickupBranchId!: string;
+
+  @ApiProperty()
+  returnBranchId!: string;
+
+  @ApiProperty()
+  pickupBranchNameSnapshot!: string;
+
+  @ApiProperty()
+  returnBranchNameSnapshot!: string;
+
+  @ApiProperty({ nullable: true })
+  pickupFuelPercent!: number | null;
+
+  @ApiProperty({ nullable: true })
+  returnFuelPercent!: number | null;
+
+  @ApiProperty({ nullable: true })
+  pickupConditionNotes!: string | null;
+
+  @ApiProperty({ nullable: true })
+  returnConditionNotes!: string | null;
+
   static fromEntity(this: void, reservation: Reservation): ReservationResponseDto {
     return {
       id: reservation.id,
+      pickupBranchId: reservation.pickupBranchId,
+      returnBranchId: reservation.returnBranchId,
+      pickupBranchNameSnapshot: reservation.pickupBranchNameSnapshot,
+      returnBranchNameSnapshot: reservation.returnBranchNameSnapshot,
+      pickupFuelPercent: reservation.pickupFuelPercent,
+      returnFuelPercent: reservation.returnFuelPercent,
+      pickupConditionNotes: reservation.pickupConditionNotes,
+      returnConditionNotes: reservation.returnConditionNotes,
+
       vehicle:
         reservation.vehicleSnapshot ?? PublicVehicleResponseDto.fromEntity(reservation.vehicle),
       customerName: reservation.customerName,

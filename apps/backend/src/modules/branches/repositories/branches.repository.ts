@@ -30,6 +30,13 @@ export class BranchesRepository {
     });
   }
 
+  findById(id: string, manager?: EntityManager): Promise<Branch | null> {
+    return (manager?.getRepository(Branch) ?? this.repository).findOne({
+      where: { id },
+      ...(manager === undefined ? {} : { lock: { mode: 'pessimistic_read' } as const }),
+    });
+  }
+
   findActive(): Promise<Branch[]> {
     return this.repository.find({
       where: { isActive: true },

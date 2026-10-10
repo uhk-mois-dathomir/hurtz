@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { ConflictException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { DataSource, EntityManager } from 'typeorm';
+import { AuthService } from '../../auth/services/auth.service';
+import { UserRole } from '../../auth/entities/user.entity';
+import { AuditService } from '../../audit/services/audit.service';
+import { CustomerProfile } from '../entities/customer-profile.entity';
+import { CustomerProfilesRepository } from '../repositories/customer-profiles.repository';
+import { CustomersService } from '../services/customers.service';
+
+async function fixture(): Promise<{ service: CustomersService; profile: CustomerProfile }> {
+  const manager = new EntityManager(new DataSource({ type: 'postgres' }));
+  const profile = Object.assign(new CustomerProfile(), {
+    userId: 'customer',
+    phone: null,
+    driverLicenseNumber: 'AB123456',
+    driverLicenseVerifiedAt: new Date(),
+    driverLicenseVerifiedBy: 'admin',
+    updatedAt: new Date(),
+  });
+  const module = await Test.createTestingModule({
+    providers: [
+      CustomersService,
+      {
+        provide: AuthService,
+        useValue: { findActiveUser: async () => ({ role: UserRole.CUSTOMER }) },
+      },
+      {
+        provide: DataSource,
+        useValue: {
+          transaction: (run: (manager: EntityManager) => Promise<unknown>) => run(manager),
+        },
+      },
+      {
+        provide: CustomerProfilesRepository,
+        useValue: {
+          lock: async () => profile,
+          save: async (_manager: EntityManager, value: CustomerProfile) => value,
+        },
+      },
+      { provide: AuditService, useValue: { record: async () => undefined } },
+    ],
+  }).compile();
+  return { service: module.get(CustomersService), profile };
+}
+describe('CustomersService', () => {
+  it('preserves verification for the same normalized license and clears it for a new license', async () => {
+    const { service, profile } = await fixture();
+    const original = profile.driverLicenseVerifiedAt;
+    await service.updateProfile('customer', {
+      driverLicenseNumber: 'ab123456',
+      phone: '+420 777 123 456',
+    });
+    assert.equal(profile.driverLicenseVerifiedAt, original);
+    await service.updateProfile('customer', { driverLicenseNumber: 'cd123456' });
+    assert.equal(profile.driverLicenseNumber, 'CD123456');
+    assert.equal(profile.driverLicenseVerifiedAt, null);
+    assert.equal(profile.driverLicenseVerifiedBy, null);
+  });
+  it('requires a license number before administrator verification', async () => {
+    const { service, profile } = await fixture();
+    profile.driverLicenseNumber = null;
+    await assert.rejects(service.verifyDriverLicense('customer', true, 'admin'), ConflictException);
+  });
+});

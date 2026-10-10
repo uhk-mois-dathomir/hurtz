@@ -3,6 +3,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Branch } from '../entities/branch.entity';
 
 export class BranchResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
   @ApiProperty()
   name!: string;
 
@@ -20,6 +22,7 @@ export class BranchResponseDto {
 
   static fromEntity(this: void, branch: Branch): BranchResponseDto {
     return {
+      id: branch.id,
       name: branch.name,
       address: branch.address,
       latitude: branch.latitude,

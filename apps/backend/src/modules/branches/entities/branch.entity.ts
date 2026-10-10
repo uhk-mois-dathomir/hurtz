@@ -1,11 +1,15 @@
-import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 import { nullableNumericTransformer } from '../../../common/database/numeric.transformer';
 
 @Entity({ name: 'branches' })
+@Unique('uq_branches_name', ['name'])
 @Index('idx_branches_active_name', ['isActive', 'name'])
 export class Branch {
-  @PrimaryColumn({ type: 'varchar', length: 120 })
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  @Column({ type: 'varchar', length: 120 })
   name!: string;
 
   @Column({ type: 'varchar', length: 240, nullable: true })

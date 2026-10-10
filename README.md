@@ -239,6 +239,54 @@ jejich transakce se musí nejprve dokončit nebo vrátit zpět.
 Po vypršení retenční doby může být stejný klíč znovu použit, proto klienti
 nemají opakovat staré požadavky po této době.
 
+### Zákaznické profily, platby a předání auta
+
+Nové tabulky a kontroly se vytvoří standardním `pnpm db:migrate`. Stávající data
+se doplní při migraci; není potřeba databázi mazat. Pobočky mají stabilní UUID `id`,
+jejich názvy lze změnit přes `PATCH /api/branches/:name` s tělem `{ "name": "Nový název" }`.
+Názvy poboček uložené u rezervace zůstávají historickým snímkem.
+
+Nové funkce jsou dostupné přes backend API a Swagger na `http://localhost:3000/api/docs`.
+Po přihlášení Swagger používá session cookie pro aktuální účet.
+
+| Funkce                                              | Endpoint                                                   | Přístup                               |
+| --------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------- |
+| Zobrazit/upravit telefon a číslo řidičského průkazu | `GET/PATCH /api/customers/me`                              | Zákazník                              |
+| Zobrazit zákaznický profil                          | `GET /api/customers/:userId`                               | Administrátor                         |
+| Potvrdit/zrušit ověření průkazu                     | `PATCH /api/customers/:userId/driver-license-verification` | Administrátor                         |
+| Zobrazit platby rezervace                           | `GET /api/payments/reservations/:reservationId`            | Vlastník rezervace nebo administrátor |
+| Založit platbu nebo kauci                           | `POST /api/payments`                                       | Administrátor                         |
+| Potvrdit/neúspěšně uzavřít platbu                   | `PATCH /api/payments/:id/status`                           | Administrátor                         |
+| Zaznamenat částečné nebo úplné vrácení peněz        | `POST /api/payments/:id/refunds`                           | Administrátor                         |
+
+Profil přijímá například `{ "phone": "+420 777 123 456", "driverLicenseNumber": "AB123456" }`.
+Ověření přijímá `{ "verified": true }`. Změna čísla průkazu automaticky zruší předchozí
+ověření; samotná změna telefonu ho zachová. Telefon a průkaz jsou volitelné,
+aby zůstal funkční stávající registrační a rezervační formulář.
+
+Platbu založte například s tělem
+`{ "reservationId": "UUID rezervace", "kind": "RENTAL", "method": "SIMULATED", "amount": 1000 }`.
+Pro kauci použijte `kind: "DEPOSIT"`. Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`.
+Nová platba má stav `PENDING`; přes endpoint pro stav ji označte `{ "status": "PAID" }`
+nebo `{ "status": "FAILED" }`. Vrácení peněz přijímá `{ "amount": 200 }` a vytvoří
+samostatný záznam navázaný na původní platbu. Měna se přebírá z rezervace.
+Backend hlídá cenu nájmu, součet refundací a souběžné požadavky. Zpracované platby
+nelze přepisovat. Jde o evidenci a školní simulaci plateb; skutečná platební brána není připojena.
+
+Do nabídky `POST /api/reservations/quote` i následné rezervace lze přidat
+`pickupBranchId` a `returnBranchId` z `GET /api/branches`. Bez nich se použije
+aktuální pobočka auta. Vyzvednutí musí odpovídat aktuální poloze auta; jiné místo
+vrácení je povolené, pokud nenaruší návaznost již potvrzených rezervací.
+Oba požadavky musí obsahovat stejné pobočky, protože jsou součástí potvrzovaného fingerprintu.
+Při vrácení se auto přesune na cílovou pobočku a staré GPS souřadnice se odstraní.
+
+Administrátorské endpointy pro vyzvednutí a vrácení auta navíc přijímají
+`fuelPercent` (celé číslo 0–100, u elektromobilu stav baterie) a `conditionNotes`
+(maximálně 2000 znaků). Například
+`{ "odometerKm": 12500, "fuelPercent": 80, "conditionNotes": "Oděrka na zadním nárazníku" }`.
+Databáze kontroluje vazbu předání na stav rezervace, dvojici GPS souřadnic
+a kolize rezervací se servisními blokacemi i při přímém SQL zápisu.
+
 ### Zastavení databáze
 
 ```bash

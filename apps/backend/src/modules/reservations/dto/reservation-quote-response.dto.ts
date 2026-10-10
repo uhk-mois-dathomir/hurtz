@@ -4,6 +4,11 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import type { ReservationQuote } from '../domain/reservation-quote';
 
 export class ReservationQuoteResponseDto {
+  @ApiProperty() pickupBranchId!: string;
+  @ApiProperty() returnBranchId!: string;
+  @ApiProperty() pickupBranchName!: string;
+  @ApiProperty() returnBranchName!: string;
+
   @ApiProperty({ type: PublicVehicleResponseDto })
   vehicle!: PublicVehicleResponseDto;
 
@@ -25,12 +30,20 @@ export class ReservationQuoteResponseDto {
   @ApiProperty()
   totalPrice!: number;
 
-  @ApiProperty({ description: 'Submit this fingerprint with the reservation to accept the displayed vehicle and price.' })
+  @ApiProperty({
+    description:
+      'Submit this fingerprint with the reservation to accept the displayed vehicle and price.',
+  })
   fingerprint!: string;
 
   static fromQuote(quote: ReservationQuote): ReservationQuoteResponseDto {
     return {
       vehicle: quote.vehicleSnapshot,
+      pickupBranchId: quote.pickupBranchId,
+      returnBranchId: quote.returnBranchId,
+      pickupBranchName: quote.pickupBranchName,
+      returnBranchName: quote.returnBranchName,
+
       startAt: quote.startAt,
       endAt: quote.endAt,
       dailyRate: quote.dailyRate,

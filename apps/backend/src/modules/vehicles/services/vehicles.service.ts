@@ -16,6 +16,8 @@ import { VehicleEventType } from '../entities/vehicle-event.entity';
 import { FuelType, Transmission, VehicleCategory, VehicleStatus } from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
+import { assertCoordinates } from '../../../common/validation/coordinates';
+
 import { normalizeVin } from '../validation/vin';
 
 export interface FleetVehicleUpdate {
@@ -44,6 +46,7 @@ function requireNonBlank(value: string, label: string): string {
 }
 
 export interface ReservationVehicleSnapshot {
+  readonly branchId: string;
   readonly id: string;
   readonly make: string;
   readonly model: string;
@@ -68,7 +71,9 @@ export class VehiclesService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async searchPage(query: SearchVehiclesQueryDto): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+  async searchPage(
+    query: SearchVehiclesQueryDto,
+  ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
     const [items, total] = await Promise.all([
       this.search(query),
       this.vehiclesRepository.countSearch(query),
@@ -85,9 +90,14 @@ export class VehiclesService {
     return this.vehiclesRepository.countAvailable(query, startAt, endAt);
   }
 
-  async searchAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<PublicVehicleResponseDto[]> {
-    return (await this.vehiclesRepository.findAvailable(query, startAt, endAt))
-      .map(PublicVehicleResponseDto.fromEntity);
+  async searchAvailable(
+    query: SearchVehiclesQueryDto,
+    startAt: Date,
+    endAt: Date,
+  ): Promise<PublicVehicleResponseDto[]> {
+    return (await this.vehiclesRepository.findAvailable(query, startAt, endAt)).map(
+      PublicVehicleResponseDto.fromEntity,
+    );
   }
 
   async getReservationVehicleForUpdate(
@@ -111,6 +121,7 @@ export class VehiclesService {
       status: vehicle.status,
       isActive: vehicle.isActive,
       branchName: vehicle.branchName,
+      branchId: vehicle.branchId,
       registrationPlate: vehicle.registrationPlate,
       vin: vehicle.vin,
     };
@@ -121,6 +132,7 @@ export class VehiclesService {
     id: string,
     odometerKm: number,
     actorUserId?: string,
+    pickupBranchId?: string,
   ): Promise<void> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
@@ -128,6 +140,9 @@ export class VehiclesService {
     }
     if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
       throw new ConflictException('Vehicle is not available for pick-up');
+    }
+    if (pickupBranchId !== undefined && pickupBranchId !== vehicle.branchId) {
+      throw new ConflictException('Vehicle is not at the reserved pick-up branch');
     }
     if (odometerKm < vehicle.odometerKm) {
       throw new BadRequestException('Pick-up odometer cannot decrease');
@@ -151,6 +166,7 @@ export class VehiclesService {
     id: string,
     odometerKm: number,
     actorUserId?: string,
+    returnBranch?: { readonly id: string; readonly name: string },
   ): Promise<void> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(manager, id);
     if (vehicle === null) {
@@ -163,6 +179,12 @@ export class VehiclesService {
       throw new BadRequestException('Return odometer cannot decrease');
     }
 
+    if (returnBranch !== undefined && returnBranch.id !== vehicle.branchId) {
+      vehicle.branchName = returnBranch.name;
+      vehicle.branchId = returnBranch.id;
+      vehicle.latitude = null;
+      vehicle.longitude = null;
+    }
     vehicle.odometerKm = odometerKm;
     vehicle.status = VehicleStatus.AVAILABLE;
     vehicle.isActive = true;
@@ -193,10 +215,7 @@ export class VehiclesService {
     return FleetVehicleResponseDto.fromEntity(vehicle);
   }
 
-  async listFleet(
-    page: number,
-    limit: number,
-  ): Promise<FleetVehicleResponseDto[]> {
+  async listFleet(page: number, limit: number): Promise<FleetVehicleResponseDto[]> {
     const vehicles = await this.vehiclesRepository.findFleet(page, limit);
     return vehicles.map(FleetVehicleResponseDto.fromEntity);
   }
@@ -222,12 +241,16 @@ export class VehiclesService {
     manager?: EntityManager,
     actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
+    assertCoordinates(input.latitude, input.longitude);
     const now = new Date();
     const vehicle = this.vehiclesRepository.create({
       ...input,
       make: requireNonBlank(input.make, 'Make'),
       model: requireNonBlank(input.model, 'Model'),
-      registrationPlate: requireNonBlank(input.registrationPlate, 'Registration plate').toUpperCase(),
+      registrationPlate: requireNonBlank(
+        input.registrationPlate,
+        'Registration plate',
+      ).toUpperCase(),
       vin: normalizeVin(input.vin),
       branchName: requireNonBlank(input.branchName, 'Branch name'),
     });
@@ -237,7 +260,11 @@ export class VehiclesService {
     const save = async (transactionManager: EntityManager): Promise<FleetVehicleResponseDto> => {
       const saved = await this.vehiclesRepository.saveWithManager(transactionManager, vehicle);
       await this.vehicleEventsRepository.recordWithManager(
-        transactionManager, saved, VehicleEventType.VEHICLE_CREATED, undefined, actorUserId,
+        transactionManager,
+        saved,
+        VehicleEventType.VEHICLE_CREATED,
+        undefined,
+        actorUserId,
       );
       return FleetVehicleResponseDto.fromEntity(saved);
     };
@@ -272,18 +299,18 @@ export class VehiclesService {
     if (
       update.status !== undefined &&
       update.status !== vehicle.status &&
-      (update.status === VehicleStatus.RENTED ||
-        vehicle.status === VehicleStatus.RENTED)
+      (update.status === VehicleStatus.RENTED || vehicle.status === VehicleStatus.RENTED)
     ) {
-      throw new ConflictException(
-        'RENTED status is managed by reservation pick-up and return',
-      );
+      throw new ConflictException('RENTED status is managed by reservation pick-up and return');
     }
 
     if (update.make !== undefined) vehicle.make = requireNonBlank(update.make, 'Make');
     if (update.model !== undefined) vehicle.model = requireNonBlank(update.model, 'Model');
-    if (update.registrationPlate !== undefined) vehicle.registrationPlate =
-      requireNonBlank(update.registrationPlate, 'Registration plate').toUpperCase();
+    if (update.registrationPlate !== undefined)
+      vehicle.registrationPlate = requireNonBlank(
+        update.registrationPlate,
+        'Registration plate',
+      ).toUpperCase();
     if (update.vin !== undefined) vehicle.vin = normalizeVin(update.vin);
     if (update.category !== undefined) vehicle.category = update.category;
     if (update.transmission !== undefined) vehicle.transmission = update.transmission;
@@ -309,10 +336,17 @@ export class VehiclesService {
     if (update.longitude !== undefined) {
       vehicle.longitude = update.longitude;
     }
+    assertCoordinates(vehicle.latitude, vehicle.longitude);
     vehicle.updatedAt = new Date();
 
     const saved = await this.vehiclesRepository.saveWithManager(manager, vehicle);
-    await this.vehicleEventsRepository.recordWithManager(manager, saved, VehicleEventType.FLEET_UPDATED, undefined, actorUserId);
+    await this.vehicleEventsRepository.recordWithManager(
+      manager,
+      saved,
+      VehicleEventType.FLEET_UPDATED,
+      undefined,
+      actorUserId,
+    );
     return FleetVehicleResponseDto.fromEntity(saved);
   }
 

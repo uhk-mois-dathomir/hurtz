@@ -1,6 +1,9 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-import { nullableNumericTransformer, numericTransformer } from '../../../common/database/numeric.transformer';
+import {
+  nullableNumericTransformer,
+  numericTransformer,
+} from '../../../common/database/numeric.transformer';
 
 export enum VehicleCategory {
   ECONOMY = 'ECONOMY',
@@ -78,6 +81,9 @@ export class Vehicle {
 
   @Column({ type: 'integer', default: 0 })
   odometerKm!: number;
+
+  @Column({ type: 'uuid' })
+  branchId!: string;
 
   @Column({ type: 'varchar', length: 120 })
   branchName!: string;

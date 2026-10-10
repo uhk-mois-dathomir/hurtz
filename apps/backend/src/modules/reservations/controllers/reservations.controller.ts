@@ -50,7 +50,9 @@ export class ReservationsController {
 
   @Get('availability')
   @ApiPaginatedResponse(PublicVehicleResponseDto)
-  findAvailable(@Query() query: AvailabilityQueryDto): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+  findAvailable(
+    @Query() query: AvailabilityQueryDto,
+  ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
     return this.reservationsService.findAvailableVehiclesPage(query);
   }
 
@@ -76,7 +78,13 @@ export class ReservationsController {
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     const page = pageValue === undefined ? 1 : Number(pageValue);
     const limit = limitValue === undefined ? 100 : Number(limitValue);
-    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    ) {
       throw new BadRequestException('Invalid overdue reservation pagination');
     }
     return this.reservationsService.findOverdueRentalsForAdminPage(page, limit);
@@ -87,7 +95,9 @@ export class ReservationsController {
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: VehicleBlockResponseDto, isArray: true })
-  listMaintenance(@Param('vehicleId', ParseUUIDPipe) vehicleId: string): Promise<VehicleBlockResponseDto[]> {
+  listMaintenance(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+  ): Promise<VehicleBlockResponseDto[]> {
     return this.reservationsService.listVehicleBlocksForAdmin(vehicleId);
   }
 
@@ -128,13 +138,22 @@ export class ReservationsController {
     return this.reservationsService.findByCustomerPage(user.id, query);
   }
 
+  @Get(':id')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard)
+  @ApiOkResponse({ type: ReservationResponseDto })
+  getMine(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ReservationResponseDto> {
+    return this.reservationsService.getByCustomerId(id, user.id);
+  }
+
   @Post('quote')
   @HttpCode(200)
   @ApiOkResponse({ type: ReservationQuoteResponseDto })
   async quote(@Body() dto: CreateReservationDto): Promise<ReservationQuoteResponseDto> {
-    return ReservationQuoteResponseDto.fromQuote(
-      await this.reservationsService.quote(dto),
-    );
+    return ReservationQuoteResponseDto.fromQuote(await this.reservationsService.quote(dto));
   }
 
   @Post()
@@ -143,7 +162,8 @@ export class ReservationsController {
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description: 'Unique client retry key, 1–128 printable ASCII characters. Matching retries return the original booking while the key is retained (DATA_RETENTION_DAYS, default 30).',
+    description:
+      'Unique client retry key, 1–128 printable ASCII characters. Matching retries return the original booking while the key is retained (DATA_RETENTION_DAYS, default 30).',
   })
   @ApiCreatedResponse({ type: ReservationResponseDto })
   create(

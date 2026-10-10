@@ -5,6 +5,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { QueryFailedError } from 'typeorm';
 
 import { AppModule } from '../../app.module';
 import { ProblemDetailsFilter } from '../../common/filters/problem-details.filter';
@@ -18,6 +19,17 @@ import { assertSafeE2eDatabase } from './test-database.guard';
 
 let app: INestApplication | undefined;
 let baseUrl = '';
+
+function hasConstraint(error: unknown, constraint: string): boolean {
+  if (!(error instanceof QueryFailedError)) return false;
+  const cause: unknown = error.driverError;
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'constraint' in cause &&
+    cause.constraint === constraint
+  );
+}
 
 async function cleanDatabase(): Promise<void> {
   assertSafeE2eDatabase();
@@ -108,6 +120,78 @@ async function register(email: string, fullName: string): Promise<string> {
   });
   assert.equal(response.status, 201);
   return sessionCookie(response);
+}
+
+async function createRentalFixture(oneWay = false): Promise<{
+  admin: string;
+  customer: string;
+  vehicleId: string;
+  reservationId: string;
+  pickupBranchId: string;
+}> {
+  const admin = await register('rental-admin@example.com', 'Rental Admin');
+  await dataSource
+    .getRepository(User)
+    .update({ email: 'rental-admin@example.com' }, { role: UserRole.ADMIN });
+  const customer = await register('rental-customer@example.com', 'Rental Customer');
+  const branch = await request('/branches', {
+    method: 'POST',
+    cookie: admin,
+    body: { name: 'Rental start' },
+  });
+  assert.equal(branch.response.status, 201);
+  const pickupBranchId = getObject(branch.body).id;
+  assert.ok(typeof pickupBranchId === 'string');
+  const destination = await request('/branches', {
+    method: 'POST',
+    cookie: admin,
+    body: { name: 'Rental destination' },
+  });
+  assert.equal(destination.response.status, 201);
+  const created = await request('/fleet', {
+    method: 'POST',
+    cookie: admin,
+    body: {
+      make: 'Skoda',
+      model: 'Octavia',
+      registrationPlate: 'NEW-0001',
+      vin: 'TMBJG7NE7L0123456',
+      category: 'COMPACT',
+      transmission: 'AUTOMATIC',
+      fuelType: 'PETROL',
+      seats: 5,
+      dailyRate: 1000,
+      currency: 'CZK',
+      status: 'AVAILABLE',
+      odometerKm: 100,
+      branchName: 'Rental start',
+      latitude: 50,
+      longitude: 15,
+    },
+  });
+  assert.equal(created.response.status, 201);
+  const vehicleId = getObject(created.body).id;
+  assert.ok(typeof vehicleId === 'string');
+  const start = Date.now() + 60000;
+  const startAt = new Date(start).toISOString();
+  const endAt = new Date(start + 86400000).toISOString();
+  const input = {
+    vehicleId,
+    startAt,
+    endAt,
+    ...(oneWay ? { returnBranchId: getObject(destination.body).id } : {}),
+  };
+  const quote = await request('/reservations/quote', { method: 'POST', body: input });
+  assert.equal(quote.response.status, 200);
+  const booking = await request('/reservations', {
+    method: 'POST',
+    cookie: customer,
+    body: { ...input, quoteFingerprint: getObject(quote.body).fingerprint },
+  });
+  assert.equal(booking.response.status, 201);
+  const reservationId = getObject(booking.body).id;
+  assert.ok(typeof reservationId === 'string');
+  return { admin, customer, vehicleId, reservationId, pickupBranchId };
 }
 
 describe('authenticated rental lifecycle e2e', () => {
@@ -510,5 +594,229 @@ describe('authenticated rental lifecycle e2e', () => {
       cookie: customerCookie,
     });
     assert.equal(afterLogout.response.status, 401);
+  });
+  it('protects customer profiles and invalidates verification after a license change', async () => {
+    const customer = await register('profile@example.com', 'Profile Customer');
+    const admin = await register('profile-admin@example.com', 'Profile Admin');
+    await dataSource
+      .getRepository(User)
+      .update({ email: 'profile-admin@example.com' }, { role: UserRole.ADMIN });
+    const user = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ email: 'profile@example.com' });
+    const update = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: customer,
+      body: { phone: '+420 777 123 456', driverLicenseNumber: 'ab123456' },
+    });
+    assert.equal(update.response.status, 200);
+    assert.equal(getObject(update.body).driverLicenseNumber, 'AB123456');
+    const forbidden = await request(`/customers/${user.id}/driver-license-verification`, {
+      method: 'PATCH',
+      cookie: customer,
+      body: { verified: true },
+    });
+    assert.equal(forbidden.response.status, 403);
+    const verified = await request(`/customers/${user.id}/driver-license-verification`, {
+      method: 'PATCH',
+      cookie: admin,
+      body: { verified: true },
+    });
+    assert.equal(verified.response.status, 200);
+    assert.equal(typeof getObject(verified.body).driverLicenseVerifiedAt, 'string');
+    await dataSource
+      .getRepository(User)
+      .update({ email: 'profile-admin@example.com' }, { isActive: false });
+    const unchanged = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: customer,
+      body: { phone: '+420 888 123 456' },
+    });
+    assert.equal(typeof getObject(unchanged.body).driverLicenseVerifiedAt, 'string');
+    const changed = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: customer,
+      body: { driverLicenseNumber: 'CD123456' },
+    });
+    assert.equal(changed.response.status, 200);
+    assert.equal(getObject(changed.body).driverLicenseVerifiedAt, null);
+    assert.equal(getObject(changed.body).driverLicenseVerifiedBy, null);
+    const blank = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: customer,
+      body: { driverLicenseNumber: '     ' },
+    });
+    assert.equal(blank.response.status, 400);
+  });
+
+  it('records rental payments and deposits with ownership and concurrent refund limits', async () => {
+    const fixture = await createRentalFixture();
+    const payment = await request('/payments', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        reservationId: fixture.reservationId,
+        kind: 'RENTAL',
+        method: 'SIMULATED',
+        amount: 300,
+      },
+    });
+    assert.equal(payment.response.status, 201);
+    const id = getObject(payment.body).id;
+    assert.ok(typeof id === 'string');
+    assert.equal(getObject(payment.body).currency, 'CZK');
+    const unprocessed = await request(`/payments/${id}/refunds`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { amount: 1 },
+    });
+    assert.equal(unprocessed.response.status, 409);
+    const paid = await request(`/payments/${id}/status`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { status: 'PAID' },
+    });
+    assert.equal(paid.response.status, 200);
+    await assert.rejects(dataSource.query('DELETE FROM payments WHERE id = $1', [id]), (error) =>
+      hasConstraint(error, 'payment_immutable'),
+    );
+    const recorder = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ email: 'rental-admin@example.com' });
+    await assert.rejects(
+      dataSource.query(
+        `INSERT INTO payments ("reservationId", kind, status, method, amount, currency, "recordedBy")
+      VALUES ($1, 'DEPOSIT', 'PENDING', 'SIMULATED', 'NaN', 'CZK', $2)`,
+        [fixture.reservationId, recorder.id],
+      ),
+      (error) => hasConstraint(error, 'chk_payment_amount'),
+    );
+    const refunds = await Promise.all(
+      [200, 200].map((amount) =>
+        request(`/payments/${id}/refunds`, {
+          method: 'POST',
+          cookie: fixture.admin,
+          body: { amount },
+        }),
+      ),
+    );
+    assert.deepEqual(refunds.map((result) => result.response.status).sort(), [201, 409]);
+    const last = await request(`/payments/${id}/refunds`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { amount: 100 },
+    });
+    assert.equal(last.response.status, 201);
+    const tooMuch = await request(`/payments/${id}/refunds`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { amount: 0.01 },
+    });
+    assert.equal(tooMuch.response.status, 409);
+    const immutable = await request(`/payments/${id}/status`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { status: 'FAILED' },
+    });
+    assert.equal(immutable.response.status, 409);
+    const deposit = await request('/payments', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { reservationId: fixture.reservationId, kind: 'DEPOSIT', method: 'CASH', amount: 5000 },
+    });
+    assert.equal(deposit.response.status, 201);
+    const overpayment = await request('/payments', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        reservationId: fixture.reservationId,
+        kind: 'RENTAL',
+        method: 'BANK_TRANSFER',
+        amount: 1000.01,
+      },
+    });
+    assert.equal(overpayment.response.status, 201);
+    const excessiveId = getObject(overpayment.body).id;
+    assert.ok(typeof excessiveId === 'string');
+    assert.equal(
+      (
+        await request(`/payments/${excessiveId}/status`, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { status: 'PAID' },
+        })
+      ).response.status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(`/payments/reservations/${fixture.reservationId}`, {
+          cookie: fixture.customer,
+        })
+      ).response.status,
+      200,
+    );
+    const other = await register('other-payment@example.com', 'Other Customer');
+    assert.equal(
+      (await request(`/payments/reservations/${fixture.reservationId}`, { cookie: other })).response
+        .status,
+      404,
+    );
+    assert.equal(
+      (
+        await request('/payments', {
+          method: 'POST',
+          cookie: fixture.customer,
+          body: { reservationId: fixture.reservationId, kind: 'RENTAL', method: 'CASH', amount: 1 },
+        })
+      ).response.status,
+      403,
+    );
+  });
+
+  it('preserves branch identifiers and snapshots and records a one-way handover', async () => {
+    const fixture = await createRentalFixture(true);
+    const rename = await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { name: 'Renamed start' },
+    });
+    assert.equal(rename.response.status, 200);
+    assert.equal(getObject(rename.body).id, fixture.pickupBranchId);
+    const vehicle = await request(`/fleet/${fixture.vehicleId}`, { cookie: fixture.admin });
+    assert.equal(getObject(vehicle.body).branchName, 'Renamed start');
+    const reservation = await request(`/reservations/${fixture.reservationId}`, {
+      cookie: fixture.customer,
+    });
+    assert.equal(getObject(reservation.body).pickupBranchNameSnapshot, 'Rental start');
+    await dataSource.query(
+      `UPDATE reservations SET "startAt" = CURRENT_TIMESTAMP - interval '1 minute', "endAt" = CURRENT_TIMESTAMP + interval '23 hours 59 minutes' WHERE id = $1`,
+      [fixture.reservationId],
+    );
+    const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 100, fuelPercent: 80, conditionNotes: 'Scratch on rear bumper' },
+    });
+    assert.equal(pickup.response.status, 200);
+    const invalidReturn = await request(`/reservations/admin/${fixture.reservationId}/return`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 150, fuelPercent: 101 },
+    });
+    assert.equal(invalidReturn.response.status, 400);
+    const returned = await request(`/reservations/admin/${fixture.reservationId}/return`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 150, fuelPercent: 60, conditionNotes: 'No new damage' },
+    });
+    assert.equal(returned.response.status, 200);
+    assert.equal(getObject(returned.body).pickupFuelPercent, 80);
+    assert.equal(getObject(returned.body).returnFuelPercent, 60);
+    assert.equal(getObject(returned.body).returnConditionNotes, 'No new damage');
+    const moved = await request(`/fleet/${fixture.vehicleId}`, { cookie: fixture.admin });
+    assert.equal(getObject(moved.body).branchName, 'Rental destination');
+    assert.equal(getObject(moved.body).latitude, null);
+    assert.equal(getObject(moved.body).status, 'AVAILABLE');
   });
 });

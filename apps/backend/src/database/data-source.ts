@@ -3,6 +3,9 @@ import { resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { DataSource } from 'typeorm';
 
+import { CustomerProfile } from '../modules/customers/entities/customer-profile.entity';
+import { Payment } from '../modules/payments/entities/payment.entity';
+
 import { OAuthClient } from '../modules/oauth/entities/oauth-client.entity';
 import { OAuthGrant } from '../modules/oauth/entities/oauth-grant.entity';
 import { environmentSchema } from '../config/environment.schema';
@@ -30,6 +33,8 @@ const dataSource = new DataSource({
   database: environment.DB_NAME,
   synchronize: false,
   entities: [
+    CustomerProfile,
+    Payment,
     Vehicle,
     Reservation,
     ReservationIdempotency,

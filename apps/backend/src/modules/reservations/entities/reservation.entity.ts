@@ -85,6 +85,30 @@ export class Reservation {
   @Column({ type: 'integer', nullable: true })
   returnOdometerKm!: number | null;
 
+  @Column({ type: 'uuid' })
+  pickupBranchId!: string;
+
+  @Column({ type: 'uuid' })
+  returnBranchId!: string;
+
+  @Column({ type: 'varchar', length: 120 })
+  pickupBranchNameSnapshot!: string;
+
+  @Column({ type: 'varchar', length: 120 })
+  returnBranchNameSnapshot!: string;
+
+  @Column({ type: 'smallint', nullable: true })
+  pickupFuelPercent!: number | null;
+
+  @Column({ type: 'smallint', nullable: true })
+  returnFuelPercent!: number | null;
+
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  pickupConditionNotes!: string | null;
+
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  returnConditionNotes!: string | null;
+
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   createdAt!: Date;
 }

@@ -65,23 +65,24 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            assertActive: async () => undefined,
+            getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
+          },
+        },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
           useValue: {
-            transaction: async (callback: (manager: object) => Promise<void>) =>
-              callback({}),
+            transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
           },
         },
         {
           provide: VehiclesService,
           useValue: {
-            checkOutForRental: async (
-              _manager: object,
-              _vehicleId: string,
-              odometerKm: number,
-            ) => {
+            checkOutForRental: async (_manager: object, _vehicleId: string, odometerKm: number) => {
               checkoutOdometer = odometerKm;
               reservation.vehicle.status = VehicleStatus.RENTED;
               reservation.vehicle.odometerKm = odometerKm;
@@ -117,13 +118,18 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            assertActive: async () => undefined,
+            getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
+          },
+        },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
           useValue: {
-            transaction: async (callback: (manager: object) => Promise<void>) =>
-              callback({}),
+            transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
           },
         },
         { provide: VehiclesService, useValue: {} },

@@ -3,6 +3,10 @@ import type { ReservationVehicleSnapshot } from '../entities/reservation.entity'
 /** Server-computed terms confirmed by a customer before booking. */
 export interface ReservationQuote {
   readonly vehicleId: string;
+  readonly pickupBranchId: string;
+  readonly returnBranchId: string;
+  readonly pickupBranchName: string;
+  readonly returnBranchName: string;
   readonly vehicleSnapshot: ReservationVehicleSnapshot;
   readonly startAt: Date;
   readonly endAt: Date;
