@@ -369,4 +369,11 @@ describe('reservation overlap database constraint', () => {
     );
     assert.ok(sameBranch.id);
   });
+  it('keeps migration generation aligned with entities without dropping database protections', async () => {
+    const diff = await dataSource.driver.createSchemaBuilder().log();
+    assert.deepEqual(
+      diff.upQueries.map((query) => query.query),
+      [],
+    );
+  });
 });

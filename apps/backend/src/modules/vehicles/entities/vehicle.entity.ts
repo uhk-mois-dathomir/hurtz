@@ -1,4 +1,4 @@
-import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, Index, PrimaryGeneratedColumn, ForeignKey } from 'typeorm';
 
 import {
   nullableNumericTransformer,
@@ -39,6 +39,35 @@ export enum FuelType {
 @Index('idx_vehicles_branch_name', ['branchName'])
 @Index('idx_vehicles_registration_plate', ['registrationPlate'], { unique: true })
 @Index('idx_vehicles_vin', ['vin'], { unique: true, where: 'vin IS NOT NULL' })
+@Check(
+  'vehicles_category_check',
+  "((category)::text = ANY ((ARRAY['ECONOMY'::character varying, 'COMPACT'::character varying, 'SUV'::character varying, 'VAN'::character varying, 'PREMIUM'::character varying])::text[]))",
+)
+@Check(
+  'vehicles_transmission_check',
+  "((transmission)::text = ANY ((ARRAY['MANUAL'::character varying, 'AUTOMATIC'::character varying])::text[]))",
+)
+@Check(
+  'vehicles_fuelType_check',
+  "((\"fuelType\")::text = ANY ((ARRAY['PETROL'::character varying, 'DIESEL'::character varying, 'HYBRID'::character varying, 'ELECTRIC'::character varying])::text[]))",
+)
+@Check('vehicles_seats_check', '(seats > 0)')
+@Check('vehicles_dailyRate_check', '("dailyRate" >= (0)::numeric)')
+@Check(
+  'vehicles_status_check',
+  "((status)::text = ANY ((ARRAY['AVAILABLE'::character varying, 'RENTED'::character varying, 'MAINTENANCE'::character varying, 'INACTIVE'::character varying])::text[]))",
+)
+@Check('vehicles_odometerKm_check', '("odometerKm" >= 0)')
+@Check('chk_vehicles_currency', "(currency ~ '^[A-Z]{3}$'::text)")
+@Check(
+  'chk_vehicles_vin_format',
+  "((vin IS NULL) OR ((vin)::text ~ '^[A-HJ-NPR-Z0-9]{17}$'::text))",
+)
+@Check(
+  'chk_vehicles_coordinates',
+  "(((latitude IS NULL) = (longitude IS NULL)) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)))",
+)
+@Index('idx_vehicles_branch_id', { synchronize: false })
 export class Vehicle {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -86,9 +115,19 @@ export class Vehicle {
   @Column({ type: 'integer', default: 0 })
   odometerKm!: number;
 
+  @ForeignKey('branches', 'id', {
+    name: 'fk_vehicles_branch_id',
+    onDelete: 'RESTRICT',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid' })
   branchId!: string;
 
+  @ForeignKey('branches', 'name', {
+    name: 'fk_vehicles_branch_name',
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE',
+  })
   @Column({ type: 'varchar', length: 120 })
   branchName!: string;
 

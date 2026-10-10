@@ -1,3 +1,4 @@
+import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
@@ -225,7 +226,8 @@ export class ReservationsController {
   cancel(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CancelReservationDto = new CancelReservationDto(),
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.cancel(id, user.id);
+    return this.reservationsService.cancel(id, user.id, undefined, dto.reason);
   }
 }

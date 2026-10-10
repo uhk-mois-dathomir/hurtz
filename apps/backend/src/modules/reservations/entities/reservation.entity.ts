@@ -6,6 +6,8 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Exclusion,
+  ForeignKey,
 } from 'typeorm';
 
 import { numericTransformer } from '../../../common/database/numeric.transformer';
@@ -40,6 +42,64 @@ export enum ReservationStatus {
 @Index('idx_reservations_vehicle_interval', ['vehicleId', 'startAt', 'endAt'])
 @Index('idx_reservations_customer_email_start_at', ['customerEmail', 'startAt'])
 @Index('idx_reservations_customer_user_start_at', ['customerUserId', 'startAt'])
+@Check('chk_reservations_pickup_pair', '(("pickupAt" IS NULL) = ("pickupOdometerKm" IS NULL))')
+@Check('reservations_totalPrice_check', '("totalPrice" >= (0)::numeric)')
+@Check('chk_reservation_interval', '("endAt" > "startAt")')
+@Check('chk_reservations_return_pair', '(("returnAt" IS NULL) = ("returnOdometerKm" IS NULL))')
+@Check(
+  'chk_reservations_pickup_odometer',
+  '(("pickupOdometerKm" IS NULL) OR ("pickupOdometerKm" >= 0))',
+)
+@Check(
+  'chk_reservations_return_odometer',
+  '(("returnOdometerKm" IS NULL) OR ("returnOdometerKm" >= 0))',
+)
+@Check(
+  'chk_reservations_return_requires_pickup',
+  '(("returnAt" IS NULL) OR ("pickupAt" IS NOT NULL))',
+)
+@Check(
+  'chk_reservations_return_after_pickup',
+  '(("returnAt" IS NULL) OR ("returnAt" >= "pickupAt"))',
+)
+@Check(
+  'chk_reservations_odometer_progress',
+  '(("returnOdometerKm" IS NULL) OR ("pickupOdometerKm" IS NULL) OR ("returnOdometerKm" >= "pickupOdometerKm"))',
+)
+@Check('chk_reservations_currency', "(currency ~ '^[A-Z]{3}$'::text)")
+@Check('chk_reservations_daily_rate_snapshot', '("dailyRateSnapshot" >= (0)::numeric)')
+@Check('chk_reservations_rental_days', '("rentalDays" > 0)')
+@Check(
+  'reservations_status_check',
+  "((status)::text = ANY ((ARRAY['CONFIRMED'::character varying, 'CANCELLED'::character varying, 'COMPLETED'::character varying, 'NO_SHOW'::character varying])::text[]))",
+)
+@Check(
+  'chk_reservations_lifecycle',
+  '((((status)::text = \'CONFIRMED\'::text) AND ("returnAt" IS NULL)) OR (((status)::text = \'COMPLETED\'::text) AND ("pickupAt" IS NOT NULL) AND ("returnAt" IS NOT NULL)) OR (((status)::text = ANY ((ARRAY[\'CANCELLED\'::character varying, \'NO_SHOW\'::character varying])::text[])) AND ("pickupAt" IS NULL) AND ("returnAt" IS NULL)))',
+)
+@Check(
+  'chk_reservations_pickup_fuel',
+  '(("pickupFuelPercent" >= 0) AND ("pickupFuelPercent" <= 100))',
+)
+@Check(
+  'chk_reservations_return_fuel',
+  '(("returnFuelPercent" >= 0) AND ("returnFuelPercent" <= 100))',
+)
+@Check(
+  'chk_reservations_handover',
+  '((("pickupAt" IS NOT NULL) OR (("pickupFuelPercent" IS NULL) AND ("pickupConditionNotes" IS NULL))) AND (("returnAt" IS NOT NULL) OR (("returnFuelPercent" IS NULL) AND ("returnConditionNotes" IS NULL))))',
+)
+@Exclusion(
+  'reservations_no_overlap',
+  'USING gist ("vehicleId" WITH =, tstzrange("startAt", "endAt", \'[)\'::text) WITH &&) WHERE (((status)::text = \'CONFIRMED\'::text))',
+)
+@Index('idx_reservations_open_rental', { synchronize: false })
+@Index('idx_reservations_pickup_branch', { synchronize: false })
+@Index('idx_reservations_return_branch', { synchronize: false })
+@Check(
+  'chk_reservations_cancellation',
+  '(status = \'CANCELLED\') = ("cancelledAt" IS NOT NULL) AND ("cancellationReason" IS NULL OR (status = \'CANCELLED\' AND length(btrim("cancellationReason")) > 0))',
+)
 export class Reservation {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -52,9 +112,14 @@ export class Reservation {
   vehicleSnapshot!: ReservationVehicleSnapshot;
 
   @ManyToOne(() => Vehicle, { nullable: false, onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'vehicleId' })
+  @JoinColumn({ name: 'vehicleId', foreignKeyConstraintName: 'reservations_vehicleId_fkey' })
   vehicle!: Vehicle;
 
+  @ForeignKey('users', 'id', {
+    name: 'fk_reservations_customer_user',
+    onDelete: 'SET NULL',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid', nullable: true })
   customerUserId!: string | null;
 
@@ -89,6 +154,12 @@ export class Reservation {
   status!: ReservationStatus;
 
   @Column({ type: 'timestamptz', nullable: true })
+  cancelledAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  cancellationReason!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
   pickupAt!: Date | null;
 
   @Column({ type: 'integer', nullable: true })
@@ -100,9 +171,19 @@ export class Reservation {
   @Column({ type: 'integer', nullable: true })
   returnOdometerKm!: number | null;
 
+  @ForeignKey('branches', 'id', {
+    name: 'fk_reservations_pickup_branch',
+    onDelete: 'RESTRICT',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid' })
   pickupBranchId!: string;
 
+  @ForeignKey('branches', 'id', {
+    name: 'fk_reservations_return_branch',
+    onDelete: 'RESTRICT',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid' })
   returnBranchId!: string;
 

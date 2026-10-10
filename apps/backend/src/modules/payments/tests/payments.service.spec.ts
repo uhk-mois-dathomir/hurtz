@@ -52,6 +52,7 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
           findById: async () => payment,
           findForUpdate: async () => payment,
           refundedAmount: async () => 0.1,
+          appliedAmount: async () => 0,
           insert: async (
             _manager: EntityManager,
             value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>,

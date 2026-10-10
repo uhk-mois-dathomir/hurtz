@@ -1,3 +1,4 @@
+import { DepositApplication } from '../modules/payments/entities/deposit-application.entity';
 import { ReservationCharge } from '../modules/reservations/entities/reservation-charge.entity';
 import { VehicleServiceRecord } from '../modules/fleet/entities/vehicle-service-record.entity';
 import { resolve } from 'node:path';
@@ -39,6 +40,7 @@ const dataSource = new DataSource({
     VehicleServiceRecord,
     CustomerProfile,
     Payment,
+    DepositApplication,
     Vehicle,
     Reservation,
     ReservationIdempotency,

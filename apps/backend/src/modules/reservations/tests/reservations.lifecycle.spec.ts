@@ -1,3 +1,4 @@
+import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException } from '@nestjs/common';
@@ -65,6 +66,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
           useValue: {
@@ -93,6 +95,8 @@ describe('ReservationsService rental lifecycle', () => {
           provide: ReservationsRepository,
           useValue: {
             findByIdForUpdate: async () => reservation,
+            findPreviousReturnBranch: async () => null,
+            hasFollowingBranchConflict: async () => false,
             saveWithManager: async () => reservation,
             findById: async () => reservation,
           },
@@ -118,6 +122,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
           useValue: {
@@ -137,6 +142,8 @@ describe('ReservationsService rental lifecycle', () => {
           provide: ReservationsRepository,
           useValue: {
             findByIdForUpdate: async () => reservation,
+            findPreviousReturnBranch: async () => null,
+            hasFollowingBranchConflict: async () => false,
           },
         },
       ],

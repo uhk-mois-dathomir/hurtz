@@ -313,8 +313,19 @@ Dodatečné položky vyúčtování vytváří administrátor:
 Nájemné lze vybírat do výše ceny nájmu včetně platných příplatků. Kauce se vede
 samostatně a její aktuálně držený součet nesmí přesáhnout odsouhlasenou částku.
 Refundace snižují příslušný zůstatek. Příplatky se zadávají ručně; backend je
-automaticky nevypočítává z pozdního vrácení nebo stavu paliva. Kauce se automaticky
-nepřevádí na úhradu škody.
+automaticky nevypočítává z pozdního vrácení nebo stavu paliva. Po vrácení auta lze kauci výslovně započíst na aktivní příplatek přes
+`POST /api/payments/:depositPaymentId/deposit-applications` s tělem
+`{ "chargeId": "UUID položky", "amount": 1000 }`. Operace vyžaduje administrátora,
+zaplacenou kauci a dokončenou rezervaci. Započtení snižuje drženou kauci a zvyšuje
+uhrazenou část účtu; nemění původní platbu ani cenu rezervace. Částku nelze zároveň
+refundovat nebo použít znovu. `depositApplied` ve výpisu ukazuje součet aktivních
+započtení. Zbývající kauce se vrací stávajícím endpointem pro refundace.
+
+Historii zobrazí `GET /api/payments/reservations/:reservationId/deposit-applications`
+vlastníkovi rezervace nebo administrátorovi. Administrátor může chybné započtení
+stornovat přes `PATCH /api/payments/deposit-applications/:id/void`; částka se tím
+vrátí do zůstatku kauce a opět vznikne dluh na účtu. Před stornem příplatku je nutné
+stornovat jeho započtení. Historie započtení se nemaže.
 
 ### Platnost a skupiny řidičského průkazu
 
@@ -334,8 +345,9 @@ ověřit pouze průkaz s uvedeným číslem, alespoň jednou skupinou a datem pl
 které ještě neuplynulo. Podporované skupiny jsou `AM`, `A1`, `A2`, `A`, `B1`, `B`,
 `BE`, `C1`, `C1E`, `C`, `CE`, `D1`, `D1E`, `D`, `DE` a `T`.
 Při migraci se stará ověření zruší, protože dosud neobsahovala platnost a skupiny;
-po doplnění údajů je administrátor ověří znovu. Ověření zatím není povinnou
-podmínkou vyzvednutí auta ve stávajícím formuláři.
+po doplnění údajů je administrátor ověří znovu. Předání auta vyžaduje zákaznický účet a ověřený průkaz obsahující skupinu B,
+platný v den skutečného předání podle `BUSINESS_TIME_ZONE`. Neúspěšná kontrola
+vrátí HTTP 409 a nezmění stav auta ani rezervace.
 
 ### Historie dokončeného servisu
 
@@ -371,3 +383,27 @@ pnpm db:down
 ```
 
 **Pozor:** `docker compose down -v` navíc nevratně odstraní celý lokální databázový volume.
+
+## Návaznost poboček a storno rezervace
+
+Pobočka vyzvednutí budoucí rezervace se odvozuje od vrácení předchozí potvrzené
+rezervace stejného auta; bez předchozí rezervace se použije aktuální pobočka auta.
+Výchozí pobočka vrácení odpovídá plánovanému vyzvednutí. Stejnou polohu používá
+vyhledávání dostupnosti s filtrem pobočky i nabídka rezervace. Při skutečném předání
+musí být auto fyzicky na sjednané pobočce.
+
+`PATCH /api/reservations/:id/cancel` přijímá volitelné tělo
+`{ "reason": "Změna plánů" }`. Rezervace vrací `cancelledAt` a `cancellationReason`.
+Opakované storno zachová původní údaje. U historických storen migrace převezme čas
+z auditu, pokud existuje; jinak použije čas vytvoření jako přibližnou hodnotu.
+
+Storno i označení `NO_SHOW` vrátí HTTP 409, pokud by další rezervace očekávala auto
+na pobočce, kam se po odstranění jízdy nedostane. Nejdříve je nutné vyřešit
+navazující rezervaci. Tento postup chrání i databázový trigger.
+Storno nevrací platby automaticky; administrátor vypořádá zaplacené nájemné a kauci
+přes stávající refundace. Platby i historie storen zůstávají dohledatelné.
+
+Entity obsahují názvy databázových cizích klíčů, kontrol a výjimek proti překryvu.
+Ručně spravované indexy jsou označené `synchronize: false`, aby generátor zachoval
+jejich původní definici. Databázový regresní test kontroluje, že generátor po
+aplikaci migrací nenavrhuje žádnou změnu schématu.

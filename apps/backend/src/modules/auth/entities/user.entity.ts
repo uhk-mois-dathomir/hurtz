@@ -1,4 +1,4 @@
-import { Column, Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, OneToMany, PrimaryGeneratedColumn, Check } from 'typeorm';
 
 import { AuthSession } from './auth-session.entity';
 
@@ -9,6 +9,10 @@ export enum UserRole {
 
 @Entity({ name: 'users' })
 @Index('idx_users_email', ['email'], { unique: true })
+@Check(
+  'users_role_check',
+  "((role)::text = ANY ((ARRAY['CUSTOMER'::character varying, 'ADMIN'::character varying])::text[]))",
+)
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

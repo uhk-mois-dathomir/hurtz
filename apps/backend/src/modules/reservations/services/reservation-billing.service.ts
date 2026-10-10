@@ -17,6 +17,19 @@ export class ReservationBillingService {
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
   ) {}
+  async getChargeContext(
+    reservationId: string,
+    chargeId: string,
+    manager: EntityManager,
+  ): Promise<{ amount: number }> {
+    const booking = await this.reservations.getPaymentContext(reservationId, manager);
+    if (!booking.isCompleted)
+      throw new ConflictException('Return the vehicle before applying its deposit');
+    const charge = await this.charges.findForUpdate(manager, chargeId, reservationId);
+    if (charge === null) throw new NotFoundException('Charge not found');
+    if (charge.voidedAt !== null) throw new ConflictException('Cannot pay a voided charge');
+    return { amount: charge.amount };
+  }
   async getContext(
     id: string,
     manager: EntityManager,

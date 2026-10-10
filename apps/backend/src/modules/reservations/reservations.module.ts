@@ -1,3 +1,4 @@
+import { CustomersModule } from '../customers/customers.module';
 import { ReservationCharge } from './entities/reservation-charge.entity';
 import { ReservationChargesRepository } from './repositories/reservation-charges.repository';
 import { ReservationBillingService } from './services/reservation-billing.service';
@@ -26,6 +27,7 @@ import { ReservationsService } from './services/reservations.service';
       ReservationCharge,
     ]),
     AuthModule,
+    CustomersModule,
     AuditModule,
     BranchesModule,
     VehiclesModule,

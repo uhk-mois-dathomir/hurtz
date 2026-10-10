@@ -1,4 +1,4 @@
-import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryColumn, Check, ForeignKey } from 'typeorm';
 
 export enum OAuthGrantType {
   AUTH_REQUEST = 'AUTH_REQUEST',
@@ -9,6 +9,12 @@ export enum OAuthGrantType {
 
 @Entity({ name: 'oauth_grants' })
 @Index('idx_oauth_grants_expiry', ['expiresAt'])
+@Check(
+  'oauth_grants_type_check',
+  "((type)::text = ANY ((ARRAY['AUTH_REQUEST'::character varying, 'CODE'::character varying, 'ACCESS'::character varying, 'REFRESH'::character varying])::text[]))",
+)
+@Index('idx_oauth_grants_user_client', { synchronize: false })
+@Index('idx_oauth_grants_family', { synchronize: false })
 export class OAuthGrant {
   @PrimaryColumn({ type: 'char', length: 64 })
   tokenHash!: string;
@@ -16,9 +22,19 @@ export class OAuthGrant {
   @Column({ type: 'varchar', length: 16 })
   type!: OAuthGrantType;
 
+  @ForeignKey('oauth_clients', 'clientId', {
+    name: 'oauth_grants_clientId_fkey',
+    onDelete: 'CASCADE',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid' })
   clientId!: string;
 
+  @ForeignKey('users', 'id', {
+    name: 'oauth_grants_userId_fkey',
+    onDelete: 'CASCADE',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid', nullable: true })
   userId!: string | null;
 

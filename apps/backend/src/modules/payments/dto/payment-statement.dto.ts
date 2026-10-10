@@ -8,6 +8,7 @@ export class PaymentStatementDto {
   @ApiProperty() rentalPaid!: number;
   @ApiProperty() rentalRemaining!: number;
   @ApiProperty() depositAmount!: number;
+  @ApiProperty() depositApplied!: number;
   @ApiProperty() depositHeld!: number;
   @ApiProperty() depositRemaining!: number;
 }

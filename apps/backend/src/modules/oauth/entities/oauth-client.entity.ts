@@ -1,6 +1,7 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Column, Entity, PrimaryColumn, Index } from 'typeorm';
 
 @Entity({ name: 'oauth_clients' })
+@Index('idx_oauth_clients_created_at', { synchronize: false })
 export class OAuthClient {
   @PrimaryColumn({ type: 'uuid' })
   clientId!: string;

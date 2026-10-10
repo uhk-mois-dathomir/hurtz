@@ -142,6 +142,51 @@ export class ReservationsRepository {
     return new Set(rows.map((row) => row.vehicleId));
   }
 
+  async findPreviousReturnBranch(
+    manager: EntityManager,
+    vehicleId: string,
+    startAt: Date,
+    excludedId?: string,
+  ): Promise<string | null> {
+    const query = manager
+      .getRepository(Reservation)
+      .createQueryBuilder('reservation')
+      .select(['reservation.id', 'reservation.returnBranchId'])
+      .where('reservation.vehicleId = :vehicleId AND reservation.status = :status', {
+        vehicleId,
+        status: ReservationStatus.CONFIRMED,
+      })
+      .andWhere('reservation.endAt <= :startAt', { startAt });
+    if (excludedId !== undefined) query.andWhere('reservation.id <> :excludedId', { excludedId });
+    const previous = await query.orderBy('reservation.endAt', 'DESC').take(1).getOne();
+    return previous?.returnBranchId ?? null;
+  }
+
+  async hasFollowingBranchConflict(
+    manager: EntityManager,
+    vehicleId: string,
+    endAt: Date,
+    branchId: string,
+    excludedId: string,
+  ): Promise<boolean> {
+    const next = await manager
+      .getRepository(Reservation)
+      .createQueryBuilder('reservation')
+      .select(['reservation.id', 'reservation.pickupBranchId'])
+      .where('reservation.vehicleId = :vehicleId AND reservation.status = :status', {
+        vehicleId,
+        status: ReservationStatus.CONFIRMED,
+      })
+      .andWhere('reservation.startAt >= :endAt AND reservation.id <> :excludedId', {
+        endAt,
+        excludedId,
+      })
+      .orderBy('reservation.startAt', 'ASC')
+      .take(1)
+      .getOne();
+    return next !== null && next.pickupBranchId !== branchId;
+  }
+
   async hasBranchConflict(
     manager: EntityManager,
     vehicleId: string,

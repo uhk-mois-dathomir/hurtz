@@ -1,3 +1,4 @@
+import { CustomersService } from '../../customers/services/customers.service';
 import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
 import { createHash } from 'node:crypto';
 
@@ -29,7 +30,7 @@ import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
-import { ReservationStatus } from '../entities/reservation.entity';
+import { ReservationStatus, type Reservation } from '../entities/reservation.entity';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import {
   ReservationsRepository,
@@ -86,6 +87,7 @@ export class ReservationsService {
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
+    private readonly customers: CustomersService,
     @Optional() private readonly config?: ConfigService,
     @Optional() private readonly auditService?: AuditService,
   ) {}
@@ -516,6 +518,7 @@ export class ReservationsService {
         throw new ConflictException('Reservation cannot be picked up after its end time');
       }
 
+      await this.customers.assertCanDrive(reservation.customerUserId, manager, now);
       await this.vehiclesService.checkOutForRental(
         manager,
         reservation.vehicleId,
@@ -600,7 +603,14 @@ export class ReservationsService {
     id: string,
     customerUserId: string,
     manager?: EntityManager,
+    cancellationReason?: string,
   ): Promise<ReservationResponseDto> {
+    if (
+      cancellationReason !== undefined &&
+      (!cancellationReason.trim() || cancellationReason.trim().length > 500)
+    ) {
+      throw new BadRequestException('Cancellation reason must contain 1–500 characters');
+    }
     const isExternalTransaction = manager !== undefined;
     const performCancel = async (transactionManager: EntityManager): Promise<void> => {
       const manager = transactionManager;
@@ -618,7 +628,10 @@ export class ReservationsService {
       if (reservation.startAt.getTime() <= Date.now()) {
         throw new ConflictException('Reservation can no longer be cancelled after pick-up time');
       }
+      await this.assertCanRemoveFromItinerary(manager, reservation);
       reservation.status = ReservationStatus.CANCELLED;
+      reservation.cancelledAt = new Date();
+      reservation.cancellationReason = cancellationReason?.trim() ?? null;
       await this.reservationsRepository.saveWithManager(manager, reservation);
       if (this.auditService !== undefined && !isExternalTransaction) {
         await this.auditService.record(
@@ -628,7 +641,10 @@ export class ReservationsService {
             action: 'cancel_reservation',
             entityType: 'reservation',
             entityId: reservation.id,
-            metadata: { vehicleId: reservation.vehicleId },
+            metadata: {
+              vehicleId: reservation.vehicleId,
+              cancellationReason: reservation.cancellationReason,
+            },
           },
           manager,
         );
@@ -656,6 +672,7 @@ export class ReservationsService {
       if (reservation.startAt.getTime() > Date.now()) {
         throw new ConflictException('Reservation cannot be marked as no-show before pick-up time');
       }
+      await this.assertCanRemoveFromItinerary(manager, reservation);
       reservation.status = ReservationStatus.NO_SHOW;
       await this.reservationsRepository.saveWithManager(manager, reservation);
       await this.recordAdminAudit(
@@ -679,6 +696,7 @@ export class ReservationsService {
     readonly totalPrice: number;
     readonly depositAmountSnapshot: number;
     readonly canCollectPayment: boolean;
+    readonly isCompleted: boolean;
     readonly customerUserId: string | null;
   }> {
     const reservation =
@@ -695,6 +713,7 @@ export class ReservationsService {
         reservation.status !== ReservationStatus.CANCELLED &&
         reservation.status !== ReservationStatus.NO_SHOW,
       customerUserId: reservation.customerUserId,
+      isCompleted: reservation.status === ReservationStatus.COMPLETED,
     };
   }
 
@@ -741,9 +760,13 @@ export class ReservationsService {
       throw new ConflictException('Vehicle has planned maintenance in this interval');
     }
 
-    if (pickupBranchId !== undefined && pickupBranchId !== vehicle.branchId) {
-      throw new ConflictException('Pick-up branch must match the vehicle location');
+    const expectedPickupBranchId =
+      (await this.reservationsRepository.findPreviousReturnBranch(manager, vehicle.id, startAt)) ??
+      vehicle.branchId;
+    if (pickupBranchId !== undefined && pickupBranchId !== expectedPickupBranchId) {
+      throw new ConflictException('Pick-up branch must match the planned vehicle location');
     }
+    const pickupBranch = await this.branchesService.getActiveById(expectedPickupBranchId, manager);
     const returnBranch =
       returnBranchId === undefined
         ? undefined
@@ -754,8 +777,8 @@ export class ReservationsService {
         vehicle.id,
         startAt,
         endAt,
-        vehicle.branchId,
-        returnBranch?.id ?? vehicle.branchId,
+        pickupBranch.id,
+        returnBranch?.id ?? pickupBranch.id,
       )
     ) {
       throw new ConflictException('Pick-up or return branch conflicts with another reservation');
@@ -767,11 +790,14 @@ export class ReservationsService {
     }
     const quote: Omit<ReservationQuote, 'fingerprint'> = {
       vehicleId: vehicle.id,
-      pickupBranchId: vehicle.branchId,
-      returnBranchId: returnBranch?.id ?? vehicle.branchId,
-      pickupBranchName: vehicle.branchName,
-      returnBranchName: returnBranch?.name ?? vehicle.branchName,
-      vehicleSnapshot: PublicVehicleResponseDto.fromEntity(vehicle),
+      pickupBranchId: pickupBranch.id,
+      returnBranchId: returnBranch?.id ?? pickupBranch.id,
+      pickupBranchName: pickupBranch.name,
+      returnBranchName: returnBranch?.name ?? pickupBranch.name,
+      vehicleSnapshot: PublicVehicleResponseDto.fromEntity({
+        ...vehicle,
+        branchName: pickupBranch.name,
+      }),
       startAt,
       endAt,
       dailyRate: vehicle.dailyRate,
@@ -783,6 +809,36 @@ export class ReservationsService {
       totalPrice: totalPriceCents / 100,
     };
     return { ...quote, fingerprint: createReservationQuoteFingerprint(quote) };
+  }
+
+  private async assertCanRemoveFromItinerary(
+    manager: EntityManager,
+    reservation: Reservation,
+  ): Promise<void> {
+    const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
+      manager,
+      reservation.vehicleId,
+    );
+    const origin =
+      (await this.reservationsRepository.findPreviousReturnBranch(
+        manager,
+        vehicle.id,
+        reservation.startAt,
+        reservation.id,
+      )) ?? vehicle.branchId;
+    if (
+      await this.reservationsRepository.hasFollowingBranchConflict(
+        manager,
+        vehicle.id,
+        reservation.endAt,
+        origin,
+        reservation.id,
+      )
+    ) {
+      throw new ConflictException(
+        'Cancel or reschedule the dependent reservation first; the vehicle would be at another branch',
+      );
+    }
   }
 
   private async recordAdminAudit(

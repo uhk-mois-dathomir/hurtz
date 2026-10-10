@@ -1,3 +1,4 @@
+import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException, NotFoundException } from '@nestjs/common';
@@ -61,9 +62,15 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: DataSource, useValue: {} },
         { provide: ReservationsRepository, useValue: { findById: async () => reservation } },
-        { provide: VehiclesService, useValue: {} },
+        {
+          provide: VehiclesService,
+          useValue: {
+            getReservationVehicleForUpdate: async () => ({ id: 'vehicle', branchId: 'branch' }),
+          },
+        },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
       ],
@@ -82,7 +89,14 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            assertActive: async () => undefined,
+            getActiveById: async (id: string) => ({ id, name: 'Branch' }),
+          },
+        },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         { provide: DataSource, useValue: {} },
         {
@@ -143,17 +157,31 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            assertActive: async () => undefined,
+            getActiveById: async (id: string) => ({ id, name: 'Branch' }),
+          },
+        },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
           useValue: { transaction: async (cb: (manager: object) => Promise<void>) => cb({}) },
         },
-        { provide: VehiclesService, useValue: {} },
+        {
+          provide: VehiclesService,
+          useValue: {
+            getReservationVehicleForUpdate: async () => ({ id: 'vehicle', branchId: 'branch' }),
+          },
+        },
         {
           provide: ReservationsRepository,
           useValue: {
             findByIdForUpdate: async () => reservation,
+            findPreviousReturnBranch: async () => null,
+            hasFollowingBranchConflict: async () => false,
             findById: async () => reservation,
             saveWithManager: async (_manager: object, value: typeof reservation) => {
               savedStatus = value.status;
@@ -177,7 +205,14 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            assertActive: async () => undefined,
+            getActiveById: async (id: string) => ({ id, name: 'Branch' }),
+          },
+        },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
@@ -235,7 +270,14 @@ describe('AI-approved quote revalidation', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            assertActive: async () => undefined,
+            getActiveById: async (id: string) => ({ id, name: 'Branch' }),
+          },
+        },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
           provide: DataSource,
@@ -264,6 +306,7 @@ describe('AI-approved quote revalidation', () => {
             hasOverdueOpenRental: async () => false,
             hasOverlap: async () => false,
             hasBranchConflict: async () => false,
+            findPreviousReturnBranch: async () => null,
             create: async () => {
               created = true;
             },
@@ -295,9 +338,15 @@ describe('Customer reservation paging', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: DataSource, useValue: {} },
         { provide: BranchesService, useValue: {} },
-        { provide: VehiclesService, useValue: {} },
+        {
+          provide: VehiclesService,
+          useValue: {
+            getReservationVehicleForUpdate: async () => ({ id: 'vehicle', branchId: 'branch' }),
+          },
+        },
         { provide: VehicleBlocksRepository, useValue: {} },
         {
           provide: ReservationsRepository,

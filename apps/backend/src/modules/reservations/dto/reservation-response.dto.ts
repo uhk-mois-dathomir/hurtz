@@ -38,6 +38,12 @@ export class ReservationResponseDto {
   @ApiProperty({ enum: ReservationStatus })
   status!: ReservationStatus;
 
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  cancelledAt!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  cancellationReason!: string | null;
+
   @ApiProperty({ nullable: true })
   pickupAt!: Date | null;
 
@@ -98,6 +104,8 @@ export class ReservationResponseDto {
       totalPrice: reservation.totalPrice,
       depositAmountSnapshot: reservation.depositAmountSnapshot,
       status: reservation.status,
+      cancelledAt: reservation.cancelledAt,
+      cancellationReason: reservation.cancellationReason,
       pickupAt: reservation.pickupAt,
       pickupOdometerKm: reservation.pickupOdometerKm,
       returnAt: reservation.returnAt,

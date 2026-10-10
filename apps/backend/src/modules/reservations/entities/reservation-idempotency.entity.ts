@@ -1,4 +1,4 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn, ForeignKey } from 'typeorm';
 
 /** A completed booking request is replayed, never executed a second time. */
 @Entity({ name: 'reservation_idempotency' })
@@ -8,6 +8,11 @@ export class ReservationIdempotency {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  @ForeignKey('users', 'id', {
+    name: 'reservation_idempotency_userId_fkey',
+    onDelete: 'CASCADE',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid' })
   userId!: string;
 
@@ -17,6 +22,11 @@ export class ReservationIdempotency {
   @Column({ type: 'char', length: 64 })
   requestHash!: string;
 
+  @ForeignKey('reservations', 'id', {
+    name: 'reservation_idempotency_reservationId_fkey',
+    onDelete: 'RESTRICT',
+    onUpdate: 'NO ACTION',
+  })
   @Column({ type: 'uuid', nullable: true })
   reservationId!: string | null;
 

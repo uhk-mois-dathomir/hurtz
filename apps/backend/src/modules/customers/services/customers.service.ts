@@ -3,8 +3,12 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { getLocalDate } from '../../../common/time/time-zone';
+import { DriverLicenseCategory } from '../types/driver-license-category';
 import { AuthService } from '../../auth/services/auth.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuditService } from '../../audit/services/audit.service';
@@ -20,7 +24,27 @@ export class CustomersService {
     private readonly auth: AuthService,
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
+  async assertCanDrive(userId: string | null, manager: EntityManager, at: Date): Promise<void> {
+    if (userId === null)
+      throw new ConflictException('A customer account with a verified license is required');
+    await this.requireCustomer(userId);
+    const profile = await this.profiles.lock(manager, userId);
+    const localDate = getLocalDate(
+      at,
+      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+    );
+    if (
+      !profile.driverLicenseNumber ||
+      profile.driverLicenseVerifiedAt === null ||
+      profile.driverLicenseValidUntil === null ||
+      profile.driverLicenseValidUntil < localDate ||
+      !profile.driverLicenseCategories.includes(DriverLicenseCategory.B)
+    ) {
+      throw new ConflictException('Pick-up requires a current, verified category B driver license');
+    }
+  }
   private async requireCustomer(userId: string): Promise<void> {
     const user = await this.auth.findActiveUser(userId);
     if (user === null || user.role !== UserRole.CUSTOMER)
@@ -101,7 +125,11 @@ export class CustomersService {
       if (
         verified &&
         (profile.driverLicenseValidUntil === null ||
-          profile.driverLicenseValidUntil < new Date().toISOString().slice(0, 10) ||
+          profile.driverLicenseValidUntil <
+            getLocalDate(
+              new Date(),
+              this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+            ) ||
           profile.driverLicenseCategories.length === 0)
       ) {
         throw new ConflictException(

@@ -78,4 +78,19 @@ describe('CustomersService', () => {
     });
     await assert.rejects(service.verifyDriverLicense('customer', true, 'admin'), ConflictException);
   });
+  it('requires an account, verification and category B at pickup using the local business date', async () => {
+    const { service, profile } = await fixture();
+    const manager = new EntityManager(new DataSource({ type: 'postgres' }));
+    const at = new Date('2026-10-10T22:30:00Z'); // Already October 11 in Prague.
+    await assert.rejects(service.assertCanDrive(null, manager, at), ConflictException);
+    profile.driverLicenseValidUntil = '2026-10-10';
+    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+    profile.driverLicenseValidUntil = '2026-10-11';
+    await service.assertCanDrive('customer', manager, at);
+    profile.driverLicenseCategories = [DriverLicenseCategory.A];
+    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+    profile.driverLicenseCategories = [DriverLicenseCategory.B];
+    profile.driverLicenseVerifiedAt = null;
+    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+  });
 });

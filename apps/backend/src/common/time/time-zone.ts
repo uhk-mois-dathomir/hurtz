@@ -43,10 +43,7 @@ function getZonedParts(date: Date, timeZone: string): ZonedDateParts {
   };
 }
 
-function localDateTimeToUtc(
-  parts: ZonedDateParts,
-  timeZone: string,
-): Date {
+function localDateTimeToUtc(parts: ZonedDateParts, timeZone: string): Date {
   const desiredUtcMs = Date.UTC(
     parts.year,
     parts.month - 1,
@@ -78,14 +75,9 @@ export function getLocalDayBounds(
   timeZone: string,
 ): { readonly start: Date; readonly end: Date } {
   const local = getZonedParts(now, timeZone);
-  const start = localDateTimeToUtc(
-    { ...local, hour: 0, minute: 0, second: 0 },
-    timeZone,
-  );
+  const start = localDateTimeToUtc({ ...local, hour: 0, minute: 0, second: 0 }, timeZone);
 
-  const nextDayUtc = new Date(
-    Date.UTC(local.year, local.month - 1, local.day) + 86_400_000,
-  );
+  const nextDayUtc = new Date(Date.UTC(local.year, local.month - 1, local.day) + 86_400_000);
   const end = localDateTimeToUtc(
     {
       year: nextDayUtc.getUTCFullYear(),
@@ -99,4 +91,9 @@ export function getLocalDayBounds(
   );
 
   return { start, end };
+}
+
+export function getLocalDate(date: Date, timeZone: string): string {
+  const { year, month, day } = getZonedParts(date, timeZone);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }

@@ -49,6 +49,13 @@ export class VehiclesRepository {
     query: SearchVehiclesQueryDto,
     interval?: { readonly startAt: Date; readonly endAt: Date },
   ): SelectQueryBuilder<Vehicle> {
+    const plannedBranchId =
+      interval === undefined
+        ? 'vehicle."branchId"'
+        : `COALESCE((SELECT previous."returnBranchId" FROM reservations previous
+      WHERE previous."vehicleId" = vehicle.id AND previous.status = 'CONFIRMED' AND previous."endAt" <= :startAt
+      ORDER BY previous."endAt" DESC LIMIT 1), vehicle."branchId")`;
+    const plannedBranchName = `(SELECT planned.name FROM branches planned WHERE planned.id = ${plannedBranchId})`;
     const qb = this.repository
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
@@ -57,11 +64,15 @@ export class VehiclesRepository {
         unavailableStatuses: [VehicleStatus.INACTIVE, VehicleStatus.MAINTENANCE],
       })
       .andWhere(
-        'EXISTS (SELECT 1 FROM branches branch WHERE branch.name = vehicle."branchName" AND branch."isActive" = true)',
+        `EXISTS (SELECT 1 FROM branches branch WHERE branch.id = ${plannedBranchId} AND branch."isActive" = true)`,
       );
 
     if (interval !== undefined) {
       const { startAt, endAt } = interval;
+      qb.addSelect(plannedBranchId, 'planned_branch_id').addSelect(
+        plannedBranchName,
+        'planned_branch_name',
+      );
       qb.andWhere(
         `NOT EXISTS (
         SELECT 1 FROM reservations r
@@ -114,7 +125,7 @@ export class VehiclesRepository {
       qb.andWhere('vehicle.dailyRate <= :maxDailyRate', { maxDailyRate: query.maxDailyRate });
     }
     if (query.branch?.trim()) {
-      qb.andWhere('vehicle.branchName = :branch', { branch: query.branch.trim() });
+      qb.andWhere(`${plannedBranchName} = :branch`, { branch: query.branch.trim() });
     }
 
     return qb;
@@ -141,13 +152,30 @@ export class VehiclesRepository {
     return this.buildPublicSearchQuery(query, { startAt, endAt }).getCount();
   }
 
-  findAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<Vehicle[]> {
-    return this.buildPublicSearchQuery(query, { startAt, endAt })
+  async findAvailable(
+    query: SearchVehiclesQueryDto,
+    startAt: Date,
+    endAt: Date,
+  ): Promise<Vehicle[]> {
+    const result = await this.buildPublicSearchQuery(query, { startAt, endAt })
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
       .take(query.limit)
-      .getMany();
+      .getRawAndEntities<{
+        vehicle_id: string;
+        planned_branch_id: string;
+        planned_branch_name: string;
+      }>();
+    const locations = new Map(result.raw.map((row) => [row.vehicle_id, row]));
+    for (const vehicle of result.entities) {
+      const planned = locations.get(vehicle.id);
+      if (planned !== undefined) {
+        vehicle.branchId = planned.planned_branch_id;
+        vehicle.branchName = planned.planned_branch_name;
+      }
+    }
+    return result.entities;
   }
 
   async findPublicById(id: string): Promise<Vehicle | null> {

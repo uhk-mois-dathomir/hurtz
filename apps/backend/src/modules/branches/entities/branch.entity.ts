@@ -1,10 +1,14 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn, Unique, Check } from 'typeorm';
 
 import { nullableNumericTransformer } from '../../../common/database/numeric.transformer';
 
 @Entity({ name: 'branches' })
 @Unique('uq_branches_name', ['name'])
 @Index('idx_branches_active_name', ['isActive', 'name'])
+@Check(
+  'chk_branches_coordinates',
+  "(((latitude IS NULL) = (longitude IS NULL)) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)))",
+)
 export class Branch {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
