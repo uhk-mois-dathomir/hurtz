@@ -40,6 +40,19 @@ describe('demo seed PostgreSQL regression', () => {
     assert.equal(saved.vin, 'TMB26HRTZ99999999');
     assert.equal(saved.odometerKm, original.odometerKm + 500);
   });
+  it('rejects an unrelated row even if UUID, VIN and registration plate match', async () => {
+    const first = DEMO_VEHICLES[0]!;
+    const repository = dataSource.getRepository(Vehicle);
+    await dataSource.getRepository(Branch).insert([
+      { id: 'be1378c2-82cc-413b-9430-000000000001', name: 'Hurtz – Kukleny' },
+      { id: 'be1378c2-82cc-413b-9430-000000000002', name: 'Hurtz – Moravské Předměstí' },
+    ]);
+    await repository.insert(first);
+    await assert.rejects(() => seedDemoFleet(dataSource), /Demo vehicle ID collides/);
+    assert.equal(await repository.count(), 1);
+    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 0);
+  });
+
   it('rejects foreign vehicle using demo UUID', async () => {
     await seedDemoFleet(dataSource);
     const original = DEMO_VEHICLES[0]!;
@@ -47,6 +60,23 @@ describe('demo seed PostgreSQL regression', () => {
     await repository.delete(original.id);
     await repository.insert({ ...original, vin: 'TMB26HRTZ88888888', registrationPlate: 'FOREIGN-1' });
     await assert.rejects(() => seedDemoFleet(dataSource), /Demo vehicle ID collides/);
+    assert.equal(await repository.count(), 34);
+  });
+
+  it('rejects a foreign vehicle using the demo plate with another UUID', async () => {
+    await seedDemoFleet(dataSource);
+    const first = DEMO_VEHICLES[0]!;
+    const repository = dataSource.getRepository(Vehicle);
+    await repository.delete(first.id);
+    await repository.insert({
+      ...first,
+      id: 'de9b8088-82b0-4780-8934-111111111111',
+      vin: 'TMB26HRTZ77777777',
+    });
+    await assert.rejects(
+      () => seedDemoFleet(dataSource),
+      /Demo VIN or registration plate belongs to another vehicle/,
+    );
     assert.equal(await repository.count(), 34);
   });
 });

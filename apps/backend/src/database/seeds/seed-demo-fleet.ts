@@ -68,32 +68,28 @@ export async function seedDemoFleet(
       ],
     });
     const expectedById = new Map(DEMO_VEHICLES.map((vehicle) => [vehicle.id, vehicle]));
-    const seededPlates = new Set(DEMO_VEHICLES.map((vehicle) => vehicle.registrationPlate));
-    const seededVins = new Set(DEMO_VEHICLES.map((vehicle) => vehicle.vin));
-    const changedIdentityIds: string[] = [];
+    const demoPlates = new Set(DEMO_VEHICLES.map((vehicle) => vehicle.registrationPlate));
+    const demoVins = new Set(DEMO_VEHICLES.map((vehicle) => vehicle.vin));
+    const existingDemoIds: string[] = [];
 
     for (const existing of preexistingVehicles) {
-      const expected = expectedById.get(existing.id);
-      if (expected === undefined) {
+      if (!expectedById.has(existing.id)) {
         if (
-          seededPlates.has(existing.registrationPlate) ||
-          (existing.vin !== null && seededVins.has(existing.vin))
+          demoPlates.has(existing.registrationPlate) ||
+          (existing.vin !== null && demoVins.has(existing.vin))
         ) {
           throw new Error('Demo VIN or registration plate belongs to another vehicle');
         }
         continue;
       }
-      if (
-        expected.registrationPlate !== existing.registrationPlate ||
-        expected.vin !== existing.vin
-      ) {
-        changedIdentityIds.push(existing.id);
-      }
+      existingDemoIds.push(existing.id);
     }
 
-    if (changedIdentityIds.length > 0) {
+    if (existingDemoIds.length > 0) {
+      // Matching UUID, VIN and plate alone do not prove that an existing car
+      // was created by this seed. Its original creation event must still exist.
       const creationEvents = await eventRepository.findBy({
-        vehicleId: In(changedIdentityIds),
+        vehicleId: In(existingDemoIds),
         eventType: VehicleEventType.VEHICLE_CREATED,
       });
       const ownedIds = new Set(
@@ -101,7 +97,7 @@ export async function seedDemoFleet(
           .filter((event) => event.metadata?.source === 'demo-fleet-seed')
           .map((event) => event.vehicleId),
       );
-      for (const vehicleId of changedIdentityIds) {
+      for (const vehicleId of existingDemoIds) {
         if (!ownedIds.has(vehicleId)) {
           throw new Error('Demo vehicle ID collides with an unrelated existing vehicle');
         }
