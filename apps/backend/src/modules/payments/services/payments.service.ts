@@ -1,3 +1,5 @@
+import { ReservationBillingService } from '../../reservations/services/reservation-billing.service';
+import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -18,6 +20,7 @@ import { PaymentsRepository } from '../repositories/payments.repository';
 @Injectable()
 export class PaymentsService {
   constructor(
+    private readonly billing: ReservationBillingService,
     private readonly payments: PaymentsRepository,
     private readonly reservations: ReservationsService,
     private readonly dataSource: DataSource,
@@ -28,6 +31,34 @@ export class PaymentsService {
     else await this.reservations.getByCustomerId(reservationId, user.id);
     return (await this.payments.list(reservationId)).map(PaymentResponseDto.fromEntity);
   }
+  async statement(reservationId: string, user: AuthenticatedUser): Promise<PaymentStatementDto> {
+    if (user.role !== UserRole.ADMIN)
+      await this.reservations.getByCustomerId(reservationId, user.id);
+    return this.dataSource.transaction(async (manager) => {
+      const context = await this.billing.getContext(reservationId, manager);
+      const ledger = await this.payments.list(reservationId, manager);
+      const byId = new Map(ledger.map((payment) => [payment.id, payment]));
+      let rentalPaidCents = 0;
+      let depositHeldCents = 0;
+      for (const payment of ledger) {
+        if (payment.status !== PaymentStatus.PAID) continue;
+        const isRefund = payment.kind === PaymentKind.REFUND;
+        const kind = isRefund ? byId.get(payment.originalPaymentId ?? '')?.kind : payment.kind;
+        const cents = Math.round(payment.amount * 100) * (isRefund ? -1 : 1);
+        if (kind === PaymentKind.RENTAL) rentalPaidCents += cents;
+        if (kind === PaymentKind.DEPOSIT) depositHeldCents += cents;
+      }
+      return {
+        reservationId,
+        ...context,
+        rentalPaid: rentalPaidCents / 100,
+        rentalRemaining: Math.max(0, Math.round(context.totalDue * 100) - rentalPaidCents) / 100,
+        depositHeld: depositHeldCents / 100,
+        depositRemaining:
+          Math.max(0, Math.round(context.depositAmount * 100) - depositHeldCents) / 100,
+      };
+    });
+  }
   async create(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
     this.toCents(input.amount);
     return this.write(async (manager) => {
@@ -36,6 +67,12 @@ export class PaymentsService {
         throw new ConflictException(
           'Cannot create a payment for a cancelled or missed reservation',
         );
+      }
+      if (
+        input.kind === PaymentKind.DEPOSIT &&
+        Math.round(input.amount * 100) > Math.round(reservation.depositAmountSnapshot * 100)
+      ) {
+        throw new ConflictException('Deposit exceeds the agreed amount');
       }
       const payment = await this.payments.insert(manager, {
         reservationId: input.reservationId,
@@ -132,9 +169,12 @@ export class PaymentsService {
           typeof cause === 'object' &&
           cause !== null &&
           'constraint' in cause &&
-          ['payment_refund_limit', 'payment_currency', 'payment_rental_limit'].includes(
-            String(cause.constraint),
-          )
+          [
+            'payment_refund_limit',
+            'payment_currency',
+            'payment_rental_limit',
+            'payment_deposit_limit',
+          ].includes(String(cause.constraint))
         ) {
           throw new ConflictException(
             'Payment violates reservation currency, amount or refund rules',

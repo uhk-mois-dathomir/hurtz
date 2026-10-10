@@ -13,8 +13,8 @@ export class PaymentsRepository {
       .getRepository(Payment)
       .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
   }
-  list(reservationId: string): Promise<Payment[]> {
-    return this.repository.find({
+  list(reservationId: string, manager?: EntityManager): Promise<Payment[]> {
+    return (manager?.getRepository(Payment) ?? this.repository).find({
       where: { reservationId },
       order: { createdAt: 'ASC', id: 'ASC' },
     });

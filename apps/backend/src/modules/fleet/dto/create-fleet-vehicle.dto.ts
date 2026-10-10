@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  ValidateIf,
   IsEnum,
   IsIn,
   IsInt,
@@ -23,6 +24,17 @@ import {
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 
 export class CreateFleetVehicleDto {
+  @ApiProperty({
+    minimum: 0,
+    maximum: 99999999.99,
+    description: 'Agreed security deposit in vehicle currency',
+  })
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999.99)
+  depositAmount?: number;
+
   @IsString()
   @MinLength(1)
   @MaxLength(80)

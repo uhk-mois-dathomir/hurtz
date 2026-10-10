@@ -39,6 +39,8 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   dailyRate!: number;
 
+  @ApiProperty({ minimum: 0 }) depositAmount!: number;
+
   @ApiProperty()
   currency!: string;
 
@@ -72,6 +74,7 @@ export class FleetVehicleResponseDto {
       fuelType: vehicle.fuelType,
       seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
+      depositAmount: vehicle.depositAmount,
       currency: vehicle.currency,
       status: vehicle.status,
       isActive: vehicle.isActive,

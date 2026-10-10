@@ -1,3 +1,4 @@
+import { ReservationBillingService } from '../../reservations/services/reservation-billing.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -29,6 +30,7 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   const module = await Test.createTestingModule({
     providers: [
       PaymentsService,
+      { provide: ReservationBillingService, useValue: {} },
       {
         provide: DataSource,
         useValue: {

@@ -25,6 +25,7 @@ interface ReservationInsert {
   readonly rentalDays: number;
   readonly currency: string;
   readonly totalPrice: number;
+  readonly depositAmountSnapshot: number;
 }
 
 export interface AdminReservationsFilter {

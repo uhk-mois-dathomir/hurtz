@@ -1,3 +1,4 @@
+import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
   Body,
   Controller,
@@ -34,6 +35,15 @@ export class PaymentsController {
   ): Promise<PaymentResponseDto[]> {
     return this.payments.list(id, user);
   }
+  @Get('reservations/:reservationId/statement')
+  @ApiOkResponse({ type: PaymentStatementDto })
+  statement(
+    @Param('reservationId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaymentStatementDto> {
+    return this.payments.statement(id, user);
+  }
+
   @Post()
   @Roles(UserRole.ADMIN)
   @ApiCreatedResponse({ type: PaymentResponseDto })

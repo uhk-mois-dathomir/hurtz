@@ -1,4 +1,4 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 import {
   nullableNumericTransformer,
@@ -33,6 +33,7 @@ export enum FuelType {
 }
 
 @Entity({ name: 'vehicles' })
+@Check('chk_vehicles_deposit', '"depositAmount" >= 0 AND "depositAmount" <= 99999999.99')
 @Index('idx_vehicles_active_status', ['isActive', 'status'])
 @Index('idx_vehicles_category_daily_rate', ['category', 'dailyRate'])
 @Index('idx_vehicles_branch_name', ['branchName'])
@@ -72,6 +73,9 @@ export class Vehicle {
 
   @Column({ type: 'char', length: 3, default: 'CZK' })
   currency!: string;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
+  depositAmount!: number;
 
   @Column({ type: 'varchar', length: 32, default: VehicleStatus.AVAILABLE })
   status!: VehicleStatus;

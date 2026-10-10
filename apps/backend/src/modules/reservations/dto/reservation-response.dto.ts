@@ -4,6 +4,7 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 
 export class ReservationResponseDto {
+  @ApiProperty({ minimum: 0 }) depositAmountSnapshot!: number;
   @ApiProperty()
   id!: string;
 
@@ -95,6 +96,7 @@ export class ReservationResponseDto {
       rentalDays: reservation.rentalDays,
       currency: reservation.currency,
       totalPrice: reservation.totalPrice,
+      depositAmountSnapshot: reservation.depositAmountSnapshot,
       status: reservation.status,
       pickupAt: reservation.pickupAt,
       pickupOdometerKm: reservation.pickupOdometerKm,

@@ -1,4 +1,12 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 import { numericTransformer } from '../../../common/database/numeric.transformer';
 import { Vehicle } from '../../vehicles/entities/vehicle.entity';
@@ -25,6 +33,10 @@ export enum ReservationStatus {
 }
 
 @Entity({ name: 'reservations' })
+@Check(
+  'chk_reservations_deposit',
+  '"depositAmountSnapshot" >= 0 AND "depositAmountSnapshot" <= 99999999.99',
+)
 @Index('idx_reservations_vehicle_interval', ['vehicleId', 'startAt', 'endAt'])
 @Index('idx_reservations_customer_email_start_at', ['customerEmail', 'startAt'])
 @Index('idx_reservations_customer_user_start_at', ['customerUserId', 'startAt'])
@@ -69,6 +81,9 @@ export class Reservation {
 
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
   totalPrice!: number;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
+  depositAmountSnapshot!: number;
 
   @Column({ type: 'varchar', length: 32, default: ReservationStatus.CONFIRMED })
   status!: ReservationStatus;

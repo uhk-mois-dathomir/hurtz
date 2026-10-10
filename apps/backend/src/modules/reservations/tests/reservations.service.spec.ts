@@ -25,6 +25,7 @@ const firstVehicle = {
   transmission: Transmission.AUTOMATIC,
   fuelType: FuelType.DIESEL,
   seats: 5,
+  depositAmount: 0,
   dailyRate: 1290,
   currency: 'CZK',
   status: VehicleStatus.AVAILABLE,
@@ -190,6 +191,7 @@ describe('ReservationsService', () => {
           useValue: {
             getReservationVehicleForUpdate: async () => ({
               id: firstVehicle.id,
+              depositAmount: 0,
               dailyRate: 1290,
               currency: 'CZK',
               isActive: true,
@@ -246,6 +248,7 @@ describe('AI-approved quote revalidation', () => {
           useValue: {
             getReservationVehicleForUpdate: async () => ({
               id: firstVehicle.id,
+              depositAmount: 0,
               dailyRate: 1500,
               currency: 'CZK',
               isActive: true,

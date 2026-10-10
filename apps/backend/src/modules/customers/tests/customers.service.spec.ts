@@ -1,3 +1,4 @@
+import { DriverLicenseCategory } from '../types/driver-license-category';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
@@ -16,6 +17,8 @@ async function fixture(): Promise<{ service: CustomersService; profile: Customer
     userId: 'customer',
     phone: null,
     driverLicenseNumber: 'AB123456',
+    driverLicenseValidUntil: '2030-12-31',
+    driverLicenseCategories: [DriverLicenseCategory.B],
     driverLicenseVerifiedAt: new Date(),
     driverLicenseVerifiedBy: 'admin',
     updatedAt: new Date(),
@@ -62,6 +65,17 @@ describe('CustomersService', () => {
   it('requires a license number before administrator verification', async () => {
     const { service, profile } = await fixture();
     profile.driverLicenseNumber = null;
+    await assert.rejects(service.verifyDriverLicense('customer', true, 'admin'), ConflictException);
+  });
+  it('rejects expired or category-less licenses and clears verification when details change', async () => {
+    const { service, profile } = await fixture();
+    await service.updateProfile('customer', { driverLicenseValidUntil: '2020-01-01' });
+    assert.equal(profile.driverLicenseVerifiedAt, null);
+    await assert.rejects(service.verifyDriverLicense('customer', true, 'admin'), ConflictException);
+    await service.updateProfile('customer', {
+      driverLicenseValidUntil: '2030-12-31',
+      driverLicenseCategories: [],
+    });
     await assert.rejects(service.verifyDriverLicense('customer', true, 'admin'), ConflictException);
   });
 });

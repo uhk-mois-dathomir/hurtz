@@ -1,3 +1,7 @@
+import { ReservationCharge } from './entities/reservation-charge.entity';
+import { ReservationChargesRepository } from './repositories/reservation-charges.repository';
+import { ReservationBillingService } from './services/reservation-billing.service';
+import { ReservationChargesController } from './controllers/reservation-charges.controller';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -14,9 +18,26 @@ import { VehicleBlocksRepository } from './repositories/vehicle-blocks.repositor
 import { ReservationsService } from './services/reservations.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Reservation, ReservationIdempotency, VehicleBlock]), AuthModule, AuditModule, BranchesModule, VehiclesModule],
-  controllers: [ReservationsController],
-  providers: [ReservationsRepository, VehicleBlocksRepository, ReservationsService],
-  exports: [ReservationsService],
+  imports: [
+    TypeOrmModule.forFeature([
+      Reservation,
+      ReservationIdempotency,
+      VehicleBlock,
+      ReservationCharge,
+    ]),
+    AuthModule,
+    AuditModule,
+    BranchesModule,
+    VehiclesModule,
+  ],
+  controllers: [ReservationsController, ReservationChargesController],
+  providers: [
+    ReservationsRepository,
+    VehicleBlocksRepository,
+    ReservationsService,
+    ReservationChargesRepository,
+    ReservationBillingService,
+  ],
+  exports: [ReservationsService, ReservationBillingService],
 })
 export class ReservationsModule {}

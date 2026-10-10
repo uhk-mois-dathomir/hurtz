@@ -265,6 +265,7 @@ export class ReservationsService {
           rentalDays: quote.rentalDays,
           currency: quote.currency,
           totalPrice: quote.totalPrice,
+          depositAmountSnapshot: quote.depositAmount,
         });
         // Record REST creation here; MCP writes have their own audit source.
         if (this.auditService !== undefined && !isExternalTransaction) {
@@ -313,6 +314,16 @@ export class ReservationsService {
 
   findActiveMaintenanceVehicleIds(vehicleIds: readonly string[]): Promise<Set<string>> {
     return this.vehicleBlocksRepository.findActiveVehicleIds(vehicleIds, new Date());
+  }
+
+  async getVehicleBlockForServiceRecord(
+    vehicleId: string,
+    blockId: string,
+    manager: EntityManager,
+  ): Promise<{ startAt: Date; endAt: Date }> {
+    const block = await this.vehicleBlocksRepository.findById(manager, blockId, vehicleId);
+    if (block === null) throw new NotFoundException('Maintenance block not found for this vehicle');
+    return { startAt: block.startAt, endAt: block.endAt };
   }
 
   async listVehicleBlocksForAdmin(vehicleId: string): Promise<VehicleBlockResponseDto[]> {
@@ -666,6 +677,7 @@ export class ReservationsService {
     readonly id: string;
     readonly currency: string;
     readonly totalPrice: number;
+    readonly depositAmountSnapshot: number;
     readonly canCollectPayment: boolean;
     readonly customerUserId: string | null;
   }> {
@@ -678,6 +690,7 @@ export class ReservationsService {
       id: reservation.id,
       currency: reservation.currency,
       totalPrice: reservation.totalPrice,
+      depositAmountSnapshot: reservation.depositAmountSnapshot,
       canCollectPayment:
         reservation.status !== ReservationStatus.CANCELLED &&
         reservation.status !== ReservationStatus.NO_SHOW,
@@ -765,6 +778,8 @@ export class ReservationsService {
       rentalDays,
       currency: vehicle.currency,
       totalPriceCents,
+      depositAmount: vehicle.depositAmount,
+      depositAmountCents: Math.round(vehicle.depositAmount * 100),
       totalPrice: totalPriceCents / 100,
     };
     return { ...quote, fingerprint: createReservationQuoteFingerprint(quote) };

@@ -15,15 +15,40 @@ import {
   ValidateIf,
 } from 'class-validator';
 
-import { FuelType, Transmission, VehicleCategory, VehicleStatus } from '../../vehicles/entities/vehicle.entity';
+import {
+  FuelType,
+  Transmission,
+  VehicleCategory,
+  VehicleStatus,
+} from '../../vehicles/entities/vehicle.entity';
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 
 export class UpdateFleetVehicleDto {
-  @IsOptional() @IsString() @MinLength(1) @MaxLength(80)
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 99999999.99,
+    description: 'Agreed security deposit in vehicle currency',
+  })
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999.99)
+  depositAmount?: number;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
   make?: string;
-  @IsOptional() @IsString() @MinLength(1) @MaxLength(80)
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
   model?: string;
-  @IsOptional() @IsString() @MinLength(2) @MaxLength(20)
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(20)
   registrationPlate?: string;
 
   // Old fleet records can be updated to supply VIN; a client cannot clear a known VIN.
@@ -35,15 +60,26 @@ export class UpdateFleetVehicleDto {
   @IsString()
   @Matches(VIN_PATTERN, { message: 'VIN must be exactly 17 characters without I, O or Q' })
   vin?: string;
-  @IsOptional() @IsEnum(VehicleCategory)
+  @IsOptional()
+  @IsEnum(VehicleCategory)
   category?: VehicleCategory;
-  @IsOptional() @IsEnum(Transmission)
+  @IsOptional()
+  @IsEnum(Transmission)
   transmission?: Transmission;
-  @IsOptional() @IsEnum(FuelType)
+  @IsOptional()
+  @IsEnum(FuelType)
   fuelType?: FuelType;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20)
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
   seats?: number;
-  @IsOptional() @Type(() => Number) @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(99_999_999.99)
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99_999_999.99)
   dailyRate?: number;
 
   @IsOptional()

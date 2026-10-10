@@ -17,6 +17,7 @@ const VEHICLE_SELECT = [
   'vehicle.fuelType',
   'vehicle.seats',
   'vehicle.dailyRate',
+  'vehicle.depositAmount',
   'vehicle.currency',
   'vehicle.status',
   'vehicle.isActive',

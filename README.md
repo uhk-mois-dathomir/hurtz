@@ -259,14 +259,14 @@ Po přihlášení Swagger používá session cookie pro aktuální účet.
 | Potvrdit/neúspěšně uzavřít platbu                   | `PATCH /api/payments/:id/status`                           | Administrátor                         |
 | Zaznamenat částečné nebo úplné vrácení peněz        | `POST /api/payments/:id/refunds`                           | Administrátor                         |
 
-Profil přijímá například `{ "phone": "+420 777 123 456", "driverLicenseNumber": "AB123456" }`.
-Ověření přijímá `{ "verified": true }`. Změna čísla průkazu automaticky zruší předchozí
+Profil přijímá telefon, číslo průkazu, datum platnosti a skupiny oprávnění; úplný příklad je v části „Platnost a skupiny řidičského průkazu“ níže.
+Ověření přijímá `{ "verified": true }` a vyžaduje kompletní, platné údaje průkazu. Změna těchto údajů automaticky zruší předchozí
 ověření; samotná změna telefonu ho zachová. Telefon a průkaz jsou volitelné,
 aby zůstal funkční stávající registrační a rezervační formulář.
 
 Platbu založte například s tělem
 `{ "reservationId": "UUID rezervace", "kind": "RENTAL", "method": "SIMULATED", "amount": 1000 }`.
-Pro kauci použijte `kind: "DEPOSIT"`. Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`.
+Pro kauci použijte `kind: "DEPOSIT"`; její dohodnutou výši nejprve nastavte u auta podle části níže. Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`.
 Nová platba má stav `PENDING`; přes endpoint pro stav ji označte `{ "status": "PAID" }`
 nebo `{ "status": "FAILED" }`. Vrácení peněz přijímá `{ "amount": 200 }` a vytvoří
 samostatný záznam navázaný na původní platbu. Měna se přebírá z rezervace.
@@ -286,6 +286,83 @@ Administrátorské endpointy pro vyzvednutí a vrácení auta navíc přijímaj�
 `{ "odometerKm": 12500, "fuelPercent": 80, "conditionNotes": "Oděrka na zadním nárazníku" }`.
 Databáze kontroluje vazbu předání na stav rezervace, dvojici GPS souřadnic
 a kolize rezervací se servisními blokacemi i při přímém SQL zápisu.
+
+### Dohodnutá kauce a položky vyúčtování
+
+Administrátor nastavuje `depositAmount` při vytvoření nebo úpravě auta přes
+`POST /api/fleet` nebo `PATCH /api/fleet/:id`. Částka je ve stejné měně jako cena
+nájmu a výchozí hodnota je 0. Nabídka rezervace obsahuje `depositAmount`;
+rezervace si uloží neměnný `depositAmountSnapshot`. Změna kauce u auta proto
+nezmění existující rezervace, ale zneplatní starou nepotvrzenou nabídku.
+Migrace u starých rezervací převezme aktuálně drženou kauci z plateb, případně 0;
+tuto historickou výchozí hodnotu nelze považovat za doklad původního souhlasu.
+
+Dodatečné položky vyúčtování vytváří administrátor:
+
+- `POST /api/reservations/admin/:id/charges` s tělem například
+  `{ "kind": "FUEL", "description": "Doplnění paliva", "amount": 300 }`.
+- Druhy položek jsou `LATE_RETURN`, `FUEL`, `DAMAGE`, `ACCESSORY` a `OTHER`.
+- `GET /api/reservations/:id/charges` zobrazí položky vlastníkovi rezervace nebo administrátorovi.
+- `PATCH /api/reservations/admin/:id/charges/:chargeId/void` položku stornuje.
+  Pokud by po stornu vybrané nájemné převyšovalo nový účet, nejprve vraťte příslušnou
+  část platby přes endpoint pro refundace. Stornovaná položka zůstává v historii.
+- `GET /api/payments/reservations/:id/statement` vrátí původní cenu nájmu,
+  součet platných příplatků, celkový účet, zaplacené nájemné, dohodnutou a drženou
+  kauci i zbývající částky. Přístup má vlastník rezervace nebo administrátor.
+
+Nájemné lze vybírat do výše ceny nájmu včetně platných příplatků. Kauce se vede
+samostatně a její aktuálně držený součet nesmí přesáhnout odsouhlasenou částku.
+Refundace snižují příslušný zůstatek. Příplatky se zadávají ručně; backend je
+automaticky nevypočítává z pozdního vrácení nebo stavu paliva. Kauce se automaticky
+nepřevádí na úhradu škody.
+
+### Platnost a skupiny řidičského průkazu
+
+Profil přes `PATCH /api/customers/me` přijímá také `driverLicenseValidUntil`
+ve formátu `YYYY-MM-DD` a `driverLicenseCategories`, například:
+
+```json
+{
+  "driverLicenseNumber": "AB123456",
+  "driverLicenseValidUntil": "2030-12-31",
+  "driverLicenseCategories": ["B", "BE"]
+}
+```
+
+Změna čísla, data platnosti nebo skupin zruší dosavadní ověření. Administrátor může
+ověřit pouze průkaz s uvedeným číslem, alespoň jednou skupinou a datem platnosti,
+které ještě neuplynulo. Podporované skupiny jsou `AM`, `A1`, `A2`, `A`, `B1`, `B`,
+`BE`, `C1`, `C1E`, `C`, `CE`, `D1`, `D1E`, `D`, `DE` a `T`.
+Při migraci se stará ověření zruší, protože dosud neobsahovala platnost a skupiny;
+po doplnění údajů je administrátor ověří znovu. Ověření zatím není povinnou
+podmínkou vyzvednutí auta ve stávajícím formuláři.
+
+### Historie dokončeného servisu
+
+Administrátor zapisuje dokončený servis přes
+`POST /api/fleet/:vehicleId/service-records`, například:
+
+```json
+{
+  "completedAt": "2026-10-09T14:00:00Z",
+  "result": "Výměna oleje a filtru, kontrola brzd",
+  "provider": "Školní dílna",
+  "cost": 1500,
+  "odometerKm": 25000
+}
+```
+
+Měna se přebírá z auta. Volitelný `vehicleBlockId` propojí záznam s plánovanou
+servisní blokací stejného auta; jednu blokaci lze propojit s jedním dokončením.
+Dokončení musí být v minulosti a po začátku navázané blokace. Backend kontroluje
+návaznost kilometrů, nikdy nesníží aktuální tachometr a vyšší stav zapíše do auta
+ve stejné transakci. Servis nelze zapsat u aktuálně půjčeného auta.
+
+`GET /api/fleet/:vehicleId/service-records?page=1&limit=50` vrátí stránkovanou
+historii. Záznamy se nepřepisují ani nemažou. Odstranění plánované blokace zachová
+servisní záznam a vyprázdní pouze jeho vazbu na blokaci. Zápis historie sám nemění
+termín blokace ani provozní stav auta; ty se spravují stávajícími endpointy pro
+servisní blokace a flotilu.
 
 ### Zastavení databáze
 

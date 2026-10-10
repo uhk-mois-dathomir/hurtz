@@ -278,7 +278,7 @@ export class McpService implements OnModuleDestroy {
           'Hurtz is a car-rental service. Use list_branches to discover valid pickup branches. ' +
           'Use search_vehicles with explicit ISO 8601 startAt and endAt to find availability; ' +
           'get_vehicle_details only describes a car and does not prove date-specific availability. ' +
-          'Use quote_reservation for the chosen vehicle and period, show the final price, dates and branch, ' +
+          'Use quote_reservation for the chosen vehicle and period, show the final rental price, security deposit, dates and branches, ' +
           "then obtain the customer's explicit approval in the MCP host before calling create_reservation. " +
           'The host must confirm all write actions; tool annotations are not proof of user consent. ' +
           'Use list_my_reservations or get_reservation_details to identify an existing reservation before cancellation. ' +
@@ -354,7 +354,7 @@ export class McpService implements OnModuleDestroy {
       'quote_reservation',
       {
         description:
-          'Obtain a server-calculated quote for vehicleId, startAt and endAt. Returns dates, public vehicle, pricing, currency and a fingerprint of quoted terms. Show price and conditions to the customer; pass exact quotedTotalPriceCents, quotedCurrency and quoteFingerprint to create_reservation after explicit approval. Quotes do not place holds.',
+          'Obtain a server-calculated quote for vehicleId, startAt and endAt. Returns dates, public vehicle, rental pricing, agreed security deposit, currency and a fingerprint of quoted terms. Show rental price, deposit and conditions to the customer; pass exact quotedTotalPriceCents, quotedCurrency and quoteFingerprint to create_reservation after explicit approval. Quotes do not place holds.',
         inputSchema: rentalPeriodInput,
         annotations: { readOnlyHint: true, destructiveHint: false },
       },
@@ -365,7 +365,7 @@ export class McpService implements OnModuleDestroy {
       'create_reservation',
       {
         description:
-          'WRITE: Actually book the car for the OAuth-authenticated Hurtz customer. Before calling, obtain quote_reservation and explicit customer consent to the vehicle, branch, exact dates and final price. Pass the exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency; optionally a stable idempotencyKey for retries. The server rechecks pricing and availability. Do not claim a booking was made until this tool returns success.',
+          'WRITE: Actually book the car for the OAuth-authenticated Hurtz customer. Before calling, obtain quote_reservation and explicit customer consent to the vehicle, branches, exact dates, final rental price and agreed security deposit. Pass the exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency; optionally a stable idempotencyKey for retries. The server rechecks pricing and availability. Do not claim a booking was made until this tool returns success.',
         inputSchema: createReservationInput,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       },

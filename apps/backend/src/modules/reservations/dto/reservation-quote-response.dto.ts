@@ -4,6 +4,7 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import type { ReservationQuote } from '../domain/reservation-quote';
 
 export class ReservationQuoteResponseDto {
+  @ApiProperty({ minimum: 0 }) depositAmount!: number;
   @ApiProperty() pickupBranchId!: string;
   @ApiProperty() returnBranchId!: string;
   @ApiProperty() pickupBranchName!: string;
@@ -50,6 +51,7 @@ export class ReservationQuoteResponseDto {
       rentalDays: quote.rentalDays,
       currency: quote.currency,
       totalPrice: quote.totalPrice,
+      depositAmount: quote.depositAmount,
       fingerprint: quote.fingerprint,
     };
   }

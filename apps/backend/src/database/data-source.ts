@@ -1,3 +1,5 @@
+import { ReservationCharge } from '../modules/reservations/entities/reservation-charge.entity';
+import { VehicleServiceRecord } from '../modules/fleet/entities/vehicle-service-record.entity';
 import { resolve } from 'node:path';
 
 import { config as loadEnv } from 'dotenv';
@@ -33,6 +35,8 @@ const dataSource = new DataSource({
   database: environment.DB_NAME,
   synchronize: false,
   entities: [
+    ReservationCharge,
+    VehicleServiceRecord,
     CustomerProfile,
     Payment,
     Vehicle,

@@ -15,5 +15,7 @@ export interface ReservationQuote {
   readonly currency: string;
   readonly totalPrice: number;
   readonly totalPriceCents: number;
+  readonly depositAmount: number;
+  readonly depositAmountCents: number;
   readonly fingerprint: string;
 }

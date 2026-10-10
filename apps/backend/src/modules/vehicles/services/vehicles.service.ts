@@ -30,6 +30,7 @@ export interface FleetVehicleUpdate {
   readonly fuelType?: FuelType;
   readonly seats?: number;
   readonly dailyRate?: number;
+  readonly depositAmount?: number;
   readonly branchName?: string;
   readonly odometerKm?: number;
   readonly status?: VehicleStatus;
@@ -55,6 +56,8 @@ export interface ReservationVehicleSnapshot {
   readonly fuelType: FuelType;
   readonly seats: number;
   readonly dailyRate: number;
+  readonly depositAmount: number;
+  readonly odometerKm: number;
   readonly currency: string;
   readonly status: VehicleStatus;
   readonly isActive: boolean;
@@ -117,6 +120,8 @@ export class VehiclesService {
       fuelType: vehicle.fuelType,
       seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
+      depositAmount: vehicle.depositAmount,
+      odometerKm: vehicle.odometerKm,
       currency: vehicle.currency,
       status: vehicle.status,
       isActive: vehicle.isActive,
@@ -245,6 +250,7 @@ export class VehiclesService {
     const now = new Date();
     const vehicle = this.vehiclesRepository.create({
       ...input,
+      depositAmount: input.depositAmount ?? 0,
       make: requireNonBlank(input.make, 'Make'),
       model: requireNonBlank(input.model, 'Model'),
       registrationPlate: requireNonBlank(
@@ -317,6 +323,7 @@ export class VehiclesService {
     if (update.fuelType !== undefined) vehicle.fuelType = update.fuelType;
     if (update.seats !== undefined) vehicle.seats = update.seats;
     if (update.dailyRate !== undefined) vehicle.dailyRate = update.dailyRate;
+    if (update.depositAmount !== undefined) vehicle.depositAmount = update.depositAmount;
     if (update.branchName !== undefined) {
       vehicle.branchName = requireNonBlank(update.branchName, 'Branch name');
     }

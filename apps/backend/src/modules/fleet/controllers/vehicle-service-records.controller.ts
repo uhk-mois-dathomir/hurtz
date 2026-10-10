@@ -1,0 +1,48 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { AuthGuard } from '../../auth/guards/auth.guard';
+import { RolesGuard } from '../../auth/guards/roles.guard';
+import { Roles } from '../../auth/decorators/roles.decorator';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { UserRole } from '../../auth/entities/user.entity';
+import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
+import { FleetVehiclesQueryDto } from '../dto/fleet-vehicles-query.dto';
+import { CreateVehicleServiceRecordDto } from '../dto/create-vehicle-service-record.dto';
+import { VehicleServiceRecordResponseDto } from '../dto/vehicle-service-record-response.dto';
+import { VehicleServiceRecordsService } from '../services/vehicle-service-records.service';
+@ApiTags('fleet service history')
+@ApiCookieAuth('hurtz-session')
+@UseGuards(AuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN)
+@Controller('fleet/:vehicleId/service-records')
+export class VehicleServiceRecordsController {
+  constructor(private readonly records: VehicleServiceRecordsService) {}
+  @Get()
+  @ApiPaginatedResponse(VehicleServiceRecordResponseDto)
+  list(
+    @Param('vehicleId', ParseUUIDPipe) id: string,
+    @Query() query: FleetVehiclesQueryDto,
+  ): Promise<PaginatedResponseDto<VehicleServiceRecordResponseDto>> {
+    return this.records.list(id, query.page, query.limit);
+  }
+  @Post()
+  @ApiCreatedResponse({ type: VehicleServiceRecordResponseDto })
+  create(
+    @Param('vehicleId', ParseUUIDPipe) id: string,
+    @Body() input: CreateVehicleServiceRecordDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<VehicleServiceRecordResponseDto> {
+    return this.records.create(id, input, user.id);
+  }
+}
