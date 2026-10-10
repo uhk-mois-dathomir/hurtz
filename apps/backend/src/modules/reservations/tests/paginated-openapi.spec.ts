@@ -27,11 +27,19 @@ describe('OpenAPI pagination contracts', () => {
         { provide: AuthGuard, useValue: { canActivate: () => true } },
         { provide: RolesGuard, useValue: { canActivate: () => true } },
       ],
-    }).compile();
+    })
+      .overrideGuard(AuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     const app = moduleRef.createNestApplication();
     try {
       await app.init();
-      const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Hurtz').setVersion('1').build());
+      const doc = SwaggerModule.createDocument(
+        app,
+        new DocumentBuilder().setTitle('Hurtz').setVersion('1').build(),
+      );
       const expectations: ReadonlyArray<readonly [string, string]> = [
         ['/vehicles', 'PublicVehicleResponseDto'],
         ['/reservations/availability', 'PublicVehicleResponseDto'],
@@ -47,7 +55,10 @@ describe('OpenAPI pagination contracts', () => {
         assert.ok(response, `Missing GET ${path} response`);
         const schema = JSON.stringify(response);
         assert.match(schema, /PaginatedResponseDto/, path);
-        assert.ok(schema.includes(`#/components/schemas/${itemName}`), `Wrong items model for ${path}`);
+        assert.ok(
+          schema.includes(`#/components/schemas/${itemName}`),
+          `Wrong items model for ${path}`,
+        );
         assert.ok(!schema.includes('"type":"array","items":{"type":"object"},"description"'), path);
       }
       const envelope = doc.components?.schemas?.PaginatedResponseDto;

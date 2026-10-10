@@ -15,7 +15,7 @@ export class AuthUserResponseDto {
   @ApiProperty({ enum: UserRole })
   role!: UserRole;
 
-  static fromEntity(user: User): AuthUserResponseDto {
+  static fromEntity(this: void, user: User): AuthUserResponseDto {
     return {
       id: user.id,
       fullName: user.fullName,

@@ -1,7 +1,7 @@
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';

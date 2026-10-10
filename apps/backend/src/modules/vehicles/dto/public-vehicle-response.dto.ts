@@ -1,11 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import {
-  FuelType,
-  Transmission,
-  Vehicle,
-  VehicleCategory,
-} from '../entities/vehicle.entity';
+import { FuelType, Transmission, Vehicle, VehicleCategory } from '../entities/vehicle.entity';
 
 export class PublicVehicleResponseDto {
   @ApiProperty()
@@ -39,6 +34,7 @@ export class PublicVehicleResponseDto {
   branchName!: string;
 
   static fromEntity(
+    this: void,
     vehicle: Pick<
       Vehicle,
       | 'id'

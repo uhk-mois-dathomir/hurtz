@@ -23,9 +23,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const response = http.getResponse<Response>();
     const request = http.getRequest<Request>();
 
-    const status = exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+    const internalServerError: number = HttpStatus.INTERNAL_SERVER_ERROR;
+    const status =
+      exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const detail = this.getDetail(exception);
-    const title = status === HttpStatus.INTERNAL_SERVER_ERROR ? 'Internal Server Error' : 'Request failed';
+    const title = status === internalServerError ? 'Internal Server Error' : 'Request failed';
 
     const body: ProblemDetails = {
       type: 'about:blank',

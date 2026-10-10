@@ -10,14 +10,14 @@
     "typecheck": "tsc --noEmit",
     "test": "node -r ts-node/register --test src/modules/maintenance/tests/*.spec.ts src/common/security/*.spec.ts src/modules/*/tests/*.spec.ts src/config/*.spec.ts",
     "test:e2e": "node -r ts-node/register --test --test-concurrency=1 src/database/tests/*.e2e-spec.ts",
-    "migration:generate": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:generate src/database/migrations/AutoMigration",
-    "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
-    "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert",
+    "migration:generate": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:generate src/database/migrations/AutoMigration",
+    "migration:run": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:run",
+    "migration:revert": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:revert",
     "seed:demo": "tsx src/database/seeds/seed-demo.ts",
     "seed:admin": "tsx src/database/seeds/seed-admin.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/node": "^2.3.1",
+    "@modelcontextprotocol/node": "^2.1.1",
     "@modelcontextprotocol/server": "^2.3.1",
     "@nestjs/common": "^12.1.2",
     "@nestjs/config": "^12.0.1",
@@ -36,7 +36,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
-    "@nestjs/cli": "^12.0.0",
+    "@nestjs/cli": "^11.0.0",
     "@nestjs/testing": "^12.1.2",
     "@types/express": "^5.0.3",
     "@types/node": "^24.5.2",
@@ -44,8 +44,7 @@
     "@typescript-eslint/parser": "^8.44.1",
     "eslint": "^9.36.0",
     "tsx": "^4.20.6",
-    "typeorm-ts-node-commonjs": "^0.3.20",
-    "typescript": "^7.0.2",
+    "typescript": "~5.9.3",
     "@eslint/js": "^9.36.0",
     "typescript-eslint": "^8.44.1",
     "globals": "^16.4.0",

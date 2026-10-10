@@ -18,7 +18,7 @@ export class BranchResponseDto {
   @ApiProperty()
   isActive!: boolean;
 
-  static fromEntity(branch: Branch): BranchResponseDto {
+  static fromEntity(this: void, branch: Branch): BranchResponseDto {
     return {
       name: branch.name,
       address: branch.address,

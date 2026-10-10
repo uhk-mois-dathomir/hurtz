@@ -11,10 +11,14 @@ import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { FleetService } from '../services/fleet.service';
 
 function uniqueViolation(constraint = 'idx_vehicles_registration_plate'): QueryFailedError {
-  return new QueryFailedError('INSERT vehicles', [], {
-    code: '23505',
-    constraint,
-  });
+  return new QueryFailedError(
+    'INSERT vehicles',
+    [],
+    Object.assign(new Error('Database constraint violation'), {
+      code: '23505',
+      constraint,
+    }),
+  );
 }
 
 describe('FleetService unique registration plate errors', () => {
@@ -22,9 +26,24 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
-        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}) } },
-        { provide: VehiclesService, useValue: { createFleetVehicle: async () => { throw uniqueViolation(); } } },
-        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
+          },
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            createFleetVehicle: async () => {
+              throw uniqueViolation();
+            },
+          },
+        },
+        {
+          provide: ReservationsService,
+          useValue: { hasFutureConfirmedReservation: async () => false },
+        },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
       ],
     }).compile();
@@ -38,14 +57,32 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
-        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}) } },
-        { provide: VehiclesService, useValue: { createFleetVehicle: async () => { throw uniqueViolation('idx_vehicles_vin'); } } },
-        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
+          },
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            createFleetVehicle: async () => {
+              throw uniqueViolation('idx_vehicles_vin');
+            },
+          },
+        },
+        {
+          provide: ReservationsService,
+          useValue: { hasFutureConfirmedReservation: async () => false },
+        },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
       ],
     }).compile();
     await assert.rejects(
-      () => moduleRef.get(FleetService).create({ branchName: 'Praha', vin: 'TMBJG7NE7L0123456' } as never),
+      () =>
+        moduleRef
+          .get(FleetService)
+          .create({ branchName: 'Praha', vin: 'TMBJG7NE7L0123456' } as never),
       ConflictException,
     );
   });
@@ -54,17 +91,36 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
-        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}) } },
-        { provide: VehiclesService, useValue: {
-          getReservationVehicleForUpdate: async () => ({ status: VehicleStatus.AVAILABLE, branchName: 'Praha' }),
-          updateFleetVehicle: async () => { throw uniqueViolation(); },
-        } },
-        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
+          },
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            getReservationVehicleForUpdate: async () => ({
+              status: VehicleStatus.AVAILABLE,
+              branchName: 'Praha',
+            }),
+            updateFleetVehicle: async () => {
+              throw uniqueViolation();
+            },
+          },
+        },
+        {
+          provide: ReservationsService,
+          useValue: { hasFutureConfirmedReservation: async () => false },
+        },
         { provide: BranchesService, useValue: {} },
       ],
     }).compile();
     await assert.rejects(
-      () => moduleRef.get(FleetService).update('11111111-1111-4111-8111-111111111111', { registrationPlate: 'ABC123' }),
+      () =>
+        moduleRef
+          .get(FleetService)
+          .update('11111111-1111-4111-8111-111111111111', { registrationPlate: 'ABC123' }),
       ConflictException,
     );
   });
@@ -73,17 +129,36 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
-        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}) } },
-        { provide: VehiclesService, useValue: {
-          getReservationVehicleForUpdate: async () => ({ status: VehicleStatus.AVAILABLE, branchName: 'Praha' }),
-          updateFleetVehicle: async () => { throw uniqueViolation('idx_vehicles_vin'); },
-        } },
-        { provide: ReservationsService, useValue: { hasFutureConfirmedReservation: async () => false } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
+          },
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            getReservationVehicleForUpdate: async () => ({
+              status: VehicleStatus.AVAILABLE,
+              branchName: 'Praha',
+            }),
+            updateFleetVehicle: async () => {
+              throw uniqueViolation('idx_vehicles_vin');
+            },
+          },
+        },
+        {
+          provide: ReservationsService,
+          useValue: { hasFutureConfirmedReservation: async () => false },
+        },
         { provide: BranchesService, useValue: {} },
       ],
     }).compile();
     await assert.rejects(
-      () => moduleRef.get(FleetService).update('11111111-1111-4111-8111-111111111111', { vin: 'TMBJG7NE7L0123456' }),
+      () =>
+        moduleRef
+          .get(FleetService)
+          .update('11111111-1111-4111-8111-111111111111', { vin: 'TMBJG7NE7L0123456' }),
       ConflictException,
     );
   });

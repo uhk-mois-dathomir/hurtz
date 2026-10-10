@@ -21,14 +21,17 @@ describe('AuthService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: DataSource, useValue: {
-          transaction: async (callback: (manager: object) => Promise<unknown>) => {
-            steps.push('begin');
-            const result = await callback(manager);
-            steps.push('commit');
-            return result;
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) => {
+              steps.push('begin');
+              const result = await callback(manager);
+              steps.push('commit');
+              return result;
+            },
           },
-        } },
+        },
         {
           provide: UsersRepository,
           useValue: {
@@ -58,11 +61,8 @@ describe('AuthService', () => {
           provide: AuthSessionsRepository,
           useValue: {
             deleteExpired: async () => 0,
-            create: async (
-              _userId: string,
-              tokenHash: string,
-              _expiresAt: Date,
-            ) => {
+            create: async (_userId: string, tokenHash: string, expiresAt: Date) => {
+              assert.ok(expiresAt > new Date());
               storedTokenHash = tokenHash;
               steps.push('create-session');
             },
@@ -99,11 +99,20 @@ describe('AuthService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: DataSource, useValue: {} },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (action: (manager: object) => Promise<unknown>) => action({}),
+          },
+        },
         {
           provide: UsersRepository,
           useValue: {
             findByEmail: async () => ({
+              id: '11111111-1111-4111-8111-111111111111',
+              isActive: true,
+            }),
+            findByIdForUpdate: async () => ({
               id: '11111111-1111-4111-8111-111111111111',
               fullName: 'Test User',
               email: 'test@example.com',
@@ -218,31 +227,49 @@ describe('atomic login session creation', () => {
       providers: [
         AuthService,
         { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
-        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => {
-          events.push('begin');
-          try { return await callback(manager); } finally { events.push('end'); }
-        } } },
-        { provide: UsersRepository, useValue: {
-          findByEmail: async () => ({ ...user, passwordHash: oldHash }),
-          findByIdForUpdate: async (value: object, id: string) => {
-            assert.equal(value, manager);
-            assert.equal(id, user.id);
-            events.push('lock');
-            return user;
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) => {
+              events.push('begin');
+              try {
+                return await callback(manager);
+              } finally {
+                events.push('end');
+              }
+            },
           },
-        } },
-        { provide: AuthSessionsRepository, useValue: {
-          deleteExpired: async () => 0,
-          create: async () => { created = true; },
-        } },
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByEmail: async () => ({ ...user, passwordHash: oldHash }),
+            findByIdForUpdate: async (value: object, id: string) => {
+              assert.equal(value, manager);
+              assert.equal(id, user.id);
+              events.push('lock');
+              return user;
+            },
+          },
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            deleteExpired: async () => 0,
+            create: async () => {
+              created = true;
+            },
+          },
+        },
       ],
     }).compile();
 
     await assert.rejects(
-      () => moduleRef.get(AuthService).login({
-        email: 'test@example.com',
-        password: 'old-valid-password',
-      }),
+      () =>
+        moduleRef.get(AuthService).login({
+          email: 'test@example.com',
+          password: 'old-valid-password',
+        }),
       UnauthorizedException,
     );
     assert.deepEqual(events, ['begin', 'lock', 'end']);
@@ -267,21 +294,33 @@ describe('atomic login session creation', () => {
       providers: [
         AuthService,
         { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
-        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<unknown>) => callback(manager) } },
-        { provide: UsersRepository, useValue: {
-          findByEmail: async () => user,
-          findByIdForUpdate: async (value: object) => {
-            assert.equal(value, manager);
-            return user;
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) =>
+              callback(manager),
           },
-        } },
-        { provide: AuthSessionsRepository, useValue: {
-          deleteExpired: async () => 0,
-          create: async (_id: string, _tokenHash: string, _expiresAt: Date, value: object) => {
-            assert.equal(value, manager);
-            savedWithinTransaction = true;
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByEmail: async () => user,
+            findByIdForUpdate: async (value: object) => {
+              assert.equal(value, manager);
+              return user;
+            },
           },
-        } },
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            deleteExpired: async () => 0,
+            create: async (_id: string, _tokenHash: string, expiresAt: Date, value: object) => {
+              assert.equal(value, manager);
+              savedWithinTransaction = true;
+            },
+          },
+        },
       ],
     }).compile();
     const result = await moduleRef.get(AuthService).login({
@@ -296,34 +335,56 @@ describe('atomic login session creation', () => {
 describe('atomic password change', () => {
   it('locks user and revokes sessions in one transaction', async () => {
     const oldHash = await hashPassword('old-valid-password');
-    const user = { id: '11111111-1111-4111-8111-111111111111', isActive: true,
-      passwordHash: oldHash, updatedAt: new Date() };
+    const user = {
+      id: '11111111-1111-4111-8111-111111111111',
+      isActive: true,
+      passwordHash: oldHash,
+      updatedAt: new Date(),
+    };
     const manager = {};
     const events: string[] = [];
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: ConfigService, useValue: {} },
-        { provide: DataSource, useValue: { transaction: async (callback: (manager: object) => Promise<void>) => {
-          events.push('begin'); await callback(manager); events.push('commit');
-        } } },
-        { provide: UsersRepository, useValue: {
-          findByIdForUpdate: async (value: object) => {
-            assert.equal(value, manager); events.push('lock'); return user;
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<void>) => {
+              events.push('begin');
+              await callback(manager);
+              events.push('commit');
+            },
           },
-          save: async (_user: object, value: object) => {
-            assert.equal(value, manager); events.push('save');
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByIdForUpdate: async (value: object) => {
+              assert.equal(value, manager);
+              events.push('lock');
+              return user;
+            },
+            save: async (_user: object, value: object) => {
+              assert.equal(value, manager);
+              events.push('save');
+            },
           },
-        } },
-        { provide: AuthSessionsRepository, useValue: {
-          deleteByUserId: async (_id: string, value: object) => {
-            assert.equal(value, manager); events.push('revoke');
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            deleteByUserId: async (_id: string, value: object) => {
+              assert.equal(value, manager);
+              events.push('revoke');
+            },
           },
-        } },
+        },
       ],
     }).compile();
     await moduleRef.get(AuthService).changePassword(user.id, {
-      currentPassword: 'old-valid-password', newPassword: 'new-valid-password',
+      currentPassword: 'old-valid-password',
+      newPassword: 'new-valid-password',
     });
     assert.deepEqual(events, ['begin', 'lock', 'save', 'revoke', 'commit']);
     assert.notEqual(user.passwordHash, oldHash);
@@ -337,31 +398,43 @@ describe('atomic password change', () => {
       providers: [
         AuthService,
         { provide: ConfigService, useValue: {} },
-        { provide: DataSource, useValue: {
-          transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
-        } },
-        { provide: UsersRepository, useValue: {
-          findByIdForUpdate: async () => ({
-            id: '11111111-1111-4111-8111-111111111111',
-            isActive: true, passwordHash: oldHash,
-          }),
-        } },
-        { provide: AuthSessionsRepository, useValue: {
-          deleteByUserId: async () => { revoked = true; },
-        } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
+          },
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByIdForUpdate: async () => ({
+              id: '11111111-1111-4111-8111-111111111111',
+              isActive: true,
+              passwordHash: oldHash,
+            }),
+          },
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            deleteByUserId: async () => {
+              revoked = true;
+            },
+          },
+        },
       ],
     }).compile();
     await assert.rejects(
-      () => moduleRef.get(AuthService).changePassword(
-        '11111111-1111-4111-8111-111111111111',
-        { currentPassword: 'incorrect-password', newPassword: 'new-valid-password' },
-      ),
+      () =>
+        moduleRef.get(AuthService).changePassword('11111111-1111-4111-8111-111111111111', {
+          currentPassword: 'incorrect-password',
+          newPassword: 'new-valid-password',
+        }),
       UnauthorizedException,
     );
     assert.equal(revoked, false);
   });
 });
-
 
 describe('registration rollback and logout-all serialization', () => {
   it('rolls back registration if its session cannot be persisted', async () => {
@@ -370,54 +443,64 @@ describe('registration rollback and logout-all serialization', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: DataSource, useValue: {
-          transaction: async (callback: (manager: object) => Promise<unknown>) => {
-            events.push('begin');
-            try {
-              const result = await callback(manager);
-              events.push('commit');
-              return result;
-            } catch (error: unknown) {
-              events.push('rollback');
-              throw error;
-            }
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<unknown>) => {
+              events.push('begin');
+              try {
+                const result = await callback(manager);
+                events.push('commit');
+                return result;
+              } catch (error: unknown) {
+                events.push('rollback');
+                throw error;
+              }
+            },
           },
-        } },
-        { provide: UsersRepository, useValue: {
-          findByEmail: async () => null,
-          create: async (_input: unknown, value: object) => {
-            assert.equal(value, manager);
-            events.push('create-user');
-            return {
-              id: '11111111-1111-4111-8111-111111111111',
-              fullName: 'Test User',
-              email: 'test@example.com',
-              passwordHash: 'hashed',
-              role: UserRole.CUSTOMER,
-              isActive: true,
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            };
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByEmail: async () => null,
+            create: async (_input: unknown, value: object) => {
+              assert.equal(value, manager);
+              events.push('create-user');
+              return {
+                id: '11111111-1111-4111-8111-111111111111',
+                fullName: 'Test User',
+                email: 'test@example.com',
+                passwordHash: 'hashed',
+                role: UserRole.CUSTOMER,
+                isActive: true,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+              };
+            },
           },
-        } },
-        { provide: AuthSessionsRepository, useValue: {
-          deleteExpired: async () => 0,
-          create: async (_id: string, _token: string, _expiresAt: Date, value: object) => {
-            assert.equal(value, manager);
-            events.push('create-session');
-            throw new Error('session insert failed');
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            deleteExpired: async () => 0,
+            create: async (_id: string, _token: string, expiresAt: Date, value: object) => {
+              assert.equal(value, manager);
+              events.push('create-session');
+              throw new Error('session insert failed');
+            },
           },
-        } },
+        },
         { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
       ],
     }).compile();
 
     await assert.rejects(
-      () => moduleRef.get(AuthService).register({
-        fullName: 'Test User',
-        email: 'test@example.com',
-        password: 'long-enough-password',
-      }),
+      () =>
+        moduleRef.get(AuthService).register({
+          fullName: 'Test User',
+          email: 'test@example.com',
+          password: 'long-enough-password',
+        }),
       /session insert failed/,
     );
     assert.deepEqual(events, ['begin', 'create-user', 'create-session', 'rollback']);
@@ -430,33 +513,42 @@ describe('registration rollback and logout-all serialization', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: DataSource, useValue: {
-          transaction: async (callback: (manager: object) => Promise<void>) => {
-            events.push('begin');
-            await callback(manager);
-            events.push('commit');
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (callback: (manager: object) => Promise<void>) => {
+              events.push('begin');
+              await callback(manager);
+              events.push('commit');
+            },
           },
-        } },
-        { provide: UsersRepository, useValue: {
-          findByIdForUpdate: async (value: object, id: string) => {
-            assert.equal(value, manager);
-            assert.equal(id, userId);
-            events.push('lock');
-            return { id: userId, isActive: true, authVersion: 0 };
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByIdForUpdate: async (value: object, id: string) => {
+              assert.equal(value, manager);
+              assert.equal(id, userId);
+              events.push('lock');
+              return { id: userId, isActive: true, authVersion: 0 };
+            },
+            save: async (user: { authVersion: number }, tx: object) => {
+              assert.equal(tx, manager);
+              assert.equal(user.authVersion, 1);
+              events.push('save');
+            },
           },
-          save: async (user: { authVersion: number }, tx: object) => {
-            assert.equal(tx, manager);
-            assert.equal(user.authVersion, 1);
-            events.push('save');
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            deleteByUserId: async (id: string, value: object) => {
+              assert.equal(id, userId);
+              assert.equal(value, manager);
+              events.push('revoke');
+            },
           },
-        } },
-        { provide: AuthSessionsRepository, useValue: {
-          deleteByUserId: async (id: string, value: object) => {
-            assert.equal(id, userId);
-            assert.equal(value, manager);
-            events.push('revoke');
-          },
-        } },
+        },
         { provide: ConfigService, useValue: {} },
       ],
     }).compile();

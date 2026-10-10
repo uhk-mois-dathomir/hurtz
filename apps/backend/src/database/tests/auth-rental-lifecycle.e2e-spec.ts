@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { Server } from 'node:http';
+import { Server } from 'node:http';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
 import { ValidationPipe } from '@nestjs/common';
@@ -8,7 +8,10 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from '../../app.module';
 import { ProblemDetailsFilter } from '../../common/filters/problem-details.filter';
-import { createOriginProtectionMiddleware, parseAllowedOrigins } from '../../common/security/origin-policy';
+import {
+  createOriginProtectionMiddleware,
+  parseAllowedOrigins,
+} from '../../common/security/origin-policy';
 import { User, UserRole } from '../../modules/auth/entities/user.entity';
 import dataSource from '../data-source';
 import { assertSafeE2eDatabase } from './test-database.guard';
@@ -48,16 +51,17 @@ async function request(
   if (options.idempotencyKey !== undefined) {
     headers['Idempotency-Key'] = options.idempotencyKey;
   }
-  if (options.origin !== null && (options.origin !== undefined ||
-      !['GET', 'HEAD', 'OPTIONS'].includes(options.method ?? 'GET'))) {
+  if (
+    options.origin !== null &&
+    (options.origin !== undefined || !['GET', 'HEAD', 'OPTIONS'].includes(options.method ?? 'GET'))
+  ) {
     headers.Origin = options.origin ?? 'http://localhost:5173';
   }
 
   const response = await fetch(`${baseUrl}${path}`, {
     method: options.method ?? 'GET',
     headers,
-    body:
-      options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
 
   const text = await response.text();
@@ -93,10 +97,7 @@ function getArray(value: unknown): unknown[] {
   return page.items as unknown[];
 }
 
-async function register(
-  email: string,
-  fullName: string,
-): Promise<string> {
+async function register(email: string, fullName: string): Promise<string> {
   const { response } = await request('/auth/register', {
     method: 'POST',
     body: {
@@ -130,7 +131,8 @@ describe('authenticated rental lifecycle e2e', () => {
     app.setGlobalPrefix('api');
     await app.listen(0, '127.0.0.1');
 
-    const server: Server = app.getHttpServer();
+    const server: unknown = app.getHttpServer();
+    assert.ok(server instanceof Server);
     const address = server.address();
     if (address === null || typeof address === 'string') {
       throw new Error('Unable to determine e2e server port');
@@ -154,19 +156,16 @@ describe('authenticated rental lifecycle e2e', () => {
     const unauthenticatedFleet = await request('/fleet');
     assert.equal(unauthenticatedFleet.response.status, 401);
     const forgedRegistration = await request('/auth/register', {
-      method: 'POST', origin: 'https://attacker.example',
+      method: 'POST',
+      origin: 'https://attacker.example',
       body: { fullName: 'Bad', email: 'bad@example.com', password: 'longer-password' },
     });
     assert.equal(forgedRegistration.response.status, 403);
 
-    const adminCookie = await register(
-      'admin-e2e@example.com',
-      'Admin E2E',
-    );
-    await dataSource.getRepository(User).update(
-      { email: 'admin-e2e@example.com' },
-      { role: UserRole.ADMIN },
-    );
+    const adminCookie = await register('admin-e2e@example.com', 'Admin E2E');
+    await dataSource
+      .getRepository(User)
+      .update({ email: 'admin-e2e@example.com' }, { role: UserRole.ADMIN });
 
     const branch = await request('/branches', {
       method: 'POST',
@@ -203,9 +202,11 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(vehicleResult.response.status, 201);
     const vehicle = getObject(vehicleResult.body);
-    const adminUser = await dataSource.getRepository(User).findOneByOrFail({ email: 'admin-e2e@example.com' });
+    const adminUser = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ email: 'admin-e2e@example.com' });
     const vehicleId = vehicle.id;
-    assert.equal(typeof vehicleId, 'string');
+    assert.ok(typeof vehicleId === 'string');
     assert.equal(vehicle.vin, 'TMBJG7NE7L0123456');
     const creationHistory = await request(`/fleet/${vehicleId}/history`, { cookie: adminCookie });
     assert.equal(creationHistory.response.status, 200);
@@ -215,9 +216,16 @@ describe('authenticated rental lifecycle e2e', () => {
       method: 'POST',
       cookie: adminCookie,
       body: {
-        make: 'Skoda', model: 'Fabia', registrationPlate: 'E2E-0002',
-        category: 'ECONOMY', transmission: 'MANUAL', fuelType: 'PETROL',
-        seats: 5, dailyRate: 800, odometerKm: 0, branchName: 'E2E Branch',
+        make: 'Skoda',
+        model: 'Fabia',
+        registrationPlate: 'E2E-0002',
+        category: 'ECONOMY',
+        transmission: 'MANUAL',
+        fuelType: 'PETROL',
+        seats: 5,
+        dailyRate: 800,
+        odometerKm: 0,
+        branchName: 'E2E Branch',
       },
     });
     assert.equal(missingVin.response.status, 400);
@@ -226,14 +234,20 @@ describe('authenticated rental lifecycle e2e', () => {
       method: 'POST',
       cookie: adminCookie,
       body: {
-        make: 'Skoda', model: 'Fabia', registrationPlate: 'E2E-0002',
-        vin: 'TMBJG7NE7L0123456', category: 'ECONOMY', transmission: 'MANUAL',
-        fuelType: 'PETROL', seats: 5, dailyRate: 800,
-        odometerKm: 0, branchName: 'E2E Branch',
+        make: 'Skoda',
+        model: 'Fabia',
+        registrationPlate: 'E2E-0002',
+        vin: 'TMBJG7NE7L0123456',
+        category: 'ECONOMY',
+        transmission: 'MANUAL',
+        fuelType: 'PETROL',
+        seats: 5,
+        dailyRate: 800,
+        odometerKm: 0,
+        branchName: 'E2E Branch',
       },
     });
     assert.equal(duplicateVin.response.status, 409);
-
 
     const publicVehicleResult = await request(`/vehicles/${vehicleId}`);
     assert.equal(publicVehicleResult.response.status, 200);
@@ -244,25 +258,23 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal('status' in publicVehicle, false);
     assert.equal('vin' in publicVehicle, false);
 
-    const customerCookie = await register(
-      'customer-e2e@example.com',
-      'Customer E2E',
-    );
-    const otherCustomerCookie = await register(
-      'other-e2e@example.com',
-      'Other Customer',
-    );
+    const customerCookie = await register('customer-e2e@example.com', 'Customer E2E');
+    const otherCustomerCookie = await register('other-e2e@example.com', 'Other Customer');
 
     const forbiddenFleet = await request('/fleet', {
       cookie: customerCookie,
     });
     assert.equal(forbiddenFleet.response.status, 403);
     const crossSiteLogout = await request('/auth/logout', {
-      method: 'POST', cookie: customerCookie, origin: 'https://attacker.example',
+      method: 'POST',
+      cookie: customerCookie,
+      origin: 'https://attacker.example',
     });
     assert.equal(crossSiteLogout.response.status, 403);
     const originlessLogout = await request('/auth/logout', {
-      method: 'POST', cookie: customerCookie, origin: null,
+      method: 'POST',
+      cookie: customerCookie,
+      origin: null,
     });
     assert.equal(originlessLogout.response.status, 403);
     const sessionStillValid = await request('/auth/me', { cookie: customerCookie });
@@ -325,20 +337,19 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(changedRetry.response.status, 409);
     const reservationId = reservation.id;
-    assert.equal(typeof reservationId, 'string');
+    assert.ok(typeof reservationId === 'string');
     assert.equal(getObject(reservation.vehicle).model, 'Octavia');
     const blockedEdit = await request(`/fleet/${vehicleId}`, {
-      method: 'PATCH', cookie: adminCookie, body: { seats: 4 },
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { seats: 4 },
     });
     assert.equal(blockedEdit.response.status, 409);
 
-    const otherCancel = await request(
-      `/reservations/${reservationId}/cancel`,
-      {
-        method: 'PATCH',
-        cookie: otherCustomerCookie,
-      },
-    );
+    const otherCancel = await request(`/reservations/${reservationId}/cancel`, {
+      method: 'PATCH',
+      cookie: otherCustomerCookie,
+    });
     assert.equal(otherCancel.response.status, 404);
 
     const ownReservations = await request('/reservations', {
@@ -349,34 +360,32 @@ describe('authenticated rental lifecycle e2e', () => {
 
     // Move the reservation start into the past to exercise its pickup lifecycle.
     await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
-      new Date(Date.now() - 1_000), reservationId,
+      new Date(Date.now() - 1_000),
+      reservationId,
     ]);
 
-    const pickup = await request(
-      `/reservations/admin/${reservationId}/pickup`,
-      {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { odometerKm: 100 },
-      },
-    );
+    const pickup = await request(`/reservations/admin/${reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { odometerKm: 100 },
+    });
     assert.equal(pickup.response.status, 200);
 
-    const returned = await request(
-      `/reservations/admin/${reservationId}/return`,
-      {
-        method: 'PATCH',
-        cookie: adminCookie,
-        body: { odometerKm: 125 },
-      },
-    );
+    const returned = await request(`/reservations/admin/${reservationId}/return`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { odometerKm: 125 },
+    });
     assert.equal(returned.response.status, 200);
     assert.equal(getObject(returned.body).status, 'COMPLETED');
     const completedHistory = await request(`/fleet/${vehicleId}/history`, { cookie: adminCookie });
     assert.equal(completedHistory.response.status, 200);
     const history = getArray(completedHistory.body).map(getObject);
     assert.equal(history.length, 3);
-    assert.equal(history.every((event) => event.actorUserId === adminUser.id), true);
+    assert.equal(
+      history.every((event) => event.actorUserId === adminUser.id),
+      true,
+    );
 
     const customerAudit = await request('/admin/audit', { cookie: customerCookie });
     assert.equal(customerAudit.response.status, 403);
@@ -384,49 +393,63 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(anonymousAudit.response.status, 401);
     const invalidAudit = await request('/admin/audit?limit=101', { cookie: adminCookie });
     assert.equal(invalidAudit.response.status, 400);
-    const adminAudit = await request('/admin/audit?page=1&limit=2&source=REST', { cookie: adminCookie });
+    const adminAudit = await request('/admin/audit?page=1&limit=2&source=REST', {
+      cookie: adminCookie,
+    });
     assert.equal(adminAudit.response.status, 200);
     const auditPage = getArray(adminAudit.body).map(getObject);
     assert.equal(auditPage.length, 2);
-    assert.equal(auditPage.every((entry) => entry.actorUserId === adminUser.id), true);
+    assert.equal(
+      auditPage.every((entry) => entry.actorUserId === adminUser.id),
+      true,
+    );
 
     const maintenanceStart = new Date(Date.now() + 6 * 86_400_000);
     const maintenanceEnd = new Date(maintenanceStart.getTime() + 86_400_000);
-    const maintenanceCreated = await request(`/reservations/admin/vehicles/${vehicleId}/maintenance`, {
-      method: 'POST', cookie: adminCookie,
-      body: {
-        startAt: maintenanceStart.toISOString(),
-        endAt: maintenanceEnd.toISOString(),
-        reason: 'Brake inspection',
+    const maintenanceCreated = await request(
+      `/reservations/admin/vehicles/${vehicleId}/maintenance`,
+      {
+        method: 'POST',
+        cookie: adminCookie,
+        body: {
+          startAt: maintenanceStart.toISOString(),
+          endAt: maintenanceEnd.toISOString(),
+          reason: 'Brake inspection',
+        },
       },
-    });
+    );
     assert.equal(maintenanceCreated.response.status, 201);
     const maintenanceId = getObject(maintenanceCreated.body).id;
-    assert.equal(typeof maintenanceId, 'string');
+    assert.ok(typeof maintenanceId === 'string');
 
     // Simulate an already started maintenance interval: dashboard statistics
     // must account for the calendar block, not only the static vehicle status.
-    await dataSource.query(
-      'UPDATE vehicle_blocks SET "startAt" = $1, "endAt" = $2 WHERE id = $3',
-      [new Date(Date.now() - 86_400_000), new Date(Date.now() + 86_400_000), maintenanceId],
-    );
+    await dataSource.query('UPDATE vehicle_blocks SET "startAt" = $1, "endAt" = $2 WHERE id = $3', [
+      new Date(Date.now() - 86_400_000),
+      new Date(Date.now() + 86_400_000),
+      maintenanceId,
+    ]);
     const duringMaintenance = await request('/admin/dashboard', { cookie: adminCookie });
     assert.equal(duringMaintenance.response.status, 200);
     assert.equal(getObject(duringMaintenance.body).maintenanceVehicles, 1);
     assert.equal(getObject(duringMaintenance.body).availableVehicles, 0);
-    await dataSource.query(
-      'UPDATE vehicle_blocks SET "startAt" = $1, "endAt" = $2 WHERE id = $3',
-      [maintenanceStart, maintenanceEnd, maintenanceId],
-    );
+    await dataSource.query('UPDATE vehicle_blocks SET "startAt" = $1, "endAt" = $2 WHERE id = $3', [
+      maintenanceStart,
+      maintenanceEnd,
+      maintenanceId,
+    ]);
 
-    const maintenanceDeleted = await request(`/reservations/admin/vehicles/${vehicleId}/maintenance/${maintenanceId}`, {
-      method: 'DELETE', cookie: adminCookie,
-    });
-    assert.equal(maintenanceDeleted.response.status, 204);
-    const deletionAudit = await request(
-      '/admin/audit?action=delete_vehicle_maintenance',
-      { cookie: adminCookie },
+    const maintenanceDeleted = await request(
+      `/reservations/admin/vehicles/${vehicleId}/maintenance/${maintenanceId}`,
+      {
+        method: 'DELETE',
+        cookie: adminCookie,
+      },
     );
+    assert.equal(maintenanceDeleted.response.status, 204);
+    const deletionAudit = await request('/admin/audit?action=delete_vehicle_maintenance', {
+      cookie: adminCookie,
+    });
     assert.equal(deletionAudit.response.status, 200);
     const auditItem = getObject(getArray(deletionAudit.body)[0]);
     const deletedMetadata = getObject(auditItem.metadata);
@@ -436,7 +459,9 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(deletedMetadata.endAt, maintenanceEnd.toISOString());
 
     const updatedVehicle = await request(`/fleet/${vehicleId}`, {
-      method: 'PATCH', cookie: adminCookie, body: { model: 'Superb', dailyRate: 1350 },
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { model: 'Superb', dailyRate: 1350 },
     });
     assert.equal(updatedVehicle.response.status, 200);
     const bookedHistory = await request('/reservations', { cookie: customerCookie });
@@ -466,15 +491,12 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(futureReservation.response.status, 201);
     assert.equal(getObject(getObject(futureReservation.body).vehicle).model, 'Superb');
     const futureReservationId = getObject(futureReservation.body).id;
-    assert.equal(typeof futureReservationId, 'string');
+    assert.ok(typeof futureReservationId === 'string');
 
-    const cancelled = await request(
-      `/reservations/${futureReservationId}/cancel`,
-      {
-        method: 'PATCH',
-        cookie: customerCookie,
-      },
-    );
+    const cancelled = await request(`/reservations/${futureReservationId}/cancel`, {
+      method: 'PATCH',
+      cookie: customerCookie,
+    });
     assert.equal(cancelled.response.status, 200);
     assert.equal(getObject(cancelled.body).status, 'CANCELLED');
 

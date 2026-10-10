@@ -3,13 +3,19 @@
 ## První spuštění
 
 ### Požadavky
-- Node.js 22+, Corepack
-- Docker Desktop s Docker Compose
+
+- Node.js 22.14+ (řada 22 LTS), Corepack
+- pnpm 11.25.0 (verze je připnutá v `package.json`)
+- Docker Desktop s Docker Compose, spuštěný před inicializací databáze
 
 ### 1. Nainstalujte závislosti
 
+Přejděte do adresáře, kam jste projekt naklonovali. Všechny příkazy níže spouštějte z kořene projektu `hurtz`.
+
 ```bash
+cd hurtz
 corepack enable
+corepack prepare pnpm@11.25.0 --activate
 pnpm install
 ```
 
@@ -18,6 +24,8 @@ pnpm install
 ```bash
 cp .env.example .env
 ```
+
+Soubor `.env` se vytváří v kořeni repozitáře; backend i migrační příkazy jej načítají odtud. Pokud už `.env` máte, nepřepisujte jej. Výchozí heslo slouží pouze pro lokální vývoj.
 
 V PowerShellu lze použít také `Copy-Item .env.example .env`. Výchozí DB údaje odpovídají `docker-compose.yml`.
 
@@ -64,7 +72,13 @@ Pokud chcete prázdnou databázi, **demo seed přeskočte**. Reálná vozidla pa
 pnpm dev
 ```
 
-Případně jednotlivě: `pnpm dev:backend` a `pnpm dev:frontend`.
+Pro práci pouze na backendu spusťte z kořene repozitáře:
+
+```bash
+pnpm dev:backend
+```
+
+Pro celou aplikaci můžete místo `pnpm dev` otevřít dva terminály a v jednom spustit `pnpm dev:backend`, ve druhém `pnpm dev:frontend`. Backend se při úpravách automaticky restartuje.
 
 - Frontend: http://localhost:5173
 - Backend: http://localhost:3000
@@ -72,12 +86,44 @@ Případně jednotlivě: `pnpm dev:backend` a `pnpm dev:frontend`.
 - Health check: http://localhost:3000/api/health
 - MCP endpoint: http://localhost:3000/mcp
 
+### Ověření spuštění a další starty
+
+Po startu backendu ověřte spojení s PostgreSQL:
+
+```bash
+curl --fail http://localhost:3000/api/health
+```
+
+Očekávaná odpověď obsahuje `"status":"ok"` a stav databáze `"up"`. REST API lze vyzkoušet ve Swaggeru na http://localhost:3000/api/docs. Databáze je po migracích prázdná; pro ukázková auta a pobočky spusťte volitelný demo seed. Pro zákaznický účet použijte registraci v aplikaci nebo `POST /api/auth/register`. Pro administraci je nutný samostatný admin seed z kroku 4.
+
+Při dalším spuštění už nekopírujte konfiguraci ani nezakládejte účty znovu:
+
+```bash
+pnpm db:init
+pnpm dev:backend
+# V druhém terminálu pro celou aplikaci:
+pnpm dev:frontend
+```
+
+`pnpm db:init` aplikuje jen dosud neprovedené migrace a zachová existující data. Servery zastavíte pomocí Ctrl+C, PostgreSQL pomocí `pnpm db:down`. Data zůstanou v Docker volume.
+
+### Časté problémy při spuštění
+
+- **Commit ve WebStormu hlásí `pnpm: command not found`:** hook používá `corepack pnpm`, takže stačí dostupný Node.js a Corepack v prostředí IDE. Pro přímé používání `pnpm` lze na macOS bez administrátorských práv spustit `mkdir -p "$HOME/.local/bin"` a `corepack enable --install-directory "$HOME/.local/bin" pnpm`; tento adresář musí být v `PATH`.
+- **Cannot connect to the Docker daemon:** spusťte Docker Desktop a počkejte, až je připravený, potom zopakujte `pnpm db:init`.
+- **Port 5432 je obsazený:** nastavte v kořenovém `.env` například `DB_PORT=5433` a spusťte znovu `pnpm db:init`. Compose i backend použijí tento port.
+- **Port 3000 je obsazený:** ukončete druhou instanci backendu. Při změně `PORT` se musí upravit také cílová adresa frontendové proxy.
+- **Chybí tabulka nebo relace:** před startem backendu spusťte `pnpm db:migrate`; aplikace schéma sama nevytváří.
+- **Přihlášení k PostgreSQL selže po změně hesla:** existující volume si ponechává původní heslo. Vraťte konfiguraci k původním údajům nebo změňte heslo přímo v databázi. Samotné přepsání `.env` heslo v databázi nezmění.
+- **Chyba Corepacku nebo jiná verze pnpm:** ověřte `pnpm --version` (11.25.0) a znovu aktivujte verzi uvedenou výše.
+
 ### MCP pro externí ChatGPT klienty
 
 Hurtz poskytuje samostatné MCP rozhraní na `/mcp`. Integrovaný chat a přímé
 volání OpenAI API nejsou součástí backendu a není potřeba `OPENAI_API_KEY`.
 
 Nástroje MCP (všechny přes `src/modules/mcp/`):
+
 - `list_branches`: aktivní pobočky a veřejné adresy
 - `get_vehicle_details`: veřejné parametry auta bez GPS, VIN a kilometrů
 - `list_my_reservations`: stránkovaný přehled rezervací autentizovaného zákazníka
@@ -154,11 +200,25 @@ pnpm test
 pnpm build
 ```
 
+### Kontroly pouze backendu
+
+```bash
+pnpm --filter @hurtz/backend lint
+pnpm --filter @hurtz/backend typecheck
+pnpm --filter @hurtz/backend test
+pnpm --filter @hurtz/backend build
+```
+
+Produkční sestavení backendu lze lokálně spustit příkazem `pnpm --filter @hurtz/backend start` po úspěšném buildu; databáze a migrace musí být připravené stejně jako ve vývoji.
+
 ### E2E testy (destruktivní)
 
 Spouštějte pouze nad **samostatně vytvořenou** databází `hurtz_test`:
 
 ```bash
+# Jednorázově vytvořte samostatnou testovací DB (pro výchozí DB_USERNAME=hurtz):
+docker compose exec -T postgres createdb -U hurtz hurtz_test
+# Tento příkaz smaže testovací data pouze v hurtz_test:
 DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e
 ```
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ForbiddenException } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import type { Reflector } from '@nestjs/core';
 
 import { UserRole } from '../entities/user.entity';
 import { RolesGuard } from '../guards/roles.guard';
@@ -30,9 +30,7 @@ describe('RolesGuard', () => {
     } as unknown as Reflector;
     const guard = new RolesGuard(reflector);
 
-    const allowed = guard.canActivate(
-      executionContextFor(UserRole.ADMIN) as never,
-    );
+    const allowed = guard.canActivate(executionContextFor(UserRole.ADMIN) as never);
 
     assert.equal(allowed, true);
   });

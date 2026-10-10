@@ -61,30 +61,47 @@ export class OAuthRepository {
   }
 
   listConnectedClients(userId: string): Promise<OAuthClient[]> {
-    return this.clients.createQueryBuilder('client')
+    return this.clients
+      .createQueryBuilder('client')
       .innerJoin(OAuthGrant, 'grant', 'grant.clientId = client.clientId')
       .where('grant.userId = :userId', { userId })
-      .andWhere('grant.type IN (:...types)', { types: [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH] })
+      .andWhere('grant.type IN (:...types)', {
+        types: [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH],
+      })
       .andWhere('grant.expiresAt > :now', { now: new Date() })
       .distinct(true)
       .orderBy('client.clientName', 'ASC')
       .getMany();
   }
 
-  async revokeClientForUser(userId: string, clientId: string, manager?: EntityManager): Promise<void> {
+  async revokeClientForUser(
+    userId: string,
+    clientId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
     await (manager?.getRepository(OAuthGrant) ?? this.grants).delete({ userId, clientId });
   }
 
-  async revokeFamily(manager: EntityManager, familyId: string, userId: string, clientId: string): Promise<void> {
+  async revokeFamily(
+    manager: EntityManager,
+    familyId: string,
+    userId: string,
+    clientId: string,
+  ): Promise<void> {
     await manager.getRepository(OAuthGrant).delete({ familyId, userId, clientId });
   }
 
-  async deleteGrant(type: OAuthGrantType, tokenHash: string, manager?: EntityManager): Promise<void> {
+  async deleteGrant(
+    type: OAuthGrantType,
+    tokenHash: string,
+    manager?: EntityManager,
+  ): Promise<void> {
     await (manager?.getRepository(OAuthGrant) ?? this.grants).delete({ type, tokenHash });
   }
 
   async deleteExpired(now: Date): Promise<number> {
-    const result = await this.grants.createQueryBuilder()
+    const result = await this.grants
+      .createQueryBuilder()
       .delete()
       .where('"expiresAt" <= :now', { now })
       .execute();
@@ -92,26 +109,40 @@ export class OAuthRepository {
   }
 
   async deleteOrphanedClients(cutoff: Date, limit: number): Promise<number> {
-    const rows: unknown = await this.dataSource.query(`
+    const rows: unknown = await this.dataSource.query(
+      `
       WITH candidates AS (
         SELECT client."clientId"
         FROM oauth_clients client
         WHERE client."createdAt" < $1
           AND NOT EXISTS (
-            SELECT 1 FROM oauth_grants grant
-            WHERE grant."clientId" = client."clientId"
+            SELECT 1 FROM oauth_grants authorization_grant
+            WHERE authorization_grant."clientId" = client."clientId"
           )
         ORDER BY client."createdAt", client."clientId"
         LIMIT $2
         FOR UPDATE OF client SKIP LOCKED
+      ), deleted AS (
+        DELETE FROM oauth_clients client
+        USING candidates
+        WHERE client."clientId" = candidates."clientId"
+        RETURNING client."clientId"
       )
-      DELETE FROM oauth_clients client
-      USING candidates
-      WHERE client."clientId" = candidates."clientId"
-      RETURNING client."clientId"
-    `, [cutoff, limit]);
+      SELECT count(*)::integer AS count FROM deleted
+    `,
+      [cutoff, limit],
+    );
     if (!Array.isArray(rows)) throw new Error('Unexpected OAuth cleanup result');
-    return rows.length;
+    const result: unknown = rows[0];
+    if (
+      typeof result !== 'object' ||
+      result === null ||
+      !('count' in result) ||
+      typeof result.count !== 'number'
+    ) {
+      throw new Error('Unexpected OAuth cleanup count');
+    }
+    return result.count;
   }
 
   transaction<T>(operation: (manager: EntityManager) => Promise<T>): Promise<T> {

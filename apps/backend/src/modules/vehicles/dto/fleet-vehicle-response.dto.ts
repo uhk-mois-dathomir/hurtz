@@ -60,7 +60,7 @@ export class FleetVehicleResponseDto {
   @ApiProperty({ nullable: true })
   longitude!: number | null;
 
-  static fromEntity(vehicle: Vehicle): FleetVehicleResponseDto {
+  static fromEntity(this: void, vehicle: Vehicle): FleetVehicleResponseDto {
     return {
       id: vehicle.id,
       make: vehicle.make,

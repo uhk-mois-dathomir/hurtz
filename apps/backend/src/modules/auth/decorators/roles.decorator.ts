@@ -1,8 +1,7 @@
 import { SetMetadata } from '@nestjs/common';
 
-import { UserRole } from '../entities/user.entity';
+import type { UserRole } from '../entities/user.entity';
 
 export const ROLES_METADATA_KEY = 'hurtz:roles';
 
-export const Roles = (...roles: readonly UserRole[]) =>
-  SetMetadata(ROLES_METADATA_KEY, roles);
+export const Roles = (...roles: readonly UserRole[]) => SetMetadata(ROLES_METADATA_KEY, roles);

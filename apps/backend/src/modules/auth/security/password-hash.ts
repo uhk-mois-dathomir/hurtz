@@ -1,7 +1,13 @@
-import { promisify } from 'node:util';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-const scryptAsync = promisify(scrypt);
+function scryptAsync(password: string, salt: Buffer, keyLength: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, keyLength, (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey);
+    });
+  });
+}
 const SALT_BYTES = 16;
 const KEY_BYTES = 64;
 const FORMAT_PREFIX = 'scrypt';
@@ -11,23 +17,12 @@ export async function hashPassword(password: string): Promise<string> {
   const derivedKey = await scryptAsync(password, salt, KEY_BYTES);
   const hash = Buffer.from(derivedKey);
 
-  return [
-    FORMAT_PREFIX,
-    salt.toString('base64url'),
-    hash.toString('base64url'),
-  ].join('$');
+  return [FORMAT_PREFIX, salt.toString('base64url'), hash.toString('base64url')].join('$');
 }
 
-export async function verifyPassword(
-  password: string,
-  storedHash: string,
-): Promise<boolean> {
+export async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   const [prefix, saltValue, hashValue] = storedHash.split('$');
-  if (
-    prefix !== FORMAT_PREFIX ||
-    saltValue === undefined ||
-    hashValue === undefined
-  ) {
+  if (prefix !== FORMAT_PREFIX || saltValue === undefined || hashValue === undefined) {
     return false;
   }
 

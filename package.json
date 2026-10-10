@@ -2,7 +2,7 @@
   "name": "hurtz",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@12.9.1",
+  "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "pnpm --parallel --filter @hurtz/backend --filter @hurtz/frontend dev",
     "dev:backend": "pnpm --filter @hurtz/backend dev",
@@ -20,7 +20,8 @@
     "db:migrate": "pnpm --filter @hurtz/backend migration:run",
     "db:init": "pnpm db:up && pnpm db:migrate",
     "db:seed:demo": "pnpm --filter @hurtz/backend seed:demo",
-    "db:seed:admin": "pnpm --filter @hurtz/backend seed:admin"
+    "db:seed:admin": "pnpm --filter @hurtz/backend seed:admin",
+    "check:staged": "node .husky/check-staged.mjs"
   },
   "devDependencies": {
     "prettier": "^3.6.2",

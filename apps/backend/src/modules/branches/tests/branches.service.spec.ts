@@ -37,10 +37,14 @@ describe('BranchesService', () => {
         assert.equal(tx, manager);
         calls.push('save');
         if (failOnSave) {
-          throw new QueryFailedError('UPDATE branches', [], {
-            code: '23514',
-            constraint: 'branch_active_rentals',
-          });
+          throw new QueryFailedError(
+            'UPDATE branches',
+            [],
+            Object.assign(new Error('Database constraint violation'), {
+              code: '23514',
+              constraint: 'branch_active_rentals',
+            }),
+          );
         }
         return value;
       },
@@ -110,17 +114,26 @@ describe('BranchesService', () => {
       findByName: async () => null,
       create: (name: string) => Object.assign(new Branch(), { name, isActive: true }),
       save: async () => {
-        throw new QueryFailedError('INSERT branches', [], {
-          code: '23505',
-          constraint: 'branches_pkey',
-        });
+        throw new QueryFailedError(
+          'INSERT branches',
+          [],
+          Object.assign(new Error('Database constraint violation'), {
+            code: '23505',
+            constraint: 'branches_pkey',
+          }),
+        );
       },
     };
     const moduleRef = await Test.createTestingModule({
       providers: [
         BranchesService,
         { provide: BranchesRepository, useValue: repository },
-        { provide: DataSource, useValue: { transaction: async (action: (manager: object) => Promise<unknown>) => action({}) } },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: async (action: (manager: object) => Promise<unknown>) => action({}),
+          },
+        },
       ],
     }).compile();
 

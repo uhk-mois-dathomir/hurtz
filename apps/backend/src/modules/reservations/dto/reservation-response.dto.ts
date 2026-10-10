@@ -49,12 +49,11 @@ export class ReservationResponseDto {
   @ApiProperty({ nullable: true })
   returnOdometerKm!: number | null;
 
-  static fromEntity(reservation: Reservation): ReservationResponseDto {
+  static fromEntity(this: void, reservation: Reservation): ReservationResponseDto {
     return {
       id: reservation.id,
       vehicle:
-        reservation.vehicleSnapshot ??
-        PublicVehicleResponseDto.fromEntity(reservation.vehicle),
+        reservation.vehicleSnapshot ?? PublicVehicleResponseDto.fromEntity(reservation.vehicle),
       customerName: reservation.customerName,
       customerEmail: reservation.customerEmail,
       startAt: reservation.startAt,

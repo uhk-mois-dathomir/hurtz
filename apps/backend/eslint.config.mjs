@@ -19,5 +19,20 @@ export default tseslint.config(
       '@typescript-eslint/consistent-type-imports': 'error',
     },
   },
+  {
+    files: ['src/**/*.spec.ts', 'src/**/*.e2e-spec.ts'],
+    rules: {
+      // Test doubles often implement asynchronous APIs without doing I/O.
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          allowForKnownSafeCalls: [
+            { from: 'package', package: 'node:test', name: ['describe', 'it', 'test'] },
+          ],
+        },
+      ],
+    },
+  },
   { ignores: ['dist/**'] },
 );

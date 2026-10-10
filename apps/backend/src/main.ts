@@ -7,11 +7,14 @@ import { z } from 'zod';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import type { Express, NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
-import { createOriginProtectionMiddleware, parseAllowedOrigins } from './common/security/origin-policy';
+import {
+  createOriginProtectionMiddleware,
+  parseAllowedOrigins,
+} from './common/security/origin-policy';
 import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
 import { AuthService } from './modules/auth/services/auth.service';
 import type { AuthenticatedUser } from './modules/auth/types/authenticated-user';
@@ -19,12 +22,7 @@ import { RequestAuthContextService } from './modules/auth/services/request-auth-
 import { McpService } from './modules/mcp/services/mcp.service';
 import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service';
 
-function sendProblem(
-  response: Response,
-  request: Request,
-  status: number,
-  detail: string,
-): void {
+function sendProblem(response: Response, request: Request, status: number, detail: string): void {
   response.status(status).type('application/problem+json').json({
     type: 'about:blank',
     title: 'Request failed',
@@ -54,7 +52,9 @@ function readCookie(cookieHeader: string | undefined, name: string): string | nu
   return null;
 }
 
-export async function bootstrap(options: { readonly port?: number; readonly host?: string } = {}): Promise<INestApplication> {
+export async function bootstrap(
+  options: { readonly port?: number; readonly host?: string } = {},
+): Promise<INestApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   const logger = new Logger('HTTP');
@@ -77,10 +77,7 @@ export async function bootstrap(options: { readonly port?: number; readonly host
     response.setHeader('x-content-type-options', 'nosniff');
     response.setHeader('x-frame-options', 'DENY');
     response.setHeader('referrer-policy', 'no-referrer');
-    response.setHeader(
-      'permissions-policy',
-      'camera=(), microphone=(), geolocation=()',
-    );
+    response.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('cross-origin-opener-policy', 'same-origin');
 
     response.on('finish', () => {
@@ -118,16 +115,13 @@ export async function bootstrap(options: { readonly port?: number; readonly host
   );
   app.useGlobalFilters(new ProblemDetailsFilter());
 
-  const expressApp = app.getHttpAdapter().getInstance() as Express;
+  const expressApp = app.getHttpAdapter().getInstance();
   if (config.getOrThrow<boolean>('TRUST_PROXY')) {
     expressApp.set('trust proxy', 1);
   }
   if (config.getOrThrow<boolean>('AUTH_COOKIE_SECURE')) {
     app.use((_request: Request, response: Response, next: NextFunction) => {
-      response.setHeader(
-        'strict-transport-security',
-        'max-age=31536000; includeSubDomains',
-      );
+      response.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
       next();
     });
   }
@@ -163,10 +157,14 @@ export async function bootstrap(options: { readonly port?: number; readonly host
       bearer_methods_supported: ['header'],
       scopes_supported: ['mcp:read', 'mcp:write'],
     };
-    expressApp.get(['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'],
-      (_request: Request, response: Response) => response.json(resourceMetadata));
-    expressApp.get('/.well-known/oauth-authorization-server',
-      (_request: Request, response: Response) => response.json(authorizationMetadata));
+    expressApp.get(
+      ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'],
+      (_request: Request, response: Response) => response.json(resourceMetadata),
+    );
+    expressApp.get(
+      '/.well-known/oauth-authorization-server',
+      (_request: Request, response: Response) => response.json(authorizationMetadata),
+    );
 
     const handleOAuthError = (error: unknown, response: Response): void => {
       if (error instanceof OAuthError) {
@@ -179,8 +177,12 @@ export async function bootstrap(options: { readonly port?: number; readonly host
       }
     };
     const escapeHtml = (value: string): string =>
-      value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
     const findSessionUser = async (request: Request): Promise<AuthenticatedUser | null> => {
       const token = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
@@ -193,16 +195,27 @@ export async function bootstrap(options: { readonly port?: number; readonly host
     };
     const renderConsentOptions = (ticket: string, account: AuthenticatedUser | null): string => {
       const hiddenTicket = '<input type="hidden" name="ticket" value="' + escapeHtml(ticket) + '">';
-      const existingAccount = account === null ? '' :
-        '<p>Aktuálně přihlášený účet: <strong>' + escapeHtml(account.email) + '</strong></p>' +
-        '<form method="post" action="/oauth/consent">' + hiddenTicket +
-        '<button type="submit" name="approved" value="yes">Povolit tomuto účtu</button></form>';
-      const loginForm = '<form method="post" action="/oauth/consent">' + hiddenTicket +
-        '<h2>' + (account === null ? 'Přihlášení' : 'Použít jiný účet') + '</h2>' +
+      const existingAccount =
+        account === null
+          ? ''
+          : '<p>Aktuálně přihlášený účet: <strong>' +
+            escapeHtml(account.email) +
+            '</strong></p>' +
+            '<form method="post" action="/oauth/consent">' +
+            hiddenTicket +
+            '<button type="submit" name="approved" value="yes">Povolit tomuto účtu</button></form>';
+      const loginForm =
+        '<form method="post" action="/oauth/consent">' +
+        hiddenTicket +
+        '<h2>' +
+        (account === null ? 'Přihlášení' : 'Použít jiný účet') +
+        '</h2>' +
         '<label>E-mail Hurtz <input type="email" name="email" required autocomplete="username"></label>' +
         '<label>Heslo Hurtz <input type="password" name="password" required autocomplete="current-password"></label>' +
         '<button type="submit" name="approved" value="yes">Povolit zadanému účtu</button></form>';
-      const denyForm = '<form method="post" action="/oauth/consent">' + hiddenTicket +
+      const denyForm =
+        '<form method="post" action="/oauth/consent">' +
+        hiddenTicket +
         '<button type="submit" name="approved" value="no">Zamítnout</button></form>';
       return existingAccount + loginForm + denyForm;
     };
@@ -211,21 +224,29 @@ export async function bootstrap(options: { readonly port?: number; readonly host
       try {
         const client = await oauth.register(request.body);
         response.status(201).json(client);
-      } catch (error: unknown) { handleOAuthError(error, response); }
+      } catch (error: unknown) {
+        handleOAuthError(error, response);
+      }
     });
     expressApp.get('/oauth/authorize', async (request: Request, response: Response) => {
       try {
         const details = await oauth.authorize(request.query);
         response.setHeader('cache-control', 'no-store');
-        response.setHeader('content-security-policy', "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
-        response.type('html').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz MCP – souhlas</title></head>
+        response.setHeader(
+          'content-security-policy',
+          "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        );
+        response.type('html')
+          .send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz MCP – souhlas</title></head>
 <body><main><h1>Propojit Hurtz s externím asistentem?</h1>
 <p>Aplikace <strong>${escapeHtml(details.clientName)}</strong> žádá o přístup v rozsahu: ${escapeHtml(details.scope)}.</p>
 <p>Povolením přístupu umožníte asistentovi pracovat s vaším účtem podle udělených oprávnění.
 Zápisové operace může provádět jen s oprávněním mcp:write.</p>
 <p>Nemáte účet? <a href="/oauth/register?ticket=${encodeURIComponent(details.ticket)}">Vytvořit účet Hurtz</a></p>
 ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></body></html>`);
-      } catch (error: unknown) { handleOAuthError(error, response); }
+      } catch (error: unknown) {
+        handleOAuthError(error, response);
+      }
     });
     expressApp.get('/oauth/register', async (request: Request, response: Response) => {
       try {
@@ -233,9 +254,12 @@ ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></
         if (typeof ticket !== 'string') throw new OAuthError('invalid_request');
         const authorization = await oauth.getPendingAuthorization(ticket);
         response.setHeader('cache-control', 'no-store');
-        response.setHeader('content-security-policy',
-          "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
-        response.type('html').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – registrace</title></head>
+        response.setHeader(
+          'content-security-policy',
+          "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        );
+        response.type('html')
+          .send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – registrace</title></head>
 <body><main><h1>Vytvořit účet Hurtz</h1>
 <p>Registrace umožní pokračovat v propojení s <strong>${escapeHtml(authorization.clientName)}</strong>
 (${escapeHtml(authorization.scope)}). Registrace sama o sobě přístup neuděluje.</p>
@@ -246,7 +270,9 @@ ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></
 <label>Heslo <input type="password" name="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
 <button type="submit">Založit účet a pokračovat</button>
 </form></main></body></html>`);
-      } catch (error: unknown) { handleOAuthError(error, response); }
+      } catch (error: unknown) {
+        handleOAuthError(error, response);
+      }
     });
 
     expressApp.post('/oauth/register-account', async (request: Request, response: Response) => {
@@ -265,15 +291,23 @@ ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></
           password: input.data.password,
         });
         response.cookie(AUTH_COOKIE_NAME, login.sessionToken, {
-          httpOnly: true, secure: config.getOrThrow<boolean>('AUTH_COOKIE_SECURE'),
-          sameSite: 'strict', path: '/', expires: login.expiresAt,
+          httpOnly: true,
+          secure: config.getOrThrow<boolean>('AUTH_COOKIE_SECURE'),
+          sameSite: 'strict',
+          path: '/',
+          expires: login.expiresAt,
         });
         response.setHeader('cache-control', 'no-store');
         response.redirect(303, '/oauth/continue?ticket=' + encodeURIComponent(input.data.ticket));
       } catch (error: unknown) {
         if (error instanceof ConflictException) {
-          response.status(409).type('text/plain').send('Tento e-mail už existuje. Vraťte se a použijte přihlášení.');
-        } else { handleOAuthError(error, response); }
+          response
+            .status(409)
+            .type('text/plain')
+            .send('Tento e-mail už existuje. Vraťte se a použijte přihlášení.');
+        } else {
+          handleOAuthError(error, response);
+        }
       }
     });
 
@@ -286,14 +320,19 @@ ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></
         if (session === null) throw new UnauthorizedException('Authentication required');
         const user = await authService.authenticate(session);
         response.setHeader('cache-control', 'no-store');
-        response.setHeader('content-security-policy',
-          "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
-        response.type('html').send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – souhlas</title></head>
+        response.setHeader(
+          'content-security-policy',
+          "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        );
+        response.type('html')
+          .send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – souhlas</title></head>
 <body><main><h1>Propojit Hurtz?</h1>
 <p>Klient: <strong>${escapeHtml(authorization.clientName)}</strong></p>
 <p>Oprávnění: <strong>${escapeHtml(authorization.scope)}</strong></p>
 ${renderConsentOptions(ticket, user)}</main></body></html>`);
-      } catch (error: unknown) { handleOAuthError(error, response); }
+      } catch (error: unknown) {
+        handleOAuthError(error, response);
+      }
     });
 
     expressApp.post('/oauth/consent', async (request: Request, response: Response) => {
@@ -301,8 +340,10 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
         const body: unknown = request.body;
         if (typeof body !== 'object' || body === null) throw new OAuthError('invalid_request');
         const form = body as Record<string, unknown>;
-        if (typeof form.ticket !== 'string' || form.ticket.length !== 43) throw new OAuthError('invalid_request');
-        if (form.approved !== 'yes' && form.approved !== 'no') throw new OAuthError('invalid_request');
+        if (typeof form.ticket !== 'string' || form.ticket.length !== 43)
+          throw new OAuthError('invalid_request');
+        if (form.approved !== 'yes' && form.approved !== 'no')
+          throw new OAuthError('invalid_request');
         const approve = form.approved === 'yes';
         const email = typeof form.email === 'string' ? form.email : '';
         const password = typeof form.password === 'string' ? form.password : '';
@@ -325,7 +366,9 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
           redirect = await oauth.approveAuthenticated(form.ticket, user);
         }
         response.redirect(303, redirect);
-      } catch (error: unknown) { handleOAuthError(error, response); }
+      } catch (error: unknown) {
+        handleOAuthError(error, response);
+      }
     });
     expressApp.post('/oauth/token', async (request: Request, response: Response) => {
       try {
@@ -333,17 +376,22 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
         response.setHeader('cache-control', 'no-store');
         response.setHeader('pragma', 'no-cache');
         response.json(result);
-      } catch (error: unknown) { handleOAuthError(error, response); }
+      } catch (error: unknown) {
+        handleOAuthError(error, response);
+      }
     });
     expressApp.post('/oauth/revoke', async (request: Request, response: Response) => {
       try {
         const body: unknown = request.body;
         if (typeof body !== 'object' || body === null) throw new OAuthError('invalid_request');
         const params = body as Record<string, unknown>;
-        if (typeof params.client_id !== 'string' || typeof params.token !== 'string') throw new OAuthError('invalid_request');
+        if (typeof params.client_id !== 'string' || typeof params.token !== 'string')
+          throw new OAuthError('invalid_request');
         await oauth.revoke(params.client_id, params.token);
         response.status(200).send();
-      } catch (error: unknown) { handleOAuthError(error, response); }
+      } catch (error: unknown) {
+        handleOAuthError(error, response);
+      }
     });
   }
 
@@ -369,8 +417,10 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
     } catch {
       if (publicMcpUrl !== undefined && oauthIssuer !== undefined) {
         const origin = new URL(publicMcpUrl).origin;
-        response.setHeader('WWW-Authenticate',
-          `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`);
+        response.setHeader(
+          'WWW-Authenticate',
+          `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+        );
       }
       sendProblem(response, request, 401, 'Authentication is required');
       return;
@@ -380,7 +430,11 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
       // Express has already consumed the JSON stream. Await protocol errors rather
       // than losing rejected promises or reporting handler failures as HTTP 401.
       const parsedBody: unknown = request.body;
-      await authContext.run(user, () => mcpService.nodeHandler(request, response, parsedBody), scopes);
+      await authContext.run(
+        user,
+        () => mcpService.nodeHandler(request, response, parsedBody),
+        scopes,
+      );
     } catch (error: unknown) {
       logger.error('MCP request failed', error instanceof Error ? error.stack : undefined);
       if (!response.headersSent) {

@@ -1,9 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import {
-  VehicleEvent,
-  VehicleEventType,
-} from '../entities/vehicle-event.entity';
+import { VehicleEvent, VehicleEventType } from '../entities/vehicle-event.entity';
 import { VehicleStatus } from '../entities/vehicle.entity';
 
 export class VehicleEventResponseDto {
@@ -34,7 +31,7 @@ export class VehicleEventResponseDto {
   @ApiProperty()
   createdAt!: Date;
 
-  static fromEntity(event: VehicleEvent): VehicleEventResponseDto {
+  static fromEntity(this: void, event: VehicleEvent): VehicleEventResponseDto {
     return {
       id: event.id,
       eventType: event.eventType,

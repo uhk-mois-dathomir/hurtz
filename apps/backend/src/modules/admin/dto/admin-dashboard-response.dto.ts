@@ -17,5 +17,5 @@ export class AdminDashboardResponseDto {
   @ApiProperty({ description: 'Booked revenue in CZK only; no cross-currency addition.' })
   bookedRevenue!: number;
   @ApiProperty({ type: [CurrencyRevenueDto] })
-  bookedRevenueByCurrency!: CurrencyRevenueDto[];
+  bookedRevenueByCurrency!: readonly CurrencyRevenueDto[];
 }

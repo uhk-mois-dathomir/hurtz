@@ -27,7 +27,7 @@ export class AuditLogResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
-  static fromEntity(entity: AuditLog): AuditLogResponseDto {
+  static fromEntity(this: void, entity: AuditLog): AuditLogResponseDto {
     return {
       id: entity.id,
       actorUserId: entity.actorUserId,

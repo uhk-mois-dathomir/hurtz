@@ -15,7 +15,14 @@ export class VehicleBlockResponseDto {
   @ApiProperty()
   createdAt!: Date;
 
-  static fromEntity(block: VehicleBlock): VehicleBlockResponseDto {
-    return { id: block.id, vehicleId: block.vehicleId, startAt: block.startAt, endAt: block.endAt, reason: block.reason, createdAt: block.createdAt };
+  static fromEntity(this: void, block: VehicleBlock): VehicleBlockResponseDto {
+    return {
+      id: block.id,
+      vehicleId: block.vehicleId,
+      startAt: block.startAt,
+      endAt: block.endAt,
+      reason: block.reason,
+      createdAt: block.createdAt,
+    };
   }
 }

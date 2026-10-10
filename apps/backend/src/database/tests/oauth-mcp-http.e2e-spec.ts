@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Server } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 
@@ -61,11 +62,18 @@ async function authorize(clientId: string) {
   const verifier = randomBytes(32).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const params = new URLSearchParams({
-    response_type: 'code', client_id: clientId, redirect_uri: callback,
-    code_challenge: challenge, code_challenge_method: 'S256', resource,
-    scope: 'mcp:read mcp:write', state: 'state-123',
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: callback,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    resource,
+    scope: 'mcp:read mcp:write',
+    state: 'state-123',
   });
-  const response = await fetch(url + '/oauth/authorize?' + params, { redirect: 'manual' });
+  const response = await fetch(url + '/oauth/authorize?' + params.toString(), {
+    redirect: 'manual',
+  });
   assert.equal(response.status, 200);
   const html = await response.text();
   const ticket = /name="ticket" value="([A-Za-z0-9_-]{43})"/.exec(html)?.[1];
@@ -75,8 +83,12 @@ async function authorize(clientId: string) {
 
 async function exchange(clientId: string, code: string, verifier: string) {
   return post('/oauth/token', {
-    grant_type: 'authorization_code', client_id: clientId, code,
-    code_verifier: verifier, redirect_uri: callback, resource,
+    grant_type: 'authorization_code',
+    client_id: clientId,
+    code,
+    code_verifier: verifier,
+    redirect_uri: callback,
+    resource,
   });
 }
 
@@ -92,11 +104,13 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     // This suite is destructive and must start from isolated, known state.
     await dataSource.query(
       'TRUNCATE TABLE oauth_grants, oauth_clients, reservation_idempotency, ' +
-      'vehicle_blocks, audit_logs, auth_sessions, reservations, vehicle_events, ' +
-      'vehicles, branches, users RESTART IDENTITY CASCADE',
+        'vehicle_blocks, audit_logs, auth_sessions, reservations, vehicle_events, ' +
+        'vehicles, branches, users RESTART IDENTITY CASCADE',
     );
     app = await bootstrap({ port: 0, host: '127.0.0.1' });
-    const address = app.getHttpServer().address();
+    const server: unknown = app.getHttpServer();
+    assert.ok(server instanceof Server);
+    const address = server.address();
     assert.ok(address && typeof address !== 'string');
     url = 'http://127.0.0.1:' + address.port;
   });
@@ -111,16 +125,30 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     await registerUser('oauth-b@example.com');
     const clientId = await newClient();
     const auth = await authorize(clientId);
-    const consentPage = await fetch(url + '/oauth/authorize?' + new URLSearchParams({
-      response_type: 'code', client_id: clientId, redirect_uri: callback,
-      code_challenge: createHash('sha256').update(auth.verifier).digest('base64url'),
-      code_challenge_method: 'S256', resource,
-    }), { headers: { cookie: cookieA } });
+    const consentPage = await fetch(
+      url +
+        '/oauth/authorize?' +
+        new URLSearchParams({
+          response_type: 'code',
+          client_id: clientId,
+          redirect_uri: callback,
+          code_challenge: createHash('sha256').update(auth.verifier).digest('base64url'),
+          code_challenge_method: 'S256',
+          resource,
+        }).toString(),
+      { headers: { cookie: cookieA } },
+    );
     assert.match(await consentPage.text(), /oauth-a@example.com/);
-    const approved = await post('/oauth/consent', {
-      ticket: auth.ticket, approved: 'yes',
-      email: 'oauth-b@example.com', password,
-    }, cookieA);
+    const approved = await post(
+      '/oauth/consent',
+      {
+        ticket: auth.ticket,
+        approved: 'yes',
+        email: 'oauth-b@example.com',
+        password,
+      },
+      cookieA,
+    );
     assert.equal(approved.status, 303);
     const redirect = new URL(approved.headers.get('location') ?? '');
     const code = redirect.searchParams.get('code');
@@ -137,14 +165,21 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     const result: unknown = await token.json();
     assert.ok(result && typeof result === 'object' && 'access_token' in result);
     const bearer = result.access_token;
-    assert.equal(typeof bearer, 'string');
-    const unauthorized = await fetch(url + '/mcp', { method: 'POST',
+    assert.ok(typeof bearer === 'string');
+    const unauthorized = await fetch(url + '/mcp', {
+      method: 'POST',
       headers: { origin: issuer, 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
     });
     assert.equal(unauthorized.status, 401);
-    const mcp = await fetch(url + '/mcp', { method: 'POST',
-      headers: { authorization: 'Bearer ' + bearer, origin: issuer, 'content-type': 'application/json' },
+    const mcp = await fetch(url + '/mcp', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json, text/event-stream',
+        authorization: 'Bearer ' + bearer,
+        origin: issuer,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
     });
     assert.equal(mcp.status, 200);
@@ -156,13 +191,23 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     const cookie = await registerUser('oauth-revoke@example.com');
     const verifier = randomBytes(32).toString('base64url');
     const challenge = createHash('sha256').update(verifier).digest('base64url');
-    const authorization = await fetch(url + '/oauth/authorize?' + new URLSearchParams({
-      response_type: 'code', client_id: clientId, redirect_uri: callback,
-      code_challenge: challenge, code_challenge_method: 'S256',
-      resource, scope: 'mcp:read offline_access',
-    }));
+    const authorization = await fetch(
+      url +
+        '/oauth/authorize?' +
+        new URLSearchParams({
+          response_type: 'code',
+          client_id: clientId,
+          redirect_uri: callback,
+          code_challenge: challenge,
+          code_challenge_method: 'S256',
+          resource,
+          scope: 'mcp:read offline_access',
+        }).toString(),
+    );
     assert.equal(authorization.status, 200);
-    const ticket = /name="ticket" value="([A-Za-z0-9_-]{43})"/.exec(await authorization.text())?.[1];
+    const ticket = /name="ticket" value="([A-Za-z0-9_-]{43})"/.exec(
+      await authorization.text(),
+    )?.[1];
     assert.ok(ticket);
     const approved = await post('/oauth/consent', { ticket, approved: 'yes' }, cookie);
     assert.equal(approved.status, 303);
@@ -171,18 +216,38 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     const tokenResponse = await exchange(clientId, code, verifier);
     assert.equal(tokenResponse.status, 200);
     const token: unknown = await tokenResponse.json();
-    assert.ok(token !== null && typeof token === 'object' &&
-      'access_token' in token && typeof token.access_token === 'string' &&
-      'refresh_token' in token && typeof token.refresh_token === 'string');
-    const valid = await fetch(url + '/mcp', { method: 'POST',
-      headers: { authorization: 'Bearer ' + token.access_token, origin: issuer, 'content-type': 'application/json' },
+    assert.ok(
+      token !== null &&
+        typeof token === 'object' &&
+        'access_token' in token &&
+        typeof token.access_token === 'string' &&
+        'refresh_token' in token &&
+        typeof token.refresh_token === 'string',
+    );
+    const valid = await fetch(url + '/mcp', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json, text/event-stream',
+        authorization: 'Bearer ' + token.access_token,
+        origin: issuer,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} }),
     });
     assert.equal(valid.status, 200);
-    const revoked = await post('/oauth/revoke', { client_id: clientId, token: token.refresh_token });
+    const revoked = await post('/oauth/revoke', {
+      client_id: clientId,
+      token: token.refresh_token,
+    });
     assert.equal(revoked.status, 200);
-    const denied = await fetch(url + '/mcp', { method: 'POST',
-      headers: { authorization: 'Bearer ' + token.access_token, origin: issuer, 'content-type': 'application/json' },
+    const denied = await fetch(url + '/mcp', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json, text/event-stream',
+        authorization: 'Bearer ' + token.access_token,
+        origin: issuer,
+        'content-type': 'application/json',
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} }),
     });
     assert.equal(denied.status, 401);
@@ -196,13 +261,17 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     assert.match(await signupPage.text(), /Vytvořit účet Hurtz/);
 
     const registered = await post('/oauth/register-account', {
-      ticket, fullName: 'New OAuth customer', email: 'oauth-signup@example.com', password,
+      ticket,
+      fullName: 'New OAuth customer',
+      email: 'oauth-signup@example.com',
+      password,
     });
     assert.equal(registered.status, 303);
     const cookie = registered.headers.get('set-cookie')?.split(';')[0];
     assert.ok(cookie);
     const issuedCodes = await dataSource.getRepository(OAuthGrant).countBy({
-      clientId, type: OAuthGrantType.CODE,
+      clientId,
+      type: OAuthGrantType.CODE,
     });
     assert.equal(issuedCodes, 0, 'registration does not grant OAuth consent');
     const continuePage = await fetch(url + '/oauth/continue?ticket=' + encodeURIComponent(ticket), {
@@ -226,9 +295,9 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     const old = new Date('2026-08-01T00:00:00.000Z');
     await clients.update({ clientId: orphan }, { createdAt: old });
     await clients.update({ clientId: active }, { createdAt: old });
-    const removed = await app.get(OAuthService).cleanupOrphanedClients(
-      new Date('2026-09-01T00:00:00.000Z'), 50,
-    );
+    const removed = await app
+      .get(OAuthService)
+      .cleanupOrphanedClients(new Date('2026-09-01T00:00:00.000Z'), 50);
     assert.equal(removed, 1);
     assert.equal(await clients.findOneBy({ clientId: orphan }), null);
     assert.ok(await clients.findOneBy({ clientId: active }));
@@ -240,6 +309,9 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     const cookie = await registerUser('oauth-denied@example.com');
     const response = await post('/oauth/consent', { ticket, approved: 'no' }, cookie);
     assert.equal(response.status, 303);
-    assert.equal(new URL(response.headers.get('location') ?? '').searchParams.get('error'), 'access_denied');
+    assert.equal(
+      new URL(response.headers.get('location') ?? '').searchParams.get('error'),
+      'access_denied',
+    );
   });
 });
