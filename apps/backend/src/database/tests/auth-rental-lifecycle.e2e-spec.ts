@@ -1,3 +1,4 @@
+import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { VehicleBlock } from '../../modules/reservations/entities/vehicle-block.entity';
 import assert from 'node:assert/strict';
 import { Server } from 'node:http';
@@ -1743,5 +1744,226 @@ describe('authenticated rental lifecycle e2e', () => {
       getObject(renewed.body).includedKmSnapshot,
     );
     assert.equal(getObject(accepted.body).extraKmRateSnapshot, 5);
+  });
+  it('stores optional birth dates and rejects invalid or future dates in the API and database', async () => {
+    const customer = await register('birth-date@example.com', 'Birth Date Customer');
+    const account = getObject((await request('/auth/me', { cookie: customer })).body);
+    assert.equal(
+      getObject((await request('/customers/me', { cookie: customer })).body).dateOfBirth,
+      null,
+    );
+    const saved = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: customer,
+      body: { dateOfBirth: '2000-02-29' },
+    });
+    assert.equal(saved.response.status, 200);
+    assert.equal(getObject(saved.body).dateOfBirth, '2000-02-29');
+    for (const dateOfBirth of ['2001-02-29', '2000-02-29T12:00:00Z', '2999-01-01']) {
+      assert.equal(
+        (
+          await request('/customers/me', {
+            method: 'PATCH',
+            cookie: customer,
+            body: { dateOfBirth },
+          })
+        ).response.status,
+        400,
+      );
+    }
+    await assert.rejects(
+      dataSource.query('UPDATE customer_profiles SET "dateOfBirth" = $1 WHERE "userId" = $2', [
+        '2999-01-01',
+        account.id,
+      ]),
+      (error) => hasConstraint(error, 'chk_customer_birth_date'),
+    );
+    const cleared = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: customer,
+      body: { dateOfBirth: null },
+    });
+    assert.equal(cleared.response.status, 200);
+    assert.equal(getObject(cleared.body).dateOfBirth, null);
+  });
+
+  it('generates unique immutable human-readable reservation numbers under concurrent inserts', async () => {
+    const fixture = await createRentalFixture();
+    const repository = dataSource.getRepository(Reservation);
+    const original = await repository.findOneByOrFail({ id: fixture.reservationId });
+    const { id, reservationNumber, ...booking } = original;
+    assert.equal(id, fixture.reservationId);
+    assert.match(reservationNumber, /^HZ-[0-9]+$/);
+    assert.equal(
+      getObject((await request(`/reservations/${id}`, { cookie: fixture.customer })).body)
+        .reservationNumber,
+      reservationNumber,
+    );
+    const bookings = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        repository.save(
+          repository.create({
+            ...booking,
+            startAt: new Date(original.startAt.getTime() + (index + 1) * 7 * 86400000),
+            endAt: new Date(original.endAt.getTime() + (index + 1) * 7 * 86400000),
+          }),
+        ),
+      ),
+    );
+    assert.equal(
+      new Set([reservationNumber, ...bookings.map((value) => value.reservationNumber)]).size,
+      7,
+    );
+    await assert.rejects(
+      dataSource.query('UPDATE reservations SET "reservationNumber" = $1 WHERE id = $2', [
+        'HZ-42',
+        id,
+      ]),
+      (error) => hasConstraint(error, 'reservation_number_immutable'),
+    );
+  });
+
+  it('validates weekly opening hours and enforces branch-local planned pickup and return times', async () => {
+    const fixture = await createRentalFixture();
+    const hours = [
+      { dayOfWeek: 1, opensAt: '08:00', closesAt: '12:00' },
+      { dayOfWeek: 1, opensAt: '13:00', closesAt: '18:00' },
+    ];
+    const saved = await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { openingHours: hours, timeZone: 'Europe/Prague' },
+    });
+    assert.equal(saved.response.status, 200);
+    assert.deepEqual(getObject(saved.body).openingHours, hours);
+    assert.equal(getObject(saved.body).timeZone, 'Europe/Prague');
+    for (const openingHours of [
+      [{ dayOfWeek: 1, opensAt: '10:00', closesAt: '09:00' }],
+      [...hours, { dayOfWeek: 1, opensAt: '11:00', closesAt: '14:00' }],
+      [{ dayOfWeek: 1, opensAt: '08:00', closesAt: '09:00', unknown: true }],
+      [{ dayOfWeek: 1, opensAt: null, closesAt: '09:00' }],
+    ]) {
+      assert.equal(
+        (
+          await request('/branches/Rental%20start', {
+            method: 'PATCH',
+            cookie: fixture.admin,
+            body: { openingHours },
+          })
+        ).response.status,
+        400,
+      );
+      await assert.rejects(
+        dataSource.query('UPDATE branches SET "openingHours" = $1::jsonb WHERE id = $2', [
+          JSON.stringify(openingHours),
+          fixture.pickupBranchId,
+        ]),
+        (error) => hasConstraint(error, 'chk_branch_opening_hours'),
+      );
+    }
+    assert.equal(
+      (
+        await request('/branches/Rental%20start', {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { timeZone: 'Invalid/Zone' },
+        })
+      ).response.status,
+      400,
+    );
+    await assert.rejects(
+      dataSource.query('UPDATE branches SET "timeZone" = $1 WHERE id = $2', [
+        'Invalid/Zone',
+        fixture.pickupBranchId,
+      ]),
+      (error) => hasConstraint(error, 'chk_branch_time_zone'),
+    );
+    const destinationRows: unknown = await dataSource.query(
+      'SELECT id FROM branches WHERE name = $1',
+      ['Rental destination'],
+    );
+    assert.ok(Array.isArray(destinationRows));
+    const destinationId = getObject(destinationRows[0]).id;
+    const closedDestination = await request('/branches/Rental%20destination', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { openingHours: [] },
+    });
+    assert.equal(closedDestination.response.status, 200);
+    assert.equal(
+      (
+        await request('/reservations/quote', {
+          method: 'POST',
+          body: {
+            vehicleId: fixture.vehicleId,
+            startAt: '2026-11-02T07:00:00Z',
+            endAt: '2026-11-09T07:00:00Z',
+            returnBranchId: destinationId,
+          },
+        })
+      ).response.status,
+      409,
+    );
+    const startAt = '2026-11-02T07:00:00Z';
+    const endAt = '2026-11-09T07:00:00Z';
+    const input = { vehicleId: fixture.vehicleId, startAt, endAt };
+    const quote = await request('/reservations/quote', { method: 'POST', body: input });
+    assert.equal(quote.response.status, 200);
+    const booked = await request('/reservations', {
+      method: 'POST',
+      cookie: fixture.customer,
+      body: { ...input, quoteFingerprint: getObject(quote.body).fingerprint },
+    });
+    assert.equal(booked.response.status, 201);
+    const bookingId = getObject(booked.body).id;
+    for (const [start, end] of [
+      ['2026-11-16T06:59:00Z', '2026-11-23T07:00:00Z'],
+      ['2026-11-16T07:00:00Z', '2026-11-23T11:00:00Z'],
+      ['2026-11-16T07:00:00Z', '2026-11-23T17:00:00Z'],
+    ])
+      assert.equal(
+        (
+          await request('/reservations/quote', {
+            method: 'POST',
+            body: { vehicleId: fixture.vehicleId, startAt: start, endAt: end },
+          })
+        ).response.status,
+        409,
+      );
+    await assert.rejects(
+      dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+        '2026-11-02T06:59:00Z',
+        bookingId,
+      ]),
+      (error) => hasConstraint(error, 'reservation_branch_open'),
+    );
+    const reset = await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { openingHours: null },
+    });
+    assert.equal(reset.response.status, 200);
+    assert.equal(getObject(reset.body).openingHours, null);
+    await dataSource.query(
+      'UPDATE reservations SET "startAt" = CURRENT_TIMESTAMP - interval \'1 minute\' WHERE id = $1',
+      [fixture.reservationId],
+    );
+    const closed = await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { openingHours: [] },
+    });
+    assert.equal(closed.response.status, 200);
+    const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 100 },
+    });
+    assert.equal(pickup.response.status, 409);
+    assert.equal(
+      (await dataSource.getRepository(Reservation).findOneByOrFail({ id: fixture.reservationId }))
+        .pickupAt,
+      null,
+    );
   });
 });

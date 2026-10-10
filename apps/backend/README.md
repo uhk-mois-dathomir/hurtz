@@ -59,3 +59,37 @@ Před předáním a u starých pronájmů, které už byly předané před migra
 ## Migrace
 
 Přibyly tři migrace: `AddAgreedTermsAndDriverHistory`, `AddAutomaticReturnCharges`, `AddVehicleImages`. Stávajícím rezervacím ponechávají neomezené kilometry a nulové automatické sazby. Z kořene projektu se aplikují příkazem `pnpm db:migrate`.
+
+## Datum narození zákazníka
+
+`PATCH /api/customers/me` přijímá volitelné `dateOfBirth` ve formátu `YYYY-MM-DD`, například `2000-05-20`. `GET /api/customers/me` jej vrací jako datum nebo `null`. Hodnota `null` datum smaže. API i databáze odmítají datum v budoucnosti; hranice dne se zde počítá v UTC. Datum narození samo o sobě nezavádí minimální věk řidiče.
+
+## Číslo rezervace
+
+Odpovědi rezervací obsahují `reservationNumber`, například `HZ-100000`. Generuje jej databázová sekvence, je unikátní a po vytvoření neměnné. UUID nadále slouží pro URL, vazby a autorizaci; znalost čísla rezervace nedává přístup k cizí rezervaci. Migrace přidělí čísla také existujícím rezervacím. Čísla nemusí být bez mezer ani odpovídat pořadí dokončení transakcí.
+
+## Otevírací doba poboček
+
+`POST /api/branches` a `PATCH /api/branches/:name` přijímají `timeZone` (výchozí `Europe/Prague`) a `openingHours`. Obě hodnoty vrací i seznam poboček. Ukázka pondělí s polední přestávkou:
+
+```json
+{
+  "timeZone": "Europe/Prague",
+  "openingHours": [
+    { "dayOfWeek": 1, "opensAt": "08:00", "closesAt": "12:00" },
+    { "dayOfWeek": 1, "opensAt": "13:00", "closesAt": "18:00" }
+  ]
+}
+```
+
+Dny jsou číslované 1 = pondělí až 7 = neděle. Bez intervalu pro daný den je zavřeno. `null` znamená provoz bez časového omezení a zachovává dosavadní chování existujících poboček; `[]` znamená zavřeno celý týden. Interval zahrnuje čas otevření a nezahrnuje čas zavření. Nejvýše lze zadat 42 intervalů, nesmějí se překrývat. Čas `24:00` je dovolený jen pro zavření. Noční provoz rozdělte na dva dny. Časové pásmo zohledňuje letní čas. Svátky a výjimky pro konkrétní datum nejsou součástí tohoto týdenního rozvrhu.
+
+Cenová nabídka a vytvoření rezervace kontrolují plánované vyzvednutí i vrácení na příslušných pobočkách. Databázový trigger chrání také přímé zápisy plánovaných termínů. Při skutečném vyzvednutí se navíc kontroluje aktuální otevírací doba. Skutečné vrácení lze zaevidovat i mimo ni, aby bylo možné uzavřít opožděný pronájem. Změna rozvrhu nezruší existující rezervace; aktualizovaný rozvrh se použije pro další nabídky a skutečné vyzvednutí.
+
+## Kontrola shody entit a databáze
+
+Nové migrace jsou `AddBirthDateReservationNumbersAndOpeningHours` a `StabilizeReservationNumberDefault`. Aplikujte je pomocí `pnpm db:migrate`. Automatickou synchronizaci schématu ponechte vypnutou; databázové funkce, sekvence a triggery vznikají přes migrace.
+
+`pnpm db:schema:check` porovná připojenou databázi s TypeORM metadaty: sloupce, výchozí hodnoty, cizí klíče, indexy a pravidla `CHECK` / `EXCLUDE`. Kontroluje také existenci indexů spravovaných SQL migracemi a výrazy omezení normalizuje přes PostgreSQL v dočasných tabulkách, které se následně zahodí. Triggery a funkce ověřují integrační testy; TypeORM pro ně nemá odpovídající dekorátory.
+
+Pro izolované integrační testy nejprve spusťte `pnpm db:test:prepare`, potom `DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e`. Testy mění pouze vyhrazenou testovací databázi. Shoda entit se schématem je rovněž součástí těchto testů.

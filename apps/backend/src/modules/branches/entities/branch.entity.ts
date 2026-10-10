@@ -1,8 +1,12 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn, Unique, Check } from 'typeorm';
 
+import type { BranchOpeningHours } from '../domain/opening-hours';
+
 import { nullableNumericTransformer } from '../../../common/database/numeric.transformer';
 
 @Entity({ name: 'branches' })
+@Check('chk_branch_time_zone', 'valid_branch_time_zone("timeZone")')
+@Check('chk_branch_opening_hours', 'valid_branch_opening_hours("openingHours")')
 @Unique('uq_branches_name', ['name'])
 @Index('idx_branches_active_name', ['isActive', 'name'])
 @Check(
@@ -10,6 +14,9 @@ import { nullableNumericTransformer } from '../../../common/database/numeric.tra
   "(((latitude IS NULL) = (longitude IS NULL)) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)))",
 )
 export class Branch {
+  @Column({ type: 'jsonb', nullable: true }) openingHours!: BranchOpeningHours[] | null;
+  @Column({ type: 'varchar', length: 80, default: 'Europe/Prague' }) timeZone!: string;
+
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 

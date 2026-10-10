@@ -45,6 +45,8 @@ export enum ReservationStatus {
 }
 
 @Entity({ name: 'reservations' })
+@Index('idx_reservations_number', ['reservationNumber'], { unique: true })
+@Check('chk_reservation_number', '"reservationNumber" ~ \'^HZ-[0-9]+$\'')
 @Check(
   'chk_reservations_deposit',
   '"depositAmountSnapshot" >= 0 AND "depositAmountSnapshot" <= 99999999.99',
@@ -79,13 +81,10 @@ export enum ReservationStatus {
 @Check('chk_reservations_currency', "(currency ~ '^[A-Z]{3}$'::text)")
 @Check('chk_reservations_daily_rate_snapshot', '("dailyRateSnapshot" >= (0)::numeric)')
 @Check('chk_reservations_rental_days', '("rentalDays" > 0)')
-@Check(
-  'reservations_status_check',
-  "((status)::text = ANY ((ARRAY['CONFIRMED'::character varying, 'CANCELLED'::character varying, 'COMPLETED'::character varying, 'NO_SHOW'::character varying])::text[]))",
-)
+@Check('reservations_status_check', "\"status\" IN ('CONFIRMED','CANCELLED','COMPLETED','NO_SHOW')")
 @Check(
   'chk_reservations_lifecycle',
-  '((((status)::text = \'CONFIRMED\'::text) AND ("returnAt" IS NULL)) OR (((status)::text = \'COMPLETED\'::text) AND ("pickupAt" IS NOT NULL) AND ("returnAt" IS NOT NULL)) OR (((status)::text = ANY ((ARRAY[\'CANCELLED\'::character varying, \'NO_SHOW\'::character varying])::text[])) AND ("pickupAt" IS NULL) AND ("returnAt" IS NULL)))',
+  '(status = \'CONFIRMED\' AND "returnAt" IS NULL) OR (status = \'COMPLETED\' AND "pickupAt" IS NOT NULL AND "returnAt" IS NOT NULL) OR (status IN (\'CANCELLED\',\'NO_SHOW\') AND "pickupAt" IS NULL AND "returnAt" IS NULL)',
 )
 @Check(
   'chk_reservations_pickup_fuel',
@@ -115,6 +114,15 @@ export enum ReservationStatus {
   '"includedKmSnapshot" >= 0 AND "extraKmRateSnapshot" BETWEEN 0 AND 99999999.99 AND "lateReturnHourlyRateSnapshot" BETWEEN 0 AND 99999999.99',
 )
 export class Reservation {
+  @Column({
+    type: 'varchar',
+    length: 32,
+    default: () => 'next_reservation_number()',
+    insert: false,
+    update: false,
+  })
+  reservationNumber!: string;
+
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 

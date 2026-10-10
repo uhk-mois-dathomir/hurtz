@@ -39,24 +39,12 @@ export enum FuelType {
 @Index('idx_vehicles_branch_name', ['branchName'])
 @Index('idx_vehicles_registration_plate', ['registrationPlate'], { unique: true })
 @Index('idx_vehicles_vin', ['vin'], { unique: true, where: 'vin IS NOT NULL' })
-@Check(
-  'vehicles_category_check',
-  "((category)::text = ANY ((ARRAY['ECONOMY'::character varying, 'COMPACT'::character varying, 'SUV'::character varying, 'VAN'::character varying, 'PREMIUM'::character varying])::text[]))",
-)
-@Check(
-  'vehicles_transmission_check',
-  "((transmission)::text = ANY ((ARRAY['MANUAL'::character varying, 'AUTOMATIC'::character varying])::text[]))",
-)
-@Check(
-  'vehicles_fuelType_check',
-  "((\"fuelType\")::text = ANY ((ARRAY['PETROL'::character varying, 'DIESEL'::character varying, 'HYBRID'::character varying, 'ELECTRIC'::character varying])::text[]))",
-)
+@Check('vehicles_category_check', "\"category\" IN ('ECONOMY','COMPACT','SUV','VAN','PREMIUM')")
+@Check('vehicles_transmission_check', "\"transmission\" IN ('MANUAL','AUTOMATIC')")
+@Check('vehicles_fuelType_check', "\"fuelType\" IN ('PETROL','DIESEL','HYBRID','ELECTRIC')")
 @Check('vehicles_seats_check', '(seats > 0)')
 @Check('vehicles_dailyRate_check', '("dailyRate" >= (0)::numeric)')
-@Check(
-  'vehicles_status_check',
-  "((status)::text = ANY ((ARRAY['AVAILABLE'::character varying, 'RENTED'::character varying, 'MAINTENANCE'::character varying, 'INACTIVE'::character varying])::text[]))",
-)
+@Check('vehicles_status_check', "\"status\" IN ('AVAILABLE','RENTED','MAINTENANCE','INACTIVE')")
 @Check('vehicles_odometerKm_check', '("odometerKm" >= 0)')
 @Check('chk_vehicles_currency', "(currency ~ '^[A-Z]{3}$'::text)")
 @Check(

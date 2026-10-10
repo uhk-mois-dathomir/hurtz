@@ -94,6 +94,7 @@ describe('ReservationsService', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },
@@ -162,6 +163,7 @@ describe('ReservationsService', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },
@@ -210,6 +212,7 @@ describe('ReservationsService', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },
@@ -275,6 +278,7 @@ describe('AI-approved quote revalidation', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },

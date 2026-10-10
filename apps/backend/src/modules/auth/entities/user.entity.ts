@@ -9,10 +9,7 @@ export enum UserRole {
 
 @Entity({ name: 'users' })
 @Index('idx_users_email', ['email'], { unique: true })
-@Check(
-  'users_role_check',
-  "((role)::text = ANY ((ARRAY['CUSTOMER'::character varying, 'ADMIN'::character varying])::text[]))",
-)
+@Check('users_role_check', "\"role\" IN ('CUSTOMER','ADMIN')")
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

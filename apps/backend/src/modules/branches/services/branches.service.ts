@@ -8,6 +8,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { assertBranchOpen, validateOpeningHours } from '../domain/opening-hours';
+
 import { assertCoordinates } from '../../../common/validation/coordinates';
 
 import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
@@ -25,6 +27,10 @@ export class BranchesService {
     private readonly dataSource: DataSource,
     @Optional() private readonly auditService?: AuditService,
   ) {}
+
+  assertOpenAt(branch: BranchResponseDto, at: Date): void {
+    assertBranchOpen(branch, at);
+  }
 
   async listActive(): Promise<BranchResponseDto[]> {
     const branches = await this.branchesRepository.findActive();
@@ -55,6 +61,9 @@ export class BranchesService {
     }
 
     const branch = this.branchesRepository.create(name);
+    validateOpeningHours(dto.openingHours ?? null);
+    branch.openingHours = dto.openingHours ?? null;
+    branch.timeZone = dto.timeZone ?? 'Europe/Prague';
     branch.address = dto.address?.trim() ?? null;
     branch.latitude = dto.latitude ?? null;
     branch.longitude = dto.longitude ?? null;
@@ -105,6 +114,11 @@ export class BranchesService {
           branch.name = dto.name.trim();
           if (!branch.name) throw new BadRequestException('Branch name cannot be blank');
         }
+        if (dto.openingHours !== undefined) {
+          validateOpeningHours(dto.openingHours);
+          branch.openingHours = dto.openingHours;
+        }
+        if (dto.timeZone !== undefined) branch.timeZone = dto.timeZone;
         if (dto.address !== undefined) branch.address = dto.address.trim();
         if (dto.latitude !== undefined) branch.latitude = dto.latitude;
         if (dto.longitude !== undefined) branch.longitude = dto.longitude;

@@ -14,7 +14,7 @@ export enum VehicleEventType {
 @Index('idx_vehicle_events_vehicle_created', ['vehicleId', 'createdAt'])
 @Check(
   'vehicle_events_eventType_check',
-  "((\"eventType\")::text = ANY ((ARRAY['VEHICLE_CREATED'::character varying, 'FLEET_UPDATED'::character varying, 'RENTAL_PICKUP'::character varying, 'RENTAL_RETURN'::character varying])::text[]))",
+  "\"eventType\" IN ('VEHICLE_CREATED','FLEET_UPDATED','RENTAL_PICKUP','RENTAL_RETURN')",
 )
 @Check(
   'chk_vehicle_events_coordinates',

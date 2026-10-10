@@ -529,6 +529,10 @@ export class ReservationsService {
         throw new ConflictException('Reservation cannot be picked up after its end time');
       }
 
+      this.branchesService.assertOpenAt(
+        await this.branchesService.getActiveById(reservation.pickupBranchId, manager),
+        now,
+      );
       await this.customers.assertCanDrive(reservation.customerUserId, manager, now);
       await this.vehiclesService.checkOutForRental(
         manager,
@@ -814,6 +818,8 @@ export class ReservationsService {
       returnBranchId === undefined
         ? undefined
         : await this.branchesService.getActiveById(returnBranchId, manager);
+    this.branchesService.assertOpenAt(pickupBranch, startAt);
+    this.branchesService.assertOpenAt(returnBranch ?? pickupBranch, endAt);
     if (
       await this.reservationsRepository.hasBranchConflict(
         manager,

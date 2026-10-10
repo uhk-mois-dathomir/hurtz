@@ -1,6 +1,13 @@
 import { Type } from 'class-transformer';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
 import {
   IsNumber,
+  IsArray,
+  ArrayMaxSize,
+  ValidateNested,
+  IsTimeZone,
+  ValidateIf,
   IsOptional,
   IsString,
   Max,
@@ -10,6 +17,23 @@ import {
 } from 'class-validator';
 
 export class CreateBranchDto {
+  @ApiPropertyOptional({
+    type: [BranchOpeningHoursDto],
+    nullable: true,
+    description: 'null = unrestricted; [] = closed all week',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(42)
+  @ValidateNested({ each: true })
+  @Type(() => BranchOpeningHoursDto)
+  openingHours?: BranchOpeningHoursDto[] | null;
+
+  @ApiPropertyOptional({ example: 'Europe/Prague' })
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsTimeZone()
+  timeZone?: string;
+
   @IsString()
   @MinLength(1)
   @MaxLength(120)

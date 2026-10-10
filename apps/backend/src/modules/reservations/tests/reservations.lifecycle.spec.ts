@@ -71,6 +71,7 @@ describe('ReservationsService rental lifecycle', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
           },
         },
@@ -127,6 +128,7 @@ describe('ReservationsService rental lifecycle', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
           },
         },

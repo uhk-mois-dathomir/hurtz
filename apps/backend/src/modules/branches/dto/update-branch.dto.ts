@@ -1,8 +1,14 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
 import {
   IsBoolean,
   IsNumber,
+  IsArray,
+  ArrayMaxSize,
+  ValidateNested,
+  IsTimeZone,
+  ValidateIf,
   IsOptional,
   IsString,
   Max,
@@ -12,6 +18,23 @@ import {
 } from 'class-validator';
 
 export class UpdateBranchDto {
+  @ApiPropertyOptional({
+    type: [BranchOpeningHoursDto],
+    nullable: true,
+    description: 'null = unrestricted; [] = closed all week',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(42)
+  @ValidateNested({ each: true })
+  @Type(() => BranchOpeningHoursDto)
+  openingHours?: BranchOpeningHoursDto[] | null;
+
+  @ApiPropertyOptional({ example: 'Europe/Prague' })
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsTimeZone()
+  timeZone?: string;
+
   @ApiPropertyOptional({ description: 'New branch name; its identifier stays unchanged' })
   @IsOptional()
   @IsString()

@@ -9,10 +9,7 @@ export enum OAuthGrantType {
 
 @Entity({ name: 'oauth_grants' })
 @Index('idx_oauth_grants_expiry', ['expiresAt'])
-@Check(
-  'oauth_grants_type_check',
-  "((type)::text = ANY ((ARRAY['AUTH_REQUEST'::character varying, 'CODE'::character varying, 'ACCESS'::character varying, 'REFRESH'::character varying])::text[]))",
-)
+@Check('oauth_grants_type_check', "\"type\" IN ('AUTH_REQUEST','CODE','ACCESS','REFRESH')")
 @Index('idx_oauth_grants_user_client', { synchronize: false })
 @Index('idx_oauth_grants_family', { synchronize: false })
 export class OAuthGrant {

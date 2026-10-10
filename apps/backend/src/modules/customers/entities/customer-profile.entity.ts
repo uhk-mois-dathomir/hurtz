@@ -2,6 +2,7 @@ import type { DriverLicenseCategory } from '../types/driver-license-category';
 import { Check, Column, Entity, PrimaryColumn, ForeignKey, Index } from 'typeorm';
 
 @Entity({ name: 'customer_profiles' })
+@Check('chk_customer_birth_date', '"dateOfBirth" <= (CURRENT_TIMESTAMP AT TIME ZONE \'UTC\')::date')
 @Check(
   'chk_license_categories',
   `"driverLicenseCategories" <@ ARRAY['AM','A1','A2','A','B1','B','BE','C1','C1E','C','CE','D1','D1E','D','DE','T']::varchar[] AND array_position("driverLicenseCategories", NULL) IS NULL`,
@@ -32,6 +33,7 @@ export class CustomerProfile {
   })
   @PrimaryColumn({ type: 'uuid' })
   userId!: string;
+  @Column({ type: 'date', nullable: true }) dateOfBirth!: string | null;
   @Column({ type: 'varchar', length: 32, nullable: true }) phone!: string | null;
   @Column({ type: 'varchar', length: 40, nullable: true }) driverLicenseNumber!: string | null;
   @Column({ type: 'date', nullable: true }) driverLicenseValidUntil!: string | null;

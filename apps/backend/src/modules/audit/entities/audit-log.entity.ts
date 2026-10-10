@@ -8,10 +8,7 @@ export enum AuditSource {
 @Entity({ name: 'audit_logs' })
 @Index('idx_audit_logs_actor_created_at', ['actorUserId', 'createdAt'])
 @Index('idx_audit_logs_entity', ['entityType', 'entityId'])
-@Check(
-  'audit_logs_source_check',
-  "((source)::text = ANY ((ARRAY['MCP'::character varying, 'REST'::character varying])::text[]))",
-)
+@Check('audit_logs_source_check', "\"source\" IN ('MCP','REST')")
 export class AuditLog {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

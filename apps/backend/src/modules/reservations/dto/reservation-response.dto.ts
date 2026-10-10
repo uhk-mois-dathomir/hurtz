@@ -4,6 +4,8 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 
 export class ReservationResponseDto {
+  @ApiProperty({ example: 'HZ-100000', readOnly: true }) reservationNumber!: string;
+
   @ApiProperty({
     type: Number,
     nullable: true,
@@ -95,6 +97,7 @@ export class ReservationResponseDto {
       extraKmRateSnapshot: reservation.extraKmRateSnapshot,
       lateReturnHourlyRateSnapshot: reservation.lateReturnHourlyRateSnapshot,
       id: reservation.id,
+      reservationNumber: reservation.reservationNumber,
       pickupBranchId: reservation.pickupBranchId,
       returnBranchId: reservation.returnBranchId,
       pickupBranchNameSnapshot: reservation.pickupBranchNameSnapshot,

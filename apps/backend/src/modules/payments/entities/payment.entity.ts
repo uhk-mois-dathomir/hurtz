@@ -18,18 +18,9 @@ export enum PaymentMethod {
 @Entity({ name: 'payments' })
 @Index('idx_payments_reservation_created', ['reservationId', 'createdAt'])
 @Index('idx_payments_original', ['originalPaymentId'])
-@Check(
-  'payments_kind_check',
-  "((kind)::text = ANY ((ARRAY['RENTAL'::character varying, 'DEPOSIT'::character varying, 'REFUND'::character varying])::text[]))",
-)
-@Check(
-  'payments_status_check',
-  "((status)::text = ANY ((ARRAY['PENDING'::character varying, 'PAID'::character varying, 'FAILED'::character varying])::text[]))",
-)
-@Check(
-  'payments_method_check',
-  "((method)::text = ANY ((ARRAY['CASH'::character varying, 'BANK_TRANSFER'::character varying, 'SIMULATED'::character varying])::text[]))",
-)
+@Check('payments_kind_check', "\"kind\" IN ('RENTAL','DEPOSIT','REFUND')")
+@Check('payments_status_check', "\"status\" IN ('PENDING','PAID','FAILED')")
+@Check('payments_method_check', "\"method\" IN ('CASH','BANK_TRANSFER','SIMULATED')")
 @Check('chk_payment_amount', '((amount > (0)::numeric) AND (amount <= 99999999.99))')
 @Check('payments_currency_check', "(currency ~ '^[A-Z]{3}$'::text)")
 @Check('chk_payment_paid_at', '(((status)::text = \'PAID\'::text) = ("paidAt" IS NOT NULL))')

@@ -3,6 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { CustomerProfile } from '../entities/customer-profile.entity';
 
 export class CustomerProfileResponseDto {
+  @ApiProperty({ type: String, format: 'date', nullable: true }) dateOfBirth!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true }) driverLicenseValidUntil!:
     string | null;
   @ApiProperty({ enum: DriverLicenseCategory, isArray: true })
@@ -18,6 +19,7 @@ export class CustomerProfileResponseDto {
   static fromProfile(userId: string, profile: CustomerProfile | null): CustomerProfileResponseDto {
     return {
       userId,
+      dateOfBirth: profile?.dateOfBirth ?? null,
       driverLicenseValidUntil: profile?.driverLicenseValidUntil ?? null,
       driverLicenseCategories: profile?.driverLicenseCategories ?? [],
       phone: profile?.phone ?? null,

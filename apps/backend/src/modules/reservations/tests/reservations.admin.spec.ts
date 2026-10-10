@@ -72,6 +72,7 @@ describe('ReservationsService admin operations', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },
@@ -118,6 +119,7 @@ describe('ReservationsService admin operations', () => {
           provide: BranchesService,
           useValue: {
             assertActive: async () => undefined,
+            assertOpenAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },

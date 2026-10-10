@@ -15,6 +15,12 @@ import {
 } from 'class-validator';
 
 export class UpdateCustomerProfileDto {
+  @ApiPropertyOptional({ type: String, format: 'date', nullable: true, example: '2000-05-20' })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  dateOfBirth?: string | null;
+
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true, example: '2030-12-31' })
   @IsOptional()
   @IsDateString({ strict: true })

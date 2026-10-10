@@ -61,6 +61,12 @@ export class CustomersService {
     await this.requireCustomer(userId);
     return this.dataSource.transaction(async (manager) => {
       const profile = await this.profiles.lock(manager, userId);
+      if (input.dateOfBirth !== undefined) {
+        if (input.dateOfBirth !== null && input.dateOfBirth > getLocalDate(new Date(), 'UTC')) {
+          throw new BadRequestException('Date of birth cannot be in the future');
+        }
+        profile.dateOfBirth = input.dateOfBirth;
+      }
       const previousLicense = JSON.stringify([
         profile.driverLicenseNumber,
         profile.driverLicenseValidUntil,
