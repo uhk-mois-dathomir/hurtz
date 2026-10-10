@@ -44,6 +44,12 @@ export class BranchesService {
     }
   }
 
+  async getPublicById(id: string): Promise<BranchResponseDto> {
+    const branch = await this.branchesRepository.findById(id);
+    if (branch === null) throw new NotFoundException('Branch not found');
+    return BranchResponseDto.fromEntity(branch);
+  }
+
   async getActiveById(id: string, manager?: EntityManager): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findById(id, manager);
     if (branch === null || !branch.isActive)

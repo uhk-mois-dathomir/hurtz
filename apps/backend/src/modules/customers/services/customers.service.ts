@@ -57,6 +57,7 @@ export class CustomersService {
   async updateProfile(
     userId: string,
     input: UpdateCustomerProfileDto,
+    source: AuditSource = AuditSource.REST,
   ): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);
     return this.dataSource.transaction(async (manager) => {
@@ -107,7 +108,7 @@ export class CustomersService {
       await this.audit.record(
         {
           actorUserId: userId,
-          source: AuditSource.REST,
+          source,
           action: 'update_customer_profile',
           entityType: 'customer_profile',
           entityId: userId,

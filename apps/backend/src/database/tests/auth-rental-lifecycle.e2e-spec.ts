@@ -1,3 +1,5 @@
+import { ReservationsService } from '../../modules/reservations/services/reservations.service';
+import { AuditSource } from '../../modules/audit/entities/audit-log.entity';
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { VehicleBlock } from '../../modules/reservations/entities/vehicle-block.entity';
 import assert from 'node:assert/strict';
@@ -1497,6 +1499,60 @@ describe('authenticated rental lifecycle e2e', () => {
     await dataSource.query('UPDATE reservations SET "totalPrice" = "totalPrice" WHERE id = $1', [
       fixture.reservationId,
     ]);
+  });
+
+  it('extends an actually picked-up rental while preserving rates, mileage and private driver history', async () => {
+    const fixture = await createRentalFixture(false, {
+      includedKmPerDay: 300,
+      extraKmRate: 5,
+      lateReturnHourlyRate: 200,
+    });
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1000),
+      fixture.reservationId,
+    ]);
+    const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 100 },
+    });
+    assert.equal(pickup.response.status, 200);
+    assert.ok(app);
+    const service = app.get(ReservationsService);
+    const customer = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ email: 'rental-customer@example.com' });
+    const before = await dataSource
+      .getRepository(Reservation)
+      .findOneByOrFail({ id: fixture.reservationId });
+    const input = {
+      reservationId: before.id,
+      startAt: before.startAt,
+      endAt: new Date(before.endAt.getTime() + 86_400_000),
+    };
+    const quote = await service.quoteChangeForCustomer(customer.id, input);
+    const changed = await service.changeForCustomer(
+      customer.id,
+      {
+        ...input,
+        quoteFingerprint: quote.fingerprint,
+        quotedTotalPriceCents: quote.totalPriceCents,
+        quotedCurrency: quote.currency,
+      },
+      AuditSource.MCP,
+    );
+    assert.equal(changed.endAt.toISOString(), input.endAt.toISOString());
+    assert.equal(changed.totalPrice, quote.totalPrice);
+    assert.equal(changed.includedKmSnapshot, before.includedKmSnapshot);
+    assert.equal(changed.dailyRateSnapshot, before.dailyRateSnapshot);
+    const after = await dataSource.getRepository(Reservation).findOneByOrFail({ id: before.id });
+    assert.deepEqual(after.driverVerificationSnapshot, before.driverVerificationSnapshot);
+    await assert.rejects(
+      service.quoteChangeForCustomer(customer.id, {
+        ...input,
+        endAt: before.endAt,
+      }),
+    );
   });
 
   it('captures private driver history at pickup and keeps it after profile changes', async () => {

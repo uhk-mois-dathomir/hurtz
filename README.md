@@ -121,6 +121,13 @@ Nástroje MCP (všechny přes `src/modules/mcp/`):
 - `quote_reservation`: aktuální cenová nabídka se serverovým otiskem
 - `create_reservation`: vytvoření rezervace s potvrzenými podmínkami nabídky
 - `cancel_reservation`: storno vlastní rezervace
+- `get_my_profile`: vlastní kontaktní údaje, řidičský průkaz a stav jeho ověření
+- `update_my_profile`: změna telefonu, data narození a údajů řidičského průkazu; změna průkazu ruší ověření
+- `get_reservation_statement`: vlastní vyúčtování, doplatky, držená/použitá kauce a její použití
+- `list_reservation_payments`: vlastní platby a refundace včetně stavu
+- `get_rental_instructions`: termíny, adresy, otevírací doba a podmínky vlastní výpůjčky
+- `quote_reservation_change`: nabídka změny termínu nebo prodloužení s novou celkovou cenou
+- `change_reservation`: potvrzená změna termínu vlastní rezervace
 
 Zápisové nástroje musí externí MCP klient vyžadující souhlas uživatele
 prezentovat k potvrzení před voláním. MCP nyní vyžaduje přihlašovací
@@ -167,8 +174,8 @@ access/refresh tokeny stejné rodiny, včetně už otočených refresh tokenů.
 Zákazník může zobrazit propojené klienty na `GET /api/auth/connected-apps`
 a odpojit je na `DELETE /api/auth/connected-apps/:clientId`.
 
-Oprávnění `mcp:read` umožňuje vyhledávání vozidel a cenové nabídky.
-Oprávnění `mcp:write` umožňuje vytváření a rušení rezervací. Externí
+Oprávnění `mcp:read` umožňuje vyhledávání, nabídky a čtení vlastního profilu, rezervací a vyúčtování.
+Oprávnění `mcp:write` umožňuje vytváření, rušení a změny rezervací a úpravu vlastního profilu. Externí
 klient musí před zápisovým nástrojem získat souhlas uživatele; samotná
 anotace nástroje neslouží jako serverová kontrola tohoto souhlasu.
 Při zápisu se znovu kontroluje cena, termín i vlastnictví rezervace.
@@ -396,3 +403,13 @@ Entity obsahují názvy databázových cizích klíčů, kontrol a výjimek prot
 Ručně spravované indexy jsou označené `synchronize: false`, aby generátor zachoval
 jejich původní definici. Databázový regresní test kontroluje, že generátor po
 aplikaci migrací nenavrhuje žádnou změnu schématu.
+
+### Zákaznické MCP a změny rezervací
+
+Všech 15 nástrojů je určeno výhradně přihlášenému zákazníkovi. Identita pochází z autentizace, nikoli ze vstupu asistenta. MCP nemůže spravovat flotilu, předávat/vracet auta, ověřovat průkazy, měnit role, inkasovat platby nebo provádět refundace. Backend zatím nemá poskytovatele online platebních odkazů; platební nástroje čtou skutečné záznamy.
+
+Před převzetím lze změnit termín budoucí rezervace se stejným autem a pobočkami. Převzatou výpůjčku lze pouze prodloužit, dokud její původní konec neuplynul. Nejprve se volá `quote_reservation_change`; klient ukáže původní i nové termíny, novou celkovou cenu, rozdíl ceny a zachované podmínky. Po výslovném souhlasu zákazníka volá `change_reservation` s přesným otiskem a cenou. Backend pod zámky znovu kontroluje stav, dostupnost, servis, návaznost poboček a otevírací dobu. Nabídka auto neblokuje.
+
+Zůstává sjednaná denní sazba, měna, kauce, sazby doplatků i původní celkový limit kilometrů; prodloužení samo nepřidává kilometry. Změna ceny neinkasuje platbu ani automaticky nevrací přeplatek. Po ztracené odpovědi klient nejprve načte detail rezervace; opakované použití staré nabídky se odmítá.
+
+Nová migrace `AddReservationAmendments` přidává neměnnou historii potvrzených dodatků. Změna ceny vyžaduje odpovídající dodatek v téže databázové transakci; ostatní sjednané podmínky dál chrání databázové triggery. Migraci aplikujte z kořene pomocí `pnpm db:migrate` (vývojový start ji také spouští).

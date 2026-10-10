@@ -1,3 +1,4 @@
+import { ReservationAmendment } from '../modules/reservations/entities/reservation-amendment.entity';
 import { VehicleImage } from '../modules/vehicles/entities/vehicle-image.entity';
 import { DepositApplication } from '../modules/payments/entities/deposit-application.entity';
 import { ReservationCharge } from '../modules/reservations/entities/reservation-charge.entity';
@@ -37,6 +38,7 @@ const dataSource = new DataSource({
   database: environment.DB_NAME,
   synchronize: false,
   entities: [
+    ReservationAmendment,
     ReservationCharge,
     VehicleServiceRecord,
     CustomerProfile,

@@ -39,6 +39,20 @@ import {
   type ReservationAdminStats,
 } from '../repositories/reservations.repository';
 
+export interface ReservationChangeInput {
+  readonly reservationId: string;
+  readonly startAt: Date;
+  readonly endAt: Date;
+}
+
+export interface ReservationChangeQuote extends ReservationQuote {
+  readonly reservationId: string;
+  readonly previousStartAt: Date;
+  readonly previousEndAt: Date;
+  readonly previousTotalPrice: number;
+  readonly priceDifference: number;
+}
+
 export interface CreateReservationInput {
   readonly pickupBranchId?: string;
   readonly returnBranchId?: string;
@@ -194,6 +208,249 @@ export class ReservationsService {
         input.returnBranchId,
       ),
     );
+  }
+
+  async quoteChangeForCustomer(
+    customerUserId: string,
+    input: ReservationChangeInput,
+  ): Promise<ReservationChangeQuote> {
+    return this.dataSource.transaction(
+      async (manager) => (await this.prepareChange(manager, customerUserId, input)).quote,
+    );
+  }
+
+  async changeForCustomer(
+    customerUserId: string,
+    input: ReservationChangeInput & {
+      readonly quoteFingerprint: string;
+      readonly quotedTotalPriceCents: number;
+      readonly quotedCurrency: string;
+    },
+    source: AuditSource = AuditSource.REST,
+  ): Promise<ReservationResponseDto> {
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const { reservation, quote } = await this.prepareChange(manager, customerUserId, input);
+        if (
+          input.quoteFingerprint !== quote.fingerprint ||
+          input.quotedTotalPriceCents !== quote.totalPriceCents ||
+          input.quotedCurrency !== quote.currency
+        ) {
+          throw new ConflictException(
+            'Reservation terms changed. Review and approve a new change quote.',
+          );
+        }
+        await this.reservationsRepository.recordAmendment(manager, {
+          reservationId: reservation.id,
+          customerUserId,
+          previousStartAt: reservation.startAt,
+          previousEndAt: reservation.endAt,
+          startAt: input.startAt,
+          endAt: input.endAt,
+          previousRentalDays: reservation.rentalDays,
+          rentalDays: quote.rentalDays,
+          previousTotalPrice: reservation.totalPrice,
+          totalPrice: quote.totalPrice,
+          fingerprint: quote.fingerprint,
+          source,
+        });
+        reservation.startAt = input.startAt;
+        reservation.endAt = input.endAt;
+        reservation.rentalDays = quote.rentalDays;
+        reservation.totalPrice = quote.totalPrice;
+        await this.reservationsRepository.saveWithManager(manager, reservation);
+        if (this.auditService === undefined)
+          throw new Error('AuditService is required for reservation changes');
+        await this.auditService.record(
+          {
+            actorUserId: customerUserId,
+            source,
+            action: 'change_reservation',
+            entityType: 'reservation',
+            entityId: reservation.id,
+            metadata: {
+              previousStartAt: quote.previousStartAt.toISOString(),
+              previousEndAt: quote.previousEndAt.toISOString(),
+              startAt: input.startAt.toISOString(),
+              endAt: input.endAt.toISOString(),
+              previousTotalPrice: quote.previousTotalPrice,
+              totalPrice: quote.totalPrice,
+            },
+          },
+          manager,
+        );
+        return this.getRequiredById(reservation.id, manager);
+      });
+    } catch (error: unknown) {
+      if (
+        error instanceof QueryFailedError &&
+        hasDatabaseErrorCode(error.driverError) &&
+        error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
+      ) {
+        throw new ConflictException('Changed dates conflict with a reservation or maintenance');
+      }
+      throw error;
+    }
+  }
+
+  private async prepareChange(
+    manager: EntityManager,
+    customerUserId: string,
+    input: ReservationChangeInput,
+  ): Promise<{ reservation: Reservation; quote: ReservationChangeQuote }> {
+    // Same reservation -> vehicle lock order as pickup/return/cancellation.
+    const reservation = await this.reservationsRepository.findByIdForUpdate(
+      manager,
+      input.reservationId,
+    );
+    if (reservation === null || reservation.customerUserId !== customerUserId) {
+      throw new NotFoundException('Reservation not found');
+    }
+    const now = new Date();
+    if (
+      reservation.status !== ReservationStatus.CONFIRMED ||
+      reservation.returnAt !== null ||
+      now >= reservation.endAt ||
+      (reservation.pickupAt === null && now >= reservation.startAt)
+    ) {
+      throw new ConflictException('Only future reservations or current rentals can be changed');
+    }
+    const isPickedUp = reservation.pickupAt !== null;
+    if (
+      isPickedUp &&
+      (input.startAt.getTime() !== reservation.startAt.getTime() ||
+        input.endAt <= reservation.endAt)
+    ) {
+      throw new ConflictException('A picked-up rental can only extend its end time');
+    }
+    if (
+      input.startAt.getTime() === reservation.startAt.getTime() &&
+      input.endAt.getTime() === reservation.endAt.getTime()
+    ) {
+      throw new BadRequestException('Provide a different rental period');
+    }
+    const rentalDays = validateRentalWindow(
+      input.startAt,
+      input.endAt,
+      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+      isPickedUp ? new Date(reservation.startAt.getTime() - 1) : now,
+    );
+    const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
+      manager,
+      reservation.vehicleId,
+    );
+    if (
+      !vehicle.isActive ||
+      vehicle.status === VehicleStatus.INACTIVE ||
+      vehicle.status === VehicleStatus.MAINTENANCE
+    ) {
+      throw new ConflictException('Vehicle is not available');
+    }
+    if (
+      (await this.reservationsRepository.hasOverlap(
+        manager,
+        vehicle.id,
+        input.startAt,
+        input.endAt,
+        reservation.id,
+      )) ||
+      (await this.vehicleBlocksRepository.hasOverlap(
+        manager,
+        vehicle.id,
+        input.startAt,
+        input.endAt,
+      ))
+    ) {
+      throw new ConflictException('Changed dates conflict with a reservation or maintenance');
+    }
+    if (!isPickedUp) {
+      if (await this.reservationsRepository.hasOverdueOpenRental(manager, vehicle.id, now)) {
+        throw new ConflictException('Vehicle has an overdue rental awaiting return');
+      }
+      if (input.startAt.getTime() !== reservation.startAt.getTime()) {
+        await this.assertCanRemoveFromItinerary(manager, reservation);
+      }
+      const pickupBranchId =
+        (await this.reservationsRepository.findPreviousReturnBranch(
+          manager,
+          vehicle.id,
+          input.startAt,
+          reservation.id,
+        )) ?? vehicle.branchId;
+      if (pickupBranchId !== reservation.pickupBranchId) {
+        throw new ConflictException('Changed dates do not preserve the planned pickup branch');
+      }
+      this.branchesService.assertOpenAt(
+        await this.branchesService.getActiveById(reservation.pickupBranchId, manager),
+        input.startAt,
+      );
+    }
+    this.branchesService.assertOpenAt(
+      await this.branchesService.getActiveById(reservation.returnBranchId, manager),
+      input.endAt,
+    );
+    if (
+      await this.reservationsRepository.hasBranchConflict(
+        manager,
+        vehicle.id,
+        input.startAt,
+        input.endAt,
+        reservation.pickupBranchId,
+        reservation.returnBranchId,
+        reservation.id,
+      )
+    ) {
+      throw new ConflictException('Changed dates conflict with the vehicle branch itinerary');
+    }
+    // Preserve agreed daily rate, deposit and the existing total mileage allowance.
+    const totalPriceCents = Math.round(reservation.dailyRateSnapshot * 100) * rentalDays;
+    if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
+      throw new BadRequestException('Rental price exceeds the supported maximum');
+    }
+    const terms: Omit<ReservationQuote, 'fingerprint'> = {
+      vehicleId: reservation.vehicleId,
+      pickupBranchId: reservation.pickupBranchId,
+      returnBranchId: reservation.returnBranchId,
+      pickupBranchName: reservation.pickupBranchNameSnapshot,
+      returnBranchName: reservation.returnBranchNameSnapshot,
+      vehicleSnapshot: reservation.vehicleSnapshot ?? PublicVehicleResponseDto.fromEntity(vehicle),
+      startAt: input.startAt,
+      endAt: input.endAt,
+      dailyRate: reservation.dailyRateSnapshot,
+      rentalDays,
+      currency: reservation.currency,
+      totalPriceCents,
+      totalPrice: totalPriceCents / 100,
+      depositAmount: reservation.depositAmountSnapshot,
+      depositAmountCents: Math.round(reservation.depositAmountSnapshot * 100),
+      includedKmSnapshot: reservation.includedKmSnapshot,
+      extraKmRateSnapshot: reservation.extraKmRateSnapshot,
+      lateReturnHourlyRateSnapshot: reservation.lateReturnHourlyRateSnapshot,
+    };
+    const fingerprint = createHash('sha256')
+      .update(
+        JSON.stringify([
+          reservation.id,
+          reservation.startAt.toISOString(),
+          reservation.endAt.toISOString(),
+          reservation.totalPrice,
+          reservation.pickupAt?.toISOString() ?? null,
+          createReservationQuoteFingerprint(terms),
+        ]),
+      )
+      .digest('hex');
+    return {
+      reservation,
+      quote: {
+        ...terms,
+        fingerprint,
+        reservationId: reservation.id,
+        previousStartAt: reservation.startAt,
+        previousEndAt: reservation.endAt,
+        previousTotalPrice: reservation.totalPrice,
+        priceDifference: (totalPriceCents - Math.round(reservation.totalPrice * 100)) / 100,
+      },
+    };
   }
 
   deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {

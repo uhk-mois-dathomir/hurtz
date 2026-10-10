@@ -12,6 +12,10 @@ import { RequestAuthContextService } from '../../auth/services/request-auth-cont
 import { UserRole } from '../../auth/entities/user.entity';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 
+import { CustomersService } from '../../customers/services/customers.service';
+import { PaymentsService } from '../../payments/services/payments.service';
+import { ReservationBillingService } from '../../reservations/services/reservation-billing.service';
+
 const user = {
   id: '11111111-1111-4111-8111-111111111111',
   fullName: 'Test User',
@@ -37,20 +41,32 @@ async function setup(
     branches?: Record<string, unknown>;
     vehicles?: Record<string, unknown>;
     auth?: Record<string, unknown>;
+    customers?: Record<string, unknown>;
+    payments?: Record<string, unknown>;
+    billing?: Record<string, unknown>;
   } = {},
 ) {
   const transactionManager = {};
   const moduleRef = await Test.createTestingModule({
     providers: [
       McpService,
+      { provide: CustomersService, useValue: options.customers ?? {} },
+      { provide: PaymentsService, useValue: options.payments ?? {} },
+      { provide: ReservationBillingService, useValue: options.billing ?? {} },
       { provide: ReservationsService, useValue: reservations },
       { provide: BranchesService, useValue: options.branches ?? {} },
       { provide: VehiclesService, useValue: options.vehicles ?? {} },
-      { provide: RequestAuthContextService, useValue: options.auth ?? { getRequired: () => user, requireScope: () => undefined } },
+      {
+        provide: RequestAuthContextService,
+        useValue: options.auth ?? { getRequired: () => user, requireScope: () => undefined },
+      },
       { provide: AuditService, useValue: audit },
-      { provide: DataSource, useValue: {
-        transaction: async (cb: (manager: object) => Promise<unknown>) => cb(transactionManager),
-      } },
+      {
+        provide: DataSource,
+        useValue: {
+          transaction: async (cb: (manager: object) => Promise<unknown>) => cb(transactionManager),
+        },
+      },
     ],
   }).compile();
   const service = moduleRef.get(McpService);
@@ -63,7 +79,12 @@ describe('standalone MCP rental tools', () => {
     const branches = [{ name: 'Hradec Kralove', address: 'City centre', isActive: true }];
     let calls = 0;
     const { service } = await setup({}, undefined, {
-      branches: { listActive: async () => { calls += 1; return branches; } },
+      branches: {
+        listActive: async () => {
+          calls += 1;
+          return branches;
+        },
+      },
     });
     const result = await service.executeTool('list_branches', {});
     assert.deepEqual(result.structuredContent?.branches, branches);
@@ -73,8 +94,12 @@ describe('standalone MCP rental tools', () => {
 
   it('returns the public vehicle DTO, not internal fleet fields', async () => {
     const publicVehicle = {
-      id: vehicleId, make: 'Skoda', model: 'Octavia',
-      dailyRate: 1290, currency: 'CZK', branchName: 'Hradec Kralove',
+      id: vehicleId,
+      make: 'Skoda',
+      model: 'Octavia',
+      dailyRate: 1290,
+      currency: 'CZK',
+      branchName: 'Hradec Kralove',
     };
     const { service } = await setup({}, undefined, {
       vehicles: {
@@ -93,7 +118,12 @@ describe('standalone MCP rental tools', () => {
   it('paginates reservations for the authenticated account only', async () => {
     let customerId: string | undefined;
     let pagination: { page: number; limit: number } | undefined;
-    const pageResult = { items: [{ id: '33333333-3333-4333-8333-333333333333' }], total: 1, page: 2, limit: 5 };
+    const pageResult = {
+      items: [{ id: '33333333-3333-4333-8333-333333333333' }],
+      total: 1,
+      page: 2,
+      limit: 5,
+    };
     const { service } = await setup({
       findByCustomerPage: async (owner: string, query: { page: number; limit: number }) => {
         customerId = owner;
@@ -126,22 +156,32 @@ describe('standalone MCP rental tools', () => {
   it('enforces read/write scopes before calling domain methods', async () => {
     const required: string[] = [];
     let wrote = false;
-    const { service } = await setup({
-      findByCustomerPage: async () => ({ items: [], total: 0, page: 1, limit: 20 }),
-      cancel: async () => { wrote = true; },
-    }, undefined, {
-      auth: {
-        getRequired: () => user,
-        requireScope: (scope: string) => {
-          required.push(scope);
-          if (scope === 'mcp:write') throw new ForbiddenException();
+    const { service } = await setup(
+      {
+        findByCustomerPage: async () => ({ items: [], total: 0, page: 1, limit: 20 }),
+        cancel: async () => {
+          wrote = true;
         },
       },
-    });
+      undefined,
+      {
+        auth: {
+          getRequired: () => user,
+          requireScope: (scope: string) => {
+            required.push(scope);
+            if (scope === 'mcp:write') throw new ForbiddenException();
+          },
+        },
+      },
+    );
     await service.executeTool('list_my_reservations', {});
-    await assert.rejects(() => service.executeTool('cancel_reservation', {
-      reservationId: '33333333-3333-4333-8333-333333333333',
-    }), ForbiddenException);
+    await assert.rejects(
+      () =>
+        service.executeTool('cancel_reservation', {
+          reservationId: '33333333-3333-4333-8333-333333333333',
+        }),
+      ForbiddenException,
+    );
     assert.deepEqual(required, ['mcp:read', 'mcp:write']);
     assert.equal(wrote, false);
   });
@@ -150,7 +190,9 @@ describe('standalone MCP rental tools', () => {
     let creates = 0;
     const { service } = await setup({
       quote: async () => ({ vehicleId, totalPriceCents: 258000, currency: 'CZK', fingerprint }),
-      create: async () => { creates += 1; },
+      create: async () => {
+        creates += 1;
+      },
     });
     const quoted = await service.executeTool('quote_reservation', period);
     assert.equal(quoted.structuredContent?.quote !== undefined, true);
@@ -187,21 +229,31 @@ describe('standalone MCP rental tools', () => {
     });
     await service.executeTool('quote_reservation', offsetPeriod);
     await service.executeTool('search_vehicles', {
-      startAt: offsetPeriod.startAt, endAt: offsetPeriod.endAt,
+      startAt: offsetPeriod.startAt,
+      endAt: offsetPeriod.endAt,
     });
     await service.executeTool('create_reservation', {
-      ...offsetPeriod, quoteFingerprint: fingerprint,
-      quotedTotalPriceCents: 100000, quotedCurrency: 'CZK',
+      ...offsetPeriod,
+      quoteFingerprint: fingerprint,
+      quotedTotalPriceCents: 100000,
+      quotedCurrency: 'CZK',
     });
     assert.equal(calls, 3);
-    await assert.rejects(() => service.executeTool('quote_reservation', {
-      ...offsetPeriod, startAt: '2026-11-01T10:00:00',
-    }));
+    await assert.rejects(() =>
+      service.executeTool('quote_reservation', {
+        ...offsetPeriod,
+        startAt: '2026-11-01T10:00:00',
+      }),
+    );
   });
 
   it('requires a server quote before executing the booking operation', async () => {
     let creates = 0;
-    const { service } = await setup({ create: async () => { creates += 1; } });
+    const { service } = await setup({
+      create: async () => {
+        creates += 1;
+      },
+    });
     await assert.rejects(
       () => service.executeTool('create_reservation', period),
       /invalid_type|Invalid input|expected/i,
@@ -212,17 +264,25 @@ describe('standalone MCP rental tools', () => {
   it('binds the booking to the authenticated user and audits the transaction', async () => {
     let createdFor: string | undefined;
     const audits: string[] = [];
-    const { service, transactionManager } = await setup({
-      create: async (input: { customerUserId: string; quoteFingerprint: string }, manager: object) => {
-        assert.equal(manager, transactionManager);
-        createdFor = input.customerUserId;
-        assert.equal(input.quoteFingerprint, fingerprint);
-        return { id: '33333333-3333-4333-8333-333333333333' };
+    const { service, transactionManager } = await setup(
+      {
+        create: async (
+          input: { customerUserId: string; quoteFingerprint: string },
+          manager: object,
+        ) => {
+          assert.equal(manager, transactionManager);
+          createdFor = input.customerUserId;
+          assert.equal(input.quoteFingerprint, fingerprint);
+          return { id: '33333333-3333-4333-8333-333333333333' };
+        },
       },
-    }, { record: async (event: { action: string }, manager: object) => {
-      assert.equal(manager, transactionManager);
-      audits.push(event.action);
-    } });
+      {
+        record: async (event: { action: string }, manager: object) => {
+          assert.equal(manager, transactionManager);
+          audits.push(event.action);
+        },
+      },
+    );
     const result = await service.executeTool('create_reservation', {
       ...period,
       quotedTotalPriceCents: 258000,
@@ -237,12 +297,19 @@ describe('standalone MCP rental tools', () => {
 
   it('cancels only through the authenticated customer service and records audit', async () => {
     const audits: string[] = [];
-    const { service } = await setup({
-      cancel: async (_id: string, owner: string) => {
-        assert.equal(owner, user.id);
-        return { id: '33333333-3333-4333-8333-333333333333' };
+    const { service } = await setup(
+      {
+        cancel: async (_id: string, owner: string) => {
+          assert.equal(owner, user.id);
+          return { id: '33333333-3333-4333-8333-333333333333' };
+        },
       },
-    }, { record: async (event: { action: string }) => { audits.push(event.action); } });
+      {
+        record: async (event: { action: string }) => {
+          audits.push(event.action);
+        },
+      },
+    );
     const result = await service.executeTool('cancel_reservation', {
       reservationId: '33333333-3333-4333-8333-333333333333',
     });
@@ -252,14 +319,164 @@ describe('standalone MCP rental tools', () => {
 
   it('rolls back a write if auditing fails', async () => {
     const error = new Error('audit failed');
-    const { service } = await setup({
-      cancel: async () => ({ id: '33333333-3333-4333-8333-333333333333' }),
-    }, { record: async () => { throw error; } });
+    const { service } = await setup(
+      {
+        cancel: async () => ({ id: '33333333-3333-4333-8333-333333333333' }),
+      },
+      {
+        record: async () => {
+          throw error;
+        },
+      },
+    );
     await assert.rejects(
-      () => service.executeTool('cancel_reservation', {
-        reservationId: '33333333-3333-4333-8333-333333333333',
-      }),
+      () =>
+        service.executeTool('cancel_reservation', {
+          reservationId: '33333333-3333-4333-8333-333333333333',
+        }),
       error,
     );
+  });
+});
+
+describe('customer MCP account and billing tools', () => {
+  const reservationId = '33333333-3333-4333-8333-333333333333';
+  const profile = {
+    userId: user.id,
+    phone: '+420777123456',
+    driverLicenseNumber: 'AB123456',
+    dateOfBirth: '2000-01-01',
+    driverLicenseValidUntil: '2030-01-01',
+    driverLicenseCategories: ['B'],
+    driverLicenseVerifiedAt: null,
+    driverLicenseVerifiedBy: 'staff',
+  };
+
+  it('binds profile writes to the current customer and marks the domain audit as MCP', async () => {
+    let writes = 0;
+    const { service } = await setup({}, undefined, {
+      customers: {
+        getProfile: async (owner: string) => {
+          assert.equal(owner, user.id);
+          return profile;
+        },
+        updateProfile: async (owner: string, input: unknown, source: string) => {
+          assert.equal(owner, user.id);
+          assert.deepEqual(input, { phone: '+420777123456' });
+          assert.equal(source, 'MCP');
+          writes++;
+        },
+      },
+    });
+    const read = await service.executeTool('get_my_profile', {});
+    assert.equal(read.structuredContent?.profile !== undefined, true);
+    assert.equal(JSON.stringify(read).includes('staff'), false);
+    await service.executeTool('update_my_profile', { phone: '+420777123456' });
+    for (const input of [
+      {},
+      { userId: user.id },
+      { driverLicenseVerifiedAt: '2026-01-01' },
+      { role: 'ADMIN' },
+      { phone: 'invalid' },
+      { dateOfBirth: '2026-02-30' },
+      { driverLicenseCategories: ['B', 'B'] },
+    ]) {
+      await assert.rejects(() => service.executeTool('update_my_profile', input));
+    }
+    assert.equal(writes, 1);
+  });
+
+  it('passes authenticated identity to all billing services', async () => {
+    const ids: string[] = [];
+    const read = async (id: string, identity: unknown) => {
+      assert.equal(identity, user);
+      ids.push(id);
+      return [];
+    };
+    const { service } = await setup({}, undefined, {
+      payments: { statement: read, list: read, listDepositApplications: read },
+      billing: { list: read },
+    });
+    await service.executeTool('get_reservation_statement', { reservationId });
+    await service.executeTool('list_reservation_payments', { reservationId });
+    assert.deepEqual(ids, [reservationId, reservationId, reservationId, reservationId]);
+    await assert.rejects(() =>
+      service.executeTool('get_reservation_statement', { reservationId, userId: user.id }),
+    );
+  });
+
+  it('checks write scope before profile or reservation changes reach their domain services', async () => {
+    let writes = 0;
+    const { service } = await setup(
+      {
+        changeForCustomer: async () => {
+          writes++;
+        },
+      },
+      undefined,
+      {
+        customers: {
+          updateProfile: async () => {
+            writes++;
+          },
+        },
+        auth: {
+          getRequired: () => user,
+          requireScope: (scope: string) => {
+            if (scope === 'mcp:write') throw new ForbiddenException();
+          },
+        },
+      },
+    );
+    for (const name of ['update_my_profile', 'change_reservation']) {
+      await assert.rejects(() => service.executeTool(name, {}), ForbiddenException);
+    }
+    assert.equal(writes, 0);
+  });
+
+  it('does not expose customer tools as an administrator API', async () => {
+    const { service } = await setup({}, undefined, {
+      auth: {
+        requireScope: () => undefined,
+        getRequired: () => ({ ...user, role: UserRole.ADMIN }),
+      },
+    });
+    await assert.rejects(() => service.executeTool('get_my_profile', {}), ForbiddenException);
+  });
+
+  it('requires a change quote, uses the authenticated owner and marks the change as MCP', async () => {
+    let writes = 0;
+    const { service } = await setup({
+      quoteChangeForCustomer: async (
+        owner: string,
+        input: { reservationId: string; startAt: Date },
+      ) => {
+        assert.equal(owner, user.id);
+        assert.equal(input.reservationId, reservationId);
+        assert.equal(input.startAt.toISOString(), period.startAt);
+        return { fingerprint };
+      },
+      changeForCustomer: async (
+        owner: string,
+        input: { reservationId: string },
+        source: string,
+      ) => {
+        assert.equal(owner, user.id);
+        assert.equal(input.reservationId, reservationId);
+        assert.equal(source, 'MCP');
+        writes++;
+        return { id: reservationId };
+      },
+    });
+    const change = { reservationId, startAt: period.startAt, endAt: period.endAt };
+    await service.executeTool('quote_reservation_change', change);
+    await assert.rejects(() => service.executeTool('change_reservation', change));
+    await service.executeTool('change_reservation', {
+      ...change,
+      quoteFingerprint: fingerprint,
+      quotedTotalPriceCents: 258000,
+      quotedCurrency: 'CZK',
+    });
+    assert.equal(writes, 1);
   });
 });

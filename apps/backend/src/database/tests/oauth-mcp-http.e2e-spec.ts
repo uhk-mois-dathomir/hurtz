@@ -7,6 +7,9 @@ import type { INestApplication } from '@nestjs/common';
 import { z } from 'zod';
 import { DEMO_VEHICLES } from '../seeds/demo-fleet.data';
 import { seedDemoFleet } from '../seeds/seed-demo-fleet';
+import { ReservationAmendment } from '../../modules/reservations/entities/reservation-amendment.entity';
+import { AuditService } from '../../modules/audit/services/audit.service';
+import { AuditLog } from '../../modules/audit/entities/audit-log.entity';
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { OAuthGrant, OAuthGrantType } from '../../modules/oauth/entities/oauth-grant.entity';
 import { OAuthClient } from '../../modules/oauth/entities/oauth-client.entity';
@@ -408,7 +411,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     assert.ok(oauth.code_challenge_methods_supported.includes('S256'));
   });
 
-  it('supports the MCP initialize, discovery and booking flow with OAuth scope enforcement', async () => {
+  it('supports the MCP initialize, discovery and booking flow with OAuth scope enforcement', async (t) => {
     await seedDemoFleet(dataSource);
     const readToken = await obtainAccessToken('mcp-read@example.com', 'mcp:read');
     const writeToken = await obtainAccessToken('mcp-write@example.com', 'mcp:read mcp:write');
@@ -449,11 +452,35 @@ describe('real HTTP OAuth and MCP endpoints', () => {
         ),
       })
       .parse(await rpc(writeToken, 'tools/list', {})).tools;
-    assert.equal(tools.length, 8);
+    assert.deepEqual(
+      tools.map((tool) => tool.name).sort(),
+      [
+        'list_branches',
+        'get_vehicle_details',
+        'list_my_reservations',
+        'get_reservation_details',
+        'search_vehicles',
+        'quote_reservation',
+        'create_reservation',
+        'cancel_reservation',
+        'get_my_profile',
+        'update_my_profile',
+        'get_reservation_statement',
+        'list_reservation_payments',
+        'get_rental_instructions',
+        'quote_reservation_change',
+        'change_reservation',
+      ].sort(),
+    );
     for (const tool of tools) {
       assert.equal(
         tool.annotations.readOnlyHint,
-        tool.name !== 'create_reservation' && tool.name !== 'cancel_reservation',
+        ![
+          'create_reservation',
+          'cancel_reservation',
+          'update_my_profile',
+          'change_reservation',
+        ].includes(tool.name),
       );
     }
     const call = async (token: string, name: string, args: Record<string, unknown>) =>
@@ -519,6 +546,166 @@ describe('real HTTP OAuth and MCP endpoints', () => {
       reservationId: reservation.id,
     });
     assert.equal(foreign.isError, true);
+    const ownInput = { reservationId: reservation.id };
+    const profile = await call(writeToken, 'get_my_profile', {});
+    assert.notEqual(profile.isError, true);
+    const deniedProfile = await call(readToken, 'update_my_profile', { phone: '+420777123456' });
+    assert.equal(deniedProfile.isError, true);
+    const updated = await call(writeToken, 'update_my_profile', {
+      phone: '+420777123456',
+      driverLicenseNumber: 'AB123456',
+      driverLicenseValidUntil: '2030-12-31',
+      driverLicenseCategories: ['B'],
+    });
+    assert.notEqual(updated.isError, true);
+    assert.equal(
+      z
+        .object({ phone: z.literal('+420777123456'), driverLicenseVerifiedAt: z.null() })
+        .parse(updated.structuredContent?.profile).phone,
+      '+420777123456',
+    );
+    const forgedProfile = await call(writeToken, 'update_my_profile', {
+      driverLicenseVerifiedAt: '2026-01-01',
+    });
+    assert.equal(forgedProfile.isError, true);
+    for (const name of [
+      'get_reservation_statement',
+      'list_reservation_payments',
+      'get_rental_instructions',
+    ]) {
+      assert.notEqual((await call(writeToken, name, ownInput)).isError, true);
+      assert.equal((await call(readToken, name, ownInput)).isError, true);
+    }
+    const statement = await call(writeToken, 'get_reservation_statement', ownInput);
+    assert.equal(
+      z.object({ rentalRemaining: z.number() }).parse(statement.structuredContent?.statement)
+        .rentalRemaining,
+      quote.totalPriceCents / 100,
+    );
+    const changePeriod = {
+      ...ownInput,
+      startAt: period.startAt,
+      endAt: '2027-01-13T10:00:00+01:00',
+    };
+    assert.equal((await call(readToken, 'quote_reservation_change', changePeriod)).isError, true);
+    const changeQuoteResult = await call(writeToken, 'quote_reservation_change', changePeriod);
+    assert.notEqual(changeQuoteResult.isError, true);
+    const changeQuote = z
+      .object({ totalPriceCents: z.number(), currency: z.string(), fingerprint: z.string() })
+      .parse(changeQuoteResult.structuredContent?.quote);
+    const changeBooking = {
+      ...changePeriod,
+      quoteFingerprint: changeQuote.fingerprint,
+      quotedTotalPriceCents: changeQuote.totalPriceCents,
+      quotedCurrency: changeQuote.currency,
+    };
+    assert.equal((await call(readToken, 'change_reservation', changeBooking)).isError, true);
+    assert.equal(
+      (await call(writeToken, 'change_reservation', { ...changeBooking, quotedTotalPriceCents: 1 }))
+        .isError,
+      true,
+    );
+    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 0);
+    const blockingPeriod = {
+      vehicleId,
+      startAt: '2027-01-12T10:00:00+01:00',
+      endAt: '2027-01-13T10:00:00+01:00',
+    };
+    const blockingQuote = z
+      .object({ totalPriceCents: z.number(), currency: z.string(), fingerprint: z.string() })
+      .parse(
+        (await call(writeToken, 'quote_reservation', blockingPeriod)).structuredContent?.quote,
+      );
+    const blockingReservation = z.object({ id: z.uuid() }).parse(
+      (
+        await call(writeToken, 'create_reservation', {
+          ...blockingPeriod,
+          quoteFingerprint: blockingQuote.fingerprint,
+          quotedTotalPriceCents: blockingQuote.totalPriceCents,
+          quotedCurrency: blockingQuote.currency,
+          idempotencyKey: 'mcp-http-change-blocker',
+        })
+      ).structuredContent?.reservation,
+    );
+    assert.equal((await call(writeToken, 'change_reservation', changeBooking)).isError, true);
+    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 0);
+    assert.notEqual(
+      (await call(writeToken, 'cancel_reservation', { reservationId: blockingReservation.id }))
+        .isError,
+      true,
+    );
+    const auditFailure = t.mock.method(app.get(AuditService), 'record', async () => {
+      throw new Error('Simulated audit failure');
+    });
+    try {
+      assert.equal((await call(writeToken, 'change_reservation', changeBooking)).isError, true);
+    } finally {
+      auditFailure.mock.restore();
+    }
+    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 0);
+    assert.equal(
+      (
+        await dataSource.getRepository(Reservation).findOneByOrFail({ id: reservation.id })
+      ).endAt.toISOString(),
+      '2027-01-12T09:00:00.000Z',
+    );
+    const changes = await Promise.all([
+      call(writeToken, 'change_reservation', changeBooking),
+      call(writeToken, 'change_reservation', changeBooking),
+    ]);
+    assert.equal(changes.filter((value) => value.isError !== true).length, 1);
+    assert.equal(changes.filter((value) => value.isError === true).length, 1);
+    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 1);
+    const changeAudit = await dataSource
+      .getRepository(AuditLog)
+      .findOneByOrFail({ action: 'change_reservation' });
+    assert.equal(changeAudit.source, 'MCP');
+    const profileAudit = await dataSource
+      .getRepository(AuditLog)
+      .findOneByOrFail({ action: 'update_customer_profile' });
+    assert.equal(profileAudit.source, 'MCP');
+    const changedReservation = await dataSource
+      .getRepository(Reservation)
+      .findOneByOrFail({ id: reservation.id });
+    assert.equal(changedReservation.endAt.toISOString(), '2027-01-13T09:00:00.000Z');
+    assert.equal(changedReservation.totalPrice, changeQuote.totalPriceCents / 100);
+    await assert.rejects(
+      dataSource.query('UPDATE reservations SET "totalPrice" = "totalPrice" + 1 WHERE id = $1', [
+        reservation.id,
+      ]),
+    );
+    await assert.rejects(
+      dataSource.query('DELETE FROM reservation_amendments WHERE "reservationId" = $1', [
+        reservation.id,
+      ]),
+    );
+    const overlap = await call(writeToken, 'quote_reservation', {
+      vehicleId,
+      startAt: '2027-01-12T10:00:00+01:00',
+      endAt: '2027-01-14T10:00:00+01:00',
+    });
+    assert.equal(overlap.isError, true);
+    const reschedule = {
+      ...ownInput,
+      startAt: '2027-01-18T10:00:00+01:00',
+      endAt: '2027-01-19T10:00:00+01:00',
+    };
+    const movedQuote = z
+      .object({ totalPriceCents: z.number(), currency: z.string(), fingerprint: z.string() })
+      .parse(
+        (await call(writeToken, 'quote_reservation_change', reschedule)).structuredContent?.quote,
+      );
+    assert.notEqual(
+      (
+        await call(writeToken, 'change_reservation', {
+          ...reschedule,
+          quoteFingerprint: movedQuote.fingerprint,
+          quotedTotalPriceCents: movedQuote.totalPriceCents,
+          quotedCurrency: movedQuote.currency,
+        })
+      ).isError,
+      true,
+    );
     const cancelled = await call(writeToken, 'cancel_reservation', {
       reservationId: reservation.id,
     });
@@ -528,6 +715,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
         .status,
       'CANCELLED',
     );
+    assert.equal((await call(writeToken, 'quote_reservation_change', changePeriod)).isError, true);
     const invalid = await call(readToken, 'get_vehicle_details', { vehicleId: 'invalid' });
     assert.equal(invalid.isError, true);
   });

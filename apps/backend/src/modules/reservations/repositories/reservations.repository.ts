@@ -1,3 +1,4 @@
+import { ReservationAmendment } from '../entities/reservation-amendment.entity';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
@@ -199,9 +200,10 @@ export class ReservationsRepository {
     endAt: Date,
     pickupBranchId: string,
     returnBranchId: string,
+    excludedId?: string,
   ): Promise<boolean> {
     const repository = manager.getRepository(Reservation);
-    const [previous, next] = await Promise.all([
+    const queries = [
       repository
         .createQueryBuilder('reservation')
         .select(['reservation.id', 'reservation.returnBranchId'])
@@ -211,8 +213,7 @@ export class ReservationsRepository {
         })
         .andWhere('reservation.endAt <= :startAt', { startAt })
         .orderBy('reservation.endAt', 'DESC')
-        .take(1)
-        .getOne(),
+        .take(1),
       repository
         .createQueryBuilder('reservation')
         .select(['reservation.id', 'reservation.pickupBranchId'])
@@ -222,9 +223,12 @@ export class ReservationsRepository {
         })
         .andWhere('reservation.startAt >= :endAt', { endAt })
         .orderBy('reservation.startAt', 'ASC')
-        .take(1)
-        .getOne(),
-    ]);
+        .take(1),
+    ] as const;
+    if (excludedId !== undefined) {
+      for (const query of queries) query.andWhere('reservation.id <> :excludedId', { excludedId });
+    }
+    const [previous, next] = await Promise.all([queries[0].getOne(), queries[1].getOne()]);
     return (
       (previous !== null && previous.returnBranchId !== pickupBranchId) ||
       (next !== null && next.pickupBranchId !== returnBranchId)
@@ -236,15 +240,17 @@ export class ReservationsRepository {
     vehicleId: string,
     startAt: Date,
     endAt: Date,
+    excludedId?: string,
   ): Promise<boolean> {
-    return manager
+    const query = manager
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
       .andWhere('reservation.status IN (:...statuses)', { statuses: ACTIVE_STATUSES })
       .andWhere('reservation.startAt < :endAt', { endAt })
-      .andWhere('reservation.endAt > :startAt', { startAt })
-      .getExists();
+      .andWhere('reservation.endAt > :startAt', { startAt });
+    if (excludedId !== undefined) query.andWhere('reservation.id <> :excludedId', { excludedId });
+    return query.getExists();
   }
 
   hasOverdueOpenRental(manager: EntityManager, vehicleId: string, now: Date): Promise<boolean> {
@@ -475,6 +481,13 @@ export class ReservationsRepository {
 
   async save(reservation: Reservation): Promise<Reservation> {
     return this.repository.save(reservation);
+  }
+
+  async recordAmendment(
+    manager: EntityManager,
+    input: Omit<ReservationAmendment, 'id' | 'transactionId' | 'createdAt'>,
+  ): Promise<void> {
+    await manager.getRepository(ReservationAmendment).insert(input);
   }
 
   async saveWithManager(manager: EntityManager, reservation: Reservation): Promise<Reservation> {

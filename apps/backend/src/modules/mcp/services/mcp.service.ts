@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { ForbiddenException, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { DataSource } from 'typeorm';
@@ -11,6 +11,19 @@ import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { FuelType, Transmission, VehicleCategory } from '../../vehicles/entities/vehicle.entity';
+
+import { UserRole } from '../../auth/entities/user.entity';
+import { CustomersService } from '../../customers/services/customers.service';
+import { PaymentsService } from '../../payments/services/payments.service';
+import { ReservationBillingService } from '../../reservations/services/reservation-billing.service';
+import { updateCustomerProfileInput } from '../schemas/customer-profile.schema';
+
+const writeTools = new Set([
+  'create_reservation',
+  'cancel_reservation',
+  'update_my_profile',
+  'change_reservation',
+]);
 
 const emptyInput = z.object({}).strict();
 
@@ -61,6 +74,19 @@ const createReservationInput = rentalPeriodInput.extend({
     .optional(),
 });
 
+const changePeriodInput = z
+  .object({
+    reservationId: z.uuid(),
+    startAt: z.iso.datetime({ offset: true }),
+    endAt: z.iso.datetime({ offset: true }),
+  })
+  .strict();
+const changeReservationInput = changePeriodInput.extend({
+  quoteFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  quotedTotalPriceCents: z.number().int().nonnegative(),
+  quotedCurrency: z.string().regex(/^[A-Z]{3}$/),
+});
+
 const cancelReservationInput = z.object({
   reservationId: z.uuid(),
 });
@@ -90,13 +116,31 @@ export class McpService implements OnModuleDestroy {
     private readonly dataSource: DataSource,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
+    private readonly customersService: CustomersService,
+    private readonly paymentsService: PaymentsService,
+    private readonly billingService: ReservationBillingService,
   ) {}
 
   async executeTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
-    this.authContext.requireScope(
-      name === 'create_reservation' || name === 'cancel_reservation' ? 'mcp:write' : 'mcp:read',
-    );
+    this.authContext.requireScope(writeTools.has(name) ? 'mcp:write' : 'mcp:read');
+    if (this.authContext.getRequired().role !== UserRole.CUSTOMER) {
+      throw new ForbiddenException('MCP tools are available only to customers');
+    }
     switch (name) {
+      case 'quote_reservation_change':
+        return this.quoteReservationChange(rawInput);
+      case 'change_reservation':
+        return this.changeReservation(rawInput);
+      case 'get_my_profile':
+        return this.getMyProfile(rawInput);
+      case 'update_my_profile':
+        return this.updateMyProfile(rawInput);
+      case 'get_reservation_statement':
+        return this.getReservationStatement(rawInput);
+      case 'list_reservation_payments':
+        return this.listReservationPayments(rawInput);
+      case 'get_rental_instructions':
+        return this.getRentalInstructions(rawInput);
       case 'list_branches':
         return this.listBranches(rawInput);
       case 'get_vehicle_details':
@@ -120,6 +164,113 @@ export class McpService implements OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     await this.handler.close();
+  }
+
+  private async quoteReservationChange(rawInput: unknown): Promise<McpExecutionResult> {
+    const input = changePeriodInput.parse(rawInput);
+    const quote = await this.reservationsService.quoteChangeForCustomer(
+      this.authContext.getRequired().id,
+      {
+        reservationId: input.reservationId,
+        startAt: new Date(input.startAt),
+        endAt: new Date(input.endAt),
+      },
+    );
+    return { text: JSON.stringify(quote), structuredContent: { quote } };
+  }
+
+  private async changeReservation(rawInput: unknown): Promise<McpExecutionResult> {
+    const input = changeReservationInput.parse(rawInput);
+    const reservation = await this.reservationsService.changeForCustomer(
+      this.authContext.getRequired().id,
+      {
+        ...input,
+        startAt: new Date(input.startAt),
+        endAt: new Date(input.endAt),
+      },
+      AuditSource.MCP,
+    );
+    return { text: JSON.stringify(reservation), structuredContent: { reservation } };
+  }
+
+  private async getMyProfile(rawInput: unknown): Promise<McpExecutionResult> {
+    emptyInput.parse(rawInput);
+    const user = this.authContext.getRequired();
+    const profile = await this.customersService.getProfile(user.id);
+    const result = {
+      fullName: user.fullName,
+      email: user.email,
+      phone: profile.phone,
+      dateOfBirth: profile.dateOfBirth,
+      driverLicenseNumber: profile.driverLicenseNumber,
+      driverLicenseValidUntil: profile.driverLicenseValidUntil,
+      driverLicenseCategories: profile.driverLicenseCategories,
+      driverLicenseVerifiedAt: profile.driverLicenseVerifiedAt,
+    };
+    return { text: JSON.stringify(result), structuredContent: { profile: result } };
+  }
+
+  private async updateMyProfile(rawInput: unknown): Promise<McpExecutionResult> {
+    const input = updateCustomerProfileInput.parse(rawInput);
+    const user = this.authContext.getRequired();
+    await this.customersService.updateProfile(user.id, input, AuditSource.MCP);
+    return this.getMyProfile({});
+  }
+
+  private async getReservationStatement(rawInput: unknown): Promise<McpExecutionResult> {
+    const { reservationId } = reservationDetailsInput.strict().parse(rawInput);
+    const user = this.authContext.getRequired();
+    const [statement, charges, depositApplications] = await Promise.all([
+      this.paymentsService.statement(reservationId, user),
+      this.billingService.list(reservationId, user),
+      this.paymentsService.listDepositApplications(reservationId, user),
+    ]);
+    return {
+      text: JSON.stringify({ statement, charges, depositApplications }),
+      structuredContent: { statement, charges, depositApplications },
+    };
+  }
+
+  private async listReservationPayments(rawInput: unknown): Promise<McpExecutionResult> {
+    const { reservationId } = reservationDetailsInput.strict().parse(rawInput);
+    const payments = await this.paymentsService.list(reservationId, this.authContext.getRequired());
+    return { text: JSON.stringify(payments), structuredContent: { payments } };
+  }
+
+  private async getRentalInstructions(rawInput: unknown): Promise<McpExecutionResult> {
+    const { reservationId } = reservationDetailsInput.strict().parse(rawInput);
+    const user = this.authContext.getRequired();
+    const reservation = await this.reservationsService.getByCustomerId(reservationId, user.id);
+    const [pickupBranch, returnBranch, profile] = await Promise.all([
+      this.branchesService.getPublicById(reservation.pickupBranchId),
+      this.branchesService.getPublicById(reservation.returnBranchId),
+      this.customersService.getProfile(user.id),
+    ]);
+    const instructions = {
+      reservationId,
+      reservationNumber: reservation.reservationNumber,
+      status: reservation.status,
+      pickup: { at: reservation.startAt, branch: pickupBranch },
+      return: { at: reservation.endAt, branch: returnBranch },
+      terms: {
+        depositAmount: reservation.depositAmountSnapshot,
+        currency: reservation.currency,
+        includedKm: reservation.includedKmSnapshot,
+        extraKmRate: reservation.extraKmRateSnapshot,
+        lateReturnHourlyRate: reservation.lateReturnHourlyRateSnapshot,
+      },
+      driverLicense: {
+        verified: profile.driverLicenseVerifiedAt !== null,
+        validUntil: profile.driverLicenseValidUntil,
+        categories: profile.driverLicenseCategories,
+      },
+      guidance:
+        'Pick-up requires a current, verified category B driver license. ' +
+        'Branch opening hours and timeZone are local to each branch; null openingHours means unspecified. ' +
+        'Verification shown here does not guarantee eligibility on the pickup date. ' +
+        'Only the rental desk can record actual pickup and return.',
+    };
+    return { text: JSON.stringify(instructions), structuredContent: { instructions } };
   }
 
   private async listBranches(rawInput: unknown): Promise<McpExecutionResult> {
@@ -282,6 +433,10 @@ export class McpService implements OnModuleDestroy {
           "then obtain the customer's explicit approval in the MCP host before calling create_reservation. " +
           'The host must confirm all write actions; tool annotations are not proof of user consent. ' +
           'Use list_my_reservations or get_reservation_details to identify an existing reservation before cancellation. ' +
+          'Use get_my_profile and update_my_profile for customer profile details; license changes reset verification. ' +
+          'Use get_reservation_statement and list_reservation_payments for billing; no online payment links are available. ' +
+          'For date changes or extensions use quote_reservation_change, present all new terms, obtain explicit approval, then change_reservation. ' +
+          'Use get_rental_instructions for branch opening hours and agreed pickup/return terms. ' +
           'A booking is confirmed only after create_reservation returns successfully. ' +
           'Do not ask the customer for their password, session token, or account ID: the OAuth login supplies identity.',
       },
@@ -381,6 +536,82 @@ export class McpService implements OnModuleDestroy {
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       },
       async (input) => this.toProtocolResult(await this.executeTool('cancel_reservation', input)),
+    );
+
+    server.registerTool(
+      'get_my_profile',
+      {
+        description:
+          'Read your authenticated customer profile, contact details and driver-license verification status. Never supply a user ID. Does not verify a license.',
+        inputSchema: emptyInput,
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+      },
+      async (input) => this.toProtocolResult(await this.executeTool('get_my_profile', input)),
+    );
+    server.registerTool(
+      'update_my_profile',
+      {
+        description:
+          'WRITE: Update only your phone, date of birth or driver-license details after explicit customer approval. Null clears a field. Changing license details resets staff verification. Cannot change identity, email, password, roles or verify a license.',
+        inputSchema: updateCustomerProfileInput,
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      },
+      async (input) => this.toProtocolResult(await this.executeTool('update_my_profile', input)),
+    );
+    server.registerTool(
+      'get_reservation_statement',
+      {
+        description:
+          'Read the billing statement for your own reservation: base rent, itemized charges, rental payments and remaining balance, deposit held, applied and remaining, plus deposit applications. Amounts are in major currency units. A deposit is not automatically payment of rent. Does not collect payments or issue refunds.',
+        inputSchema: reservationDetailsInput.strict(),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+      },
+      async (input) =>
+        this.toProtocolResult(await this.executeTool('get_reservation_statement', input)),
+    );
+    server.registerTool(
+      'list_reservation_payments',
+      {
+        description:
+          'Read payment and refund records for your own reservation, including status, method, amount and currency in major units. Does not initiate payment; Hurtz currently has no online payment-link provider.',
+        inputSchema: reservationDetailsInput.strict(),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+      },
+      async (input) =>
+        this.toProtocolResult(await this.executeTool('list_reservation_payments', input)),
+    );
+    server.registerTool(
+      'get_rental_instructions',
+      {
+        description:
+          'Read pickup and return dates, branch addresses, opening hours and time zones, agreed deposit and mileage/late-return terms, and driver-license status for your own reservation. Does not record pickup or return. Null opening hours mean unspecified; do not invent hours or guarantee pickup eligibility.',
+        inputSchema: reservationDetailsInput.strict(),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+      },
+      async (input) =>
+        this.toProtocolResult(await this.executeTool('get_rental_instructions', input)),
+    );
+
+    server.registerTool(
+      'quote_reservation_change',
+      {
+        description:
+          'Read-only server quote for changing dates of your own reservation, keeping the vehicle and both branches. Before pickup you can reschedule; after pickup you can only extend endAt while retaining startAt. Expired, completed, cancelled and no-show rentals cannot change. Preserves agreed daily rate, deposit, total included mileage and excess/late rates. Returns previous and proposed dates, full new rental price, price difference and fingerprint. A lower price does not automatically issue a refund. No hold is placed.',
+        inputSchema: changePeriodInput,
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+      },
+      async (input) =>
+        this.toProtocolResult(await this.executeTool('quote_reservation_change', input)),
+    );
+    server.registerTool(
+      'change_reservation',
+      {
+        description:
+          'WRITE: Apply a quoted date change or extension to your own reservation. First call quote_reservation_change and show previous/proposed dates, full new total, price difference, currency, deposit and unchanged total mileage allowance. Obtain explicit customer approval and pass exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency. Server rechecks ownership, availability and terms transactionally. Does not charge or refund money. After a lost response read reservation details before retrying; stale quotes are rejected.',
+        inputSchema: changeReservationInput,
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+      },
+      async (input) => this.toProtocolResult(await this.executeTool('change_reservation', input)),
     );
 
     return server;

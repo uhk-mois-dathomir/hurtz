@@ -1,3 +1,4 @@
+import { ReservationAmendment } from './entities/reservation-amendment.entity';
 import { CustomersModule } from '../customers/customers.module';
 import { ReservationCharge } from './entities/reservation-charge.entity';
 import { ReservationChargesRepository } from './repositories/reservation-charges.repository';
@@ -24,6 +25,7 @@ import { ReservationsService } from './services/reservations.service';
       Reservation,
       ReservationIdempotency,
       VehicleBlock,
+      ReservationAmendment,
       ReservationCharge,
     ]),
     AuthModule,
