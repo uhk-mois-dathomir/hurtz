@@ -80,22 +80,37 @@ export async function seedDemoFleet(
       existingDemoIds.push(existing.id);
     }
 
-    if (existingDemoIds.length > 0) {
-      // Matching UUID, VIN and plate alone do not prove that an existing car
-      // was created by this seed. Its original creation event must still exist.
-      const creationEvents = await eventRepository.findBy({
-        vehicleId: In(existingDemoIds),
-        eventType: VehicleEventType.VEHICLE_CREATED,
-      });
-      const ownedIds = new Set(
-        creationEvents
-          .filter((event) => event.metadata?.source === 'demo-fleet-seed')
-          .map((event) => event.vehicleId),
-      );
-      for (const vehicleId of existingDemoIds) {
-        if (!ownedIds.has(vehicleId)) {
-          throw new Error('Demo vehicle ID collides with an unrelated existing vehicle');
-        }
+    // Existing demo UUIDs must have a creation event written by the seed.
+    // That event also proves the original name of a branch subsequently renamed by an admin.
+    const creationEvents =
+      existingDemoIds.length === 0
+        ? []
+        : await eventRepository.findBy({
+            vehicleId: In(existingDemoIds),
+            eventType: VehicleEventType.VEHICLE_CREATED,
+          });
+    const ownedEvents = creationEvents.filter(
+      (event) => event.metadata?.source === 'demo-fleet-seed',
+    );
+    const ownedIds = new Set(ownedEvents.map((event) => event.vehicleId));
+    for (const vehicleId of existingDemoIds) {
+      if (!ownedIds.has(vehicleId)) {
+        throw new Error('Demo vehicle ID collides with an unrelated existing vehicle');
+      }
+    }
+
+    for (const expectedBranch of branches) {
+      const persisted = byBranchId.get(expectedBranch.id);
+      if (persisted === undefined) {
+        throw new Error('Demo branch is missing: ' + expectedBranch.name);
+      }
+      if (
+        persisted.name !== expectedBranch.name &&
+        !ownedEvents.some((event) => event.branchName === expectedBranch.name)
+      ) {
+        // A renamed seeded branch has surviving vehicle creation events.
+        // Without evidence, the same UUID could belong to an unrelated branch.
+        throw new Error('Demo branch ID collides with an unrelated existing branch');
       }
     }
 
