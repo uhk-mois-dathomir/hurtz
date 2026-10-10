@@ -13,7 +13,8 @@ const DAY_MS = 86_400_000;
 export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DataMaintenanceService.name);
   private interval?: ReturnType<typeof setInterval>;
-  private isRunning = false;
+  private cleanup?: Promise<void>;
+  private isStopping = false;
 
   constructor(
     private readonly authService: AuthService,
@@ -23,13 +24,16 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    void this.runSafe();
-    this.interval = setInterval(() => { void this.runSafe(); }, CLEANUP_INTERVAL_MS);
+    this.startCleanup();
+    this.interval = setInterval(() => this.startCleanup(), CLEANUP_INTERVAL_MS);
     this.interval.unref();
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
+    this.isStopping = true;
     if (this.interval !== undefined) clearInterval(this.interval);
+    // Finish the active run before TypeORM closes its connection pool.
+    await this.cleanup;
   }
 
   async runOnce(now = new Date()): Promise<void> {
@@ -37,21 +41,30 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     const cutoff = new Date(now.getTime() - retentionDays * DAY_MS);
     await this.authService.cleanupExpiredSessions();
     await this.oauth.cleanupExpired(now);
-    const removedIdempotency = await this.reservations.deleteExpiredIdempotencyKeys(cutoff, IDEMPOTENCY_BATCH_SIZE);
+    const removedIdempotency = await this.reservations.deleteExpiredIdempotencyKeys(
+      cutoff,
+      IDEMPOTENCY_BATCH_SIZE,
+    );
     this.logger.log(`Old reservation idempotency keys removed: ${removedIdempotency}`);
     const removedClients = await this.oauth.cleanupOrphanedClients(cutoff, IDEMPOTENCY_BATCH_SIZE);
     this.logger.log(`Unused OAuth clients removed: ${removedClients}`);
   }
 
+  private startCleanup(): void {
+    if (this.isStopping || this.cleanup !== undefined) return;
+    this.cleanup = this.runSafe().finally(() => {
+      this.cleanup = undefined;
+    });
+  }
+
   private async runSafe(): Promise<void> {
-    if (this.isRunning) return;
-    this.isRunning = true;
     try {
       await this.runOnce();
     } catch (error: unknown) {
-      this.logger.error('Scheduled data cleanup failed', error instanceof Error ? error.stack : undefined);
-    } finally {
-      this.isRunning = false;
+      this.logger.error(
+        'Scheduled data cleanup failed',
+        error instanceof Error ? error.stack : undefined,
+      );
     }
   }
 }

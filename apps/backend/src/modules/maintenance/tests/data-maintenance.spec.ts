@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
 
-import type { AuthService } from '../../auth/services/auth.service';
-import type { ReservationsService } from '../../reservations/services/reservations.service';
-import type { OAuthService } from '../../oauth/services/oauth.service';
+import { AuthService } from '../../auth/services/auth.service';
+import { ReservationsService } from '../../reservations/services/reservations.service';
+import { OAuthService } from '../../oauth/services/oauth.service';
 import { DataMaintenanceService } from '../services/data-maintenance.service';
 
 describe('data retention cleanup', () => {
@@ -42,5 +43,71 @@ describe('data retention cleanup', () => {
     );
     await service.runOnce(now);
     assert.deepEqual(events, ['sessions', 'oauthGrants', 'idempotency', 'oauthClients']);
+  });
+  it('waits for active cleanup before database shutdown', async () => {
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const events: string[] = [];
+    const module = await Test.createTestingModule({
+      providers: [
+        DataMaintenanceService,
+        { provide: ConfigService, useValue: new ConfigService({ DATA_RETENTION_DAYS: 30 }) },
+        {
+          provide: AuthService,
+          useValue: {
+            cleanupExpiredSessions: async () => {
+              events.push('started');
+              await pending;
+              events.push('sessions');
+            },
+          },
+        },
+        {
+          provide: OAuthService,
+          useValue: {
+            cleanupExpired: async () => {
+              events.push('oauth');
+              return 0;
+            },
+            cleanupOrphanedClients: async () => {
+              events.push('clients');
+              return 0;
+            },
+          },
+        },
+        {
+          provide: ReservationsService,
+          useValue: {
+            deleteExpiredIdempotencyKeys: async () => {
+              events.push('reservations');
+              return 0;
+            },
+          },
+        },
+      ],
+    }).compile();
+    const service = module.get(DataMaintenanceService);
+    service.onModuleInit();
+    const stopping = service.onModuleDestroy().then(() => {
+      events.push('stopped');
+    });
+    try {
+      await Promise.resolve();
+      assert.deepEqual(events, ['started']);
+    } finally {
+      release();
+      await stopping;
+      await module.close();
+    }
+    assert.deepEqual(events, [
+      'started',
+      'sessions',
+      'oauth',
+      'reservations',
+      'clients',
+      'stopped',
+    ]);
   });
 });

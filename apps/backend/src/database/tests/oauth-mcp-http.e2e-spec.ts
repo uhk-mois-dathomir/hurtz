@@ -4,6 +4,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 
 import type { INestApplication } from '@nestjs/common';
+import { z } from 'zod';
+import { DEMO_VEHICLES } from '../seeds/demo-fleet.data';
+import { seedDemoFleet } from '../seeds/seed-demo-fleet';
+import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { OAuthGrant, OAuthGrantType } from '../../modules/oauth/entities/oauth-grant.entity';
 import { OAuthClient } from '../../modules/oauth/entities/oauth-client.entity';
 import { OAuthService } from '../../modules/oauth/services/oauth.service';
@@ -58,7 +62,7 @@ async function newClient() {
   return clientId as string;
 }
 
-async function authorize(clientId: string) {
+async function authorize(clientId: string, scope = 'mcp:read mcp:write') {
   const verifier = randomBytes(32).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const params = new URLSearchParams({
@@ -68,7 +72,7 @@ async function authorize(clientId: string) {
     code_challenge: challenge,
     code_challenge_method: 'S256',
     resource,
-    scope: 'mcp:read mcp:write',
+    scope,
     state: 'state-123',
   });
   const response = await fetch(url + '/oauth/authorize?' + params.toString(), {
@@ -91,6 +95,63 @@ async function exchange(clientId: string, code: string, verifier: string) {
     resource,
   });
 }
+
+async function obtainAccessToken(email: string, scope: string): Promise<string> {
+  await registerUser(email);
+  const clientId = await newClient();
+  const auth = await authorize(clientId, scope);
+  const approval = await post('/oauth/consent', {
+    ticket: auth.ticket,
+    approved: 'yes',
+    email,
+    password,
+  });
+  assert.equal(approval.status, 303);
+  const code = new URL(approval.headers.get('location') ?? '').searchParams.get('code');
+  assert.ok(code);
+  const response = await exchange(clientId, code, auth.verifier);
+  assert.equal(response.status, 200);
+  return z.object({ access_token: z.string() }).parse(await response.json()).access_token;
+}
+
+async function rpc(token: string, method: string, params: Record<string, unknown>) {
+  const response = await fetch(url + '/mcp', {
+    method: 'POST',
+    // Remote server-side assistants need no browser cookie or Origin header.
+    headers: {
+      accept: 'application/json, text/event-stream',
+      authorization: 'Bearer ' + token,
+      'content-type': 'application/json',
+      'mcp-protocol-version': '2025-11-25',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  assert.equal(response.status, 200);
+  const envelope = z.object({ jsonrpc: z.literal('2.0'), id: z.literal(1), result: z.unknown() });
+  const contentType = response.headers.get('content-type') ?? '';
+  if (contentType.startsWith('text/event-stream')) {
+    const events = (await response.text()).split(/\r?\n\r?\n/);
+    for (const event of events) {
+      const data = event
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trimStart())
+        .join('\n');
+      if (data === '') continue;
+      const result = envelope.safeParse(JSON.parse(data));
+      if (result.success) return result.data.result;
+    }
+    throw new Error('MCP stream ended without a JSON-RPC response');
+  }
+  assert.ok(contentType.startsWith('application/json'));
+  return envelope.parse(await response.json()).result;
+}
+
+const toolResult = z.object({
+  content: z.array(z.object({ type: z.literal('text'), text: z.string() })),
+  structuredContent: z.record(z.string(), z.unknown()).optional(),
+  isError: z.boolean().optional(),
+});
 
 describe('real HTTP OAuth and MCP endpoints', () => {
   before(async () => {
@@ -313,5 +374,161 @@ describe('real HTTP OAuth and MCP endpoints', () => {
       new URL(response.headers.get('location') ?? '').searchParams.get('error'),
       'access_denied',
     );
+  });
+  it('publishes OAuth discovery and an authentication challenge for remote assistants', async () => {
+    const unauthorized = await fetch(url + '/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+    });
+    assert.equal(unauthorized.status, 401);
+    assert.equal(
+      unauthorized.headers.get('www-authenticate'),
+      `Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource/mcp"`,
+    );
+    const metadata = await fetch(url + '/.well-known/oauth-protected-resource/mcp');
+    assert.equal(metadata.status, 200);
+    assert.deepEqual(await metadata.json(), {
+      resource,
+      authorization_servers: [issuer],
+      bearer_methods_supported: ['header'],
+      scopes_supported: ['mcp:read', 'mcp:write'],
+    });
+    const response = await fetch(url + '/.well-known/oauth-authorization-server');
+    assert.equal(response.status, 200);
+    const oauth = z
+      .object({
+        issuer: z.literal(issuer),
+        registration_endpoint: z.literal(issuer + '/oauth/register'),
+        token_endpoint_auth_methods_supported: z.array(z.string()),
+        code_challenge_methods_supported: z.array(z.string()),
+      })
+      .parse(await response.json());
+    assert.ok(oauth.token_endpoint_auth_methods_supported.includes('none'));
+    assert.ok(oauth.code_challenge_methods_supported.includes('S256'));
+  });
+
+  it('supports the MCP initialize, discovery and booking flow with OAuth scope enforcement', async () => {
+    await seedDemoFleet(dataSource);
+    const readToken = await obtainAccessToken('mcp-read@example.com', 'mcp:read');
+    const writeToken = await obtainAccessToken('mcp-write@example.com', 'mcp:read mcp:write');
+    const initialized = z
+      .object({
+        protocolVersion: z.literal('2025-11-25'),
+        serverInfo: z.object({ name: z.literal('hurtz-rental') }),
+        capabilities: z.object({ tools: z.object({}).passthrough() }),
+      })
+      .parse(
+        await rpc(writeToken, 'initialize', {
+          protocolVersion: '2025-11-25',
+          capabilities: {},
+          clientInfo: { name: 'Generic assistant', version: '1.0.0' },
+        }),
+      );
+    assert.equal(initialized.serverInfo.name, 'hurtz-rental');
+    const notification = await fetch(url + '/mcp', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json, text/event-stream',
+        authorization: 'Bearer ' + writeToken,
+        'content-type': 'application/json',
+        'mcp-protocol-version': initialized.protocolVersion,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    });
+    assert.equal(notification.status, 202);
+    await notification.text();
+    const tools = z
+      .object({
+        tools: z.array(
+          z.object({
+            name: z.string(),
+            inputSchema: z.object({ type: z.literal('object') }),
+            annotations: z.object({ readOnlyHint: z.boolean() }),
+          }),
+        ),
+      })
+      .parse(await rpc(writeToken, 'tools/list', {})).tools;
+    assert.equal(tools.length, 8);
+    for (const tool of tools) {
+      assert.equal(
+        tool.annotations.readOnlyHint,
+        tool.name !== 'create_reservation' && tool.name !== 'cancel_reservation',
+      );
+    }
+    const call = async (token: string, name: string, args: Record<string, unknown>) =>
+      toolResult.parse(await rpc(token, 'tools/call', { name, arguments: args }));
+    const branches = await call(readToken, 'list_branches', {});
+    assert.notEqual(branches.isError, true);
+    assert.equal(z.array(z.unknown()).parse(branches.structuredContent?.branches).length, 2);
+    const vehicleId = DEMO_VEHICLES[0]!.id;
+    const period = {
+      vehicleId,
+      startAt: '2027-01-11T10:00:00+01:00',
+      endAt: '2027-01-12T10:00:00+01:00',
+    };
+    const details = await call(readToken, 'get_vehicle_details', { vehicleId });
+    assert.notEqual(details.isError, true);
+    const publicVehicle = z
+      .record(z.string(), z.unknown())
+      .parse(details.structuredContent?.vehicle);
+    for (const field of ['latitude', 'longitude', 'odometerKm', 'vin']) {
+      assert.equal(field in publicVehicle, false);
+    }
+    const search = await call(readToken, 'search_vehicles', {
+      startAt: period.startAt,
+      endAt: period.endAt,
+    });
+    assert.notEqual(search.isError, true);
+    const quoteResult = await call(readToken, 'quote_reservation', period);
+    assert.notEqual(quoteResult.isError, true);
+    const quote = z
+      .object({
+        totalPriceCents: z.number(),
+        currency: z.string(),
+        fingerprint: z.string(),
+      })
+      .parse(quoteResult.structuredContent?.quote);
+    const booking = {
+      ...period,
+      quotedTotalPriceCents: quote.totalPriceCents,
+      quotedCurrency: quote.currency,
+      quoteFingerprint: quote.fingerprint,
+      idempotencyKey: 'mcp-http-booking',
+    };
+    const denied = await call(readToken, 'create_reservation', booking);
+    assert.equal(denied.isError, true);
+    assert.equal(await dataSource.getRepository(Reservation).count(), 0);
+    const created = await call(writeToken, 'create_reservation', booking);
+    assert.notEqual(created.isError, true);
+    const reservation = z.object({ id: z.uuid() }).parse(created.structuredContent?.reservation);
+    const retried = await call(writeToken, 'create_reservation', booking);
+    assert.notEqual(retried.isError, true);
+    assert.equal(
+      z.object({ id: z.uuid() }).parse(retried.structuredContent?.reservation).id,
+      reservation.id,
+    );
+    assert.equal(await dataSource.getRepository(Reservation).count(), 1);
+    const listed = await call(writeToken, 'list_my_reservations', {});
+    assert.notEqual(listed.isError, true);
+    const own = await call(writeToken, 'get_reservation_details', {
+      reservationId: reservation.id,
+    });
+    assert.notEqual(own.isError, true);
+    const foreign = await call(readToken, 'get_reservation_details', {
+      reservationId: reservation.id,
+    });
+    assert.equal(foreign.isError, true);
+    const cancelled = await call(writeToken, 'cancel_reservation', {
+      reservationId: reservation.id,
+    });
+    assert.notEqual(cancelled.isError, true);
+    assert.equal(
+      z.object({ status: z.literal('CANCELLED') }).parse(cancelled.structuredContent?.reservation)
+        .status,
+      'CANCELLED',
+    );
+    const invalid = await call(readToken, 'get_vehicle_details', { vehicleId: 'invalid' });
+    assert.equal(invalid.isError, true);
   });
 });
