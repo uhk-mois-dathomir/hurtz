@@ -7,6 +7,8 @@ import {
   ReservationStatus,
   type ReservationVehicleSnapshot,
 } from '../entities/reservation.entity';
+import { ReservationCharge } from '../entities/reservation-charge.entity';
+import type { ReturnCharge } from '../domain/return-charges';
 import { ReservationIdempotency } from '../entities/reservation-idempotency.entity';
 
 interface ReservationInsert {
@@ -24,6 +26,9 @@ interface ReservationInsert {
   readonly dailyRateSnapshot: number;
   readonly rentalDays: number;
   readonly currency: string;
+  readonly includedKmSnapshot: number | null;
+  readonly extraKmRateSnapshot: number;
+  readonly lateReturnHourlyRateSnapshot: number;
   readonly totalPrice: number;
   readonly depositAmountSnapshot: number;
 }
@@ -437,6 +442,35 @@ export class ReservationsRepository {
         amount: Number(amount),
       })),
     };
+  }
+
+  async findChargesTotal(manager: EntityManager, reservationId: string): Promise<number> {
+    const row = await manager
+      .getRepository(ReservationCharge)
+      .createQueryBuilder('charge')
+      .select('COALESCE(SUM(charge.amount), 0)', 'total')
+      .where('charge.reservationId = :reservationId AND charge.voidedAt IS NULL', { reservationId })
+      .getRawOne<{ total: string }>();
+    return Number(row?.total ?? 0);
+  }
+
+  async insertReturnCharges(
+    manager: EntityManager,
+    reservationId: string,
+    currency: string,
+    actorUserId: string,
+    charges: ReturnCharge[],
+  ): Promise<void> {
+    await manager.getRepository(ReservationCharge).insert(
+      charges.map((charge) => ({
+        ...charge,
+        reservationId,
+        currency,
+        recordedBy: actorUserId,
+        voidedAt: null,
+        voidedBy: null,
+      })),
+    );
   }
 
   async save(reservation: Reservation): Promise<Reservation> {

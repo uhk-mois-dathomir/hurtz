@@ -25,6 +25,9 @@ export function createReservationQuoteFingerprint(
         currency: quote.currency,
         totalPriceCents: quote.totalPriceCents,
         depositAmountCents: quote.depositAmountCents,
+        includedKmSnapshot: quote.includedKmSnapshot,
+        extraKmRateSnapshot: quote.extraKmRateSnapshot,
+        lateReturnHourlyRateSnapshot: quote.lateReturnHourlyRateSnapshot,
       }),
     )
     .digest('hex');

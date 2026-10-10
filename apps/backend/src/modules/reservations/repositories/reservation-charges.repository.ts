@@ -25,7 +25,9 @@ export class ReservationChargesRepository {
   }
   insert(
     manager: EntityManager,
-    input: Omit<ReservationCharge, 'id' | 'createdAt'>,
+    input: Omit<ReservationCharge, 'id' | 'createdAt' | 'source'> & {
+      source?: ReservationCharge['source'];
+    },
   ): Promise<ReservationCharge> {
     const repository = manager.getRepository(ReservationCharge);
     return repository.save(repository.create(input));

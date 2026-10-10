@@ -1,3 +1,4 @@
+import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
@@ -66,6 +67,17 @@ export class ReservationsController {
     @Query() query: AdminReservationsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     return this.reservationsService.findForAdminPage(query);
+  }
+
+  @Get('admin/:id/driver-verification')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: DriverVerificationResponseDto })
+  getDriverVerification(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DriverVerificationResponseDto> {
+    return this.reservationsService.getDriverVerificationForAdmin(id);
   }
 
   @Get('admin/overdue')

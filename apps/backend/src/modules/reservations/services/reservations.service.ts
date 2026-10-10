@@ -1,3 +1,5 @@
+import { calculateReturnCharges } from '../domain/return-charges';
+import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { CustomersService } from '../../customers/services/customers.service';
 import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
 import { createHash } from 'node:crypto';
@@ -268,6 +270,9 @@ export class ReservationsService {
           currency: quote.currency,
           totalPrice: quote.totalPrice,
           depositAmountSnapshot: quote.depositAmount,
+          includedKmSnapshot: quote.includedKmSnapshot,
+          extraKmRateSnapshot: quote.extraKmRateSnapshot,
+          lateReturnHourlyRateSnapshot: quote.lateReturnHourlyRateSnapshot,
         });
         // Record REST creation here; MCP writes have their own audit source.
         if (this.auditService !== undefined && !isExternalTransaction) {
@@ -493,6 +498,12 @@ export class ReservationsService {
     return this.reservationsRepository.getAdminStats(start, end);
   }
 
+  async getDriverVerificationForAdmin(id: string): Promise<DriverVerificationResponseDto> {
+    const reservation = await this.reservationsRepository.findById(id);
+    if (reservation === null) throw new NotFoundException('Reservation not found');
+    return { snapshot: reservation.driverVerificationSnapshot ?? null };
+  }
+
   async pickupForAdmin(
     id: string,
     dto: PickupReservationDto,
@@ -585,13 +596,45 @@ export class ReservationsService {
       reservation.returnAt = new Date();
       reservation.returnOdometerKm = dto.odometerKm;
       reservation.status = ReservationStatus.COMPLETED;
+      const charges = calculateReturnCharges({
+        includedKmSnapshot: reservation.includedKmSnapshot,
+        extraKmRateSnapshot: reservation.extraKmRateSnapshot,
+        lateReturnHourlyRateSnapshot: reservation.lateReturnHourlyRateSnapshot,
+        pickupOdometerKm: reservation.pickupOdometerKm,
+        returnOdometerKm: dto.odometerKm,
+        endAt: reservation.endAt,
+        returnAt: reservation.returnAt,
+      });
+      if (charges.length > 0) {
+        const existingCharges = await this.reservationsRepository.findChargesTotal(
+          manager,
+          reservation.id,
+        );
+        const billedCents =
+          Math.round(reservation.totalPrice * 100) +
+          Math.round(existingCharges * 100) +
+          charges.reduce((sum, charge) => sum + Math.round(charge.amount * 100), 0);
+        if (!Number.isSafeInteger(billedCents) || billedCents > MAX_TOTAL_PRICE_CENTS)
+          throw new BadRequestException('Return charges exceed the supported bill total');
+      }
+      if (charges.length > 0 && actorUserId === undefined)
+        throw new BadRequestException('An administrator is required to record automatic charges');
       await this.reservationsRepository.saveWithManager(manager, reservation);
+      if (charges.length > 0 && actorUserId !== undefined) {
+        await this.reservationsRepository.insertReturnCharges(
+          manager,
+          reservation.id,
+          reservation.currency,
+          actorUserId,
+          charges,
+        );
+      }
       await this.recordAdminAudit(
         actorUserId,
         'return_reservation',
         'reservation',
         reservation.id,
-        { vehicleId: reservation.vehicleId, odometerKm: dto.odometerKm },
+        { vehicleId: reservation.vehicleId, odometerKm: dto.odometerKm, automaticCharges: charges },
         manager,
       );
     });
@@ -803,6 +846,10 @@ export class ReservationsService {
       dailyRate: vehicle.dailyRate,
       rentalDays,
       currency: vehicle.currency,
+      includedKmSnapshot:
+        vehicle.includedKmPerDay == null ? null : vehicle.includedKmPerDay * rentalDays,
+      extraKmRateSnapshot: vehicle.extraKmRate ?? 0,
+      lateReturnHourlyRateSnapshot: vehicle.lateReturnHourlyRate ?? 0,
       totalPriceCents,
       depositAmount: vehicle.depositAmount,
       depositAmountCents: Math.round(vehicle.depositAmount * 100),

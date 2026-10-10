@@ -68,6 +68,10 @@ export enum FuelType {
   "(((latitude IS NULL) = (longitude IS NULL)) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)))",
 )
 @Index('idx_vehicles_branch_id', { synchronize: false })
+@Check(
+  'chk_vehicle_rental_rules',
+  '"includedKmPerDay" BETWEEN 0 AND 1000000 AND "extraKmRate" BETWEEN 0 AND 99999999.99 AND "lateReturnHourlyRate" BETWEEN 0 AND 99999999.99',
+)
 export class Vehicle {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -105,6 +109,15 @@ export class Vehicle {
 
   @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
   depositAmount!: number;
+
+  @Column({ type: 'integer', nullable: true })
+  includedKmPerDay!: number | null;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
+  extraKmRate!: number;
+
+  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
+  lateReturnHourlyRate!: number;
 
   @Column({ type: 'varchar', length: 32, default: VehicleStatus.AVAILABLE })
   status!: VehicleStatus;

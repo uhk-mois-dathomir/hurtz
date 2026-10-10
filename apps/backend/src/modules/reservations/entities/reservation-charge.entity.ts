@@ -1,6 +1,7 @@
 import { Check, Column, Entity, ForeignKey, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer } from '../../../common/database/numeric.transformer';
 export enum ReservationChargeKind {
+  MILEAGE = 'MILEAGE',
   LATE_RETURN = 'LATE_RETURN',
   FUEL = 'FUEL',
   DAMAGE = 'DAMAGE',
@@ -12,11 +13,18 @@ export enum ReservationChargeKind {
 @Index('idx_reservation_charges_recorder', ['recordedBy'])
 @Index('idx_reservation_charges_voider', ['voidedBy'])
 @Check('chk_charge_amount', 'amount > 0 AND amount <= 99999999.99')
-@Check('chk_charge_kind', "kind IN ('LATE_RETURN','FUEL','DAMAGE','ACCESSORY','OTHER')")
+@Check('chk_charge_kind', "kind IN ('MILEAGE','LATE_RETURN','FUEL','DAMAGE','ACCESSORY','OTHER')")
 @Check('chk_charge_currency', "currency ~ '^[A-Z]{3}$'")
 @Check('chk_charge_description', 'length(btrim(description)) > 0')
 @Check('chk_charge_void', '("voidedAt" IS NULL) = ("voidedBy" IS NULL)')
+@Index('idx_charge_automatic_source', ['reservationId', 'source'], {
+  unique: true,
+  where: 'source IS NOT NULL',
+})
+@Check('chk_charge_source', "source IN ('RETURN_MILEAGE','RETURN_LATE')")
 export class ReservationCharge {
+  @Column({ type: 'varchar', length: 20, nullable: true }) source!:
+    'RETURN_MILEAGE' | 'RETURN_LATE' | null;
   @PrimaryGeneratedColumn('uuid') id!: string;
   @ForeignKey('reservations', 'id', { name: 'fk_charge_reservation', onDelete: 'RESTRICT' })
   @Column({ type: 'uuid' })

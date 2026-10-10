@@ -143,7 +143,14 @@ async function verifyRentalLicense(customer: string, admin: string): Promise<voi
   assert.equal(verified.response.status, 200);
 }
 
-async function createRentalFixture(oneWay = false): Promise<{
+async function createRentalFixture(
+  oneWay = false,
+  rentalRules: {
+    includedKmPerDay?: number | null;
+    extraKmRate?: number;
+    lateReturnHourlyRate?: number;
+  } = {},
+): Promise<{
   admin: string;
   customer: string;
   vehicleId: string;
@@ -178,6 +185,7 @@ async function createRentalFixture(oneWay = false): Promise<{
       model: 'Octavia',
       registrationPlate: 'NEW-0001',
       depositAmount: 5000,
+      ...rentalRules,
       vin: 'TMBJG7NE7L0123456',
       category: 'COMPACT',
       transmission: 'AUTOMATIC',
@@ -1433,5 +1441,307 @@ describe('authenticated rental lifecycle e2e', () => {
       ]),
       (error) => hasConstraint(error, 'deposit_application_immutable'),
     );
+  });
+  it('protects agreed prices, snapshots and billing rules after payment', async () => {
+    const fixture = await createRentalFixture(false, {
+      includedKmPerDay: 300,
+      extraKmRate: 5,
+      lateReturnHourlyRate: 200,
+    });
+    const payment = await request('/payments', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        reservationId: fixture.reservationId,
+        kind: 'RENTAL',
+        method: 'SIMULATED',
+        amount: 300,
+      },
+    });
+    assert.equal(payment.response.status, 201);
+    const paid = await request(`/payments/${String(getObject(payment.body).id)}/status`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { status: 'PAID' },
+    });
+    assert.equal(paid.response.status, 200);
+    for (const assignment of [
+      '"totalPrice" = 0',
+      '"dailyRateSnapshot" = 2',
+      "currency = 'EUR'",
+      `"vehicleSnapshot" = '{}'::jsonb`,
+      '"includedKmSnapshot" = 0',
+      '"extraKmRateSnapshot" = 99',
+      '"lateReturnHourlyRateSnapshot" = 999',
+    ]) {
+      await assert.rejects(
+        dataSource.query(`UPDATE reservations SET ${assignment} WHERE id = $1`, [
+          fixture.reservationId,
+        ]),
+        (error) => hasConstraint(error, 'reservation_terms_immutable'),
+      );
+    }
+    const updated = await request(`/fleet/${fixture.vehicleId}`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { dailyRate: 2000, includedKmPerDay: 100, extraKmRate: 50, lateReturnHourlyRate: 500 },
+    });
+    assert.equal(updated.response.status, 200);
+    const booking = getObject(
+      (await request(`/reservations/${fixture.reservationId}`, { cookie: fixture.customer })).body,
+    );
+    assert.equal(booking.extraKmRateSnapshot, 5);
+    assert.equal(booking.lateReturnHourlyRateSnapshot, 200);
+    assert.equal(booking.dailyRateSnapshot, 1000);
+    await dataSource.query('UPDATE reservations SET "totalPrice" = "totalPrice" WHERE id = $1', [
+      fixture.reservationId,
+    ]);
+  });
+
+  it('captures private driver history at pickup and keeps it after profile changes', async () => {
+    const fixture = await createRentalFixture();
+    const endpoint = `/reservations/admin/${fixture.reservationId}/driver-verification`;
+    assert.equal((await request(endpoint)).response.status, 401);
+    assert.equal((await request(endpoint, { cookie: fixture.customer })).response.status, 403);
+    assert.equal(
+      getObject((await request(endpoint, { cookie: fixture.admin })).body).snapshot,
+      null,
+    );
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1000),
+      fixture.reservationId,
+    ]);
+    const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 100 },
+    });
+    assert.equal(pickup.response.status, 200);
+    assert.equal('driverVerificationSnapshot' in getObject(pickup.body), false);
+    const before = getObject((await request(endpoint, { cookie: fixture.admin })).body).snapshot;
+    assert.ok(getObject(before).driverLicenseNumber);
+    assert.ok(getObject(before).verifiedBy);
+    const update = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: fixture.customer,
+      body: { driverLicenseNumber: 'CHANGED12345' },
+    });
+    assert.equal(update.response.status, 200);
+    assert.equal(getObject(update.body).driverLicenseVerifiedAt, null);
+    assert.deepEqual(
+      getObject((await request(endpoint, { cookie: fixture.admin })).body).snapshot,
+      before,
+    );
+    await assert.rejects(
+      dataSource.query(
+        'UPDATE reservations SET "driverVerificationSnapshot" = NULL WHERE id = $1',
+        [fixture.reservationId],
+      ),
+      (error) => hasConstraint(error, 'driver_snapshot_immutable'),
+    );
+    const returned = await request(`/reservations/admin/${fixture.reservationId}/return`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 110 },
+    });
+    assert.equal(returned.response.status, 200);
+    assert.deepEqual(
+      getObject((await request(endpoint, { cookie: fixture.admin })).body).snapshot,
+      before,
+    );
+  });
+
+  it('stores ordered URL galleries and enforces admin access and validation', async () => {
+    const fixture = await createRentalFixture();
+    const endpoint = `/fleet/${fixture.vehicleId}/images`;
+    const input = {
+      images: [
+        { url: 'https://example.com/front.jpg', description: ' Front view ' },
+        { url: 'https://example.com/rear.jpg', description: 'Rear view' },
+      ],
+    };
+    assert.equal(
+      (await request(endpoint, { method: 'PUT', cookie: fixture.customer, body: input })).response
+        .status,
+      403,
+    );
+    for (const images of [
+      [{ url: 'javascript:alert(1)', description: 'Front' }],
+      [{ url: 'https://example.com/a.jpg', description: '   ' }],
+      [{ url: 'https://user:password@example.com/a.jpg', description: 'Front' }],
+      Array.from({ length: 21 }, () => input.images[0]),
+    ]) {
+      assert.equal(
+        (await request(endpoint, { method: 'PUT', cookie: fixture.admin, body: { images } }))
+          .response.status,
+        400,
+      );
+    }
+    const saved = await request(endpoint, { method: 'PUT', cookie: fixture.admin, body: input });
+    assert.equal(saved.response.status, 200);
+    assert.ok(Array.isArray(saved.body));
+    assert.equal(getObject(saved.body[0]).position, 0);
+    assert.equal(getObject(saved.body[0]).description, 'Front view');
+    const publicImages = await request(`/vehicles/${fixture.vehicleId}/images`);
+    assert.deepEqual(publicImages.body, saved.body);
+    const reverse = await request(endpoint, {
+      method: 'PUT',
+      cookie: fixture.admin,
+      body: { images: [...input.images].reverse() },
+    });
+    assert.equal(reverse.response.status, 200);
+    assert.ok(Array.isArray(reverse.body));
+    assert.equal(getObject(reverse.body[0]).url, input.images[1]?.url);
+    assert.equal(
+      (await request(endpoint, { method: 'PUT', cookie: fixture.admin, body: { images: [] } }))
+        .response.status,
+      200,
+    );
+    assert.deepEqual((await request(`/vehicles/${fixture.vehicleId}/images`)).body, []);
+  });
+
+  it('creates return charges exactly once under concurrent return requests', async () => {
+    const fixture = await createRentalFixture(false, {
+      includedKmPerDay: 0,
+      extraKmRate: 5.25,
+      lateReturnHourlyRate: 200,
+    });
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1000),
+      fixture.reservationId,
+    ]);
+    assert.equal(
+      (
+        await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { odometerKm: 100 },
+        })
+      ).response.status,
+      200,
+    );
+    // Move the deadline after pickup to model a late return without waiting in real time.
+    await dataSource.query('UPDATE reservations SET "endAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1),
+      fixture.reservationId,
+    ]);
+    const endpoint = `/reservations/admin/${fixture.reservationId}/return`;
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        request(endpoint, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { odometerKm: 150 },
+        }),
+      ),
+    );
+    assert.deepEqual(responses.map((r) => r.response.status).sort(), [200, 409]);
+    const charges: unknown = await dataSource.query(
+      'SELECT kind, amount, source FROM reservation_charges WHERE "reservationId" = $1 ORDER BY source',
+      [fixture.reservationId],
+    );
+    assert.deepEqual(charges, [
+      { kind: 'LATE_RETURN', amount: '200.00', source: 'RETURN_LATE' },
+      { kind: 'MILEAGE', amount: '262.50', source: 'RETURN_MILEAGE' },
+    ]);
+  });
+
+  it('rolls back vehicle state and charges if the combined bill exceeds its limit', async () => {
+    const fixture = await createRentalFixture(false, {
+      includedKmPerDay: 0,
+      extraKmRate: 99999999.99,
+    });
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1000),
+      fixture.reservationId,
+    ]);
+    assert.equal(
+      (
+        await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { odometerKm: 100 },
+        })
+      ).response.status,
+      200,
+    );
+    const endpoint = `/reservations/admin/${fixture.reservationId}/return`;
+    assert.equal(
+      (
+        await request(endpoint, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { odometerKm: 101 },
+        })
+      ).response.status,
+      400,
+    );
+    const vehicle = getObject(
+      (await request(`/fleet/${fixture.vehicleId}`, { cookie: fixture.admin })).body,
+    );
+    assert.equal(vehicle.status, 'RENTED');
+    assert.equal(vehicle.odometerKm, 100);
+    const booking = getObject(
+      (await request(`/reservations/${fixture.reservationId}`, { cookie: fixture.customer })).body,
+    );
+    assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.returnAt, null);
+    assert.deepEqual(
+      await dataSource.query('SELECT id FROM reservation_charges WHERE "reservationId" = $1', [
+        fixture.reservationId,
+      ]),
+      [],
+    );
+    assert.equal(
+      (
+        await request(endpoint, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { odometerKm: 100 },
+        })
+      ).response.status,
+      200,
+    );
+  });
+
+  it('requires renewed approval when mileage or late-return terms change', async () => {
+    const fixture = await createRentalFixture();
+    const current = getObject(
+      (await request(`/reservations/${fixture.reservationId}`, { cookie: fixture.customer })).body,
+    );
+    assert.equal(typeof current.endAt, 'string');
+    const start = new Date(String(current.endAt)).getTime() + 60000;
+    const input = {
+      vehicleId: fixture.vehicleId,
+      startAt: new Date(start).toISOString(),
+      endAt: new Date(start + 86400000).toISOString(),
+    };
+    const quote = await request('/reservations/quote', { method: 'POST', body: input });
+    assert.equal(quote.response.status, 200);
+    const changed = await request(`/fleet/${fixture.vehicleId}`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { includedKmPerDay: 100, extraKmRate: 5, lateReturnHourlyRate: 200 },
+    });
+    assert.equal(changed.response.status, 200);
+    const rejected = await request('/reservations', {
+      method: 'POST',
+      cookie: fixture.customer,
+      body: { ...input, quoteFingerprint: getObject(quote.body).fingerprint },
+    });
+    assert.equal(rejected.response.status, 409);
+    const renewed = await request('/reservations/quote', { method: 'POST', body: input });
+    assert.equal(renewed.response.status, 200);
+    const accepted = await request('/reservations', {
+      method: 'POST',
+      cookie: fixture.customer,
+      body: { ...input, quoteFingerprint: getObject(renewed.body).fingerprint },
+    });
+    assert.equal(accepted.response.status, 201);
+    assert.equal(
+      getObject(accepted.body).includedKmSnapshot,
+      getObject(renewed.body).includedKmSnapshot,
+    );
+    assert.equal(getObject(accepted.body).extraKmRateSnapshot, 5);
   });
 });

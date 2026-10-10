@@ -4,6 +4,7 @@ export class ReservationChargeResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) reservationId!: string;
   @ApiProperty({ enum: ReservationChargeKind }) kind!: ReservationChargeKind;
+  @ApiProperty({ type: String, nullable: true }) source!: string | null;
   @ApiProperty() description!: string;
   @ApiProperty() amount!: number;
   @ApiProperty() currency!: string;
@@ -14,6 +15,7 @@ export class ReservationChargeResponseDto {
       id: charge.id,
       reservationId: charge.reservationId,
       kind: charge.kind,
+      source: charge.source ?? null,
       description: charge.description,
       amount: charge.amount,
       currency: charge.currency,

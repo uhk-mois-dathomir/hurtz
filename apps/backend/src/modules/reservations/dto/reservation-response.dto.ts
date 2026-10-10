@@ -4,6 +4,15 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 
 export class ReservationResponseDto {
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Total included kilometres; null means unlimited',
+  })
+  includedKmSnapshot!: number | null;
+  @ApiProperty({ minimum: 0 }) extraKmRateSnapshot!: number;
+  @ApiProperty({ minimum: 0, description: 'Charge per started hour of late return' })
+  lateReturnHourlyRateSnapshot!: number;
   @ApiProperty({ minimum: 0 }) depositAmountSnapshot!: number;
   @ApiProperty()
   id!: string;
@@ -82,6 +91,9 @@ export class ReservationResponseDto {
 
   static fromEntity(this: void, reservation: Reservation): ReservationResponseDto {
     return {
+      includedKmSnapshot: reservation.includedKmSnapshot,
+      extraKmRateSnapshot: reservation.extraKmRateSnapshot,
+      lateReturnHourlyRateSnapshot: reservation.lateReturnHourlyRateSnapshot,
       id: reservation.id,
       pickupBranchId: reservation.pickupBranchId,
       returnBranchId: reservation.returnBranchId,

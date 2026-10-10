@@ -13,6 +13,9 @@ export interface ReservationQuote {
   readonly dailyRate: number;
   readonly rentalDays: number;
   readonly currency: string;
+  readonly includedKmSnapshot: number | null;
+  readonly extraKmRateSnapshot: number;
+  readonly lateReturnHourlyRateSnapshot: number;
   readonly totalPrice: number;
   readonly totalPriceCents: number;
   readonly depositAmount: number;
