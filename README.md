@@ -44,29 +44,18 @@ pnpm db:up
 pnpm db:migrate
 ```
 
-Migrace jsou v `apps/backend/src/database/migrations/`. Spravují tabulky, cizí klíče, indexy a případné nutné převody starších dat. Struktura se nemění pomocí seedu ani automaticky při startu backendu (`synchronize: false`).
+Výchozí schéma je v jediné migraci `apps/backend/src/database/migrations/1791676800000-InitialSchema.ts`. Obsahuje tabulky, cizí klíče, indexy, sekvence, funkce a triggery. Budoucí změny schématu přidávejte jako nové migrace; `synchronize` zůstává vypnuté.
 
-### 4. Založte administrátora – samostatný krok
-
-Pro správu flotily odkomentujte v `.env` položky `SEED_ADMIN_EMAIL` a `SEED_ADMIN_PASSWORD` a nastavte vlastní dostatečně silné heslo. Poté:
+Tato výchozí migrace nahrazuje původní migrační historii a vyžaduje prázdnou databázi. Pro úplný reset lokálního PostgreSQL v Dockeru (smaže všechna data projektu):
 
 ```bash
-pnpm db:seed:admin
+docker compose down --volumes
+pnpm db:init
 ```
 
-Tento příkaz **pouze vytvoří administrátorský účet**, pokud ještě neexistuje. Heslo existujícího administrátora nemění. Administrátorský účet nevzniká při migracích.
+Původní seedy i jejich příkazy byly odstraněny. Nové seedy budou připraveny samostatně; migrace nevytváří žádné účty ani demo data.
 
-### 5. Volitelné demo pobočky a vozidla
-
-```bash
-pnpm db:seed:demo
-```
-
-Vloží ukázkové pobočky a vozidla s VIN. Příkaz **nevytváří žádné uživatele**, nepřepisuje existující záznamy a lze jej opakovat. V produkčním režimu je zakázán.
-
-Pokud chcete prázdnou databázi, **demo seed přeskočte**. Reálná vozidla pak založte přes administrátorské API.
-
-### 6. Spusťte aplikaci
+### 4. Spusťte aplikaci
 
 ```bash
 pnpm dev
@@ -94,7 +83,7 @@ Po startu backendu ověřte spojení s PostgreSQL:
 curl --fail http://localhost:3000/api/health
 ```
 
-Očekávaná odpověď obsahuje `"status":"ok"` a stav databáze `"up"`. REST API lze vyzkoušet ve Swaggeru na http://localhost:3000/api/docs. Databáze je po migracích prázdná; pro ukázková auta a pobočky spusťte volitelný demo seed. Pro zákaznický účet použijte registraci v aplikaci nebo `POST /api/auth/register`. Pro administraci je nutný samostatný admin seed z kroku 4.
+Očekávaná odpověď obsahuje `"status":"ok"` a stav databáze `"up"`. REST API lze vyzkoušet ve Swaggeru na http://localhost:3000/api/docs. Databáze je po migraci prázdná. Pro zákaznický účet použijte registraci v aplikaci nebo `POST /api/auth/register`. Administrátorský účet bude možné založit novým seedem, až bude připraven.
 
 Při dalším spuštění už nekopírujte konfiguraci ani nezakládejte účty znovu:
 

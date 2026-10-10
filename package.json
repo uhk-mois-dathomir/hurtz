@@ -19,8 +19,6 @@
     "prepare": "husky",
     "db:migrate": "pnpm --filter @hurtz/backend migration:run",
     "db:init": "pnpm db:up && pnpm db:migrate",
-    "db:seed:demo": "pnpm --filter @hurtz/backend seed:demo",
-    "db:seed:admin": "pnpm --filter @hurtz/backend seed:admin",
     "check:staged": "node .husky/check-staged.mjs",
     "db:schema:check": "pnpm --filter @hurtz/backend schema:check",
     "db:test:prepare": "pnpm --filter @hurtz/backend db:test:prepare",

@@ -13,8 +13,6 @@
     "migration:generate": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:generate src/database/migrations/AutoMigration",
     "migration:run": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:run",
     "migration:revert": "node -r ts-node/register ./node_modules/typeorm/cli.js -d src/database/data-source.ts migration:revert",
-    "seed:demo": "tsx src/database/seeds/seed-demo.ts",
-    "seed:admin": "tsx src/database/seeds/seed-admin.ts",
     "schema:check": "node -r ts-node/register src/database/scripts/check-schema.ts",
     "db:test:prepare": "node -r ts-node/register src/database/scripts/prepare-test-database.ts"
   },
