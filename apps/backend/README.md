@@ -114,6 +114,12 @@ denní nájemné, kauce, zahrnuté kilometry, sazby za překročení kilometrů
 a pozdní vrácení. Nově vytvořená auta mají událost `VEHICLE_CREATED`.
 
 Opakované spuštění zachová již existující pobočky i auta, včetně pozdějších
-ručních změn. Pokud identifikátor pobočky nebo VIN/RZ koliduje s cizím
-záznamem, seed skončí chybou a transakce se vrátí zpět. Seed nikdy
-neupravuje schéma a při `NODE_ENV=production` se odmítne spustit.
+ručních změn. Původ již existujícího demo auta ověří v historii přes
+`VEHICLE_CREATED` s označením `demo-fleet-seed`. Při konfliktu UUID,
+VIN/SPZ nebo vazby na pobočku se celá transakce vrátí zpět.
+
+Pokud administrátor deaktivuje pobočku, opakované spuštění beze změn
+projde; seed ale odmítne vytvářet chybějící auto v neaktivní pobočce.
+Současná spuštění seedu serializuje krátký databázový advisory lock
+(vázaný jen na seed, ne na rezervační operace). Seed nikdy nemění schéma
+a při `NODE_ENV=production` se odmítne spustit.

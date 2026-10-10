@@ -16,7 +16,9 @@ describe('demo seed PostgreSQL regression', () => {
   });
   afterEach(async () => {
     assertSafeE2eDatabase();
-    await dataSource.query('TRUNCATE TABLE reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE');
+    await dataSource.query(
+      'TRUNCATE TABLE reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
+    );
   });
   after(async () => {
     if (dataSource.isInitialized) await dataSource.destroy();
@@ -28,6 +30,39 @@ describe('demo seed PostgreSQL regression', () => {
     assert.equal(await dataSource.getRepository(Vehicle).count(), 34);
     assert.equal(await dataSource.getRepository(VehicleEvent).count(), 34);
   });
+  it('permits a no-op rerun after a branch is disabled, but refuses a new car there', async () => {
+    await seedDemoFleet(dataSource);
+    const first = DEMO_VEHICLES[0]!;
+    const branches = dataSource.getRepository(Branch);
+    const vehicles = dataSource.getRepository(Vehicle);
+    await branches.update(first.branchId, { isActive: false });
+
+    assert.deepEqual(await seedDemoFleet(dataSource), { branchesCreated: 0, vehiclesCreated: 0 });
+
+    await vehicles.delete(first.id);
+    await assert.rejects(() => seedDemoFleet(dataSource), /Demo branch is inactive/);
+    assert.equal(await vehicles.count(), 33);
+    assert.equal(
+      (await branches.findOneByOrFail({ id: first.branchId })).isActive,
+      false,
+    );
+  });
+
+  it('uses the current branch name when re-creating a removed car', async () => {
+    await seedDemoFleet(dataSource);
+    const first = DEMO_VEHICLES[0]!;
+    const branches = dataSource.getRepository(Branch);
+    const vehicles = dataSource.getRepository(Vehicle);
+    const newBranchName = 'Hurtz – Kukleny nové jméno';
+
+    await branches.update(first.branchId, { name: newBranchName });
+    await vehicles.delete(first.id);
+
+    assert.deepEqual(await seedDemoFleet(dataSource), { branchesCreated: 0, vehiclesCreated: 1 });
+    assert.equal((await vehicles.findOneByOrFail({ id: first.id })).branchName, newBranchName);
+    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 34);
+  });
+
   it('preserves an edited demo vehicle', async () => {
     await seedDemoFleet(dataSource);
     const original = DEMO_VEHICLES[0]!;
@@ -58,7 +93,11 @@ describe('demo seed PostgreSQL regression', () => {
     const original = DEMO_VEHICLES[0]!;
     const repository = dataSource.getRepository(Vehicle);
     await repository.delete(original.id);
-    await repository.insert({ ...original, vin: 'TMB26HRTZ88888888', registrationPlate: 'FOREIGN-1' });
+    await repository.insert({
+      ...original,
+      vin: 'TMB26HRTZ88888888',
+      registrationPlate: 'FOREIGN-1',
+    });
     await assert.rejects(() => seedDemoFleet(dataSource), /Demo vehicle ID collides/);
     assert.equal(await repository.count(), 34);
   });

@@ -54,11 +54,6 @@ export async function seedDemoFleet(
       throw new Error('Demo branch identifier/name conflicts with an existing branch');
     }
     const byBranchId = new Map(persistedBranches.map((branch) => [branch.id, branch]));
-    for (const branch of persistedBranches) {
-      if (!branch.isActive) {
-        throw new Error('Demo branch is inactive: ' + branch.name);
-      }
-    }
 
     const preexistingVehicles = await vehicleRepository.find({
       where: [
@@ -110,6 +105,11 @@ export async function seedDemoFleet(
         const branch = byBranchId.get(vehicle.branchId);
         if (branch === undefined) {
           throw new Error('Missing demo branch for vehicle: ' + vehicle.id);
+        }
+        // Keep idempotent runs read-only after an admin disables a branch.
+        // Only block new demo cars from being placed at a disabled location.
+        if (!branch.isActive) {
+          throw new Error('Demo branch is inactive: ' + branch.name);
         }
         return {
           ...vehicle,
