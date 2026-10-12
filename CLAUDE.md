@@ -106,18 +106,42 @@ Run from the repository root. Use these instead of ad-hoc commands. If a script 
 pnpm install                                   # install dependencies
 pnpm db:up                                     # start PostgreSQL in Docker (docker compose up -d postgres)
 pnpm db:down                                   # stop local PostgreSQL
+pnpm db:init                                   # db:up + db:migrate (schema only, no demo data)
+pnpm db:migrate                                # apply pending migrations
+pnpm db:seed                                   # one-time demo fleet seed (also runs automatically in development)
+pnpm db:schema:check                           # fail if entities and migrated schema have drifted
+pnpm dev                                       # backend + frontend in parallel
 pnpm dev:backend                               # NestJS in watch mode
 pnpm dev:frontend                              # Vite dev server
 pnpm format:check                              # Prettier check
 pnpm lint                                      # ESLint (backend + frontend)
 pnpm typecheck                                 # tsc --noEmit (backend + frontend)
 pnpm test                                      # unit tests (backend + frontend)
-pnpm test:e2e                                  # PostgreSQL-backed integration/e2e tests (destructive: use dedicated test DB)
+pnpm db:test:prepare                           # create the hurtz_test database if missing
+DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e  # destructive e2e; guard refuses any other DB
 pnpm build                                     # production build of both apps
-pnpm --filter @hurtz/backend migration:generate <name>  # generate migration from entity changes
-pnpm --filter @hurtz/backend migration:run              # apply pending migrations
+pnpm --filter @hurtz/backend migration:generate         # writes <timestamp>-AutoMigration.ts; rename it
 pnpm --filter @hurtz/backend migration:revert           # revert the last migration (local only)
 ```
+
+Single tests:
+
+```text
+pnpm --filter @hurtz/backend exec node -r ts-node/register --test src/modules/<feature>/tests/<file>.spec.ts
+pnpm --filter @hurtz/frontend exec vitest run src/<path>.spec.ts
+```
+
+Backend unit tests use the Node.js `node:test` runner (not Jest). `pnpm test` runs only the explicit globs in `apps/backend/package.json`; a spec outside those globs never runs, so extend the list when adding a new test location.
+
+### Runtime wiring
+
+- The single `.env` lives at the repository root; backend, migration and seed scripts load it from there.
+- Backend startup runs pending migrations itself (`database/initialize-data-source.ts`, serialized with a PostgreSQL advisory lock). In `development` it then runs the idempotent demo fleet seed.
+- REST controllers are served under the `/api` global prefix. OAuth endpoints, their HTML consent/registration pages, `/.well-known/*` metadata and the `/mcp` endpoint are registered directly on Express in `main.ts`, outside the `api` prefix and Nest controllers.
+- In `production`, `/mcp` accepts only OAuth bearer tokens; session-cookie MCP access works only in `development`/`test`. OAuth routes exist only when both `MCP_PUBLIC_URL` and `MCP_OAUTH_ISSUER` are set.
+- Swagger (`/api/docs`) is disabled in `production`.
+- The Vite dev server proxies `/api` and `/mcp` to `localhost:3000`. The `Dockerfile` builds `backend` and `frontend` (static nginx) targets; in deployment an ingress routes `/api` and `/mcp` to the backend.
+- The pre-commit hook runs `corepack pnpm check:staged` (`.husky/check-staged.mjs`).
 
 ## Module boundaries
 
