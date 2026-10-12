@@ -140,7 +140,7 @@ Backend unit tests use the Node.js `node:test` runner (not Jest). `pnpm test` ru
 - REST controllers are served under the `/api` global prefix. OAuth endpoints, their HTML consent/registration pages, `/.well-known/*` metadata and the `/mcp` endpoint are registered directly on Express in `main.ts`, outside the `api` prefix and Nest controllers.
 - In `production`, `/mcp` accepts only OAuth bearer tokens; session-cookie MCP access works only in `development`/`test`. OAuth routes exist only when both `MCP_PUBLIC_URL` and `MCP_OAUTH_ISSUER` are set.
 - Swagger (`/api/docs`) is disabled in `production`.
-- The Vite dev server proxies `/api` and `/mcp` to `localhost:3000`. The `Dockerfile` builds `backend` and `frontend` (static nginx) targets; in deployment an ingress routes `/api` and `/mcp` to the backend.
+- The Vite dev server proxies `/api` and `/mcp` to `localhost:3000`. The `Dockerfile` builds `backend` and `frontend` (static nginx) targets; in deployment (Helm chart `hurtz` in `uhk-mois-dathomir/helm-charts`, exposed through Pangolin) the frontend nginx proxies `/api`, `/oauth`, `/.well-known` and `/mcp` to the backend and passes `X-Forwarded-*` through unchanged. CI deploys `main` via `helm upgrade --install` on a self-hosted runner (`.github/workflows/docker.yml`).
 - The pre-commit hook runs `corepack pnpm check:staged` (`.husky/check-staged.mjs`).
 
 ## Module boundaries

@@ -50,3 +50,58 @@ jobs:
           annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  deploy:
+    needs: image
+    # Self-hosted runner has cluster access; never run it for pull requests.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    concurrency: deploy-production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      PANGOLIN_DOMAIN: ${{ vars.PANGOLIN_DOMAIN }}
+      PG_CLUSTER: ${{ vars.PG_CLUSTER }}
+      PG_NAMESPACE: ${{ vars.PG_NAMESPACE }}
+    steps:
+      - uses: azure/setup-helm@v4
+      - uses: azure/setup-kubectl@v4
+
+      # GHCR packages are private and only classic PATs are long-lived pull credentials, so the
+      # job's GITHUB_TOKEN is used. It expires with the job: images are pulled during
+      # `helm --wait` and kept on the node (immutable sha tags + IfNotPresent).
+      # ponytail: a node without the cached image cannot pull until the next deploy;
+      # switch to public packages or a registry mirror if that bites.
+      - name: Update image pull secret
+        env:
+          GHCR_PULL_USER: ${{ github.actor }}
+          GHCR_PULL_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          kubectl create namespace hurtz --dry-run=client -o yaml | kubectl apply -f -
+          # Docker config is written to a private file so the token never appears in process arguments.
+          umask 077
+          config="$RUNNER_TEMP/ghcr-config.json"
+          trap 'rm -f "$config"' EXIT
+          auth=$(printf '%s:%s' "$GHCR_PULL_USER" "$GHCR_PULL_TOKEN" | base64 | tr -d '\n')
+          printf '{"auths":{"ghcr.io":{"auth":"%s"}}}' "$auth" > "$config"
+          kubectl -n hurtz create secret generic ghcr-pull \
+            --type=kubernetes.io/dockerconfigjson \
+            --from-file=.dockerconfigjson="$config" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Deploy
+        run: |
+          tag="sha-${GITHUB_SHA::7}"
+          helm repo add uhk-mois-dathomir https://uhk-mois-dathomir.github.io/helm-charts --force-update
+          helm upgrade --install hurtz uhk-mois-dathomir/hurtz \
+            --namespace hurtz \
+            --set 'imagePullSecrets[0].name=ghcr-pull' \
+            --set backend.image.tag="$tag" \
+            --set frontend.image.tag="$tag" \
+            --set backend.image.pullPolicy=IfNotPresent \
+            --set frontend.image.pullPolicy=IfNotPresent \
+            --set pangolin.domainName="$PANGOLIN_DOMAIN" \
+            --set database.cluster.name="$PG_CLUSTER" \
+            --set database.cluster.namespace="$PG_NAMESPACE" \
+            --wait --timeout 10m
