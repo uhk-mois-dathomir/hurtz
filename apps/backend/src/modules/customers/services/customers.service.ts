@@ -28,7 +28,9 @@ export class CustomersService {
   ) {}
   async assertCanDrive(userId: string | null, manager: EntityManager, at: Date): Promise<void> {
     if (userId === null)
-      throw new ConflictException('A customer account with a verified license is required');
+      throw new ConflictException(
+        'A customer account with valid driver-license details is required',
+      );
     await this.requireCustomer(userId);
     const profile = await this.profiles.lock(manager, userId);
     const localDate = getLocalDate(
@@ -37,12 +39,11 @@ export class CustomersService {
     );
     if (
       !profile.driverLicenseNumber ||
-      profile.driverLicenseVerifiedAt === null ||
       profile.driverLicenseValidUntil === null ||
       profile.driverLicenseValidUntil < localDate ||
       !profile.driverLicenseCategories.includes(DriverLicenseCategory.B)
     ) {
-      throw new ConflictException('Pick-up requires a current, verified category B driver license');
+      throw new ConflictException('Pick-up requires a current category B driver license');
     }
   }
   private async requireCustomer(userId: string): Promise<void> {
@@ -68,11 +69,6 @@ export class CustomersService {
         }
         profile.dateOfBirth = input.dateOfBirth;
       }
-      const previousLicense = JSON.stringify([
-        profile.driverLicenseNumber,
-        profile.driverLicenseValidUntil,
-        profile.driverLicenseCategories,
-      ]);
       if (input.driverLicenseValidUntil !== undefined)
         profile.driverLicenseValidUntil = input.driverLicenseValidUntil;
       if (input.driverLicenseCategories !== undefined)
@@ -92,17 +88,6 @@ export class CustomersService {
       ) {
         throw new BadRequestException('License number is required for expiry and categories');
       }
-      if (
-        previousLicense !==
-        JSON.stringify([
-          profile.driverLicenseNumber,
-          profile.driverLicenseValidUntil,
-          profile.driverLicenseCategories,
-        ])
-      ) {
-        profile.driverLicenseVerifiedAt = null;
-        profile.driverLicenseVerifiedBy = null;
-      }
       profile.updatedAt = new Date();
       const saved = await this.profiles.save(manager, profile);
       await this.audit.record(
@@ -113,48 +98,6 @@ export class CustomersService {
           entityType: 'customer_profile',
           entityId: userId,
           metadata: { changedFields: Object.keys(input) },
-        },
-        manager,
-      );
-      return CustomerProfileResponseDto.fromProfile(userId, saved);
-    });
-  }
-  async verifyDriverLicense(
-    userId: string,
-    verified: boolean,
-    actorUserId: string,
-  ): Promise<CustomerProfileResponseDto> {
-    await this.requireCustomer(userId);
-    return this.dataSource.transaction(async (manager) => {
-      const profile = await this.profiles.lock(manager, userId);
-      if (verified && !profile.driverLicenseNumber)
-        throw new ConflictException('Driver license number is required before verification');
-      if (
-        verified &&
-        (profile.driverLicenseValidUntil === null ||
-          profile.driverLicenseValidUntil <
-            getLocalDate(
-              new Date(),
-              this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
-            ) ||
-          profile.driverLicenseCategories.length === 0)
-      ) {
-        throw new ConflictException(
-          'A current expiry date and license categories are required before verification',
-        );
-      }
-      profile.driverLicenseVerifiedAt = verified ? new Date() : null;
-      profile.driverLicenseVerifiedBy = verified ? actorUserId : null;
-      profile.updatedAt = new Date();
-      const saved = await this.profiles.save(manager, profile);
-      await this.audit.record(
-        {
-          actorUserId,
-          source: AuditSource.REST,
-          action: 'verify_driver_license',
-          entityType: 'customer_profile',
-          entityId: userId,
-          metadata: { verified },
         },
         manager,
       );

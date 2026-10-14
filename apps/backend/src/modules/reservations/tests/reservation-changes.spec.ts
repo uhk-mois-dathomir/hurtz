@@ -43,10 +43,6 @@ async function fixture(
     totalPrice: 1000,
     rentalDays: 1,
     currency: 'CZK',
-    depositAmountSnapshot: 2000,
-    includedKmSnapshot: 300,
-    extraKmRateSnapshot: 5,
-    lateReturnHourlyRateSnapshot: 100,
     pickupBranchId: 'branch',
     returnBranchId: 'branch',
     pickupBranchNameSnapshot: 'Branch',
@@ -96,9 +92,6 @@ async function fixture(
             assert.equal(excluded, reservation.id);
             return options.overlap ?? false;
           },
-          recordAmendment: async () => {
-            writes++;
-          },
           saveWithManager: async () => {
             writes++;
           },
@@ -129,13 +122,11 @@ async function fixture(
 }
 
 describe('customer reservation changes', () => {
-  it('quotes without writing, preserves agreed rates and mileage, then audits the accepted change', async () => {
-    const { service, reservation, input, counts } = await fixture();
+  it('quotes without writing, preserves agreed daily rate, then audits the accepted change', async () => {
+    const { service, input, counts } = await fixture();
     const quote = await service.quoteChangeForCustomer('customer', input);
     assert.deepEqual(counts(), { writes: 0, audits: 0 });
     assert.equal(quote.dailyRate, 1000);
-    assert.equal(quote.includedKmSnapshot, 300);
-    assert.equal(quote.depositAmount, 2000);
     assert.equal(quote.priceDifference, quote.totalPrice - 1000);
     const result = await service.changeForCustomer(
       'customer',
@@ -148,8 +139,7 @@ describe('customer reservation changes', () => {
       AuditSource.MCP,
     );
     assert.equal(result.endAt, input.endAt);
-    assert.equal(reservation.includedKmSnapshot, 300);
-    assert.deepEqual(counts(), { writes: 2, audits: 1 });
+    assert.deepEqual(counts(), { writes: 1, audits: 1 });
   });
 
   it('rejects another customer before preparing or changing their reservation', async () => {

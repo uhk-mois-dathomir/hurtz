@@ -1,4 +1,3 @@
-import { ReservationBillingService } from '../../reservations/services/reservation-billing.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -16,7 +15,7 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   const payment = Object.assign(new Payment(), {
     id: 'original',
     reservationId: 'booking',
-    kind: PaymentKind.DEPOSIT,
+    kind: PaymentKind.RENTAL,
     status: PaymentStatus.PAID,
     amount: 0.3,
     currency: 'CZK',
@@ -30,7 +29,6 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   const module = await Test.createTestingModule({
     providers: [
       PaymentsService,
-      { provide: ReservationBillingService, useValue: {} },
       {
         provide: DataSource,
         useValue: {
@@ -51,8 +49,8 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
         useValue: {
           findById: async () => payment,
           findForUpdate: async () => payment,
+          save: async (_manager: EntityManager, value: Payment) => value,
           refundedAmount: async () => 0.1,
-          appliedAmount: async () => 0,
           insert: async (
             _manager: EntityManager,
             value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>,
@@ -70,6 +68,27 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   return { service: module.get(PaymentsService), payment };
 }
 describe('PaymentsService', () => {
+  it('rejects collecting a historical pending deposit and allows marking it failed', async () => {
+    const { service, payment } = await fixture();
+    payment.kind = PaymentKind.DEPOSIT;
+    payment.status = PaymentStatus.PENDING;
+    payment.paidAt = null;
+    await assert.rejects(
+      service.setStatus('original', PaymentStatus.PAID, 'admin'),
+      ConflictException,
+    );
+    assert.equal(payment.status, PaymentStatus.PENDING);
+    assert.equal(payment.paidAt, null);
+    assert.equal(
+      (await service.setStatus('original', PaymentStatus.FAILED, 'admin')).status,
+      PaymentStatus.FAILED,
+    );
+  });
+  it('allows refunding a historical paid deposit', async () => {
+    const { service, payment } = await fixture();
+    payment.kind = PaymentKind.DEPOSIT;
+    assert.equal((await service.refund('original', 0.2, 'admin')).kind, PaymentKind.REFUND);
+  });
   it('uses integer cents for partial refund limits', async () => {
     const { service } = await fixture();
     assert.equal((await service.refund('original', 0.2, 'admin')).amount, 0.2);

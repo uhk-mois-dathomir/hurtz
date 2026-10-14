@@ -1,4 +1,4 @@
-# Backend: fotografie, sjednané podmínky a automatické příplatky
+# Backend: galerie, rezervace a evidence plateb
 
 Všechny REST cesty mají prefix `/api`. Administrátorské cesty vyžadují přihlášeného uživatele s rolí `ADMIN` a existující ochranu Origin pro zápisy.
 
@@ -19,46 +19,49 @@ Všechny REST cesty mají prefix `/api`. Administrátorské cesty vyžadují př
 
 Odpověď je pole objektů `{ id, url, description, position }`. Pořadí určuje vstupní pole; první obrázek má `position: 0` a slouží jako titulní. Maximum je 20 obrázků, prázdné pole galerii vymaže. Při nahrazení vznikají nová ID. URL musí být absolutní HTTP/HTTPS adresy bez přihlašovacích údajů, nejvýše 2048 znaků. Popis je neprázdný a nejvýše 240 znaků. Backend obrázky nestahuje ani neukládá soubory. Frontend načítá galerii samostatně; hlavní seznam aut tím nemění svůj formát.
 
-## Nastavení sazeb auta
+## Cena pronájmu
 
-`POST /api/fleet` a `PATCH /api/fleet/:id` přijímají:
+Vozidlo má jedinou cenovou sazbu `dailyRate` a měnu `currency`. Nabídka
+`POST /api/reservations/quote` používá počet účtovaných dnů `rentalDays`;
+celková cena je `dailyRate × rentalDays`. Po vytvoření rezervace se do
+`reservations` uchovává `dailyRateSnapshot`, `rentalDays`, `currency`
+a `totalPrice`. Při změně data se zachovává původní sjednaná denní sazba.
 
-```json
-{
-  "includedKmPerDay": 300,
-  "extraKmRate": 5.25,
-  "lateReturnHourlyRate": 200
-}
-```
+Zrušeny jsou sazby za kilometry, pozdní vrácení i kauce. Vrácení auta stále
+eviduje tachometr, stav paliva a poznámky, ale nevytváří další platební
+položky. Původní tabulky `reservation_charges`, `deposit_applications` a
+`reservation_amendments` jsou odstraněny; datumové změny dál zaznamenává
+audit `change_reservation`.
 
-`includedKmPerDay` je celé číslo 0–1 000 000 nebo `null` pro neomezený nájezd. Sazby jsou nezáporné částky s nejvýše dvěma desetinnými místy, ve stejné měně jako auto. Nulová sazba daný příplatek vypíná. Výchozí hodnoty jsou `null`, `0`, `0`. Změny platí pro nové nabídky a rezervace.
+## Platby
 
-## Sjednaná pravidla rezervace
+`POST /api/payments` přijímá pouze `kind: "RENTAL"` a příslušnou
+částku. `PATCH /api/payments/:id/status` potvrdí nebo zamítne platbu;
+`POST /api/payments/:id/refunds` zapisuje refundaci. Endpoint
+`GET /api/payments/reservations/:id/statement` vrací `baseRent`,
+`totalDue`, `rentalPaid`, `rentalRemaining` a měnu. Nové kauce
+nelze zakládat; existující historické platby `DEPOSIT` zůstávají v
+`payments` a lze je případně vrátit, pokud byly uhrazené.
 
-Cenová nabídka i detail rezervace obsahují `includedKmSnapshot`, `extraKmRateSnapshot` a `lateReturnHourlyRateSnapshot`. Celkový limit kilometrů = denní limit × počet účtovaných dnů `rentalDays`. Kilometry se sdílejí přes celý pronájem; nepřepočítávají se podle skutečné délky ani počtu hodin. `null` znamená neomezené kilometry.
+## Řidičský průkaz
 
-Pravidla jsou součástí `quoteFingerprint`. Po změně pravidel musí zákazník přijmout novou nabídku. Databáze chrání základní cenu, denní sazbu, měnu, počet dnů, kopii auta, sjednané pobočky/názvy a sazby příplatků před změnou. Samostatná existující ochrana nadále chrání sjednanou kauci. Úpravy vyúčtování se provádějí přes příplatky a jejich auditované stornování. Nová ochrana nemění současný mechanismus úprav plánovaného termínu v databázi.
-
-## Automatické příplatky při vrácení
-
-Při `PATCH /api/reservations/admin/:id/return` se zároveň s vrácením auta vytvoří:
-
-- `MILEAGE`: max(0, vrácený tachometr − předaný tachometr − sjednaný limit) × sazba/km.
-- `LATE_RETURN`: každá započatá hodina po `endAt` × hodinová sazba, bez toleranční doby.
-
-Příklady: 50 km navíc za 5.25 = 262.50; zpoždění 1 hodina a 1 sekunda za 200/h = 400. Přesné vrácení v termínu je bez časového příplatku. Základní `totalPrice` zůstává stejná, celkový účet tvoří základní cena a aktivní příplatky. Příplatky se zobrazují stávajícími endpointy pro charges a platební výpis.
-
-Příplatek obsahuje `source: RETURN_MILEAGE` nebo `RETURN_LATE`; ruční příplatky mají `source: null`. Souběžné vrácení nevytvoří duplicity. Platí stávající možnost administrátorského storna příplatku. Překročení maximálního účtu 99 999 999.99 skončí validační chybou a vrátí zpět celou transakci včetně stavu a tachometru auta. Nevytvářejte ručně stejné příplatky za nájezd či zpoždění, pokud jsou pro rezervaci zapnuté automatické sazby.
-
-## Historické ověření řidiče
-
-`GET /api/reservations/admin/:id/driver-verification` vrací `{ snapshot }`. Při předání se uloží ID zákazníka, číslo řidičského průkazu, jeho platnost a kategorie, čas a administrátor původního ověření a čas zachycení při předání. Změna profilu ani další vrácení auta tento záznam nepřepíše. Záznam se neposílá v běžných odpovědích rezervací ani MCP; číst ho může jen administrátor.
-
-Před předáním a u starých pronájmů, které už byly předané před migrací, je `snapshot: null`. Historie se nedoplňuje z aktuálních údajů, které nemusejí odpovídat tehdejšímu stavu.
+Zákazník uvede číslo, platnost a kategorie průkazu přes
+`PATCH /api/customers/me`. Při převzetí auta se kontroluje platné
+oprávnění skupiny B. Zákaznický profil už nemá pole
+`driverLicenseVerifiedAt` a `driverLicenseVerifiedBy`, takže neexistuje
+samostatné ruční potvrzení administrátorem. Soukromý historický snapshot
+údajů při předání zůstává přístupný přes administrátorský endpoint
+`GET /api/reservations/admin/:id/driver-verification`.
 
 ## Migrace
 
-Přibyly tři migrace: `AddAgreedTermsAndDriverHistory`, `AddAutomaticReturnCharges`, `AddVehicleImages`. Stávajícím rezervacím ponechávají neomezené kilometry a nulové automatické sazby. Z kořene projektu se aplikují příkazem `pnpm db:migrate`.
+Po původních migracích následuje
+`1791680401000-RemoveLegacyRentalFees`. Nezasahuje do historie starých
+migračních souborů, odstraní však výše uvedené tabulky, sazby vozidla,
+související snapshoty rezervací a pole ověření průkazu. Před použitím nad
+existující databází vytvořte zálohu: změna je ztrátová a migrace `down`
+není k dispozici. Aplikace migruje při startu; ručně lze použít
+`pnpm db:migrate`.
 
 ## Datum narození zákazníka
 
@@ -110,8 +113,7 @@ pnpm db:seed
 Seed vytváří 17 aut v každé pobočce: 30 dostupných, dvě v údržbě a dvě
 neaktivní. Žádná auta nejsou označena jako pronajatá bez rezervace.
 Nastavuje otevírací dobu (po–pá 08:00–18:00, so 09:00–13:00, ne zavřeno),
-denní nájemné, kauce, zahrnuté kilometry, sazby za překročení kilometrů
-a pozdní vrácení. Nově vytvořená auta mají událost `VEHICLE_CREATED`.
+denní nájemné a měnu. Nově vytvořená auta mají událost `VEHICLE_CREATED`.
 
 Úspěšné dokončení se uloží do tabulky `database_seeds` ve stejné transakci
 jako pobočky, auta a jejich historie. Každý další start i `pnpm db:seed`

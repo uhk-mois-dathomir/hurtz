@@ -30,10 +30,6 @@ export interface FleetVehicleUpdate {
   readonly fuelType?: FuelType;
   readonly seats?: number;
   readonly dailyRate?: number;
-  readonly includedKmPerDay?: number | null;
-  readonly extraKmRate?: number;
-  readonly lateReturnHourlyRate?: number;
-  readonly depositAmount?: number;
   readonly branchName?: string;
   readonly odometerKm?: number;
   readonly status?: VehicleStatus;
@@ -59,10 +55,6 @@ export interface ReservationVehicleSnapshot {
   readonly fuelType: FuelType;
   readonly seats: number;
   readonly dailyRate: number;
-  readonly includedKmPerDay: number | null;
-  readonly extraKmRate: number;
-  readonly lateReturnHourlyRate: number;
-  readonly depositAmount: number;
   readonly odometerKm: number;
   readonly currency: string;
   readonly status: VehicleStatus;
@@ -126,10 +118,6 @@ export class VehiclesService {
       fuelType: vehicle.fuelType,
       seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
-      includedKmPerDay: vehicle.includedKmPerDay,
-      extraKmRate: vehicle.extraKmRate,
-      lateReturnHourlyRate: vehicle.lateReturnHourlyRate,
-      depositAmount: vehicle.depositAmount,
       odometerKm: vehicle.odometerKm,
       currency: vehicle.currency,
       status: vehicle.status,
@@ -259,10 +247,6 @@ export class VehiclesService {
     const now = new Date();
     const vehicle = this.vehiclesRepository.create({
       ...input,
-      includedKmPerDay: input.includedKmPerDay ?? null,
-      extraKmRate: input.extraKmRate ?? 0,
-      lateReturnHourlyRate: input.lateReturnHourlyRate ?? 0,
-      depositAmount: input.depositAmount ?? 0,
       make: requireNonBlank(input.make, 'Make'),
       model: requireNonBlank(input.model, 'Model'),
       registrationPlate: requireNonBlank(
@@ -335,11 +319,6 @@ export class VehiclesService {
     if (update.fuelType !== undefined) vehicle.fuelType = update.fuelType;
     if (update.seats !== undefined) vehicle.seats = update.seats;
     if (update.dailyRate !== undefined) vehicle.dailyRate = update.dailyRate;
-    if (update.includedKmPerDay !== undefined) vehicle.includedKmPerDay = update.includedKmPerDay;
-    if (update.extraKmRate !== undefined) vehicle.extraKmRate = update.extraKmRate;
-    if (update.lateReturnHourlyRate !== undefined)
-      vehicle.lateReturnHourlyRate = update.lateReturnHourlyRate;
-    if (update.depositAmount !== undefined) vehicle.depositAmount = update.depositAmount;
     if (update.branchName !== undefined) {
       vehicle.branchName = requireNonBlank(update.branchName, 'Branch name');
     }

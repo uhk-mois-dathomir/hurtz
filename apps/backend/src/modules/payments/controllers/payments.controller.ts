@@ -1,5 +1,3 @@
-import { ApplyDepositDto } from '../dto/apply-deposit.dto';
-import { DepositApplicationResponseDto } from '../dto/deposit-application-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
   Body,
@@ -44,34 +42,6 @@ export class PaymentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaymentStatementDto> {
     return this.payments.statement(id, user);
-  }
-
-  @Get('reservations/:reservationId/deposit-applications')
-  @ApiOkResponse({ type: DepositApplicationResponseDto, isArray: true })
-  listDepositApplications(
-    @Param('reservationId', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<DepositApplicationResponseDto[]> {
-    return this.payments.listDepositApplications(id, user);
-  }
-  @Post(':id/deposit-applications')
-  @Roles(UserRole.ADMIN)
-  @ApiCreatedResponse({ type: DepositApplicationResponseDto })
-  applyDeposit(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() input: ApplyDepositDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<DepositApplicationResponseDto> {
-    return this.payments.applyDeposit(id, input, user.id);
-  }
-  @Patch('deposit-applications/:id/void')
-  @Roles(UserRole.ADMIN)
-  @ApiOkResponse({ type: DepositApplicationResponseDto })
-  voidDepositApplication(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<DepositApplicationResponseDto> {
-    return this.payments.voidDepositApplication(id, user.id);
   }
 
   @Post()

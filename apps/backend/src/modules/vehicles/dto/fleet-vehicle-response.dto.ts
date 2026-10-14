@@ -39,11 +39,6 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   dailyRate!: number;
 
-  @ApiProperty({ type: Number, nullable: true }) includedKmPerDay!: number | null;
-  @ApiProperty({ minimum: 0 }) extraKmRate!: number;
-  @ApiProperty({ minimum: 0 }) lateReturnHourlyRate!: number;
-  @ApiProperty({ minimum: 0 }) depositAmount!: number;
-
   @ApiProperty()
   currency!: string;
 
@@ -77,10 +72,6 @@ export class FleetVehicleResponseDto {
       fuelType: vehicle.fuelType,
       seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
-      includedKmPerDay: vehicle.includedKmPerDay,
-      extraKmRate: vehicle.extraKmRate,
-      lateReturnHourlyRate: vehicle.lateReturnHourlyRate,
-      depositAmount: vehicle.depositAmount,
       currency: vehicle.currency,
       status: vehicle.status,
       isActive: vehicle.isActive,

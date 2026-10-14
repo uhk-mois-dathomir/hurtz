@@ -14,7 +14,6 @@ import { ReservationsService } from '../../reservations/services/reservations.se
 
 import { CustomersService } from '../../customers/services/customers.service';
 import { PaymentsService } from '../../payments/services/payments.service';
-import { ReservationBillingService } from '../../reservations/services/reservation-billing.service';
 
 const user = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -43,7 +42,6 @@ async function setup(
     auth?: Record<string, unknown>;
     customers?: Record<string, unknown>;
     payments?: Record<string, unknown>;
-    billing?: Record<string, unknown>;
   } = {},
 ) {
   const transactionManager = {};
@@ -52,7 +50,6 @@ async function setup(
       McpService,
       { provide: CustomersService, useValue: options.customers ?? {} },
       { provide: PaymentsService, useValue: options.payments ?? {} },
-      { provide: ReservationBillingService, useValue: options.billing ?? {} },
       { provide: ReservationsService, useValue: reservations },
       { provide: BranchesService, useValue: options.branches ?? {} },
       { provide: VehiclesService, useValue: options.vehicles ?? {} },
@@ -348,8 +345,6 @@ describe('customer MCP account and billing tools', () => {
     dateOfBirth: '2000-01-01',
     driverLicenseValidUntil: '2030-01-01',
     driverLicenseCategories: ['B'],
-    driverLicenseVerifiedAt: null,
-    driverLicenseVerifiedBy: 'staff',
   };
 
   it('binds profile writes to the current customer and marks the domain audit as MCP', async () => {
@@ -394,12 +389,11 @@ describe('customer MCP account and billing tools', () => {
       return [];
     };
     const { service } = await setup({}, undefined, {
-      payments: { statement: read, list: read, listDepositApplications: read },
-      billing: { list: read },
+      payments: { statement: read, list: read },
     });
     await service.executeTool('get_reservation_statement', { reservationId });
     await service.executeTool('list_reservation_payments', { reservationId });
-    assert.deepEqual(ids, [reservationId, reservationId, reservationId, reservationId]);
+    assert.deepEqual(ids, [reservationId, reservationId]);
     await assert.rejects(() =>
       service.executeTool('get_reservation_statement', { reservationId, userId: user.id }),
     );
