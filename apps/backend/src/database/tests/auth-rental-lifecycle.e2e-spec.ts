@@ -275,6 +275,34 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(Object.hasOwn(reservation, 'depositAmountSnapshot'), false);
   });
 
+  it('completes a high-mileage return without generating additional rental fees', async () => {
+    const fixture = await createRentalFixture();
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1000),
+      fixture.reservationId,
+    ]);
+    const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 100 },
+    });
+    assert.equal(pickup.response.status, 200);
+    const returned = await request(`/reservations/admin/${fixture.reservationId}/return`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 15000 },
+    });
+    assert.equal(returned.response.status, 200);
+    assert.equal(getObject(returned.body).status, 'COMPLETED');
+    const statement = await request(
+      `/payments/reservations/${fixture.reservationId}/statement`,
+      { cookie: fixture.customer },
+    );
+    assert.equal(statement.response.status, 200);
+    assert.equal(getObject(statement.body).totalDue, 1000);
+    assert.equal(getObject(statement.body).rentalRemaining, 1000);
+  });
+
   it('enforces auth roles ownership and the pickup-return lifecycle', async () => {
     const unauthenticatedFleet = await request('/fleet');
     assert.equal(unauthenticatedFleet.response.status, 401);
