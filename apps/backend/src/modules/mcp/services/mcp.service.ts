@@ -118,7 +118,6 @@ export class McpService implements OnModuleDestroy {
     private readonly branchesService: BranchesService,
     private readonly customersService: CustomersService,
     private readonly paymentsService: PaymentsService,
-    private readonly billingService: ReservationBillingService,
   ) {}
 
   async executeTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
@@ -205,7 +204,6 @@ export class McpService implements OnModuleDestroy {
       driverLicenseNumber: profile.driverLicenseNumber,
       driverLicenseValidUntil: profile.driverLicenseValidUntil,
       driverLicenseCategories: profile.driverLicenseCategories,
-      driverLicenseVerifiedAt: profile.driverLicenseVerifiedAt,
     };
     return { text: JSON.stringify(result), structuredContent: { profile: result } };
   }
@@ -220,15 +218,8 @@ export class McpService implements OnModuleDestroy {
   private async getReservationStatement(rawInput: unknown): Promise<McpExecutionResult> {
     const { reservationId } = reservationDetailsInput.strict().parse(rawInput);
     const user = this.authContext.getRequired();
-    const [statement, charges, depositApplications] = await Promise.all([
-      this.paymentsService.statement(reservationId, user),
-      this.billingService.list(reservationId, user),
-      this.paymentsService.listDepositApplications(reservationId, user),
-    ]);
-    return {
-      text: JSON.stringify({ statement, charges, depositApplications }),
-      structuredContent: { statement, charges, depositApplications },
-    };
+    const statement = await this.paymentsService.statement(reservationId, user);
+    return { text: JSON.stringify(statement), structuredContent: { statement } };
   }
 
   private async listReservationPayments(rawInput: unknown): Promise<McpExecutionResult> {
@@ -252,22 +243,15 @@ export class McpService implements OnModuleDestroy {
       status: reservation.status,
       pickup: { at: reservation.startAt, branch: pickupBranch },
       return: { at: reservation.endAt, branch: returnBranch },
-      terms: {
-        depositAmount: reservation.depositAmountSnapshot,
-        currency: reservation.currency,
-        includedKm: reservation.includedKmSnapshot,
-        extraKmRate: reservation.extraKmRateSnapshot,
-        lateReturnHourlyRate: reservation.lateReturnHourlyRateSnapshot,
-      },
+      terms: { dailyRate: reservation.dailyRateSnapshot, currency: reservation.currency },
       driverLicense: {
-        verified: profile.driverLicenseVerifiedAt !== null,
         validUntil: profile.driverLicenseValidUntil,
         categories: profile.driverLicenseCategories,
       },
       guidance:
-        'Pick-up requires a current, verified category B driver license. ' +
+        'Pick-up requires a current category B driver license. ' +
         'Branch opening hours and timeZone are local to each branch; null openingHours means unspecified. ' +
-        'Verification shown here does not guarantee eligibility on the pickup date. ' +
+        'License details shown here do not guarantee eligibility on the pickup date. ' +
         'Only the rental desk can record actual pickup and return.',
     };
     return { text: JSON.stringify(instructions), structuredContent: { instructions } };
@@ -429,11 +413,11 @@ export class McpService implements OnModuleDestroy {
           'Hurtz is a car-rental service. Use list_branches to discover valid pickup branches. ' +
           'Use search_vehicles with explicit ISO 8601 startAt and endAt to find availability; ' +
           'get_vehicle_details only describes a car and does not prove date-specific availability. ' +
-          'Use quote_reservation for the chosen vehicle and period, show the final rental price, security deposit, dates and branches, ' +
+          'Use quote_reservation for the chosen vehicle and period, show the final rental price, dates and branches, ' +
           "then obtain the customer's explicit approval in the MCP host before calling create_reservation. " +
           'The host must confirm all write actions; tool annotations are not proof of user consent. ' +
           'Use list_my_reservations or get_reservation_details to identify an existing reservation before cancellation. ' +
-          'Use get_my_profile and update_my_profile for customer profile details; license changes reset verification. ' +
+          'Use get_my_profile and update_my_profile for customer profile details; license details are checked on pickup. ' +
           'Use get_reservation_statement and list_reservation_payments for billing; no online payment links are available. ' +
           'For date changes or extensions use quote_reservation_change, present all new terms, obtain explicit approval, then change_reservation. ' +
           'Use get_rental_instructions for branch opening hours and agreed pickup/return terms. ' +
@@ -542,7 +526,7 @@ export class McpService implements OnModuleDestroy {
       'get_my_profile',
       {
         description:
-          'Read your authenticated customer profile, contact details and driver-license verification status. Never supply a user ID. Does not verify a license.',
+          'Read your authenticated customer profile, contact details and driver-license details. Never supply a user ID. Does not verify a license.',
         inputSchema: emptyInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       },
@@ -552,7 +536,7 @@ export class McpService implements OnModuleDestroy {
       'update_my_profile',
       {
         description:
-          'WRITE: Update only your phone, date of birth or driver-license details after explicit customer approval. Null clears a field. Changing license details resets staff verification. Cannot change identity, email, password, roles or verify a license.',
+          'WRITE: Update only your phone, date of birth or driver-license details after explicit customer approval. Null clears a field. The license must be valid at pickup. Cannot change identity, email, password or roles.',
         inputSchema: updateCustomerProfileInput,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       },
@@ -562,7 +546,7 @@ export class McpService implements OnModuleDestroy {
       'get_reservation_statement',
       {
         description:
-          'Read the billing statement for your own reservation: base rent, itemized charges, rental payments and remaining balance, deposit held, applied and remaining, plus deposit applications. Amounts are in major currency units. A deposit is not automatically payment of rent. Does not collect payments or issue refunds.',
+          'Read the billing statement for your own reservation: base rent, rental payments and remaining balance. Amounts are in major currency units.  Does not collect payments or issue refunds.',
         inputSchema: reservationDetailsInput.strict(),
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       },
@@ -584,7 +568,7 @@ export class McpService implements OnModuleDestroy {
       'get_rental_instructions',
       {
         description:
-          'Read pickup and return dates, branch addresses, opening hours and time zones, agreed deposit and mileage/late-return terms, and driver-license status for your own reservation. Does not record pickup or return. Null opening hours mean unspecified; do not invent hours or guarantee pickup eligibility.',
+          'Read pickup and return dates, branch addresses, opening hours and time zones, agreed daily price and driver-license details for your own reservation. Does not record pickup or return. Null opening hours mean unspecified; do not invent hours or guarantee pickup eligibility.',
         inputSchema: reservationDetailsInput.strict(),
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       },
@@ -596,7 +580,7 @@ export class McpService implements OnModuleDestroy {
       'quote_reservation_change',
       {
         description:
-          'Read-only server quote for changing dates of your own reservation, keeping the vehicle and both branches. Before pickup you can reschedule; after pickup you can only extend endAt while retaining startAt. Expired, completed, cancelled and no-show rentals cannot change. Preserves agreed daily rate, deposit, total included mileage and excess/late rates. Returns previous and proposed dates, full new rental price, price difference and fingerprint. A lower price does not automatically issue a refund. No hold is placed.',
+          'Read-only server quote for changing dates of your own reservation, keeping the vehicle and both branches. Before pickup you can reschedule; after pickup you can only extend endAt while retaining startAt. Expired, completed, cancelled and no-show rentals cannot change. Preserves the agreed daily rate. Returns previous and proposed dates, full new rental price, price difference and fingerprint. A lower price does not automatically issue a refund. No hold is placed.',
         inputSchema: changePeriodInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       },
@@ -607,7 +591,7 @@ export class McpService implements OnModuleDestroy {
       'change_reservation',
       {
         description:
-          'WRITE: Apply a quoted date change or extension to your own reservation. First call quote_reservation_change and show previous/proposed dates, full new total, price difference, currency, deposit and unchanged total mileage allowance. Obtain explicit customer approval and pass exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency. Server rechecks ownership, availability and terms transactionally. Does not charge or refund money. After a lost response read reservation details before retrying; stale quotes are rejected.',
+          'WRITE: Apply a quoted date change or extension to your own reservation. First call quote_reservation_change and show previous/proposed dates, full new total, price difference, currency. Obtain explicit customer approval and pass exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency. Server rechecks ownership, availability and terms transactionally. Does not charge or refund money. After a lost response read reservation details before retrying; stale quotes are rejected.',
         inputSchema: changeReservationInput,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
       },

@@ -482,50 +482,12 @@ const models: readonly DemoVehicleModel[] = [
   },
 ];
 
-const terms: Readonly<
-  Record<
-    VehicleCategory,
-    Pick<
-      DemoVehicle,
-      'dailyRate' | 'depositAmount' | 'includedKmPerDay' | 'extraKmRate' | 'lateReturnHourlyRate'
-    >
-  >
-> = {
-  [E]: {
-    dailyRate: 690,
-    depositAmount: 5000,
-    includedKmPerDay: 200,
-    extraKmRate: 4.5,
-    lateReturnHourlyRate: 200,
-  },
-  [C]: {
-    dailyRate: 950,
-    depositAmount: 7000,
-    includedKmPerDay: 250,
-    extraKmRate: 5.5,
-    lateReturnHourlyRate: 250,
-  },
-  [S]: {
-    dailyRate: 1450,
-    depositAmount: 10000,
-    includedKmPerDay: 300,
-    extraKmRate: 7,
-    lateReturnHourlyRate: 350,
-  },
-  [V]: {
-    dailyRate: 1990,
-    depositAmount: 15000,
-    includedKmPerDay: 350,
-    extraKmRate: 9,
-    lateReturnHourlyRate: 450,
-  },
-  [P]: {
-    dailyRate: 2490,
-    depositAmount: 20000,
-    includedKmPerDay: 300,
-    extraKmRate: 11,
-    lateReturnHourlyRate: 550,
-  },
+const terms: Readonly<Record<VehicleCategory, Pick<DemoVehicle, 'dailyRate'>>> = {
+  [E]: { dailyRate: 690 },
+  [C]: { dailyRate: 950 },
+  [S]: { dailyRate: 1450 },
+  [V]: { dailyRate: 1990 },
+  [P]: { dailyRate: 2490 },
 };
 
 export const DEMO_VEHICLES: readonly DemoVehicle[] = models.map((model, index) => {
