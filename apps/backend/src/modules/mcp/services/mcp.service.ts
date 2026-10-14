@@ -493,7 +493,7 @@ export class McpService implements OnModuleDestroy {
       'quote_reservation',
       {
         description:
-          'Obtain a server-calculated quote for vehicleId, startAt and endAt. Returns dates, public vehicle, rental pricing, agreed security deposit, currency and a fingerprint of quoted terms. Show rental price, deposit, includedKmSnapshot (null means unlimited kilometres), extraKmRateSnapshot and lateReturnHourlyRateSnapshot (per started hour) to the customer; pass exact quotedTotalPriceCents, quotedCurrency and quoteFingerprint to create_reservation after explicit approval. Quotes do not place holds.',
+          'Obtain a server-calculated quote for vehicleId, startAt and endAt. Returns dates, public vehicle, rental price, currency and a fingerprint of quoted terms. Show the final rental price to the customer; pass exact quotedTotalPriceCents, quotedCurrency and quoteFingerprint to create_reservation after explicit approval. Quotes do not place holds.',
         inputSchema: rentalPeriodInput,
         annotations: { readOnlyHint: true, destructiveHint: false },
       },
@@ -504,7 +504,7 @@ export class McpService implements OnModuleDestroy {
       'create_reservation',
       {
         description:
-          'WRITE: Actually book the car for the OAuth-authenticated Hurtz customer. Before calling, obtain quote_reservation and explicit customer consent to the vehicle, branches, exact dates, final rental price, agreed security deposit, mileage allowance and excess-kilometre/late-return rates. Pass the exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency; optionally a stable idempotencyKey for retries. The server rechecks pricing and availability. Do not claim a booking was made until this tool returns success.',
+          'WRITE: Actually book the car for the OAuth-authenticated Hurtz customer. Before calling, obtain quote_reservation and explicit customer consent to the vehicle, branches, exact dates, final rental price. Pass the exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency; optionally a stable idempotencyKey for retries. The server rechecks pricing and availability. Do not claim a booking was made until this tool returns success.',
         inputSchema: createReservationInput,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       },

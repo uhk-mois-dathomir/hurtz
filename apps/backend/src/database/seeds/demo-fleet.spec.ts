@@ -44,7 +44,7 @@ describe('demo fleet seed fixtures', () => {
       assert.equal(vehicle.currency, 'CZK');
       assert.ok(validCategories.has(vehicle.category));
       assert.ok(vehicle.seats >= 1 && vehicle.seats <= 20);
-      
+      assert.ok(vehicle.dailyRate > 0);
       assert.ok(Number.isInteger(vehicle.odometerKm) && vehicle.odometerKm >= 0);
       assert.equal(vehicle.isActive, vehicle.status !== VehicleStatus.INACTIVE);
       assert.notEqual(vehicle.status, VehicleStatus.RENTED);

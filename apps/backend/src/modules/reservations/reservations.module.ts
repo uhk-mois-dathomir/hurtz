@@ -1,5 +1,4 @@
 import { CustomersModule } from '../customers/customers.module';
-import { ReservationBillingService } from './services/reservation-billing.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -28,6 +27,7 @@ import { ReservationsService } from './services/reservations.service';
     BranchesModule,
     VehiclesModule,
   ],
+  controllers: [ReservationsController],
   providers: [
     ReservationsRepository,
     VehicleBlocksRepository,
