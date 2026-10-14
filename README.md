@@ -249,9 +249,8 @@ Po přihlášení Swagger používá session cookie pro aktuální účet.
 | --------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------- |
 | Zobrazit/upravit telefon a číslo řidičského průkazu | `GET/PATCH /api/customers/me`                              | Zákazník                              |
 | Zobrazit zákaznický profil                          | `GET /api/customers/:userId`                               | Administrátor                         |
-| Potvrdit/zrušit ověření průkazu                     | `PATCH /api/customers/:userId/driver-license-verification` | Administrátor                         |
 | Zobrazit platby rezervace                           | `GET /api/payments/reservations/:reservationId`            | Vlastník rezervace nebo administrátor |
-| Založit platbu nebo kauci                           | `POST /api/payments`                                       | Administrátor                         |
+| Založit platbu za pronájem                           | `POST /api/payments`                                       | Administrátor                         |
 | Potvrdit/neúspěšně uzavřít platbu                   | `PATCH /api/payments/:id/status`                           | Administrátor                         |
 | Zaznamenat částečné nebo úplné vrácení peněz        | `POST /api/payments/:id/refunds`                           | Administrátor                         |
 
@@ -262,7 +261,7 @@ aby zůstal funkční stávající registrační a rezervační formulář.
 
 Platbu založte například s tělem
 `{ "reservationId": "UUID rezervace", "kind": "RENTAL", "method": "SIMULATED", "amount": 1000 }`.
-Pro kauci použijte `kind: "DEPOSIT"`; její dohodnutou výši nejprve nastavte u auta podle části níže. Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`.
+Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`; nové kauce se neevidují.
 Nová platba má stav `PENDING`; přes endpoint pro stav ji označte `{ "status": "PAID" }`
 nebo `{ "status": "FAILED" }`. Vrácení peněz přijímá `{ "amount": 200 }` a vytvoří
 samostatný záznam navázaný na původní platbu. Měna se přebírá z rezervace.
@@ -283,45 +282,17 @@ Administrátorské endpointy pro vyzvednutí a vrácení auta navíc přijímaj�
 Databáze kontroluje vazbu předání na stav rezervace, dvojici GPS souřadnic
 a kolize rezervací se servisními blokacemi i při přímém SQL zápisu.
 
-### Dohodnutá kauce a položky vyúčtování
+### Jednoduché vyúčtování
 
-Administrátor nastavuje `depositAmount` při vytvoření nebo úpravě auta přes
-`POST /api/fleet` nebo `PATCH /api/fleet/:id`. Částka je ve stejné měně jako cena
-nájmu a výchozí hodnota je 0. Nabídka rezervace obsahuje `depositAmount`;
-rezervace si uloží neměnný `depositAmountSnapshot`. Změna kauce u auta proto
-nezmění existující rezervace, ale zneplatní starou nepotvrzenou nabídku.
-Migrace u starých rezervací převezme aktuálně drženou kauci z plateb, případně 0;
-tuto historickou výchozí hodnotu nelze považovat za doklad původního souhlasu.
+Cena rezervace je součinem sjednané denní sazby a počtu účtovaných dnů.
+Dodatečné platební položky, sazby za kilometry, pozdní vrácení a kauce byly
+odstraněny. `GET /api/payments/reservations/:id/statement` vrací cenu
+pronájmu, uhrazené nájemné a zbývající částku. Nadále je možné evidovat
+platbu za pronájem (`kind: "RENTAL"`) a provést refundaci.
 
-Dodatečné položky vyúčtování vytváří administrátor:
-
-- `POST /api/reservations/admin/:id/charges` s tělem například
-  `{ "kind": "FUEL", "description": "Doplnění paliva", "amount": 300 }`.
-- Druhy položek jsou `LATE_RETURN`, `FUEL`, `DAMAGE`, `ACCESSORY` a `OTHER`.
-- `GET /api/reservations/:id/charges` zobrazí položky vlastníkovi rezervace nebo administrátorovi.
-- `PATCH /api/reservations/admin/:id/charges/:chargeId/void` položku stornuje.
-  Pokud by po stornu vybrané nájemné převyšovalo nový účet, nejprve vraťte příslušnou
-  část platby přes endpoint pro refundace. Stornovaná položka zůstává v historii.
-- `GET /api/payments/reservations/:id/statement` vrátí původní cenu nájmu,
-  součet platných příplatků, celkový účet, zaplacené nájemné, dohodnutou a drženou
-  kauci i zbývající částky. Přístup má vlastník rezervace nebo administrátor.
-
-Nájemné lze vybírat do výše ceny nájmu včetně platných příplatků. Kauce se vede
-samostatně a její aktuálně držený součet nesmí přesáhnout odsouhlasenou částku.
-Refundace snižují příslušný zůstatek. Příplatky se zadávají ručně; backend je
-automaticky nevypočítává z pozdního vrácení nebo stavu paliva. Po vrácení auta lze kauci výslovně započíst na aktivní příplatek přes
-`POST /api/payments/:depositPaymentId/deposit-applications` s tělem
-`{ "chargeId": "UUID položky", "amount": 1000 }`. Operace vyžaduje administrátora,
-zaplacenou kauci a dokončenou rezervaci. Započtení snižuje drženou kauci a zvyšuje
-uhrazenou část účtu; nemění původní platbu ani cenu rezervace. Částku nelze zároveň
-refundovat nebo použít znovu. `depositApplied` ve výpisu ukazuje součet aktivních
-započtení. Zbývající kauce se vrací stávajícím endpointem pro refundace.
-
-Historii zobrazí `GET /api/payments/reservations/:reservationId/deposit-applications`
-vlastníkovi rezervace nebo administrátorovi. Administrátor může chybné započtení
-stornovat přes `PATCH /api/payments/deposit-applications/:id/void`; částka se tím
-vrátí do zůstatku kauce a opět vznikne dluh na účtu. Před stornem příplatku je nutné
-stornovat jeho započtení. Historie započtení se nemaže.
+Historické platby `DEPOSIT` zůstávají v tabulce `payments` pro
+dohledatelnost a případné vrácení. Nové kauce ani započtení na příplatky
+vytvořit nelze.
 
 ### Platnost a skupiny řidičského průkazu
 
@@ -336,14 +307,12 @@ ve formátu `YYYY-MM-DD` a `driverLicenseCategories`, například:
 }
 ```
 
-Změna čísla, data platnosti nebo skupin zruší dosavadní ověření. Administrátor může
-ověřit pouze průkaz s uvedeným číslem, alespoň jednou skupinou a datem platnosti,
-které ještě neuplynulo. Podporované skupiny jsou `AM`, `A1`, `A2`, `A`, `B1`, `B`,
+Podporované skupiny jsou `AM`, `A1`, `A2`, `A`, `B1`, `B`,
 `BE`, `C1`, `C1E`, `C`, `CE`, `D1`, `D1E`, `D`, `DE` a `T`.
-Při migraci se stará ověření zruší, protože dosud neobsahovala platnost a skupiny;
-po doplnění údajů je administrátor ověří znovu. Předání auta vyžaduje zákaznický účet a ověřený průkaz obsahující skupinu B,
-platný v den skutečného předání podle `BUSINESS_TIME_ZONE`. Neúspěšná kontrola
-vrátí HTTP 409 a nezmění stav auta ani rezervace.
+Předání auta vyžaduje zákaznický účet, číslo průkazu, platnost v den
+předání a skupinu B. Samostatné administrátorské ověření průkazu bylo
+odstraněno. Neúspěšná kontrola vrátí HTTP 409 a nezmění stav auta ani
+rezervace.
 
 ### Historie dokončeného servisu
 
@@ -396,7 +365,7 @@ z auditu, pokud existuje; jinak použije čas vytvoření jako přibližnou hodn
 Storno i označení `NO_SHOW` vrátí HTTP 409, pokud by další rezervace očekávala auto
 na pobočce, kam se po odstranění jízdy nedostane. Nejdříve je nutné vyřešit
 navazující rezervaci. Tento postup chrání i databázový trigger.
-Storno nevrací platby automaticky; administrátor vypořádá zaplacené nájemné a kauci
+Storno nevrací platby automaticky; administrátor vypořádá zaplacené nájemné
 přes stávající refundace. Platby i historie storen zůstávají dohledatelné.
 
 Entity obsahují názvy databázových cizích klíčů, kontrol a výjimek proti překryvu.
@@ -410,6 +379,12 @@ Všech 15 nástrojů je určeno výhradně přihlášenému zákazníkovi. Ident
 
 Před převzetím lze změnit termín budoucí rezervace se stejným autem a pobočkami. Převzatou výpůjčku lze pouze prodloužit, dokud její původní konec neuplynul. Nejprve se volá `quote_reservation_change`; klient ukáže původní i nové termíny, novou celkovou cenu, rozdíl ceny a zachované podmínky. Po výslovném souhlasu zákazníka volá `change_reservation` s přesným otiskem a cenou. Backend pod zámky znovu kontroluje stav, dostupnost, servis, návaznost poboček a otevírací dobu. Nabídka auto neblokuje.
 
-Zůstává sjednaná denní sazba, měna, kauce, sazby doplatků i původní celkový limit kilometrů; prodloužení samo nepřidává kilometry. Změna ceny neinkasuje platbu ani automaticky nevrací přeplatek. Po ztracené odpovědi klient nejprve načte detail rezervace; opakované použití staré nabídky se odmítá.
+Zůstává sjednaná denní sazba a měna. Změna ceny neinkasuje platbu ani automaticky nevrací přeplatek. Po ztracené odpovědi klient nejprve načte detail rezervace; opakované použití staré nabídky se odmítá.
 
-Nová migrace `AddReservationAmendments` přidává neměnnou historii potvrzených dodatků. Změna ceny vyžaduje odpovídající dodatek v téže databázové transakci; ostatní sjednané podmínky dál chrání databázové triggery. Migraci aplikujte z kořene pomocí `pnpm db:migrate` (vývojový start ji také spouští).
+Migrace `1791680401000-RemoveLegacyRentalFees` odstraní tabulku
+`reservation_amendments`; změny termínů se dál zaznamenávají v auditu.
+Zároveň ruší tabulky `reservation_charges` a `deposit_applications` a
+související sloupce vozidel, rezervací a zákaznických profilů.
+Jde o nevratnou ztrátu části historických dat; před použitím na
+existující databázi je nutná záloha. Migraci aplikujte pomocí
+`pnpm db:migrate` (vývojový start ji také spouští).
