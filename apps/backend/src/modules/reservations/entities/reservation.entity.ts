@@ -32,8 +32,6 @@ export interface DriverVerificationSnapshot {
   driverLicenseNumber: string;
   driverLicenseValidUntil: string;
   driverLicenseCategories: string[];
-  verifiedAt: string;
-  verifiedBy: string;
   capturedAt: string;
 }
 
@@ -47,10 +45,6 @@ export enum ReservationStatus {
 @Entity({ name: 'reservations' })
 @Index('idx_reservations_number', ['reservationNumber'], { unique: true })
 @Check('chk_reservation_number', '"reservationNumber" ~ \'^HZ-[0-9]+$\'')
-@Check(
-  'chk_reservations_deposit',
-  '"depositAmountSnapshot" >= 0 AND "depositAmountSnapshot" <= 99999999.99',
-)
 @Index('idx_reservations_vehicle_interval', ['vehicleId', 'startAt', 'endAt'])
 @Index('idx_reservations_customer_email_start_at', ['customerEmail', 'startAt'])
 @Index('idx_reservations_customer_user_start_at', ['customerUserId', 'startAt'])
@@ -109,10 +103,6 @@ export enum ReservationStatus {
   'chk_reservations_cancellation',
   '(status = \'CANCELLED\') = ("cancelledAt" IS NOT NULL) AND ("cancellationReason" IS NULL OR (status = \'CANCELLED\' AND length(btrim("cancellationReason")) > 0))',
 )
-@Check(
-  'chk_reservation_rental_rules',
-  '"includedKmSnapshot" >= 0 AND "extraKmRateSnapshot" BETWEEN 0 AND 99999999.99 AND "lateReturnHourlyRateSnapshot" BETWEEN 0 AND 99999999.99',
-)
 export class Reservation {
   @Column({
     type: 'varchar',
@@ -169,14 +159,6 @@ export class Reservation {
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
   totalPrice!: number;
 
-  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
-  depositAmountSnapshot!: number;
-
-  @Column({ type: 'integer', nullable: true }) includedKmSnapshot!: number | null;
-  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
-  extraKmRateSnapshot!: number;
-  @Column({ type: 'numeric', precision: 10, scale: 2, default: 0, transformer: numericTransformer })
-  lateReturnHourlyRateSnapshot!: number;
   @Column({ type: 'jsonb', nullable: true })
   driverVerificationSnapshot!: DriverVerificationSnapshot | null;
 

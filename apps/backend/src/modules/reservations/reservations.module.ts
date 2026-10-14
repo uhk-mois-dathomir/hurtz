@@ -1,9 +1,5 @@
-import { ReservationAmendment } from './entities/reservation-amendment.entity';
 import { CustomersModule } from '../customers/customers.module';
-import { ReservationCharge } from './entities/reservation-charge.entity';
-import { ReservationChargesRepository } from './repositories/reservation-charges.repository';
 import { ReservationBillingService } from './services/reservation-billing.service';
-import { ReservationChargesController } from './controllers/reservation-charges.controller';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -25,8 +21,6 @@ import { ReservationsService } from './services/reservations.service';
       Reservation,
       ReservationIdempotency,
       VehicleBlock,
-      ReservationAmendment,
-      ReservationCharge,
     ]),
     AuthModule,
     CustomersModule,
@@ -34,14 +28,11 @@ import { ReservationsService } from './services/reservations.service';
     BranchesModule,
     VehiclesModule,
   ],
-  controllers: [ReservationsController, ReservationChargesController],
   providers: [
     ReservationsRepository,
     VehicleBlocksRepository,
     ReservationsService,
-    ReservationChargesRepository,
-    ReservationBillingService,
   ],
-  exports: [ReservationsService, ReservationBillingService],
+  exports: [ReservationsService],
 })
 export class ReservationsModule {}

@@ -1,4 +1,3 @@
-import { DepositApplication } from './entities/deposit-application.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
@@ -10,7 +9,7 @@ import { PaymentsService } from './services/payments.service';
 import { PaymentsController } from './controllers/payments.controller';
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Payment, DepositApplication]),
+    TypeOrmModule.forFeature([Payment]),
     AuthModule,
     AuditModule,
     ReservationsModule,
