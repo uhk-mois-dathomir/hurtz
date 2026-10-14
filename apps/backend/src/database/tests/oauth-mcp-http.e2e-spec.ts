@@ -7,7 +7,6 @@ import type { INestApplication } from '@nestjs/common';
 import { z } from 'zod';
 import { DEMO_VEHICLES } from '../seeds/demo-fleet.data';
 import { seedDemoFleet } from '../seeds/seed-demo-fleet';
-import { ReservationAmendment } from '../../modules/reservations/entities/reservation-amendment.entity';
 import { AuditService } from '../../modules/audit/services/audit.service';
 import { AuditLog } from '../../modules/audit/entities/audit-log.entity';
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
@@ -605,7 +604,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
         .isError,
       true,
     );
-    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 0);
+    assert.equal(await dataSource.getRepository(AuditLog).count({ where: { action: 'change_reservation' } }), 0);
     const blockingPeriod = {
       vehicleId,
       startAt: '2027-01-12T10:00:00+01:00',
@@ -628,7 +627,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
       ).structuredContent?.reservation,
     );
     assert.equal((await call(writeToken, 'change_reservation', changeBooking)).isError, true);
-    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 0);
+    assert.equal(await dataSource.getRepository(AuditLog).count({ where: { action: 'change_reservation' } }), 0);
     assert.notEqual(
       (await call(writeToken, 'cancel_reservation', { reservationId: blockingReservation.id }))
         .isError,
@@ -642,7 +641,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     } finally {
       auditFailure.mock.restore();
     }
-    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 0);
+    assert.equal(await dataSource.getRepository(AuditLog).count({ where: { action: 'change_reservation' } }), 0);
     assert.equal(
       (
         await dataSource.getRepository(Reservation).findOneByOrFail({ id: reservation.id })
@@ -655,7 +654,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     ]);
     assert.equal(changes.filter((value) => value.isError !== true).length, 1);
     assert.equal(changes.filter((value) => value.isError === true).length, 1);
-    assert.equal(await dataSource.getRepository(ReservationAmendment).count(), 1);
+    assert.equal(await dataSource.getRepository(AuditLog).count({ where: { action: 'change_reservation' } }), 1);
     const changeAudit = await dataSource
       .getRepository(AuditLog)
       .findOneByOrFail({ action: 'change_reservation' });
