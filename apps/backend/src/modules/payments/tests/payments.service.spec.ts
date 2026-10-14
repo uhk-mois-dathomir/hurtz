@@ -1,4 +1,3 @@
-import { ReservationBillingService } from '../../reservations/services/reservation-billing.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -16,7 +15,7 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   const payment = Object.assign(new Payment(), {
     id: 'original',
     reservationId: 'booking',
-    kind: PaymentKind.DEPOSIT,
+    kind: PaymentKind.RENTAL,
     status: PaymentStatus.PAID,
     amount: 0.3,
     currency: 'CZK',
@@ -30,7 +29,6 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   const module = await Test.createTestingModule({
     providers: [
       PaymentsService,
-      { provide: ReservationBillingService, useValue: {} },
       {
         provide: DataSource,
         useValue: {
@@ -52,7 +50,6 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
           findById: async () => payment,
           findForUpdate: async () => payment,
           refundedAmount: async () => 0.1,
-          appliedAmount: async () => 0,
           insert: async (
             _manager: EntityManager,
             value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>,
