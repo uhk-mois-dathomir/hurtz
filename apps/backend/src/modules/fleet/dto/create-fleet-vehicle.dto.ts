@@ -1,7 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import {
-  ValidateIf,
   IsEnum,
   IsIn,
   IsInt,

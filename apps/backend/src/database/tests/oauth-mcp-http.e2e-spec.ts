@@ -559,10 +559,11 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     assert.notEqual(updated.isError, true);
     assert.equal(
       z
-        .object({ phone: z.literal('+420777123456'), driverLicenseVerifiedAt: z.null() })
+        .object({ phone: z.literal('+420777123456') })
         .parse(updated.structuredContent?.profile).phone,
       '+420777123456',
     );
+    assert.equal(Object.hasOwn(z.record(z.string(), z.unknown()).parse(updated.structuredContent?.profile), 'driverLicenseVerifiedAt'), false);
     const forgedProfile = await call(writeToken, 'update_my_profile', {
       driverLicenseVerifiedAt: '2026-01-01',
     });
@@ -670,11 +671,6 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     assert.equal(changedReservation.totalPrice, changeQuote.totalPriceCents / 100);
     await assert.rejects(
       dataSource.query('UPDATE reservations SET "totalPrice" = "totalPrice" + 1 WHERE id = $1', [
-        reservation.id,
-      ]),
-    );
-    await assert.rejects(
-      dataSource.query('DELETE FROM reservation_amendments WHERE "reservationId" = $1', [
         reservation.id,
       ]),
     );

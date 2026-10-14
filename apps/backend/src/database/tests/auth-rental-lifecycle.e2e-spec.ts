@@ -733,12 +733,12 @@ describe('authenticated rental lifecycle e2e', () => {
       body: { status: 'FAILED' },
     });
     assert.equal(immutable.response.status, 409);
-    const deposit = await request('/payments', {
+    const unsupportedDeposit = await request('/payments', {
       method: 'POST',
       cookie: fixture.admin,
       body: { reservationId: fixture.reservationId, kind: 'DEPOSIT', method: 'CASH', amount: 5000 },
     });
-    assert.equal(deposit.response.status, 400);
+    assert.equal(unsupportedDeposit.response.status, 400);
     const overpayment = await request('/payments', {
       method: 'POST',
       cookie: fixture.admin,

@@ -116,13 +116,10 @@ export class PaymentsService {
       const original = await this.payments.findForUpdate(manager, id);
       if (original === null) throw new NotFoundException('Payment not found');
       if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
-        throw new ConflictException('Only a paid rental or deposit can be refunded');
+        throw new ConflictException('Only a paid rental or historical deposit can be refunded');
       }
       const refunded = await this.payments.refundedAmount(manager, id);
-      if (
-        cents + Math.round(refunded * 100) >
-        this.toCents(original.amount)
-      ) {
+      if (cents + Math.round(refunded * 100) > this.toCents(original.amount)) {
         throw new ConflictException('Refund exceeds the remaining paid amount');
       }
       const payment = await this.payments.insert(manager, {
