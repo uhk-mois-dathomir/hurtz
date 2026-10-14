@@ -18,7 +18,7 @@ export class AuditLogResponseDto {
   @ApiProperty()
   entityType!: string;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   entityId!: string | null;
 
   @ApiProperty({ type: 'object', additionalProperties: true, nullable: true })

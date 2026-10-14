@@ -5,7 +5,7 @@ export class WeatherForecastDayDto {
   @ApiProperty() weatherCode!: number;
   @ApiProperty() temperatureMin!: number;
   @ApiProperty() temperatureMax!: number;
-  @ApiProperty({ nullable: true }) precipitationProbabilityMax!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) precipitationProbabilityMax!: number | null;
 }
 
 export class WeatherForecastResponseDto {

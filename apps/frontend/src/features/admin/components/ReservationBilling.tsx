@@ -1,0 +1,245 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import { QueryPanel } from '../../../shared/components/QueryPanel';
+import { formatDateTime } from '../../../shared/utils/date';
+import { formatMoney } from '../../../shared/utils/money';
+import {
+  createPayment,
+  getReservationPayments,
+  getReservationStatement,
+  refundPayment,
+  setPaymentStatus,
+} from '../../payments/api/payments.api';
+
+const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'SIMULATED'] as const;
+
+const paymentSchema = z.object({
+  kind: z.enum(['RENTAL', 'DEPOSIT']),
+  method: z.enum(PAYMENT_METHODS),
+  amount: z
+    .string()
+    .refine(
+      (value) => Number(value) >= 0.01 && Number(value) <= 99_999_999.99,
+      'Amount must be between 0.01 and 99,999,999.99',
+    ),
+});
+
+type PaymentFormValues = z.infer<typeof paymentSchema>;
+
+interface ReservationBillingProps {
+  readonly reservationId: string;
+  readonly currency: string;
+}
+
+export function ReservationBilling({ reservationId, currency }: ReservationBillingProps) {
+  const queryClient = useQueryClient();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const statementQuery = useQuery({
+    queryKey: ['reservation-statement', reservationId],
+    queryFn: () => getReservationStatement(reservationId),
+  });
+  const paymentsQuery = useQuery({
+    queryKey: ['reservation-payments', reservationId],
+    queryFn: () => getReservationPayments(reservationId),
+  });
+
+  const refresh = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
+      queryClient.invalidateQueries({ queryKey: ['reservation-payments', reservationId] }),
+    ]);
+  };
+
+  const form = useForm<PaymentFormValues>({
+    resolver: zodResolver(paymentSchema),
+    defaultValues: { kind: 'RENTAL', method: 'CASH', amount: '' },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: (input: { id: string; status: 'PAID' | 'FAILED' }) =>
+      setPaymentStatus(input.id, { status: input.status }),
+    onSuccess: refresh,
+    onError: (error: Error) => setErrorMessage(error.message),
+  });
+
+  const refundMutation = useMutation({
+    mutationFn: (input: { id: string; amount: number }) =>
+      refundPayment(input.id, { amount: input.amount }),
+    onSuccess: refresh,
+    onError: (error: Error) => setErrorMessage(error.message),
+  });
+
+  const submit = form.handleSubmit(async (values) => {
+    setErrorMessage(null);
+    try {
+      await createPayment({
+        reservationId,
+        kind: values.kind,
+        method: values.method,
+        amount: Number(values.amount),
+      });
+      form.reset({ kind: values.kind, method: values.method, amount: '' });
+      await refresh();
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : 'Could not record the payment');
+    }
+  });
+
+  const statement = statementQuery.data;
+
+  return (
+    <section className="detail-card stack-md">
+      <h2>Payments</h2>
+
+      <QueryPanel
+        isPending={statementQuery.isPending}
+        error={statementQuery.error}
+        loadingLabel="Loading statement…"
+      >
+        {statement !== undefined && (
+          <dl className="spec-grid">
+            <div>
+              <dt className="muted">Total due</dt>
+              <dd className="price-large">{formatMoney(statement.totalDue, statement.currency)}</dd>
+            </div>
+            <div>
+              <dt className="muted">Rent remaining</dt>
+              <dd>{formatMoney(statement.rentalRemaining, statement.currency)}</dd>
+            </div>
+            <div>
+              <dt className="muted">Deposit held</dt>
+              <dd>{formatMoney(statement.depositHeld, statement.currency)}</dd>
+            </div>
+            <div>
+              <dt className="muted">Deposit applied</dt>
+              <dd>{formatMoney(statement.depositApplied, statement.currency)}</dd>
+            </div>
+          </dl>
+        )}
+      </QueryPanel>
+
+      <QueryPanel
+        isPending={paymentsQuery.isPending}
+        error={paymentsQuery.error}
+        loadingLabel="Loading payments…"
+      >
+        {paymentsQuery.data?.length === 0 ? (
+          <p className="muted">No payments recorded.</p>
+        ) : (
+          <table className="fleet-table">
+            <thead>
+              <tr>
+                <th>Kind</th>
+                <th>Method</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {paymentsQuery.data?.map((payment) => (
+                <tr key={payment.id}>
+                  <td>{payment.kind}</td>
+                  <td>{payment.method}</td>
+                  <td>{formatMoney(payment.amount, payment.currency)}</td>
+                  <td>
+                    {payment.status}
+                    {payment.paidAt !== null && (
+                      <>
+                        <br />
+                        <span className="muted">{formatDateTime(payment.paidAt)}</span>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {payment.status === 'PENDING' && (
+                      <div className="card-actions">
+                        <button
+                          className="button button-primary"
+                          type="button"
+                          disabled={statusMutation.isPending}
+                          onClick={() => statusMutation.mutate({ id: payment.id, status: 'PAID' })}
+                        >
+                          Mark paid
+                        </button>
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={statusMutation.isPending}
+                          onClick={() =>
+                            statusMutation.mutate({ id: payment.id, status: 'FAILED' })
+                          }
+                        >
+                          Failed
+                        </button>
+                      </div>
+                    )}
+                    {payment.status === 'PAID' && payment.kind !== 'REFUND' && (
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={refundMutation.isPending}
+                        onClick={() =>
+                          refundMutation.mutate({ id: payment.id, amount: payment.amount })
+                        }
+                      >
+                        Refund in full
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </QueryPanel>
+
+      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
+
+      <form
+        className="fleet-editor stack-md"
+        onSubmit={(event) => {
+          void submit(event);
+        }}
+      >
+        <h3>Record a payment ({currency})</h3>
+        <div className="form-grid">
+          <label>
+            Kind
+            <select {...form.register('kind')}>
+              <option value="RENTAL">Rental</option>
+              <option value="DEPOSIT">Deposit</option>
+            </select>
+          </label>
+          <label>
+            Method
+            <select {...form.register('method')}>
+              {PAYMENT_METHODS.map((method) => (
+                <option key={method} value={method}>
+                  {method}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Amount
+            <input inputMode="decimal" {...form.register('amount')} />
+            <span className="field-error">{form.formState.errors.amount?.message}</span>
+          </label>
+        </div>
+        <button
+          className="button button-primary"
+          type="submit"
+          disabled={form.formState.isSubmitting}
+        >
+          {form.formState.isSubmitting ? 'Saving…' : 'Record payment'}
+        </button>
+      </form>
+    </section>
+  );
+}

@@ -23,7 +23,10 @@ describe('reservation idempotency retention', () => {
       },
       orderBy: () => query,
       addOrderBy: () => query,
-      limit: (value: number) => { capturedLimit = value; return query; },
+      limit: (value: number) => {
+        capturedLimit = value;
+        return query;
+      },
       getQuery: () => 'SELECT request.id FROM reservation_idempotency request WHERE ...',
       getParameters: () => ({ cutoff: capturedCutoff }),
     };
@@ -41,9 +44,7 @@ describe('reservation idempotency retention', () => {
           assert.equal(entity, ReservationIdempotency);
           return {
             createQueryBuilder: (alias?: string) =>
-              alias === 'request'
-                ? query
-                : { delete: () => deleted },
+              alias === 'request' ? query : { delete: () => deleted },
           };
         },
       },

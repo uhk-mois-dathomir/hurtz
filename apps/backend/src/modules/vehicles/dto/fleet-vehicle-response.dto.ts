@@ -21,7 +21,7 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   registrationPlate!: string;
 
-  @ApiProperty({ nullable: true, example: 'TMBJG7NE7L0123456' })
+  @ApiProperty({ type: String, nullable: true, example: 'TMBJG7NE7L0123456' })
   vin!: string | null;
 
   @ApiProperty({ enum: VehicleCategory })
@@ -59,10 +59,10 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   branchName!: string;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   latitude!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   longitude!: number | null;
 
   static fromEntity(this: void, vehicle: Vehicle): FleetVehicleResponseDto {

@@ -46,6 +46,14 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
         synchronize: false,
         migrations: [resolve(__dirname, 'database/migrations/*.{ts,js}')],
         logging: false,
+        // Sized per replica: DB_POOL_MAX * replicas must stay below the
+        // PostgreSQL max_connections budget. Requests queue instead of
+        // opening unbounded connections, and dead sockets are reclaimed.
+        extra: {
+          max: config.getOrThrow<number>('DB_POOL_MAX'),
+          connectionTimeoutMillis: config.getOrThrow<number>('DB_POOL_CONNECTION_TIMEOUT_MS'),
+          idleTimeoutMillis: config.getOrThrow<number>('DB_POOL_IDLE_TIMEOUT_MS'),
+        },
       }),
     }),
     CustomersModule,

@@ -23,7 +23,7 @@ export function AdminDashboardPage() {
   }
 
   const dashboard = dashboardQuery.data;
-  const upcomingReservations = (reservationsQuery.data ?? [])
+  const upcomingReservations = (reservationsQuery.data?.items ?? [])
     .filter((reservation) => new Date(reservation.startAt).getTime() >= Date.now())
     .sort((first, second) => new Date(first.startAt).getTime() - new Date(second.startAt).getTime())
     .slice(0, 5);

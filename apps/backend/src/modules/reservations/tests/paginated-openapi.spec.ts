@@ -54,17 +54,18 @@ describe('OpenAPI pagination contracts', () => {
         const response = doc.paths[path]?.get?.responses?.['200'];
         assert.ok(response, `Missing GET ${path} response`);
         const schema = JSON.stringify(response);
-        assert.match(schema, /PaginatedResponseDto/, path);
         assert.ok(
           schema.includes(`#/components/schemas/${itemName}`),
           `Wrong items model for ${path}`,
         );
-        assert.ok(!schema.includes('"type":"array","items":{"type":"object"},"description"'), path);
-      }
-      const envelope = doc.components?.schemas?.PaginatedResponseDto;
-      const envelopeJson = JSON.stringify(envelope);
-      for (const field of ['items', 'page', 'limit', 'total']) {
-        assert.match(envelopeJson, new RegExp(`"${field}"`));
+        // The envelope is inline, so a generated client gets one plain page type
+        // rather than an intersection whose first half has untyped items.
+        assert.ok(!schema.includes('allOf'), `${path} must not compose the page with allOf`);
+        assert.ok(!schema.includes('"items":{"type":"object"}'), path);
+        for (const field of ['items', 'page', 'limit', 'total']) {
+          assert.ok(schema.includes(`"${field}"`), `${path} is missing ${field}`);
+        }
+        assert.match(schema, /"required":\["items","page","limit","total"\]/, path);
       }
       const createReservation = JSON.stringify(doc.paths['/reservations']?.post?.parameters);
       assert.match(createReservation, /Idempotency-Key/);

@@ -2,11 +2,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
 import { createFleetVehicle, getFleet, updateFleetVehicle } from '../api/fleet.api';
 import { CreateFleetVehicleForm } from '../components/CreateFleetVehicleForm';
 import { FleetMap } from '../components/FleetMap';
+
+const FLEET_PAGE_SIZE = 100;
 
 const fleetUpdateSchema = z.object({
   odometerKm: z
@@ -33,12 +40,24 @@ const fleetUpdateSchema = z.object({
 
 type FleetUpdateForm = z.infer<typeof fleetUpdateSchema>;
 
+const UPDATE_SERVER_FIELDS = [
+  'odometerKm',
+  'status',
+  'latitude',
+  'longitude',
+] as const satisfies readonly (keyof FleetUpdateForm)[];
+
 export function FleetPage() {
   const queryClient = useQueryClient();
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>();
-  const fleetQuery = useQuery({ queryKey: ['fleet'], queryFn: getFleet });
+  const fleetQuery = useQuery({
+    queryKey: ['fleet'],
+    queryFn: () => getFleet({ limit: FLEET_PAGE_SIZE }),
+  });
 
-  const selectedVehicle = fleetQuery.data?.find((vehicle) => vehicle.id === selectedVehicleId);
+  const selectedVehicle = fleetQuery.data?.items.find(
+    (vehicle) => vehicle.id === selectedVehicleId,
+  );
 
   const form = useForm<FleetUpdateForm>({
     resolver: zodResolver(fleetUpdateSchema),
@@ -78,6 +97,8 @@ export function FleetPage() {
     },
   });
 
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
   const createMutation = useMutation({
     mutationFn: createFleetVehicle,
     onSuccess: async (vehicle) => {
@@ -93,7 +114,7 @@ export function FleetPage() {
   if (fleetQuery.isLoading) return <div className="panel">Loading fleet…</div>;
   if (fleetQuery.isError) return <div className="error-panel">{fleetQuery.error.message}</div>;
 
-  const vehicles = fleetQuery.data ?? [];
+  const vehicles = fleetQuery.data?.items ?? [];
 
   return (
     <div className="stack-lg">
@@ -121,8 +142,7 @@ export function FleetPage() {
 
       <CreateFleetVehicleForm
         isPending={createMutation.isPending}
-        errorMessage={createMutation.isError ? createMutation.error.message : undefined}
-        onCreate={(input) => createMutation.mutate(input)}
+        onCreate={(input) => createMutation.mutateAsync(input)}
       />
 
       <section className="fleet-grid">
@@ -144,7 +164,18 @@ export function FleetPage() {
             <form
               className="stack-md"
               onSubmit={(event) => {
-                void form.handleSubmit((value) => updateMutation.mutate(value))(event);
+                void form.handleSubmit(async (value) => {
+                  setUpdateError(null);
+                  try {
+                    await updateMutation.mutateAsync(value);
+                  } catch (error: unknown) {
+                    const assigned = splitServerFieldErrors(error, UPDATE_SERVER_FIELDS);
+                    for (const field of assigned.fields) {
+                      form.setError(field.name, { type: 'server', message: field.message });
+                    }
+                    setUpdateError(summarizeServerError(error, assigned));
+                  }
+                })(event);
               }}
             >
               <div>
@@ -180,9 +211,7 @@ export function FleetPage() {
                   <input inputMode="decimal" {...form.register('longitude')} />
                 </label>
               </div>
-              {updateMutation.isError && (
-                <div className="error-panel">{updateMutation.error.message}</div>
-              )}
+              {updateError !== null && <div className="error-panel">{updateError}</div>}
               {updateMutation.isSuccess && <div className="success-inline">Fleet data saved.</div>}
               <button
                 className="button button-primary"
@@ -205,6 +234,7 @@ export function FleetPage() {
               <th>Status</th>
               <th>Odometer</th>
               <th>Rate</th>
+              <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
@@ -228,6 +258,11 @@ export function FleetPage() {
                 </td>
                 <td>{vehicle.odometerKm.toLocaleString('cs-CZ')} km</td>
                 <td>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč/day</td>
+                <td>
+                  <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>
+                    Open
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>

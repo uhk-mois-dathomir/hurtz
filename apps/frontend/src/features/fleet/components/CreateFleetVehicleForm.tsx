@@ -1,7 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
 import type { CreateFleetVehicleInput } from '../api/fleet.api';
 
 const createVehicleSchema = z.object({
@@ -47,17 +52,30 @@ const createVehicleSchema = z.object({
 
 type CreateVehicleFormValues = z.infer<typeof createVehicleSchema>;
 
+const SERVER_FIELDS = [
+  'registrationPlate',
+  'make',
+  'model',
+  'category',
+  'transmission',
+  'fuelType',
+  'seats',
+  'dailyRate',
+  'status',
+  'odometerKm',
+  'branchName',
+  'latitude',
+  'longitude',
+] as const satisfies readonly (keyof CreateVehicleFormValues)[];
+
 interface CreateFleetVehicleFormProps {
   readonly isPending: boolean;
-  readonly errorMessage?: string;
-  readonly onCreate: (input: CreateFleetVehicleInput) => void;
+  /** Rejections are awaited here so the server can mark the offending fields. */
+  readonly onCreate: (input: CreateFleetVehicleInput) => Promise<unknown>;
 }
 
-export function CreateFleetVehicleForm({
-  isPending,
-  errorMessage,
-  onCreate,
-}: CreateFleetVehicleFormProps) {
+export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehicleFormProps) {
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const form = useForm<CreateVehicleFormValues>({
     resolver: zodResolver(createVehicleSchema),
     defaultValues: {
@@ -77,23 +95,32 @@ export function CreateFleetVehicleForm({
     },
   });
 
-  const submit = form.handleSubmit((values) => {
-    onCreate({
-      registrationPlate: values.registrationPlate.trim(),
-      currency: 'CZK',
-      make: values.make.trim(),
-      model: values.model.trim(),
-      category: values.category,
-      transmission: values.transmission,
-      fuelType: values.fuelType,
-      seats: Number(values.seats),
-      dailyRate: Number(values.dailyRate),
-      status: values.status,
-      odometerKm: Number(values.odometerKm),
-      branchName: values.branchName.trim(),
-      latitude: values.latitude === '' ? undefined : Number(values.latitude),
-      longitude: values.longitude === '' ? undefined : Number(values.longitude),
-    });
+  const submit = form.handleSubmit(async (values) => {
+    setErrorMessage(null);
+    try {
+      await onCreate({
+        registrationPlate: values.registrationPlate.trim(),
+        currency: 'CZK',
+        make: values.make.trim(),
+        model: values.model.trim(),
+        category: values.category,
+        transmission: values.transmission,
+        fuelType: values.fuelType,
+        seats: Number(values.seats),
+        dailyRate: Number(values.dailyRate),
+        status: values.status,
+        odometerKm: Number(values.odometerKm),
+        branchName: values.branchName.trim(),
+        latitude: values.latitude === '' ? undefined : Number(values.latitude),
+        longitude: values.longitude === '' ? undefined : Number(values.longitude),
+      });
+    } catch (error: unknown) {
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      for (const field of assigned.fields) {
+        form.setError(field.name, { type: 'server', message: field.message });
+      }
+      setErrorMessage(summarizeServerError(error, assigned));
+    }
   });
 
   return (
@@ -188,7 +215,7 @@ export function CreateFleetVehicleForm({
           <span className="field-error">{form.formState.errors.longitude?.message}</span>
         </label>
       </div>
-      {errorMessage !== undefined && <div className="error-panel">{errorMessage}</div>}
+      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button className="button button-primary" type="submit" disabled={isPending}>
         {isPending ? 'Adding vehicle…' : 'Add vehicle'}
       </button>

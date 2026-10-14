@@ -2,7 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
 import { getCurrentUser, login, logout, register } from '../api/auth.api';
+
+const CREDENTIAL_FIELDS = ['fullName', 'email', 'password'] as const;
 
 export function AccountPage() {
   const queryClient = useQueryClient();
@@ -35,6 +41,12 @@ export function AccountPage() {
       void navigate('/');
     },
   });
+
+  // Derived during render: no effect needed to mirror the latest failure.
+  const serverErrors = splitServerFieldErrors(signInMutation.error, CREDENTIAL_FIELDS);
+  const summary = summarizeServerError(signInMutation.error, serverErrors);
+  const messageFor = (field: (typeof CREDENTIAL_FIELDS)[number]): string | undefined =>
+    serverErrors.fields.find((candidate) => candidate.name === field)?.message;
 
   if (userQuery.data !== undefined) {
     return (
@@ -80,6 +92,7 @@ export function AccountPage() {
               autoComplete="name"
               onChange={(event) => setFullName(event.target.value)}
             />
+            <span className="field-error">{messageFor('fullName')}</span>
           </label>
         )}
         <label>
@@ -91,6 +104,7 @@ export function AccountPage() {
             autoComplete="email"
             onChange={(event) => setEmail(event.target.value)}
           />
+          <span className="field-error">{messageFor('email')}</span>
         </label>
         <label>
           Password
@@ -103,10 +117,9 @@ export function AccountPage() {
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             onChange={(event) => setPassword(event.target.value)}
           />
+          <span className="field-error">{messageFor('password')}</span>
         </label>
-        {signInMutation.isError && (
-          <div className="error-panel">{signInMutation.error.message}</div>
-        )}
+        {summary !== null && <div className="error-panel">{summary}</div>}
         <button type="submit" className="button button-primary" disabled={signInMutation.isPending}>
           {mode === 'login' ? 'Sign in' : 'Register'}
         </button>

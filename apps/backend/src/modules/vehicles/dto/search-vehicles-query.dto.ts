@@ -12,6 +12,9 @@ import {
 
 import { FuelType, Transmission, VehicleCategory } from '../entities/vehicle.entity';
 
+// TODO(contract): none of these query parameters carry @ApiPropertyOptional, so
+// openapi.json documents GET /api/vehicles with zero parameters and the generated
+// client cannot type them. Annotate every property, then `pnpm api:client`.
 export class SearchVehiclesQueryDto {
   @IsOptional()
   @Type(() => Number)

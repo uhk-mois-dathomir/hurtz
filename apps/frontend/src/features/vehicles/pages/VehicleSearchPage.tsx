@@ -12,6 +12,9 @@ import {
   type AvailabilityFilters,
 } from '../api/vehicles.api';
 
+// The availability endpoint caps a page at 100; the grid shows one page.
+const RESULTS_PER_PAGE = 100;
+
 const searchSchema = z
   .object({
     startAt: z.string().min(1, 'Start date is required'),
@@ -91,8 +94,9 @@ export function VehicleSearchPage() {
 
   const vehiclesQuery = useQuery({
     queryKey: ['vehicle-availability', filters],
-    queryFn: () => searchAvailableVehicles(filters),
+    queryFn: () => searchAvailableVehicles({ ...filters, limit: RESULTS_PER_PAGE }),
   });
+  const vehicles = vehiclesQuery.data?.items;
 
   const reserveSearch = new URLSearchParams({
     startAt: filters.startAt,
@@ -111,7 +115,7 @@ export function VehicleSearchPage() {
           </p>
         </div>
         <div className="hero-stat">
-          <strong>{vehiclesQuery.data?.length ?? '—'}</strong>
+          <strong>{vehiclesQuery.data?.total ?? '—'}</strong>
           <span>available cars</span>
         </div>
       </section>
@@ -191,14 +195,14 @@ export function VehicleSearchPage() {
 
       {vehiclesQuery.isLoading && <div className="panel">Loading available cars…</div>}
       {vehiclesQuery.isError && <div className="error-panel">{vehiclesQuery.error.message}</div>}
-      {vehiclesQuery.data?.length === 0 && (
+      {vehicles?.length === 0 && (
         <div className="panel">
           No car matches these filters and dates. Try widening the search.
         </div>
       )}
 
       <section className="vehicle-grid" aria-label="Available vehicles">
-        {vehiclesQuery.data?.map((vehicle) => (
+        {vehicles?.map((vehicle) => (
           <article className="vehicle-card" key={vehicle.id}>
             <div className="vehicle-card-topline">
               <span className="pill">{vehicle.category}</span>

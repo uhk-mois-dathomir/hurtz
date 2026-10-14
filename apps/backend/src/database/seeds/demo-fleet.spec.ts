@@ -10,10 +10,10 @@ describe('demo fleet seed fixtures', () => {
   it('defines exactly two active Hradec Králové branches with valid opening hours', () => {
     const branches = Object.values(DEMO_BRANCHES);
     assert.equal(branches.length, 2);
-    assert.deepEqual(
-      branches.map((branch) => branch.name).sort(),
-      ['Hurtz – Kukleny', 'Hurtz – Moravské Předměstí'],
-    );
+    assert.deepEqual(branches.map((branch) => branch.name).sort(), [
+      'Hurtz – Kukleny',
+      'Hurtz – Moravské Předměstí',
+    ]);
     for (const branch of branches) {
       assert.equal(branch.isActive, true);
       assert.equal(branch.timeZone, 'Europe/Prague');

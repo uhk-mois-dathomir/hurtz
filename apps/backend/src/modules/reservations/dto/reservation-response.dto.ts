@@ -55,16 +55,16 @@ export class ReservationResponseDto {
   @ApiProperty({ type: String, nullable: true })
   cancellationReason!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
   pickupAt!: Date | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   pickupOdometerKm!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
   returnAt!: Date | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   returnOdometerKm!: number | null;
 
   @ApiProperty()
@@ -79,16 +79,16 @@ export class ReservationResponseDto {
   @ApiProperty()
   returnBranchNameSnapshot!: string;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   pickupFuelPercent!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   returnFuelPercent!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   pickupConditionNotes!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   returnConditionNotes!: string | null;
 
   static fromEntity(this: void, reservation: Reservation): ReservationResponseDto {

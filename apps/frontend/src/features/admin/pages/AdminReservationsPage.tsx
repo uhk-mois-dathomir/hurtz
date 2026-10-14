@@ -1,18 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
+import { Pagination } from '../../../shared/components/Pagination';
+import { QueryPanel } from '../../../shared/components/QueryPanel';
 import type { ReservationStatus } from '../../../shared/api/types';
 import { formatDateTime } from '../../../shared/utils/date';
-import {
-  pickupAdminReservation,
-  returnAdminReservation,
-  markNoShowAdminReservation,
-  getAdminReservations,
-  type AdminReservationFilters,
-} from '../api/admin.api';
+import { formatMoney } from '../../../shared/utils/money';
+import { getAdminReservations, type AdminReservationFilters } from '../api/admin.api';
+
+const ADMIN_PAGE_SIZE = 25;
 
 const filterSchema = z
   .object({
@@ -47,8 +47,7 @@ function toFilters(value: FilterForm): AdminReservationFilters {
 }
 
 export function AdminReservationsPage() {
-  const queryClient = useQueryClient();
-  const [filters, setFilters] = useState<AdminReservationFilters>({});
+  const [filters, setFilters] = useState<AdminReservationFilters>({ page: 1 });
   const form = useForm<FilterForm>({
     resolver: zodResolver(filterSchema),
     defaultValues: {
@@ -61,28 +60,10 @@ export function AdminReservationsPage() {
 
   const reservationsQuery = useQuery({
     queryKey: ['admin-reservations', filters],
-    queryFn: () => getAdminReservations(filters),
+    queryFn: () => getAdminReservations({ ...filters, limit: ADMIN_PAGE_SIZE }),
   });
-
-  const completeMutation = useMutation({
-    mutationFn: async (action: {
-      id: string;
-      type: 'pickup' | 'return' | 'no-show';
-      odometerKm?: number;
-    }) => {
-      if (action.type === 'no-show') return markNoShowAdminReservation(action.id);
-      if (action.odometerKm === undefined) throw new Error('Odometer is required');
-      return action.type === 'pickup'
-        ? pickupAdminReservation(action.id, action.odometerKm)
-        : returnAdminReservation(action.id, action.odometerKm);
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-reservations'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
-      ]);
-    },
-  });
+  const page = reservationsQuery.data;
+  const reservations = page?.items;
 
   return (
     <div className="stack-lg">
@@ -97,7 +78,7 @@ export function AdminReservationsPage() {
       <form
         className="admin-filter-card"
         onSubmit={(event) => {
-          void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
+          void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
         }}
       >
         <label>
@@ -128,40 +109,25 @@ export function AdminReservationsPage() {
         </button>
       </form>
 
-      {reservationsQuery.isLoading && <div className="panel">Loading reservations…</div>}
-      {reservationsQuery.isError && (
-        <div className="error-panel">{reservationsQuery.error.message}</div>
-      )}
-      {completeMutation.isError && (
-        <div className="error-panel">{completeMutation.error.message}</div>
-      )}
-
-      <section className="table-card">
-        <table className="fleet-table">
-          <thead>
-            <tr>
-              <th>Customer</th>
-              <th>Vehicle</th>
-              <th>Rental</th>
-              <th>Status</th>
-              <th>Price</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {reservationsQuery.data?.map((reservation) => {
-              const canPickup =
-                reservation.status === 'CONFIRMED' &&
-                reservation.pickupAt === null &&
-                new Date(reservation.startAt).getTime() <= Date.now() &&
-                new Date(reservation.endAt).getTime() > Date.now();
-              const canReturn = reservation.status === 'CONFIRMED' && reservation.pickupAt !== null;
-              const canNoShow =
-                reservation.status === 'CONFIRMED' &&
-                reservation.pickupAt === null &&
-                new Date(reservation.startAt).getTime() <= Date.now();
-
-              return (
+      <QueryPanel
+        isPending={reservationsQuery.isPending}
+        error={reservationsQuery.error}
+        loadingLabel="Loading reservations…"
+      >
+        <section className="table-card stack-md">
+          <table className="fleet-table">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Vehicle</th>
+                <th>Rental</th>
+                <th>Status</th>
+                <th>Price</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {reservations?.map((reservation) => (
                 <tr key={reservation.id}>
                   <td>
                     <strong>{reservation.customerName}</strong>
@@ -182,71 +148,41 @@ export function AdminReservationsPage() {
                     <span className={`status status-${reservation.status.toLowerCase()}`}>
                       {reservation.status}
                     </span>
+                    {reservation.pickupAt !== null && reservation.returnAt === null && (
+                      <>
+                        <br />
+                        <span className="muted">on rental</span>
+                      </>
+                    )}
                   </td>
-                  <td>{reservation.totalPrice.toLocaleString('cs-CZ')} Kč</td>
+                  <td>{formatMoney(reservation.totalPrice, reservation.currency)}</td>
                   <td>
-                    {canPickup && (
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={completeMutation.isPending}
-                        onClick={() => {
-                          const value = window.prompt('Pick-up odometer (km)');
-                          if (value !== null && /^\d+$/.test(value)) {
-                            completeMutation.mutate({
-                              id: reservation.id,
-                              type: 'pickup',
-                              odometerKm: Number(value),
-                            });
-                          }
-                        }}
-                      >
-                        Pick up
-                      </button>
-                    )}
-                    {canReturn && (
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={completeMutation.isPending}
-                        onClick={() => {
-                          const value = window.prompt('Return odometer (km)');
-                          if (value !== null && /^\d+$/.test(value)) {
-                            completeMutation.mutate({
-                              id: reservation.id,
-                              type: 'return',
-                              odometerKm: Number(value),
-                            });
-                          }
-                        }}
-                      >
-                        Return
-                      </button>
-                    )}
-                    {canNoShow && (
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={completeMutation.isPending}
-                        onClick={() => {
-                          if (window.confirm('Mark booking as no-show?')) {
-                            completeMutation.mutate({ id: reservation.id, type: 'no-show' });
-                          }
-                        }}
-                      >
-                        No-show
-                      </button>
-                    )}
+                    {/* Hand-over needs an odometer, fuel level and notes, so it happens
+                      on the detail page rather than in a prompt. */}
+                    <Link
+                      className="button button-secondary"
+                      to={`/admin/reservations/${reservation.id}`}
+                    >
+                      Open
+                    </Link>
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {reservationsQuery.data?.length === 0 && (
-          <div className="panel">No reservation matches the selected filters.</div>
-        )}
-      </section>
+              ))}
+            </tbody>
+          </table>
+          {reservations?.length === 0 && (
+            <div className="panel">No reservation matches the selected filters.</div>
+          )}
+          {page !== undefined && (
+            <Pagination
+              page={page.page}
+              limit={page.limit}
+              total={page.total}
+              onPageChange={(next) => setFilters((current) => ({ ...current, page: next }))}
+            />
+          )}
+        </section>
+      </QueryPanel>
     </div>
   );
 }

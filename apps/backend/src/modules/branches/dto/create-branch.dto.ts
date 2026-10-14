@@ -16,6 +16,8 @@ import {
   MinLength,
 } from 'class-validator';
 
+// TODO(contract): name, address, latitude and longitude have no @ApiProperty, so the
+// published request schema omits them. Annotate them, then `pnpm api:client`.
 export class CreateBranchDto {
   @ApiPropertyOptional({
     type: [BranchOpeningHoursDto],

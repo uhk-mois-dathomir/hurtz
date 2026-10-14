@@ -50,6 +50,7 @@ apps/backend/src/
       dto/
       services/
       <integration>.module.ts
+  openapi/           # published contract: Swagger document factory and spec export
   modules/
     mcp/               # OAuth/cookie authenticated MCP tools for external AI clients
     oauth/             # OAuth 2.1 authorization, PKCE, grants and client registration
@@ -120,6 +121,9 @@ pnpm test                                      # unit tests (backend + frontend)
 pnpm db:test:prepare                           # create the hurtz_test database if missing
 DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm test:e2e  # destructive e2e; guard refuses any other DB
 pnpm build                                     # production build of both apps
+pnpm api:spec                                  # export openapi.json from the backend (no database needed)
+pnpm api:client                                # api:spec + regenerate the frontend Zod contract
+pnpm api:check                                 # fail if the committed contract or generated client is stale
 pnpm --filter @hurtz/backend migration:generate         # writes <timestamp>-AutoMigration.ts; rename it
 pnpm --filter @hurtz/backend migration:revert           # revert the last migration (local only)
 ```
@@ -219,9 +223,7 @@ External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQ
 Example:
 
 ```ts
-type Result =
-  | { status: 'ok'; data: Vehicle }
-  | { status: 'error'; message: string };
+type Result = { status: 'ok'; data: Vehicle } | { status: 'error'; message: string };
 ```
 
 - Prefer immutability: `const`, `readonly` and `as const` where appropriate.
@@ -337,7 +339,9 @@ new ValidationPipe({
 - REST endpoints expose response DTOs, not persistence entities.
 - Keep OpenAPI/Swagger accurate.
 - Add `@ApiProperty` metadata or equivalent Swagger tooling where required so generated schemas do not degrade to `any`.
-- When generated frontend clients are introduced, prefer Orval or another OpenAPI-based generator rather than manually duplicating contracts.
+- Frontend REST contracts are generated with Orval from `openapi.json`, which is exported from the backend. `apps/frontend/src/shared/api/types.ts` re-exports those generated Zod schemas; never hand-copy a DTO shape beside them.
+- Regenerate with `pnpm api:client` after changing any DTO or controller response, and commit `openapi.json` together with the generated client. `pnpm api:check` fails when they are stale.
+- Generated output under `apps/frontend/src/shared/api/generated/` is excluded from Prettier and ESLint. Do not edit it by hand.
 - Explicit mapping functions such as `toResponse()` are preferred to leaking entities.
 
 ## Authentication and authorization
@@ -361,6 +365,7 @@ Web authentication uses server-side sessions. Remote MCP clients use OAuth 2.1 b
 ## Errors and logging
 
 - Return a consistent error format, preferably Problem Details / RFC 9457 style.
+- Request validation failures also carry `errors`, a map of property path to messages, produced by `ValidationProblemException`. Keep `detail` populated as well so existing clients stay working.
 - Frontend should map server validation errors to forms and other errors to appropriate user feedback.
 - Use structured logging when the logging layer is expanded.
 - Carry a correlation/request ID through important request paths.
@@ -416,7 +421,8 @@ ALTER TABLE reservation
   WHERE (status <> 'cancelled');
 ```
 
-  Adapt table/column names and the status condition to the actual model; cancelled reservations must not block new bookings. The reservation service may run a friendly pre-check, but it must also translate the constraint violation (SQLSTATE `23P01`) into a domain conflict error instead of leaking a database error.
+Adapt table/column names and the status condition to the actual model; cancelled reservations must not block new bookings. The reservation service may run a friendly pre-check, but it must also translate the constraint violation (SQLSTATE `23P01`) into a domain conflict error instead of leaking a database error.
+
 - Fleet administration owns operational vehicle state such as status, location and odometer values.
 - The reservation module owns the rental lifecycle. Pick-up changes the vehicle from `AVAILABLE` to `RENTED`; return changes it back to `AVAILABLE` and completes the reservation.
 - Record actual pick-up/return timestamps and odometer values. Odometer values must never decrease, and a return requires a prior pick-up.
@@ -442,13 +448,14 @@ Before considering a change complete, as applicable:
 2. Validate all new boundary inputs.
 3. Add/update migrations for schema changes.
 4. Add/update tests for meaningful business rules and regressions.
-5. Run formatting checks (`pnpm format:check`).
-6. Run lint (`pnpm lint`).
-7. Run TypeScript typecheck (`pnpm typecheck`).
-8. Run relevant tests (`pnpm test`, plus `pnpm test:e2e` when persistence behavior changed).
-9. Run build (`pnpm build`) when dependencies/environment allow it.
-10. Ensure no `any`, debug code, secrets, dead files or accidental generated artifacts were introduced.
-11. Keep `AGENTS.md` and `CLAUDE.md` identical whenever either is changed.
+5. Regenerate the API contract (`pnpm api:client`) when a DTO, controller response or route changed, and commit the result.
+6. Run formatting checks (`pnpm format:check`).
+7. Run lint (`pnpm lint`).
+8. Run TypeScript typecheck (`pnpm typecheck`).
+9. Run relevant tests (`pnpm test`, plus `pnpm test:e2e` when persistence behavior changed).
+10. Run build (`pnpm build`) when dependencies/environment allow it.
+11. Ensure no `any`, debug code, secrets, dead files or accidental generated artifacts were introduced.
+12. Keep `AGENTS.md` and `CLAUDE.md` identical whenever either is changed.
 
 ## Placement of NestJS modules
 

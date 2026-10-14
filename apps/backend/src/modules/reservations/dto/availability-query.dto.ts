@@ -11,12 +11,11 @@ import {
   Min,
 } from 'class-validator';
 
-import {
-  FuelType,
-  Transmission,
-  VehicleCategory,
-} from '../../vehicles/entities/vehicle.entity';
+import { FuelType, Transmission, VehicleCategory } from '../../vehicles/entities/vehicle.entity';
 
+// TODO(contract): none of these query parameters carry @ApiPropertyOptional, so
+// openapi.json documents GET /api/reservations/availability with zero parameters and
+// the generated client cannot type them. Annotate every property, then `pnpm api:client`.
 export class AvailabilityQueryDto {
   @IsOptional()
   @Type(() => Number)

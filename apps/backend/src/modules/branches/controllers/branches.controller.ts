@@ -1,18 +1,5 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
-import {
-  ApiCookieAuth,
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
@@ -41,7 +28,10 @@ export class BranchesController {
   @Roles(UserRole.ADMIN)
   @ApiCookieAuth('hurtz-session')
   @ApiCreatedResponse({ type: BranchResponseDto })
-  create(@Body() dto: CreateBranchDto, @CurrentUser() user: AuthenticatedUser): Promise<BranchResponseDto> {
+  create(
+    @Body() dto: CreateBranchDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<BranchResponseDto> {
     return this.branchesService.create(dto, user.id);
   }
 

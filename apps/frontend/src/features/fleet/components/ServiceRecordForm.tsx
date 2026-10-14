@@ -1,0 +1,142 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
+import { formatDateTime } from '../../../shared/utils/date';
+import type { VehicleBlock } from '../../reservations/api/reservation-admin.api';
+import { createServiceRecord } from '../api/fleet.api';
+
+const serviceSchema = z.object({
+  completedAt: z.string().min(1, 'Completion time is required'),
+  result: z.string().trim().min(1, 'Describe the result').max(2000),
+  provider: z.string().max(120),
+  cost: z
+    .string()
+    .refine(
+      (value) => Number(value) >= 0 && Number(value) <= 99_999_999.99,
+      'Cost must be between 0 and 99,999,999.99',
+    ),
+  odometerKm: z
+    .string()
+    .refine(
+      (value) => Number.isInteger(Number(value)) && Number(value) >= 0,
+      'Enter a whole number of kilometres',
+    ),
+  vehicleBlockId: z.string(),
+});
+
+type ServiceFormValues = z.infer<typeof serviceSchema>;
+
+const SERVER_FIELDS = [
+  'completedAt',
+  'result',
+  'provider',
+  'cost',
+  'odometerKm',
+  'vehicleBlockId',
+] as const satisfies readonly (keyof ServiceFormValues)[];
+
+interface ServiceRecordFormProps {
+  readonly vehicleId: string;
+  readonly blocks: readonly VehicleBlock[];
+  readonly onSaved: () => Promise<void>;
+}
+
+export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordFormProps) {
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const form = useForm<ServiceFormValues>({
+    resolver: zodResolver(serviceSchema),
+    defaultValues: {
+      completedAt: '',
+      result: '',
+      provider: '',
+      cost: '0',
+      odometerKm: '0',
+      vehicleBlockId: '',
+    },
+  });
+
+  const submit = form.handleSubmit(async (values) => {
+    setErrorMessage(null);
+    try {
+      await createServiceRecord(vehicleId, {
+        completedAt: new Date(values.completedAt).toISOString(),
+        result: values.result.trim(),
+        provider: values.provider === '' ? undefined : values.provider.trim(),
+        cost: Number(values.cost),
+        odometerKm: Number(values.odometerKm),
+        vehicleBlockId: values.vehicleBlockId === '' ? undefined : values.vehicleBlockId,
+      });
+      form.reset();
+      await onSaved();
+    } catch (error: unknown) {
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      for (const field of assigned.fields) {
+        form.setError(field.name, { type: 'server', message: field.message });
+      }
+      setErrorMessage(summarizeServerError(error, assigned));
+    }
+  });
+
+  return (
+    <form
+      className="fleet-editor stack-md"
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+    >
+      <h3>Record a service</h3>
+      <div className="form-grid">
+        <label>
+          Completed at
+          <input type="datetime-local" {...form.register('completedAt')} />
+          <span className="field-error">{form.formState.errors.completedAt?.message}</span>
+        </label>
+        <label>
+          Odometer (km)
+          <input inputMode="numeric" {...form.register('odometerKm')} />
+          <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+        </label>
+        <label>
+          Cost
+          <input inputMode="decimal" {...form.register('cost')} />
+          <span className="field-error">{form.formState.errors.cost?.message}</span>
+        </label>
+        <label>
+          Provider
+          <input maxLength={120} placeholder="optional" {...form.register('provider')} />
+          <span className="field-error">{form.formState.errors.provider?.message}</span>
+        </label>
+      </div>
+      <label>
+        Linked maintenance block
+        <select {...form.register('vehicleBlockId')}>
+          <option value="">None</option>
+          {blocks.map((block) => (
+            <option key={block.id} value={block.id}>
+              {formatDateTime(block.startAt)} — {block.reason}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Result
+        <input maxLength={2000} {...form.register('result')} />
+        <span className="field-error">{form.formState.errors.result?.message}</span>
+      </label>
+      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
+      <button
+        className="button button-primary"
+        type="submit"
+        disabled={form.formState.isSubmitting}
+      >
+        {form.formState.isSubmitting ? 'Saving…' : 'Save service record'}
+      </button>
+    </form>
+  );
+}

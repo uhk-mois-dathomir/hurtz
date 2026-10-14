@@ -23,6 +23,9 @@ import {
 } from '../../vehicles/entities/vehicle.entity';
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 
+// TODO(contract): 16 of the 20 properties below have no @ApiProperty, so the published
+// request schema lists only the four that do. Annotate the rest (mirroring the
+// class-validator bounds), then `pnpm api:client`.
 export class CreateFleetVehicleDto {
   @ApiPropertyOptional({
     type: Number,

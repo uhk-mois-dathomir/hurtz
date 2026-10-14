@@ -1,72 +1,61 @@
 import { z } from 'zod';
 
+import {
+  AuthControllerMeResponse,
+  BranchesControllerListActiveResponseItem,
+  FleetControllerGetByIdResponse,
+  FleetControllerListResponse,
+  ReservationsControllerCreateResponse,
+  ReservationsControllerFindAvailableResponse,
+  ReservationsControllerFindByCustomerResponse,
+  ReservationsControllerFindForAdminResponse,
+  ReservationsControllerQuoteResponse,
+  VehiclesControllerGetByIdResponse,
+} from './generated/hurtz.zod';
+
+/**
+ * The published OpenAPI contract is the single source of truth: these schemas are
+ * generated from it by `pnpm api:client`, so a backend DTO change breaks the
+ * typecheck here instead of surfacing as a runtime parse error in the browser.
+ * Run `pnpm api:check` to verify the committed output is current.
+ */
+export const vehicleSchema = VehiclesControllerGetByIdResponse;
+export const fleetVehicleSchema = FleetControllerGetByIdResponse;
+export const branchSchema = BranchesControllerListActiveResponseItem;
+export const authUserSchema = AuthControllerMeResponse;
+export const reservationQuoteSchema = ReservationsControllerQuoteResponse;
+export const reservationSchema = ReservationsControllerCreateResponse;
+
+export const availabilityPageSchema = ReservationsControllerFindAvailableResponse;
+export const fleetPageSchema = FleetControllerListResponse;
+export const myReservationsPageSchema = ReservationsControllerFindByCustomerResponse;
+export const adminReservationsPageSchema = ReservationsControllerFindForAdminResponse;
+
+/** Enumerations are inlined per endpoint by the generator; name them once here. */
 export const vehicleCategorySchema = z.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']);
 export const transmissionSchema = z.enum(['MANUAL', 'AUTOMATIC']);
 export const fuelTypeSchema = z.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']);
 export const vehicleStatusSchema = z.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']);
 export const reservationStatusSchema = z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']);
 
-export const vehicleSchema = z.object({
-  id: z.uuid(),
-  make: z.string(),
-  model: z.string(),
-  category: vehicleCategorySchema,
-  transmission: transmissionSchema,
-  fuelType: fuelTypeSchema,
-  seats: z.number().int().positive(),
-  dailyRate: z.number().nonnegative(),
-  currency: z.string(),
-  branchName: z.string(),
-});
+/** Shape shared by every list endpoint. */
+export interface Page<T> {
+  readonly items: T[];
+  readonly page: number;
+  readonly limit: number;
+  readonly total: number;
+}
 
-export const fleetVehicleSchema = vehicleSchema.extend({
-  registrationPlate: z.string(),
-  status: vehicleStatusSchema,
-  isActive: z.boolean(),
-  odometerKm: z.number().int().nonnegative(),
-  latitude: z.number().nullable(),
-  longitude: z.number().nullable(),
-});
-
-export const branchSchema = z.object({
-  name: z.string(),
-  address: z.string().nullable(),
-  latitude: z.number().nullable(),
-  longitude: z.number().nullable(),
-  isActive: z.boolean(),
-});
-
-export const authUserSchema = z.object({
-  id: z.uuid(),
-  fullName: z.string(),
-  email: z.email(),
-  role: z.enum(['CUSTOMER', 'ADMIN']),
-});
-
-export const reservationSchema = z.object({
-  id: z.uuid(),
-  vehicle: vehicleSchema,
-  customerName: z.string(),
-  customerEmail: z.email(),
-  startAt: z.iso.datetime(),
-  endAt: z.iso.datetime(),
-  dailyRateSnapshot: z.number().nonnegative(),
-  rentalDays: z.number().int().positive(),
-  currency: z.string(),
-  totalPrice: z.number().nonnegative(),
-  status: reservationStatusSchema,
-  pickupAt: z.iso.datetime().nullable(),
-  pickupOdometerKm: z.number().int().nullable(),
-  returnAt: z.iso.datetime().nullable(),
-  returnOdometerKm: z.number().int().nullable(),
-});
-
+/** The error envelope is a cross-cutting contract, not a generated DTO. */
 export const problemDetailsSchema = z.object({
   type: z.string(),
   title: z.string(),
   status: z.number().int(),
   detail: z.string(),
   instance: z.string(),
+  requestId: z.string().optional(),
+  /** Validation messages keyed by property path, e.g. `openingHours.0.opensAt`. */
+  errors: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export type VehicleCategory = z.infer<typeof vehicleCategorySchema>;
@@ -77,6 +66,18 @@ export type ReservationStatus = z.infer<typeof reservationStatusSchema>;
 export type Vehicle = z.infer<typeof vehicleSchema>;
 export type FleetVehicle = z.infer<typeof fleetVehicleSchema>;
 export type Branch = z.infer<typeof branchSchema>;
+export type BranchOpeningHours = NonNullable<Branch['openingHours']>[number];
 export type AuthUser = z.infer<typeof authUserSchema>;
+export type ReservationQuote = z.infer<typeof reservationQuoteSchema>;
 export type Reservation = z.infer<typeof reservationSchema>;
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
+
+// The generated enums are structurally identical to the named ones above; if the
+// backend adds or renames a value, these assignments stop compiling.
+type AssertAssignable<TExpected, TActual extends TExpected> = TActual;
+export type VehicleCategoryMatchesContract = AssertAssignable<VehicleCategory, Vehicle['category']>;
+export type VehicleStatusMatchesContract = AssertAssignable<VehicleStatus, FleetVehicle['status']>;
+export type ReservationStatusMatchesContract = AssertAssignable<
+  ReservationStatus,
+  Reservation['status']
+>;

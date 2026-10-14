@@ -21,6 +21,9 @@ export const environmentSchema = z
     DB_NAME: z.string().min(1).default('hurtz'),
     DB_USERNAME: z.string().min(1).default('hurtz'),
     DB_PASSWORD: z.string().min(1).default('hurtz-local-only-change-before-deploy'),
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(10_000),
+    DB_POOL_IDLE_TIMEOUT_MS: z.coerce.number().int().positive().max(600_000).default(30_000),
     AUTH_SESSION_TTL_SECONDS: z.coerce.number().int().positive().max(2_592_000).default(604_800),
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     AUTH_COOKIE_SECURE: z
