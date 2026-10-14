@@ -14,6 +14,11 @@ export class PaginatedResponseDto<T> {
   total!: number;
 }
 
-export function toPage<T>(items: T[], total: number, page: number, limit: number): PaginatedResponseDto<T> {
+export function toPage<T>(
+  items: T[],
+  total: number,
+  page: number,
+  limit: number,
+): PaginatedResponseDto<T> {
   return { items, total, page, limit };
 }

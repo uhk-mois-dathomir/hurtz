@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 
-import {
-  VehicleEvent,
-  VehicleEventType,
-} from '../entities/vehicle-event.entity';
+import { VehicleEvent, VehicleEventType } from '../entities/vehicle-event.entity';
 import { Vehicle } from '../entities/vehicle.entity';
 
 @Injectable()

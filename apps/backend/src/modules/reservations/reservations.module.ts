@@ -16,11 +16,7 @@ import { ReservationsService } from './services/reservations.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      Reservation,
-      ReservationIdempotency,
-      VehicleBlock,
-    ]),
+    TypeOrmModule.forFeature([Reservation, ReservationIdempotency, VehicleBlock]),
     AuthModule,
     CustomersModule,
     AuditModule,
@@ -28,11 +24,7 @@ import { ReservationsService } from './services/reservations.service';
     VehiclesModule,
   ],
   controllers: [ReservationsController],
-  providers: [
-    ReservationsRepository,
-    VehicleBlocksRepository,
-    ReservationsService,
-  ],
+  providers: [ReservationsRepository, VehicleBlocksRepository, ReservationsService],
   exports: [ReservationsService],
 })
 export class ReservationsModule {}

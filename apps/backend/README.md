@@ -113,8 +113,7 @@ pnpm db:seed
 Seed vytváří 17 aut v každé pobočce: 30 dostupných, dvě v údržbě a dvě
 neaktivní. Žádná auta nejsou označena jako pronajatá bez rezervace.
 Nastavuje otevírací dobu (po–pá 08:00–18:00, so 09:00–13:00, ne zavřeno),
-denní nájemné, kauce, zahrnuté kilometry, sazby za překročení kilometrů
-a pozdní vrácení. Nově vytvořená auta mají událost `VEHICLE_CREATED`.
+denní nájemné a měnu. Nově vytvořená auta mají událost `VEHICLE_CREATED`.
 
 Úspěšné dokončení se uloží do tabulky `database_seeds` ve stejné transakci
 jako pobočky, auta a jejich historie. Každý další start i `pnpm db:seed`

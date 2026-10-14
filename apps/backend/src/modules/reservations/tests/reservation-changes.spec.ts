@@ -123,7 +123,7 @@ async function fixture(
 
 describe('customer reservation changes', () => {
   it('quotes without writing, preserves agreed daily rate, then audits the accepted change', async () => {
-    const { service, reservation, input, counts } = await fixture();
+    const { service, input, counts } = await fixture();
     const quote = await service.quoteChangeForCustomer('customer', input);
     assert.deepEqual(counts(), { writes: 0, audits: 0 });
     assert.equal(quote.dailyRate, 1000);

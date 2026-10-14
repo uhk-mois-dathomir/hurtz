@@ -11,11 +11,7 @@ import {
   Min,
 } from 'class-validator';
 
-import {
-  FuelType,
-  Transmission,
-  VehicleCategory,
-} from '../../vehicles/entities/vehicle.entity';
+import { FuelType, Transmission, VehicleCategory } from '../../vehicles/entities/vehicle.entity';
 
 export class AvailabilityQueryDto {
   @IsOptional()

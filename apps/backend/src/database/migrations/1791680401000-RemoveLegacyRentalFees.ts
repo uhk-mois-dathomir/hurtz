@@ -164,7 +164,11 @@ ALTER TABLE public.reservations
 `);
   }
 
-  async down(_queryRunner: QueryRunner): Promise<void> {
-    throw new Error('This migration drops financial and verification history and cannot be reversed safely. Restore a database backup instead.');
+  down(): Promise<void> {
+    return Promise.reject(
+      new Error(
+        'This migration drops financial and verification history and cannot be reversed safely. Restore a database backup instead.',
+      ),
+    );
   }
 }

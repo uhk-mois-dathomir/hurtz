@@ -39,8 +39,10 @@ export class PaymentsService {
       const paidCents = ledger.reduce((sum, payment) => {
         if (payment.status !== PaymentStatus.PAID) return sum;
         if (payment.kind === PaymentKind.RENTAL) return sum + Math.round(payment.amount * 100);
-        if (payment.kind === PaymentKind.REFUND &&
-          byId.get(payment.originalPaymentId ?? '')?.kind === PaymentKind.RENTAL) {
+        if (
+          payment.kind === PaymentKind.REFUND &&
+          byId.get(payment.originalPaymentId ?? '')?.kind === PaymentKind.RENTAL
+        ) {
           return sum - Math.round(payment.amount * 100);
         }
         return sum;
@@ -96,6 +98,9 @@ export class PaymentsService {
       if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
       if (payment.status !== PaymentStatus.PENDING)
         throw new ConflictException('A processed payment cannot change status');
+      if (status === PaymentStatus.PAID && payment.kind === PaymentKind.DEPOSIT) {
+        throw new ConflictException('Security deposits are no longer accepted');
+      }
       if (status === PaymentStatus.PAID && !reservation.canCollectPayment) {
         throw new ConflictException('Cannot collect payment for a cancelled or missed reservation');
       }
@@ -163,6 +168,7 @@ export class PaymentsService {
             'payment_refund_limit',
             'payment_currency',
             'payment_rental_limit',
+            'payment_deposit_disabled',
           ].includes(String(cause.constraint))
         ) {
           throw new ConflictException(

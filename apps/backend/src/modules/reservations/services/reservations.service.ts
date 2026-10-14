@@ -839,7 +839,7 @@ export class ReservationsService {
         'return_reservation',
         'reservation',
         reservation.id,
-        { vehicleId: reservation.vehicleId, odometerKm: dto.odometerKm, },
+        { vehicleId: reservation.vehicleId, odometerKm: dto.odometerKm },
         manager,
       );
     });

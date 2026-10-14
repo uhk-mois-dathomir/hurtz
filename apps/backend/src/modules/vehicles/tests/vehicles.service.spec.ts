@@ -15,15 +15,29 @@ describe('VehiclesService fleet status rules', () => {
       providers: [
         VehiclesService,
         { provide: DataSource, useValue: {} },
-        { provide: VehiclesRepository, useValue: { create: () => { throw new Error('unexpected persistence'); } } },
+        {
+          provide: VehiclesRepository,
+          useValue: {
+            create: () => {
+              throw new Error('unexpected persistence');
+            },
+          },
+        },
         { provide: VehicleEventsRepository, useValue: {} },
       ],
     }).compile();
     const service = moduleRef.get(VehiclesService);
-    await assert.rejects(() => service.createFleetVehicle({
-      make: '  ', model: 'Fabia', registrationPlate: 'AB123',
-      vin: 'TMBJG7NE7L0123456', branchName: 'Praha',
-    } as never), BadRequestException);
+    await assert.rejects(
+      () =>
+        service.createFleetVehicle({
+          make: '  ',
+          model: 'Fabia',
+          registrationPlate: 'AB123',
+          vin: 'TMBJG7NE7L0123456',
+          branchName: 'Praha',
+        } as never),
+      BadRequestException,
+    );
   });
 
   for (const status of [VehicleStatus.AVAILABLE, VehicleStatus.RENTED]) {
@@ -38,7 +52,12 @@ describe('VehiclesService fleet status rules', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           VehiclesService,
-          { provide: DataSource, useValue: { transaction: async (action: (manager: object) => Promise<unknown>) => action({}) } },
+          {
+            provide: DataSource,
+            useValue: {
+              transaction: async (action: (manager: object) => Promise<unknown>) => action({}),
+            },
+          },
           {
             provide: VehiclesRepository,
             useValue: { findByIdForUpdate: async () => vehicle },
@@ -49,9 +68,11 @@ describe('VehiclesService fleet status rules', () => {
 
       const service = moduleRef.get(VehiclesService);
       await assert.rejects(
-        () => service.updateFleetVehicle(vehicle.id, {
-          status: status === VehicleStatus.AVAILABLE ? VehicleStatus.RENTED : VehicleStatus.AVAILABLE,
-        }),
+        () =>
+          service.updateFleetVehicle(vehicle.id, {
+            status:
+              status === VehicleStatus.AVAILABLE ? VehicleStatus.RENTED : VehicleStatus.AVAILABLE,
+          }),
         ConflictException,
       );
     });

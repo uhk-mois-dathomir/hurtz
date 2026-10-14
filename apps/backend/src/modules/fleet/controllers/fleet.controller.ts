@@ -12,12 +12,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiCookieAuth,
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -63,7 +58,13 @@ export class FleetController {
   ): Promise<PaginatedResponseDto<VehicleEventResponseDto>> {
     const page = pageValue === undefined ? 1 : Number(pageValue);
     const limit = limitValue === undefined ? 100 : Number(limitValue);
-    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    ) {
       throw new BadRequestException('Invalid vehicle history pagination');
     }
     return this.fleetService.historyPage(id, page, limit);
@@ -71,7 +72,10 @@ export class FleetController {
 
   @Post()
   @ApiCreatedResponse({ type: FleetVehicleResponseDto })
-  create(@Body() dto: CreateFleetVehicleDto, @CurrentUser() user: AuthenticatedUser): Promise<FleetVehicleResponseDto> {
+  create(
+    @Body() dto: CreateFleetVehicleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<FleetVehicleResponseDto> {
     return this.fleetService.create(dto, user.id);
   }
 

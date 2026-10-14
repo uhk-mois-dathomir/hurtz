@@ -49,6 +49,7 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
         useValue: {
           findById: async () => payment,
           findForUpdate: async () => payment,
+          save: async (_manager: EntityManager, value: Payment) => value,
           refundedAmount: async () => 0.1,
           insert: async (
             _manager: EntityManager,
@@ -67,6 +68,27 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   return { service: module.get(PaymentsService), payment };
 }
 describe('PaymentsService', () => {
+  it('rejects collecting a historical pending deposit and allows marking it failed', async () => {
+    const { service, payment } = await fixture();
+    payment.kind = PaymentKind.DEPOSIT;
+    payment.status = PaymentStatus.PENDING;
+    payment.paidAt = null;
+    await assert.rejects(
+      service.setStatus('original', PaymentStatus.PAID, 'admin'),
+      ConflictException,
+    );
+    assert.equal(payment.status, PaymentStatus.PENDING);
+    assert.equal(payment.paidAt, null);
+    assert.equal(
+      (await service.setStatus('original', PaymentStatus.FAILED, 'admin')).status,
+      PaymentStatus.FAILED,
+    );
+  });
+  it('allows refunding a historical paid deposit', async () => {
+    const { service, payment } = await fixture();
+    payment.kind = PaymentKind.DEPOSIT;
+    assert.equal((await service.refund('original', 0.2, 'admin')).kind, PaymentKind.REFUND);
+  });
   it('uses integer cents for partial refund limits', async () => {
     const { service } = await fixture();
     assert.equal((await service.refund('original', 0.2, 'admin')).amount, 0.2);

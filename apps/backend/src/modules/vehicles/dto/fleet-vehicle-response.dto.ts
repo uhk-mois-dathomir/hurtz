@@ -39,7 +39,6 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   dailyRate!: number;
 
-
   @ApiProperty()
   currency!: string;
 

@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 
@@ -59,12 +55,15 @@ export class AuthService {
 
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const user = await this.usersRepository.create({
-          fullName: dto.fullName.trim(),
-          email,
-          passwordHash,
-          role: UserRole.CUSTOMER,
-        }, manager);
+        const user = await this.usersRepository.create(
+          {
+            fullName: dto.fullName.trim(),
+            email,
+            passwordHash,
+            role: UserRole.CUSTOMER,
+          },
+          manager,
+        );
 
         return this.createLoginResult(user, manager);
       });
@@ -122,11 +121,7 @@ export class AuthService {
     const tokenHash = hashSessionToken(sessionToken);
     const session = await this.sessionsRepository.findByTokenHash(tokenHash);
 
-    if (
-      session === null ||
-      session.expiresAt.getTime() <= Date.now() ||
-      !session.user.isActive
-    ) {
+    if (session === null || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
       if (session !== null) {
         await this.sessionsRepository.deleteByTokenHash(tokenHash);
       }
@@ -141,10 +136,7 @@ export class AuthService {
     };
   }
 
-  async changePassword(
-    userId: string,
-    dto: ChangePasswordDto,
-  ): Promise<void> {
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const user = await this.usersRepository.findByIdForUpdate(manager, userId);
       if (
@@ -181,9 +173,7 @@ export class AuthService {
   }
 
   async logout(sessionToken: string): Promise<void> {
-    await this.sessionsRepository.deleteByTokenHash(
-      hashSessionToken(sessionToken),
-    );
+    await this.sessionsRepository.deleteByTokenHash(hashSessionToken(sessionToken));
   }
 
   private async createLoginResult(
@@ -193,9 +183,7 @@ export class AuthService {
     await this.cleanupExpiredSessions();
 
     const sessionToken = createSessionToken();
-    const lifetimeSeconds = this.config.getOrThrow<number>(
-      'AUTH_SESSION_TTL_SECONDS',
-    );
+    const lifetimeSeconds = this.config.getOrThrow<number>('AUTH_SESSION_TTL_SECONDS');
     const expiresAt = new Date(Date.now() + lifetimeSeconds * 1000);
 
     await this.sessionsRepository.create(

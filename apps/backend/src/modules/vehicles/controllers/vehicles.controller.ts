@@ -3,7 +3,6 @@ import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
-
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
 import { VehiclesService } from '../services/vehicles.service';
@@ -15,7 +14,9 @@ export class VehiclesController {
 
   @Get()
   @ApiPaginatedResponse(PublicVehicleResponseDto)
-  search(@Query() query: SearchVehiclesQueryDto): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+  search(
+    @Query() query: SearchVehiclesQueryDto,
+  ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
     return this.vehiclesService.searchPage(query);
   }
 

@@ -28,7 +28,9 @@ export class CustomersService {
   ) {}
   async assertCanDrive(userId: string | null, manager: EntityManager, at: Date): Promise<void> {
     if (userId === null)
-      throw new ConflictException('A customer account with valid driver-license details is required');
+      throw new ConflictException(
+        'A customer account with valid driver-license details is required',
+      );
     await this.requireCustomer(userId);
     const profile = await this.profiles.lock(manager, userId);
     const localDate = getLocalDate(

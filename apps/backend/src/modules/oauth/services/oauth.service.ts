@@ -20,11 +20,13 @@ const authInput = z.object({
   scope: z.string().max(255).optional(),
   state: z.string().max(512).optional(),
 });
-const registrationInput = z.object({
-  client_name: z.string().trim().min(1).max(120).default('MCP client'),
-  redirect_uris: z.array(z.url()).min(1).max(8),
-  token_endpoint_auth_method: z.literal('none').optional(),
-}).passthrough();
+const registrationInput = z
+  .object({
+    client_name: z.string().trim().min(1).max(120).default('MCP client'),
+    redirect_uris: z.array(z.url()).min(1).max(8),
+    token_endpoint_auth_method: z.literal('none').optional(),
+  })
+  .passthrough();
 const tokenInput = z.object({
   grant_type: z.enum(['authorization_code', 'refresh_token']),
   client_id: z.uuid(),
@@ -41,13 +43,22 @@ const scopeAllowed = (value: string): boolean =>
   value.split(' ').every((scope) => ['mcp:read', 'mcp:write', 'offline_access'].includes(scope));
 const safeRedirect = (value: string): boolean => {
   const u = new URL(value);
-  return !u.hash && !u.username && !u.password &&
-    (u.protocol === 'https:' || u.protocol === 'http:' &&
-      ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname));
+  return (
+    !u.hash &&
+    !u.username &&
+    !u.password &&
+    (u.protocol === 'https:' ||
+      (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)))
+  );
 };
 
 export class OAuthError extends Error {
-  constructor(readonly code: string, readonly status = 400) { super(code); }
+  constructor(
+    readonly code: string,
+    readonly status = 400,
+  ) {
+    super(code);
+  }
 }
 
 export interface OAuthBearer {
@@ -102,18 +113,28 @@ export class OAuthService {
     const args = parsed.data;
     if (args.resource !== this.resource()) throw new OAuthError('invalid_target');
     const client = await this.repository.findClient(args.client_id);
-    if (client === null || !client.redirectUris.includes(args.redirect_uri)) throw new OAuthError('invalid_client');
+    if (client === null || !client.redirectUris.includes(args.redirect_uri))
+      throw new OAuthError('invalid_client');
     const scope = args.scope ?? 'mcp:read mcp:write';
     if (!scopeAllowed(scope) || !scope.includes('mcp:read')) throw new OAuthError('invalid_scope');
     const ticket = secret();
-    await this.repository.saveGrant(Object.assign(new OAuthGrant(), {
-      tokenHash: hash(ticket), type: OAuthGrantType.AUTH_REQUEST,
-      clientId: client.clientId, userId: null,
-      resource: args.resource, scope,
-      redirectUri: args.redirect_uri, codeChallenge: args.code_challenge,
-      authVersion: null, familyId: null, usedAt: null,
-      state: args.state ?? null, expiresAt: new Date(Date.now() + 600_000),
-    }));
+    await this.repository.saveGrant(
+      Object.assign(new OAuthGrant(), {
+        tokenHash: hash(ticket),
+        type: OAuthGrantType.AUTH_REQUEST,
+        clientId: client.clientId,
+        userId: null,
+        resource: args.resource,
+        scope,
+        redirectUri: args.redirect_uri,
+        codeChallenge: args.code_challenge,
+        authVersion: null,
+        familyId: null,
+        usedAt: null,
+        state: args.state ?? null,
+        expiresAt: new Date(Date.now() + 600_000),
+      }),
+    );
     return { ticket, clientName: client.clientName, scope };
   }
 
@@ -124,7 +145,11 @@ export class OAuthService {
   }> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
     const request = await this.repository.findGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket));
-    if (request === null || request.expiresAt.getTime() <= Date.now() || request.redirectUri === null) {
+    if (
+      request === null ||
+      request.expiresAt.getTime() <= Date.now() ||
+      request.redirectUri === null
+    ) {
       throw new OAuthError('invalid_request');
     }
     const client = await this.repository.findClient(request.clientId);
@@ -145,30 +170,53 @@ export class OAuthService {
     return this.finishAuthorization(ticket, user);
   }
 
-  async approve(ticket: string, approved: boolean, email: string, password: string): Promise<string> {
+  async approve(
+    ticket: string,
+    approved: boolean,
+    email: string,
+    password: string,
+  ): Promise<string> {
     const user = approved ? await this.auth.authenticateCredentials(email, password) : null;
     return this.finishAuthorization(ticket, user);
   }
 
-  private async finishAuthorization(ticket: string, user: AuthenticatedUser | null): Promise<string> {
+  private async finishAuthorization(
+    ticket: string,
+    user: AuthenticatedUser | null,
+  ): Promise<string> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
 
     const authVersion = user === null ? null : await this.auth.getActiveCredentialVersion(user.id);
     if (user !== null && authVersion === null) throw new OAuthError('access_denied');
     return this.repository.transaction(async (manager) => {
-      const grant = await this.repository.consumeGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket), manager);
+      const grant = await this.repository.consumeGrant(
+        OAuthGrantType.AUTH_REQUEST,
+        hash(ticket),
+        manager,
+      );
       if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
       const redirect = new URL(grant.redirectUri);
       if (user === null) redirect.searchParams.set('error', 'access_denied');
       else {
         const code = secret();
-        await this.repository.saveGrant(Object.assign(new OAuthGrant(), {
-          tokenHash: hash(code), type: OAuthGrantType.CODE,
-          clientId: grant.clientId, userId: user.id, resource: grant.resource,
-          scope: grant.scope, redirectUri: grant.redirectUri, codeChallenge: grant.codeChallenge,
-          authVersion, familyId: null, usedAt: null,
-          state: null, expiresAt: new Date(Date.now() + 300_000),
-        }), manager);
+        await this.repository.saveGrant(
+          Object.assign(new OAuthGrant(), {
+            tokenHash: hash(code),
+            type: OAuthGrantType.CODE,
+            clientId: grant.clientId,
+            userId: user.id,
+            resource: grant.resource,
+            scope: grant.scope,
+            redirectUri: grant.redirectUri,
+            codeChallenge: grant.codeChallenge,
+            authVersion,
+            familyId: null,
+            usedAt: null,
+            state: null,
+            expiresAt: new Date(Date.now() + 300_000),
+          }),
+          manager,
+        );
         redirect.searchParams.set('code', code);
       }
       if (grant.state !== null) redirect.searchParams.set('state', grant.state);
@@ -178,7 +226,8 @@ export class OAuthService {
 
   async token(input: unknown) {
     const parsed = tokenInput.safeParse(input);
-    if (!parsed.success || parsed.data.resource !== this.resource()) throw new OAuthError('invalid_request');
+    if (!parsed.success || parsed.data.resource !== this.resource())
+      throw new OAuthError('invalid_request');
     const args = parsed.data;
     const client = await this.repository.findClient(args.client_id);
     if (client === null) throw new OAuthError('invalid_client');
@@ -187,13 +236,25 @@ export class OAuthService {
       const value = isCode ? args.code : args.refresh_token;
       if (value === undefined) throw new OAuthError('invalid_request');
       const grant = await this.repository.consumeGrant(
-        isCode ? OAuthGrantType.CODE : OAuthGrantType.REFRESH, hash(value), manager,
+        isCode ? OAuthGrantType.CODE : OAuthGrantType.REFRESH,
+        hash(value),
+        manager,
       );
-      if (grant === null || grant.clientId !== client.clientId ||
-          grant.resource !== this.resource() || grant.userId === null) throw new OAuthError('invalid_grant');
+      if (
+        grant === null ||
+        grant.clientId !== client.clientId ||
+        grant.resource !== this.resource() ||
+        grant.userId === null
+      )
+        throw new OAuthError('invalid_grant');
       if (isCode) {
-        if (!args.code_verifier || !/^[A-Za-z0-9._~-]{43,128}$/.test(args.code_verifier) ||
-            args.redirect_uri !== grant.redirectUri || grant.codeChallenge === null) throw new OAuthError('invalid_grant');
+        if (
+          !args.code_verifier ||
+          !/^[A-Za-z0-9._~-]{43,128}$/.test(args.code_verifier) ||
+          args.redirect_uri !== grant.redirectUri ||
+          grant.codeChallenge === null
+        )
+          throw new OAuthError('invalid_grant');
         const challenge = createHash('sha256').update(args.code_verifier).digest('base64url');
         const expected = Buffer.from(grant.codeChallenge);
         const received = Buffer.from(challenge);
@@ -205,30 +266,59 @@ export class OAuthService {
       if (version === null || grant.authVersion !== version) throw new OAuthError('invalid_grant');
       if (!isCode && grant.usedAt !== null) {
         // Commit the revocation; raising here would roll back the deletion.
-        if (grant.familyId === null) await this.repository.revokeClientForUser(grant.userId, grant.clientId, manager);
-        else await this.repository.revokeFamily(manager, grant.familyId, grant.userId, grant.clientId);
+        if (grant.familyId === null)
+          await this.repository.revokeClientForUser(grant.userId, grant.clientId, manager);
+        else
+          await this.repository.revokeFamily(manager, grant.familyId, grant.userId, grant.clientId);
         return { replayed: true as const };
       }
       const familyId = isCode ? randomUUID() : (grant.familyId ?? randomUUID());
       const access = secret();
-      await this.repository.saveGrant(Object.assign(new OAuthGrant(), {
-        tokenHash: hash(access), type: OAuthGrantType.ACCESS,
-        clientId: client.clientId, userId: grant.userId, resource: grant.resource,
-        scope: grant.scope, redirectUri: null, codeChallenge: null, state: null,
-        authVersion: version, familyId, usedAt: null,
-        expiresAt: new Date(Date.now() + 3_600_000),
-      }), manager);
-      const result: { access_token: string; token_type: string; expires_in: number; scope: string; refresh_token?: string } =
-        { access_token: access, token_type: 'Bearer', expires_in: 3600, scope: grant.scope };
+      await this.repository.saveGrant(
+        Object.assign(new OAuthGrant(), {
+          tokenHash: hash(access),
+          type: OAuthGrantType.ACCESS,
+          clientId: client.clientId,
+          userId: grant.userId,
+          resource: grant.resource,
+          scope: grant.scope,
+          redirectUri: null,
+          codeChallenge: null,
+          state: null,
+          authVersion: version,
+          familyId,
+          usedAt: null,
+          expiresAt: new Date(Date.now() + 3_600_000),
+        }),
+        manager,
+      );
+      const result: {
+        access_token: string;
+        token_type: string;
+        expires_in: number;
+        scope: string;
+        refresh_token?: string;
+      } = { access_token: access, token_type: 'Bearer', expires_in: 3600, scope: grant.scope };
       if (grant.scope.split(' ').includes('offline_access')) {
         const refresh = secret();
-        await this.repository.saveGrant(Object.assign(new OAuthGrant(), {
-          tokenHash: hash(refresh), type: OAuthGrantType.REFRESH,
-          clientId: client.clientId, userId: grant.userId, resource: grant.resource,
-          scope: grant.scope, redirectUri: null, codeChallenge: null, state: null,
-          authVersion: version, familyId, usedAt: null,
-          expiresAt: new Date(Date.now() + 30 * 86_400_000),
-        }), manager);
+        await this.repository.saveGrant(
+          Object.assign(new OAuthGrant(), {
+            tokenHash: hash(refresh),
+            type: OAuthGrantType.REFRESH,
+            clientId: client.clientId,
+            userId: grant.userId,
+            resource: grant.resource,
+            scope: grant.scope,
+            redirectUri: null,
+            codeChallenge: null,
+            state: null,
+            authVersion: version,
+            familyId,
+            usedAt: null,
+            expiresAt: new Date(Date.now() + 30 * 86_400_000),
+          }),
+          manager,
+        );
         result.refresh_token = refresh;
       }
       return { replayed: false as const, result };
@@ -239,10 +329,16 @@ export class OAuthService {
 
   async authenticate(header: string | undefined): Promise<OAuthBearer> {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(header ?? '');
-    if (match === null || match[1] === undefined) throw new UnauthorizedException('OAuth bearer token required');
+    if (match === null || match[1] === undefined)
+      throw new UnauthorizedException('OAuth bearer token required');
     const grant = await this.repository.findGrant(OAuthGrantType.ACCESS, hash(match[1]));
-    if (grant === null || grant.expiresAt.getTime() <= Date.now() ||
-      grant.resource !== this.resource() || grant.userId === null) throw new UnauthorizedException('Invalid token');
+    if (
+      grant === null ||
+      grant.expiresAt.getTime() <= Date.now() ||
+      grant.resource !== this.resource() ||
+      grant.userId === null
+    )
+      throw new UnauthorizedException('Invalid token');
     const [user, version] = await Promise.all([
       this.auth.findActiveUser(grant.userId),
       this.auth.getActiveCredentialVersion(grant.userId),
@@ -253,7 +349,9 @@ export class OAuthService {
     return { user, scope: new Set(grant.scope.split(' ')) };
   }
 
-  async listConnectedApps(userId: string): Promise<readonly { clientId: string; clientName: string }[]> {
+  async listConnectedApps(
+    userId: string,
+  ): Promise<readonly { clientId: string; clientName: string }[]> {
     const clients = await this.repository.listConnectedClients(userId);
     return clients.map(({ clientId, clientName }) => ({ clientId, clientName }));
   }

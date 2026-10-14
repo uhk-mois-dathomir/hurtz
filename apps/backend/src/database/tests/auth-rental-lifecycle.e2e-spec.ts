@@ -1,5 +1,3 @@
-import { ReservationsService } from '../../modules/reservations/services/reservations.service';
-import { AuditSource } from '../../modules/audit/entities/audit-log.entity';
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { VehicleBlock } from '../../modules/reservations/entities/vehicle-block.entity';
 import assert from 'node:assert/strict';
@@ -126,7 +124,7 @@ async function register(email: string, fullName: string): Promise<string> {
   return sessionCookie(response);
 }
 
-async function verifyRentalLicense(customer: string, _admin: string): Promise<void> {
+async function verifyRentalLicense(customer: string): Promise<void> {
   const updated = await request('/customers/me', {
     method: 'PATCH',
     cookie: customer,
@@ -139,9 +137,7 @@ async function verifyRentalLicense(customer: string, _admin: string): Promise<vo
   assert.equal(updated.response.status, 200);
 }
 
-async function createRentalFixture(
-  oneWay = false,
-): Promise<{
+async function createRentalFixture(oneWay = false): Promise<{
   admin: string;
   customer: string;
   vehicleId: string;
@@ -153,7 +149,7 @@ async function createRentalFixture(
     .getRepository(User)
     .update({ email: 'rental-admin@example.com' }, { role: UserRole.ADMIN });
   const customer = await register('rental-customer@example.com', 'Rental Customer');
-  await verifyRentalLicense(customer, admin);
+  await verifyRentalLicense(customer);
   const branch = await request('/branches', {
     method: 'POST',
     cookie: admin,
@@ -256,7 +252,6 @@ describe('authenticated rental lifecycle e2e', () => {
     }
   });
 
-
   it('removes legacy financial tables and columns without losing base rental pricing', async () => {
     const tables: Array<{ table_name: string }> = await dataSource.query(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('deposit_applications','reservation_charges','reservation_amendments')",
@@ -270,7 +265,9 @@ describe('authenticated rental lifecycle e2e', () => {
     );
     assert.deepEqual(columns, []);
     const fixture = await createRentalFixture();
-    const reservation = getObject((await request(`/reservations/${fixture.reservationId}`, { cookie: fixture.customer })).body);
+    const reservation = getObject(
+      (await request(`/reservations/${fixture.reservationId}`, { cookie: fixture.customer })).body,
+    );
     assert.equal(reservation.totalPrice, 1000);
     assert.equal(Object.hasOwn(reservation, 'depositAmountSnapshot'), false);
   });
@@ -294,10 +291,9 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(returned.response.status, 200);
     assert.equal(getObject(returned.body).status, 'COMPLETED');
-    const statement = await request(
-      `/payments/reservations/${fixture.reservationId}/statement`,
-      { cookie: fixture.customer },
-    );
+    const statement = await request(`/payments/reservations/${fixture.reservationId}/statement`, {
+      cookie: fixture.customer,
+    });
     assert.equal(statement.response.status, 200);
     assert.equal(getObject(statement.body).totalDue, 1000);
     assert.equal(getObject(statement.body).rentalRemaining, 1000);
@@ -509,7 +505,7 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(ownReservations.response.status, 200);
     assert.equal(getArray(ownReservations.body).length, 1);
 
-    await verifyRentalLicense(customerCookie, adminCookie);
+    await verifyRentalLicense(customerCookie);
     // Move the reservation start into the past to exercise its pickup lifecycle.
     await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
       new Date(Date.now() - 1_000),
@@ -957,7 +953,7 @@ describe('authenticated rental lifecycle e2e', () => {
       ).pickupAt,
       null,
     );
-    await verifyRentalLicense(fixture.customer, fixture.admin);
+    await verifyRentalLicense(fixture.customer);
     assert.equal((await pickup()).response.status, 200);
   });
 
