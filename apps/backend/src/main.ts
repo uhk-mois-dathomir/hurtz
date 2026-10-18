@@ -30,11 +30,16 @@ import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service
 const MINUTE_MS = 60_000;
 
 /**
- * Credential, account-creation and client-registration endpoints. Paths include
+ * Public API, credentials and MCP transport. Paths include
  * the `api` global prefix because the limiter runs as Express middleware, ahead
  * of Nest routing, so it also covers the hand-registered OAuth routes.
  */
 const RATE_LIMIT_RULES: readonly RateLimitRule[] = [
+  { method: 'GET', path: '/api/weather', includeChildren: true, limit: 30, windowMs: MINUTE_MS },
+  { method: 'POST', path: '/api/reservations/quote', limit: 30, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/api/reservations/availability', limit: 60, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/api/vehicles', includeChildren: true, limit: 120, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/api/branches', includeChildren: true, limit: 120, windowMs: MINUTE_MS },
   { method: 'POST', path: '/api/auth/login', limit: 20, windowMs: 5 * MINUTE_MS },
   { method: 'POST', path: '/api/auth/register', limit: 30, windowMs: 15 * MINUTE_MS },
   { method: 'POST', path: '/api/auth/change-password', limit: 20, windowMs: 15 * MINUTE_MS },
@@ -44,6 +49,11 @@ const RATE_LIMIT_RULES: readonly RateLimitRule[] = [
   // Open dynamic client registration is unauthenticated by design (RFC 7591).
   { method: 'POST', path: '/oauth/register', limit: 20, windowMs: 60 * MINUTE_MS },
   { method: 'POST', path: '/oauth/token', limit: 120, windowMs: 5 * MINUTE_MS },
+  // AI hosts can share an egress IP. This coarse ceiling allows bursts and
+  // handshakes; actual MCP tool calls have separate per-account budgets.
+  { method: 'POST', path: '/mcp', limit: 1200, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/mcp', limit: 1200, windowMs: MINUTE_MS },
+  { method: 'DELETE', path: '/mcp', limit: 1200, windowMs: MINUTE_MS },
 ];
 
 function sendProblem(response: Response, request: Request, status: number, detail: string): void {
@@ -116,6 +126,9 @@ export async function bootstrap(
     response.setHeader('referrer-policy', 'no-referrer');
     response.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('cross-origin-opener-policy', 'same-origin');
+    // Covers private data, authentication failures, OAuth redirects and MCP streams.
+    // Public REST responses also stay out of intermediary caches by default.
+    response.setHeader('cache-control', 'no-store');
 
     response.on('finish', () => {
       logger.log(

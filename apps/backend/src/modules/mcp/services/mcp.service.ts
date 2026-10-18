@@ -16,6 +16,15 @@ import { UserRole } from '../../auth/entities/user.entity';
 import { CustomersService } from '../../customers/services/customers.service';
 import { PaymentsService } from '../../payments/services/payments.service';
 import { updateCustomerProfileInput } from '../schemas/customer-profile.schema';
+import { FixedWindowRateLimiter, type RateLimitRule } from '../../../common/security/rate-limit';
+
+const MCP_TOOL_RULE: RateLimitRule = {
+  method: 'tools/call',
+  path: '/mcp',
+  limit: 240,
+  windowMs: 60_000,
+};
+const MCP_WRITE_RULE: RateLimitRule = { ...MCP_TOOL_RULE, limit: 30 };
 
 const writeTools = new Set([
   'create_reservation',
@@ -102,6 +111,7 @@ export interface McpExecutionResult {
  */
 @Injectable()
 export class McpService implements OnModuleDestroy {
+  private readonly toolLimiter = new FixedWindowRateLimiter();
   private readonly handler = createMcpHandler(() => this.buildServer(), {
     responseMode: 'json',
   });
@@ -121,8 +131,22 @@ export class McpService implements OnModuleDestroy {
 
   async executeTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
     this.authContext.requireScope(writeTools.has(name) ? 'mcp:write' : 'mcp:read');
-    if (this.authContext.getRequired().role !== UserRole.CUSTOMER) {
+    const user = this.authContext.getRequired();
+    if (user.role !== UserRole.CUSTOMER) {
       throw new ForbiddenException('MCP tools are available only to customers');
+    }
+    // Count actual tool executions, independently of REST, transport handshakes,
+    // IP addresses and OAuth token rotation. All clients of one account share a budget.
+    let decision = this.toolLimiter.consume(`tools:${user.id}`, MCP_TOOL_RULE, Date.now());
+    if (decision.status === 'allowed' && writeTools.has(name)) {
+      decision = this.toolLimiter.consume(`writes:${user.id}`, MCP_WRITE_RULE, Date.now());
+    }
+    if (decision.status === 'throttled') {
+      return {
+        text: `Too many MCP tool calls. Wait ${decision.retryAfterSeconds} seconds before retrying.`,
+        structuredContent: { code: 'RATE_LIMITED', retryAfterSeconds: decision.retryAfterSeconds },
+        isError: true,
+      };
     }
     switch (name) {
       case 'quote_reservation_change':
@@ -421,6 +445,7 @@ export class McpService implements OnModuleDestroy {
           'For date changes or extensions use quote_reservation_change, present all new terms, obtain explicit approval, then change_reservation. ' +
           'Use get_rental_instructions for branch opening hours and agreed pickup/return terms. ' +
           'A booking is confirmed only after create_reservation returns successfully. ' +
+          'If a tool returns RATE_LIMITED, wait retryAfterSeconds before retrying; do not immediately repeat the call. ' +
           'Do not ask the customer for their password, session token, or account ID: the OAuth login supplies identity.',
       },
     );

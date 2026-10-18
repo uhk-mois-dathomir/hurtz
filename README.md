@@ -245,14 +245,14 @@ Názvy poboček uložené u rezervace zůstávají historickým snímkem.
 Nové funkce jsou dostupné přes backend API a Swagger na `http://localhost:3000/api/docs`.
 Po přihlášení Swagger používá session cookie pro aktuální účet.
 
-| Funkce                                              | Endpoint                                                   | Přístup                               |
-| --------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------- |
-| Zobrazit/upravit telefon a číslo řidičského průkazu | `GET/PATCH /api/customers/me`                              | Zákazník                              |
-| Zobrazit zákaznický profil                          | `GET /api/customers/:userId`                               | Administrátor                         |
-| Zobrazit platby rezervace                           | `GET /api/payments/reservations/:reservationId`            | Vlastník rezervace nebo administrátor |
-| Založit platbu za pronájem                           | `POST /api/payments`                                       | Administrátor                         |
-| Potvrdit/neúspěšně uzavřít platbu                   | `PATCH /api/payments/:id/status`                           | Administrátor                         |
-| Zaznamenat částečné nebo úplné vrácení peněz        | `POST /api/payments/:id/refunds`                           | Administrátor                         |
+| Funkce                                              | Endpoint                                        | Přístup                               |
+| --------------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
+| Zobrazit/upravit telefon a číslo řidičského průkazu | `GET/PATCH /api/customers/me`                   | Zákazník                              |
+| Zobrazit zákaznický profil                          | `GET /api/customers/:userId`                    | Administrátor                         |
+| Zobrazit platby rezervace                           | `GET /api/payments/reservations/:reservationId` | Vlastník rezervace nebo administrátor |
+| Založit platbu za pronájem                          | `POST /api/payments`                            | Administrátor                         |
+| Potvrdit/neúspěšně uzavřít platbu                   | `PATCH /api/payments/:id/status`                | Administrátor                         |
+| Zaznamenat částečné nebo úplné vrácení peněz        | `POST /api/payments/:id/refunds`                | Administrátor                         |
 
 Profil přijímá telefon, číslo průkazu, datum platnosti a skupiny oprávnění; úplný příklad je v části „Platnost a skupiny řidičského průkazu“ níže.
 Ověření přijímá `{ "verified": true }` a vyžaduje kompletní, platné údaje průkazu. Změna těchto údajů automaticky zruší předchozí
@@ -388,3 +388,47 @@ související sloupce vozidel, rezervací a zákaznických profilů.
 Jde o nevratnou ztrátu části historických dat; před použitím na
 existující databázi je nutná záloha. Migraci aplikujte pomocí
 `pnpm db:migrate` (vývojový start ji také spouští).
+
+## Omezení požadavků a bezpečnost relací
+
+Rate limiting používá paměť jedné instance backendu. Restart počítadla vynuluje;
+před nasazením více replik bude potřeba sdílené úložiště. Nevytváří se databázová
+tabulka ani nová služba Redis. Živá počítadla se při dosažení kapacity paměti
+nevyhazují, aby rotací IP adres nešlo obnovovat vyčerpané limity.
+
+Veřejné REST endpointy mají samostatné limity na IP:
+
+| Endpoint                             | Požadavky za minutu |
+| ------------------------------------ | ------------------: |
+| `/api/weather/*`                     |                  30 |
+| `POST /api/reservations/quote`       |                  30 |
+| `GET /api/reservations/availability` |                  60 |
+| `GET /api/vehicles` a jeho podcesty  |       120 dohromady |
+| `GET /api/branches` a jeho podcesty  |       120 dohromady |
+
+GET a odpovídající HEAD čerpají stejný rozpočet. Velikost písmen, koncové lomítko
+ani změny query parametrů nevytvářejí nový rozpočet. HTTP omezení vrací 429 a
+`Retry-After`.
+
+Přihlášení a OAuth consent zachovávají limit 20 požadavků za 5 minut na IP pro
+každý endpoint. Navíc sdílejí rozpočet 40 pokusů za 5 minut na normalizovaný e-mail
+napříč IP adresami i oběma endpointy. Do paměti se ukládá SHA-256 otisk e-mailu.
+Odmítnuté pokusy neprodlužují konec okna; nevzniká trvalé uzamčení účtu.
+
+MCP volá doménové služby přímo, takže nečerpá limity veřejného REST API.
+Každý zákaznický účet má společný limit 240 spuštění nástrojů za minutu napříč
+AI klienty a OAuth tokeny. Z toho nejvýše 30 může být zápisových; zápisy sdílejí
+jeden rozpočet napříč nástroji. Běžné paralelní dávky jsou povolené. Handshake a
+výpis nástrojů tento rozpočet nečerpají. Chybový výsledek nástroje obsahuje
+`isError: true`, `code: RATE_LIMITED` a `retryAfterSeconds`, který má AI respektovat.
+Transport `/mcp` má navíc vysoký limit 1200 HTTP požadavků za minutu na IP a metodu
+POST/GET/DELETE; HEAD sdílí limit s GET. Zohledňuje sdílené výstupní IP AI hostů.
+
+API, OAuth a MCP odpovědi včetně chyb dostávají `Cache-Control: no-store`.
+Frontend po přihlášení nebo odhlášení synchronizuje karty přes `BroadcastChannel`
+(s náhradou přes událost `storage`), zruší staré dotazy a vymaže uživatelská data
+z cache. Při návratu do okna ověří identitu znovu na serveru. Mezi kartami se
+neposílají přihlašovací údaje. Tooltip mapy vkládá hodnoty vozidla přes `textContent`.
+
+Konfigurace Nginxu a důvěry k proxy není součástí těchto změn. Správnost klientské
+IP pro IP limity dál závisí na existujícím nastavení proxy řetězce.

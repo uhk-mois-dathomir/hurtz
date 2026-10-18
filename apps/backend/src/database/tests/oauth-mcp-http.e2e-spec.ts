@@ -166,7 +166,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     await dataSource.runMigrations();
     // This suite is destructive and must start from isolated, known state.
     await dataSource.query(
-      'TRUNCATE TABLE oauth_grants, oauth_clients, reservation_idempotency, ' +
+      'TRUNCATE TABLE database_seeds, oauth_grants, oauth_clients, reservation_idempotency, ' +
         'vehicle_blocks, audit_logs, auth_sessions, reservations, vehicle_events, ' +
         'vehicles, branches, users RESTART IDENTITY CASCADE',
     );

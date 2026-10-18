@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -7,11 +7,11 @@ import {
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
 import { getCurrentUser, login, logout, register } from '../api/auth.api';
+import { announceSessionChange } from '../../../shared/auth/session-sync';
 
 const CREDENTIAL_FIELDS = ['fullName', 'email', 'password'] as const;
 
 export function AccountPage() {
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const redirect = params.get('redirect');
@@ -29,15 +29,15 @@ export function AccountPage() {
   const signInMutation = useMutation({
     mutationFn: () =>
       mode === 'login' ? login(email, password) : register(fullName, email, password),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['auth-user'] });
+    onSuccess: () => {
+      announceSessionChange();
       void navigate(destination);
     },
   });
   const signOutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => {
-      queryClient.clear();
+      announceSessionChange();
       void navigate('/');
     },
   });

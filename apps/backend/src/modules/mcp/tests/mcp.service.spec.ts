@@ -72,6 +72,62 @@ async function setup(
 }
 
 describe('standalone MCP rental tools', () => {
+  it('allows AI bursts and enforces a shared tool budget per account that expires', async (t) => {
+    let now = 1000;
+    t.mock.method(Date, 'now', () => now);
+    let currentUser = user;
+    let calls = 0;
+    const { service } = await setup({}, undefined, {
+      auth: { getRequired: () => currentUser, requireScope: () => undefined },
+      branches: {
+        listActive: async () => {
+          calls += 1;
+          return [];
+        },
+      },
+    });
+    const burst = await Promise.all(
+      Array.from({ length: 20 }, () => service.executeTool('list_branches', {})),
+    );
+    assert.ok(burst.every((result) => !result.isError));
+    for (let call = 20; call < 240; call++) await service.executeTool('list_branches', {});
+    const blocked = await service.executeTool('list_branches', {});
+    assert.equal(blocked.isError, true);
+    assert.deepEqual(blocked.structuredContent, { code: 'RATE_LIMITED', retryAfterSeconds: 60 });
+    assert.equal(calls, 240);
+    currentUser = { ...user, id: vehicleId };
+    assert.equal((await service.executeTool('list_branches', {})).isError, undefined);
+    currentUser = user;
+    now += 60_000;
+    assert.equal((await service.executeTool('list_branches', {})).isError, undefined);
+  });
+
+  it('limits writes across tool names while leaving the read budget available', async () => {
+    let writes = 0;
+    const { service } = await setup(
+      {
+        cancel: async () => {
+          writes += 1;
+          return { id: vehicleId };
+        },
+      },
+      undefined,
+      {
+        branches: { listActive: async () => [] },
+      },
+    );
+    for (let call = 0; call < 30; call++) {
+      assert.equal(
+        (await service.executeTool('cancel_reservation', { reservationId: vehicleId })).isError,
+        undefined,
+      );
+    }
+    const blocked = await service.executeTool('create_reservation', {});
+    assert.equal(blocked.structuredContent?.code, 'RATE_LIMITED');
+    assert.equal(writes, 30);
+    assert.equal((await service.executeTool('list_branches', {})).isError, undefined);
+  });
+
   it('lists only active branches through the domain service', async () => {
     const branches = [{ name: 'Hradec Kralove', address: 'City centre', isActive: true }];
     let calls = 0;
