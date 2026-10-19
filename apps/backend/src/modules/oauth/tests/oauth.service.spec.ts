@@ -143,6 +143,25 @@ async function begin(service: OAuthService, scope = 'mcp:read mcp:write offline_
 }
 
 describe('OAuth authorization for external MCP clients', () => {
+  it('defaults omitted scopes to read-only access', async () => {
+    const { service } = createFixture();
+    const client = await service.register({
+      client_name: 'Read-only client',
+      redirect_uris: ['http://localhost:4444/callback'],
+      token_endpoint_auth_method: 'none',
+    });
+    const authorization = await service.authorize({
+      response_type: 'code',
+      client_id: client.client_id,
+      redirect_uri: client.redirect_uris[0],
+      code_challenge: CHALLENGE,
+      code_challenge_method: 'S256',
+      resource: RESOURCE,
+    });
+    assert.equal(authorization.scope, 'mcp:read');
+    assert.equal((await service.getPendingAuthorization(authorization.ticket)).scope, 'mcp:read');
+  });
+
   it('registers a new customer with a valid ticket but requires separate OAuth consent', async () => {
     const { service, grants } = createFixture();
     const { authorization } = await begin(service);

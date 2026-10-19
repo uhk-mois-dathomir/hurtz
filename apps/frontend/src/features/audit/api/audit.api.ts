@@ -21,6 +21,7 @@ export interface AuditLogFilters {
 
 export function getAuditLogs(filters: AuditLogFilters): Promise<Page<AuditLog>> {
   const params = new URLSearchParams();
+  params.set('includeTotal', 'false');
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== '') params.set(key, String(value));
   }

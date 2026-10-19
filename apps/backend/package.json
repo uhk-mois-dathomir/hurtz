@@ -16,7 +16,8 @@
     "schema:check": "node -r ts-node/register src/database/scripts/check-schema.ts",
     "db:test:prepare": "node -r ts-node/register src/database/scripts/prepare-test-database.ts",
     "db:seed": "node -r ts-node/register src/database/seeds/seed-demo-fleet.ts",
-    "openapi:export": "node -r ts-node/register src/openapi/export-openapi.ts"
+    "openapi:export": "node -r ts-node/register src/openapi/export-openapi.ts",
+    "benchmark:search": "node -r ts-node/register src/database/scripts/benchmark-search.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.1",

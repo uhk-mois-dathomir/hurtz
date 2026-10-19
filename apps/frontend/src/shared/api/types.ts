@@ -43,7 +43,8 @@ export interface Page<T> {
   readonly items: T[];
   readonly page: number;
   readonly limit: number;
-  readonly total: number;
+  readonly total: number | null;
+  readonly hasMore: boolean;
 }
 
 /** The error envelope is a cross-cutting contract, not a generated DTO. */

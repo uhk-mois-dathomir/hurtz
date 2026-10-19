@@ -69,6 +69,34 @@ describe('rate limiting over HTTP', () => {
     assert.equal((await attempt('/api/auth/login', '192.0.2.1', 'one@example.com')).status, 204);
   });
 
+  it('fails closed when the shared limiter cannot read storage', async () => {
+    const isolated = await NestFactory.create<NestExpressApplication>(TestModule, {
+      logger: false,
+    });
+    let reachedHandler = false;
+    isolated.use(
+      createRateLimitMiddleware([{ method: 'GET', path: '/limited', limit: 1, windowMs: 60000 }], {
+        consume: async () => {
+          throw new Error('Storage unavailable');
+        },
+      }),
+    );
+    isolated.use((_request: Request, response: Response) => {
+      reachedHandler = true;
+      response.status(204).end();
+    });
+    try {
+      await isolated.listen(0, '127.0.0.1');
+      const response = await fetch((await isolated.getUrl()) + '/limited');
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get('retry-after'), '1');
+      await response.arrayBuffer();
+      assert.equal(reachedHandler, false);
+    } finally {
+      await isolated.close();
+    }
+  });
+
   it('combines account attempts across IPs, casing, JSON login and OAuth form submissions', async () => {
     for (let call = 0; call < 40; call++) {
       const isOAuth = call % 2 === 0;

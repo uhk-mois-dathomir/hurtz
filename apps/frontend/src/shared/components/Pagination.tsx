@@ -1,17 +1,20 @@
+const MAX_PAGE = 10_000;
+
 interface PaginationProps {
   readonly page: number;
   readonly limit: number;
-  readonly total: number;
+  readonly total: number | null;
+  readonly hasMore: boolean;
   readonly onPageChange: (page: number) => void;
 }
 
 /** Offset pagination, matching the `{ items, page, limit, total }` envelope. */
-export function Pagination({ page, limit, total, onPageChange }: PaginationProps) {
-  const lastPage = Math.max(1, Math.ceil(total / limit));
-  if (total === 0) return null;
+export function Pagination({ page, limit, total, hasMore, onPageChange }: PaginationProps) {
+  const lastPage = Math.max(1, Math.ceil((total ?? 0) / limit));
+  if (total === 0 || (total === null && page === 1 && !hasMore)) return null;
 
   const firstShown = (page - 1) * limit + 1;
-  const lastShown = Math.min(page * limit, total);
+  const lastShown = Math.min(page * limit, total ?? page * limit);
 
   return (
     <div className="card-actions">
@@ -24,12 +27,12 @@ export function Pagination({ page, limit, total, onPageChange }: PaginationProps
         Previous
       </button>
       <span className="muted">
-        {firstShown}–{lastShown} of {total}
+        {total === null ? `Page ${page}` : `${firstShown}–${lastShown} of ${total}`}
       </span>
       <button
         className="button button-secondary"
         type="button"
-        disabled={page >= lastPage}
+        disabled={!hasMore || page >= MAX_PAGE || (total !== null && page >= lastPage)}
         onClick={() => onPageChange(page + 1)}
       >
         Next

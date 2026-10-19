@@ -1,6 +1,8 @@
+import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { CustomersService } from '../../customers/services/customers.service';
-import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
+import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
 import { createHash } from 'node:crypto';
 
 import {
@@ -96,6 +98,7 @@ function hasDatabaseErrorCode(error: unknown): error is { code: string } {
 
 @Injectable()
 export class ReservationsService {
+  private readonly writeLimiter: UserWriteRateLimiter;
   constructor(
     private readonly dataSource: DataSource,
     private readonly reservationsRepository: ReservationsRepository,
@@ -103,46 +106,53 @@ export class ReservationsService {
     private readonly branchesService: BranchesService,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     private readonly customers: CustomersService,
+    rateLimiter: PostgresRateLimiter,
     @Optional() private readonly config?: ConfigService,
     @Optional() private readonly auditService?: AuditService,
-  ) {}
+  ) {
+    this.writeLimiter = new UserWriteRateLimiter(rateLimiter);
+  }
 
   async findAvailableVehiclesPage(
     query: AvailabilityQueryDto,
   ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
-    const [items, total] = await Promise.all([
-      this.findAvailableVehicles(query),
-      this.vehiclesService.countAvailable(query, query.startAt, query.endAt),
-    ]);
-    return toPage(items, total, query.page, query.limit);
+    return loadPage(
+      () => this.findAvailableVehicles(query),
+      () => this.vehiclesService.countAvailable(query, query.startAt, query.endAt),
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   async findByCustomerPage(
     userId: string,
     query: CustomerReservationsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
-    const [items, total] = await Promise.all([
-      this.findByCustomerUserId(userId, query),
-      this.reservationsRepository.countByCustomerUserId(userId),
-    ]);
-    return toPage(items, total, query.page, query.limit);
+    return loadPage(
+      () => this.findByCustomerUserId(userId, query),
+      () => this.reservationsRepository.countByCustomerUserId(userId),
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   async findForAdminPage(
     query: AdminReservationsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
-    const [items, total] = await Promise.all([
-      this.findForAdmin(query),
-      this.reservationsRepository.countForAdmin({
-        page: query.page,
-        limit: query.limit,
-        status: query.status,
-        query: query.query,
-        startFrom: query.startFrom === undefined ? undefined : new Date(query.startFrom),
-        startTo: query.startTo === undefined ? undefined : new Date(query.startTo),
-      }),
-    ]);
-    return toPage(items, total, query.page, query.limit);
+    const filter = {
+      ...query,
+      startFrom: query.startFrom === undefined ? undefined : new Date(query.startFrom),
+      startTo: query.startTo === undefined ? undefined : new Date(query.startTo),
+    };
+    return loadPage(
+      () => this.findForAdmin(query),
+      () => this.reservationsRepository.countForAdmin(filter),
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   async findOverdueRentalsForAdminPage(
@@ -150,11 +160,15 @@ export class ReservationsService {
     limit: number,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     const now = new Date();
-    const [rows, total] = await Promise.all([
-      this.reservationsRepository.findOverdueRentals(now, page, limit),
-      this.reservationsRepository.countOverdueRentals(now),
-    ]);
-    return toPage(rows.map(ReservationResponseDto.fromEntity), total, page, limit);
+    return loadPage(
+      async () =>
+        (await this.reservationsRepository.findOverdueRentals(now, page, limit)).map(
+          ReservationResponseDto.fromEntity,
+        ),
+      () => this.reservationsRepository.countOverdueRentals(now),
+      page,
+      limit,
+    );
   }
 
   async findAvailableVehicles(query: AvailabilityQueryDto): Promise<PublicVehicleResponseDto[]> {
@@ -167,6 +181,7 @@ export class ReservationsService {
 
     return this.vehiclesService.searchAvailable(
       {
+        includeTotal: query.includeTotal,
         page: query.page,
         limit: query.limit,
         query: query.query,
@@ -195,8 +210,8 @@ export class ReservationsService {
       this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
       new Date(),
     );
-    // Use the same locked availability and pricing rules as the final booking.
-    return this.dataSource.transaction((manager) =>
+    // A quote is advisory. Booking revalidates these rules under the vehicle lock.
+    return this.dataSource.transaction('REPEATABLE READ', (manager) =>
       this.prepareQuote(
         manager,
         input.vehicleId,
@@ -205,6 +220,7 @@ export class ReservationsService {
         rentalDays,
         input.pickupBranchId,
         input.returnBranchId,
+        false,
       ),
     );
   }
@@ -227,6 +243,7 @@ export class ReservationsService {
     },
     source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
+    await this.writeLimiter.assertAllowed(customerUserId);
     try {
       return await this.dataSource.transaction(async (manager) => {
         const { reservation, quote } = await this.prepareChange(manager, customerUserId, input);
@@ -441,6 +458,7 @@ export class ReservationsService {
     dto: CreateReservationInput,
     manager?: EntityManager,
   ): Promise<ReservationResponseDto> {
+    await this.writeLimiter.assertAllowed(dto.customerUserId);
     if (dto.idempotencyKey !== undefined && !IDEMPOTENCY_KEY_PATTERN.test(dto.idempotencyKey)) {
       throw new BadRequestException(
         'Idempotency-Key must be 1-128 printable ASCII characters without whitespace',
@@ -684,6 +702,7 @@ export class ReservationsService {
       customerUserId,
       query.page,
       query.limit,
+      query.includeTotal,
     );
     return reservations.map(ReservationResponseDto.fromEntity);
   }
@@ -709,6 +728,7 @@ export class ReservationsService {
     }
 
     const reservations = await this.reservationsRepository.findForAdmin({
+      includeTotal: query.includeTotal,
       page: query.page,
       limit: query.limit,
       status: query.status,
@@ -853,6 +873,7 @@ export class ReservationsService {
     manager?: EntityManager,
     cancellationReason?: string,
   ): Promise<ReservationResponseDto> {
+    await this.writeLimiter.assertAllowed(customerUserId);
     if (
       cancellationReason !== undefined &&
       (!cancellationReason.trim() || cancellationReason.trim().length > 500)
@@ -982,9 +1003,12 @@ export class ReservationsService {
     rentalDays: number,
     pickupBranchId?: string,
     returnBranchId?: string,
+    lockVehicle = true,
   ): Promise<ReservationQuote> {
     // Locking the vehicle serializes pricing, booking, maintenance and fleet updates.
-    const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(manager, vehicleId);
+    const vehicle = lockVehicle
+      ? await this.vehiclesService.getReservationVehicleForUpdate(manager, vehicleId)
+      : await this.vehiclesService.getReservationVehicle(manager, vehicleId);
     if (startAt.getTime() <= Date.now()) {
       throw new BadRequestException('Reservation start must be in the future');
     }

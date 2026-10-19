@@ -1,3 +1,4 @@
+import { PostgresRateLimiter } from './common/security/postgres-rate-limiter';
 import { randomUUID } from 'node:crypto';
 
 import { ConflictException, Logger, UnauthorizedException, ValidationPipe } from '@nestjs/common';
@@ -152,7 +153,7 @@ export async function bootstrap(
   const protectedOrigins = new Set(allowedOrigins);
   if (publicMcpOrigin !== undefined) protectedOrigins.add(new URL(publicMcpOrigin).origin);
   app.use(createOriginProtectionMiddleware(protectedOrigins));
-  app.use(createRateLimitMiddleware(RATE_LIMIT_RULES));
+  app.use(createRateLimitMiddleware(RATE_LIMIT_RULES, app.get(PostgresRateLimiter)));
   app.enableCors({
     origin: [...allowedOrigins],
     credentials: true,
@@ -169,7 +170,13 @@ export async function bootstrap(
   app.useGlobalFilters(new ProblemDetailsFilter());
 
   const expressApp = app.getHttpAdapter().getInstance();
-  if (config.getOrThrow<boolean>('TRUST_PROXY')) {
+  const proxyAddresses = config.get<string>('TRUST_PROXY_ADDRESSES');
+  if (proxyAddresses !== undefined) {
+    expressApp.set(
+      'trust proxy',
+      proxyAddresses.split(',').map((value) => value.trim()),
+    );
+  } else if (config.getOrThrow<boolean>('TRUST_PROXY')) {
     expressApp.set('trust proxy', 1);
   }
   if (config.getOrThrow<boolean>('AUTH_COOKIE_SECURE')) {

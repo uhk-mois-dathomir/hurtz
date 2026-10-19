@@ -9,7 +9,6 @@ import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
-import { formatDateTime } from '../../../shared/utils/date';
 import { getMyProfile, updateMyProfile } from '../api/customers.api';
 
 const LICENSE_CATEGORIES = [
@@ -129,7 +128,6 @@ export function ProfilePage() {
   });
 
   const profile = profileQuery.data;
-  const isVerified = profile?.driverLicenseVerifiedAt !== null;
 
   return (
     <div className="stack-lg">
@@ -137,8 +135,8 @@ export function ProfilePage() {
         <p className="eyebrow">Customer area</p>
         <h1>Driver profile</h1>
         <p className="muted">
-          A current, verified category B licence is required before a car can be handed over. An
-          administrator confirms the licence at the branch.
+          A current category B licence is required before a car can be handed over. Show your
+          licence at the branch when you collect the car.
         </p>
       </section>
 
@@ -149,19 +147,11 @@ export function ProfilePage() {
       >
         {profile !== undefined && (
           <>
-            <section className={isVerified ? 'success-card stack-md' : 'panel stack-md'}>
-              <p className="eyebrow">Licence status</p>
-              {isVerified ? (
-                <p>
-                  Verified on {formatDateTime(profile.driverLicenseVerifiedAt ?? '')}. You are ready
-                  to pick up a car.
-                </p>
-              ) : (
-                <p>
-                  Not verified yet. Fill in your licence details here, then show the licence when
-                  you collect the car.
-                </p>
-              )}
+            <section className="panel stack-md">
+              <p className="eyebrow">Licence details</p>
+              <p>
+                Keep your licence details up to date and show your licence when you collect the car.
+              </p>
             </section>
 
             <form

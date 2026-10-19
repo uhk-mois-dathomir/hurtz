@@ -1,3 +1,4 @@
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
   BadRequestException,
@@ -24,29 +25,32 @@ export class PaymentsService {
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
   ) {}
-  async list(reservationId: string, user: AuthenticatedUser): Promise<PaymentResponseDto[]> {
+  async list(
+    reservationId: string,
+    user: AuthenticatedUser,
+    page = 1,
+    limit = 50,
+    includeTotal = true,
+  ): Promise<PaginatedResponseDto<PaymentResponseDto>> {
     if (user.role === UserRole.ADMIN) await this.reservations.getPaymentContext(reservationId);
     else await this.reservations.getByCustomerId(reservationId, user.id);
-    return (await this.payments.list(reservationId)).map(PaymentResponseDto.fromEntity);
+    return loadPage(
+      async () =>
+        (await this.payments.list(reservationId, page, limit, includeTotal)).map(
+          PaymentResponseDto.fromEntity,
+        ),
+      () => this.payments.count(reservationId),
+      page,
+      limit,
+      includeTotal,
+    );
   }
   async statement(reservationId: string, user: AuthenticatedUser): Promise<PaymentStatementDto> {
     if (user.role !== UserRole.ADMIN)
       await this.reservations.getByCustomerId(reservationId, user.id);
     return this.dataSource.transaction(async (manager) => {
       const context = await this.reservations.getPaymentContext(reservationId, manager);
-      const ledger = await this.payments.list(reservationId, manager);
-      const byId = new Map(ledger.map((payment) => [payment.id, payment]));
-      const paidCents = ledger.reduce((sum, payment) => {
-        if (payment.status !== PaymentStatus.PAID) return sum;
-        if (payment.kind === PaymentKind.RENTAL) return sum + Math.round(payment.amount * 100);
-        if (
-          payment.kind === PaymentKind.REFUND &&
-          byId.get(payment.originalPaymentId ?? '')?.kind === PaymentKind.RENTAL
-        ) {
-          return sum - Math.round(payment.amount * 100);
-        }
-        return sum;
-      }, 0);
+      const paidCents = await this.payments.rentalPaidCents(manager, reservationId);
       return {
         reservationId,
         currency: context.currency,

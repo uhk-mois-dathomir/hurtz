@@ -115,7 +115,7 @@ export class OAuthService {
     const client = await this.repository.findClient(args.client_id);
     if (client === null || !client.redirectUris.includes(args.redirect_uri))
       throw new OAuthError('invalid_client');
-    const scope = args.scope ?? 'mcp:read mcp:write';
+    const scope = args.scope ?? 'mcp:read';
     if (!scopeAllowed(scope) || !scope.includes('mcp:read')) throw new OAuthError('invalid_scope');
     const ticket = secret();
     await this.repository.saveGrant(

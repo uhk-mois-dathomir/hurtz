@@ -1,3 +1,4 @@
+import { findSearchAnchor } from '../../../common/database/search-anchor';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
@@ -28,6 +29,7 @@ interface ReservationInsert {
 }
 
 export interface AdminReservationsFilter {
+  readonly includeTotal?: boolean;
   readonly page: number;
   readonly limit: number;
   readonly status?: ReservationStatus;
@@ -304,13 +306,14 @@ export class ReservationsRepository {
     customerUserId: string,
     page = 1,
     limit = 100,
+    includeTotal = true,
   ): Promise<Reservation[]> {
     return this.repository.find({
       where: { customerUserId },
       relations: { vehicle: true },
       order: { startAt: 'DESC', id: 'DESC' },
       skip: (page - 1) * limit,
-      take: limit,
+      take: limit + (includeTotal ? 0 : 1),
     });
   }
 
@@ -359,6 +362,20 @@ export class ReservationsRepository {
         "concat_ws(' ', reservation.customerName, reservation.customerEmail, vehicle.make, vehicle.model) ILIKE :searchText",
         { searchText: `%${searchText}%` },
       );
+      const anchor = findSearchAnchor(searchText);
+      if (anchor !== undefined) {
+        query.andWhere(
+          `reservation.id IN (
+          SELECT customer_match.id FROM reservations customer_match
+          WHERE (customer_match."customerName" || ' ' || customer_match."customerEmail") ILIKE :searchAnchor
+          UNION
+          SELECT vehicle_booking.id FROM vehicles vehicle_match
+          JOIN reservations vehicle_booking ON vehicle_booking."vehicleId" = vehicle_match.id
+          WHERE (vehicle_match.make || ' ' || vehicle_match.model) ILIKE :searchAnchor
+        )`,
+          { searchAnchor: `%${anchor}%` },
+        );
+      }
     }
     if (filter.startFrom !== undefined) {
       query.andWhere('reservation.startAt >= :startFrom', { startFrom: filter.startFrom });
@@ -378,7 +395,7 @@ export class ReservationsRepository {
       .orderBy('reservation.startAt', 'DESC')
       .addOrderBy('reservation.id', 'DESC')
       .skip((filter.page - 1) * filter.limit)
-      .take(filter.limit)
+      .take(filter.limit + (filter.includeTotal === false ? 1 : 0))
       .getMany();
   }
 

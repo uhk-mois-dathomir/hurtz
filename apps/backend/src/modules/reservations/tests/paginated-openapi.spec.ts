@@ -1,3 +1,5 @@
+import { PaymentsController } from '../../payments/controllers/payments.controller';
+import { PaymentsService } from '../../payments/services/payments.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -18,8 +20,15 @@ import { ReservationsService } from '../services/reservations.service';
 describe('OpenAPI pagination contracts', () => {
   it('registers the exact item DTO for every paginated list', async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [VehiclesController, FleetController, ReservationsController, AuditController],
+      controllers: [
+        VehiclesController,
+        FleetController,
+        ReservationsController,
+        AuditController,
+        PaymentsController,
+      ],
       providers: [
+        { provide: PaymentsService, useValue: {} },
         { provide: VehiclesService, useValue: {} },
         { provide: FleetService, useValue: {} },
         { provide: ReservationsService, useValue: {} },
@@ -41,6 +50,7 @@ describe('OpenAPI pagination contracts', () => {
         new DocumentBuilder().setTitle('Hurtz').setVersion('1').build(),
       );
       const expectations: ReadonlyArray<readonly [string, string]> = [
+        ['/payments/reservations/{reservationId}', 'PaymentResponseDto'],
         ['/vehicles', 'PublicVehicleResponseDto'],
         ['/reservations/availability', 'PublicVehicleResponseDto'],
         ['/fleet', 'FleetVehicleResponseDto'],
@@ -62,10 +72,10 @@ describe('OpenAPI pagination contracts', () => {
         // rather than an intersection whose first half has untyped items.
         assert.ok(!schema.includes('allOf'), `${path} must not compose the page with allOf`);
         assert.ok(!schema.includes('"items":{"type":"object"}'), path);
-        for (const field of ['items', 'page', 'limit', 'total']) {
+        for (const field of ['items', 'page', 'limit', 'total', 'hasMore']) {
           assert.ok(schema.includes(`"${field}"`), `${path} is missing ${field}`);
         }
-        assert.match(schema, /"required":\["items","page","limit","total"\]/, path);
+        assert.match(schema, /"required":\["items","page","limit","total","hasMore"\]/, path);
       }
       const createReservation = JSON.stringify(doc.paths['/reservations']?.post?.parameters);
       assert.match(createReservation, /Idempotency-Key/);

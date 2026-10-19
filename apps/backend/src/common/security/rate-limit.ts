@@ -16,6 +16,14 @@ export type RateLimitDecision =
   | { readonly status: 'allowed' }
   | { readonly status: 'throttled'; readonly retryAfterSeconds: number };
 
+export interface RateLimiter {
+  consume(
+    key: string,
+    rule: RateLimitRule,
+    now?: number,
+  ): RateLimitDecision | Promise<RateLimitDecision>;
+}
+
 interface CounterWindow {
   count: number;
   resetAt: number;
@@ -113,9 +121,23 @@ export function credentialAccountKey(
 
 export function createRateLimitMiddleware(
   rules: readonly RateLimitRule[],
-  limiter = new FixedWindowRateLimiter(),
+  limiter: RateLimiter = new FixedWindowRateLimiter(),
 ): (request: Request, response: Response, next: NextFunction) => void {
   return (request, response, next) => {
+    void handle(request, response, next).catch(() => {
+      response.setHeader('retry-after', 1);
+      response.status(503).type('application/problem+json').json({
+        type: 'about:blank',
+        title: 'Service unavailable',
+        status: 503,
+        detail: 'Rate limiting is temporarily unavailable',
+        instance: request.originalUrl,
+        requestId: request.requestId,
+      });
+    });
+  };
+
+  async function handle(request: Request, response: Response, next: NextFunction): Promise<void> {
     const rule = findMatchingRule(rules, request.method, request.path);
     if (rule === null) {
       next();
@@ -125,10 +147,10 @@ export function createRateLimitMiddleware(
     // request.ip honours the configured trust proxy setting; an absent address
     // shares one conservative bucket rather than bypassing the limit entirely.
     const client = request.ip ?? UNKNOWN_CLIENT;
-    let decision = limiter.consume(`${rule.method} ${rule.path} ${client}`, rule, Date.now());
+    let decision = await limiter.consume(`${rule.method} ${rule.path} ${client}`, rule, Date.now());
     const accountKey = credentialAccountKey(request);
     if (decision.status === 'allowed' && accountKey !== null) {
-      decision = limiter.consume(accountKey, ACCOUNT_RULE, Date.now());
+      decision = await limiter.consume(accountKey, ACCOUNT_RULE, Date.now());
     }
     if (decision.status === 'allowed') {
       next();
@@ -144,5 +166,5 @@ export function createRateLimitMiddleware(
       instance: request.originalUrl,
       requestId: request.requestId,
     });
-  };
+  }
 }

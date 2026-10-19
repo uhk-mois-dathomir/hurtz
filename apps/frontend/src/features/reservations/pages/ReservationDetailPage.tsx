@@ -6,7 +6,6 @@ import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { getReservationStatement } from '../../payments/api/payments.api';
 import { cancelReservation, getMyReservation } from '../api/reservations.api';
-import { getReservationCharges } from '../api/reservation-admin.api';
 import { formatMoney } from '../../../shared/utils/money';
 
 export function ReservationDetailPage() {
@@ -19,11 +18,7 @@ export function ReservationDetailPage() {
     queryFn: () => getMyReservation(reservationId),
     enabled: reservationId !== '',
   });
-  const chargesQuery = useQuery({
-    queryKey: ['reservation-charges', reservationId],
-    queryFn: () => getReservationCharges(reservationId),
-    enabled: reservationId !== '',
-  });
+
   const statementQuery = useQuery({
     queryKey: ['reservation-statement', reservationId],
     queryFn: () => getReservationStatement(reservationId),
@@ -97,20 +92,6 @@ export function ReservationDetailPage() {
                       <dt className="muted">Daily rate</dt>
                       <dd>{formatMoney(reservation.dailyRateSnapshot, reservation.currency)}</dd>
                     </div>
-                    <div>
-                      <dt className="muted">Mileage included</dt>
-                      <dd>
-                        {reservation.includedKmSnapshot === null
-                          ? 'Unlimited'
-                          : `${reservation.includedKmSnapshot.toLocaleString('cs-CZ')} km`}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="muted">Deposit</dt>
-                      <dd>
-                        {formatMoney(reservation.depositAmountSnapshot, reservation.currency)}
-                      </dd>
-                    </div>
                   </dl>
 
                   {reservation.pickupAt !== null && (
@@ -180,15 +161,7 @@ export function ReservationDetailPage() {
                             )}
                           </dd>
                         </div>
-                        <div>
-                          <dt className="muted">Extra charges</dt>
-                          <dd>
-                            {formatMoney(
-                              statementQuery.data.chargesTotal,
-                              statementQuery.data.currency,
-                            )}
-                          </dd>
-                        </div>
+
                         <div>
                           <dt className="muted">Total due</dt>
                           <dd className="price-large">
@@ -216,49 +189,7 @@ export function ReservationDetailPage() {
                             )}
                           </dd>
                         </div>
-                        <div>
-                          <dt className="muted">Deposit held</dt>
-                          <dd>
-                            {formatMoney(
-                              statementQuery.data.depositHeld,
-                              statementQuery.data.currency,
-                            )}
-                          </dd>
-                        </div>
                       </dl>
-                    )}
-                  </QueryPanel>
-
-                  <h3>Charges</h3>
-                  <QueryPanel
-                    isPending={chargesQuery.isPending}
-                    error={chargesQuery.error}
-                    loadingLabel="Loading charges…"
-                  >
-                    {chargesQuery.data?.length === 0 ? (
-                      <p className="muted">No extra charges.</p>
-                    ) : (
-                      <table className="fleet-table">
-                        <thead>
-                          <tr>
-                            <th>Kind</th>
-                            <th>Description</th>
-                            <th>Amount</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {chargesQuery.data?.map((charge) => (
-                            <tr key={charge.id}>
-                              <td>{charge.kind}</td>
-                              <td>
-                                {charge.description}
-                                {charge.voidedAt !== null && ' (voided)'}
-                              </td>
-                              <td>{formatMoney(charge.amount, charge.currency)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
                     )}
                   </QueryPanel>
                 </section>

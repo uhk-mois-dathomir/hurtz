@@ -33,6 +33,7 @@ export enum FuelType {
 }
 
 @Entity({ name: 'vehicles' })
+@Index('idx_vehicles_search_trgm', { synchronize: false })
 @Index('idx_vehicles_active_status', ['isActive', 'status'])
 @Index('idx_vehicles_category_daily_rate', ['category', 'dailyRate'])
 @Index('idx_vehicles_branch_name', ['branchName'])

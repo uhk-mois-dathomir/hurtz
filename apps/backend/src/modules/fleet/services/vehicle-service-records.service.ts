@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
-import { toPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { moneyToCents } from '../../../common/validation/money';
 import { AuditService } from '../../audit/services/audit.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
@@ -23,10 +23,19 @@ export class VehicleServiceRecordsService {
     vehicleId: string,
     page: number,
     limit: number,
+    includeTotal = true,
   ): Promise<PaginatedResponseDto<VehicleServiceRecordResponseDto>> {
     await this.vehicles.getFleetVehicleById(vehicleId);
-    const [records, total] = await this.records.list(vehicleId, page, limit);
-    return toPage(records.map(VehicleServiceRecordResponseDto.fromEntity), total, page, limit);
+    return loadPage(
+      async () =>
+        (await this.records.list(vehicleId, page, limit, includeTotal)).map(
+          VehicleServiceRecordResponseDto.fromEntity,
+        ),
+      () => this.records.count(vehicleId),
+      page,
+      limit,
+      includeTotal,
+    );
   }
   async create(
     vehicleId: string,

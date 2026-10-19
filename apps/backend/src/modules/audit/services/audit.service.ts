@@ -1,4 +1,4 @@
-import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
+import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
@@ -11,21 +11,18 @@ export class AuditService {
   constructor(private readonly auditRepository: AuditRepository) {}
 
   async listPage(query: AuditLogsQueryDto): Promise<PaginatedResponseDto<AuditLogResponseDto>> {
-    const [items, total] = await Promise.all([
-      this.list(query),
-      this.auditRepository.count({
-        page: query.page,
-        limit: query.limit,
-        actorUserId: query.actorUserId,
-        source: query.source,
-        action: query.action,
-        entityType: query.entityType,
-        entityId: query.entityId,
-        createdFrom: query.createdFrom === undefined ? undefined : new Date(query.createdFrom),
-        createdTo: query.createdTo === undefined ? undefined : new Date(query.createdTo),
-      }),
-    ]);
-    return toPage(items, total, query.page, query.limit);
+    const filter = {
+      ...query,
+      createdFrom: query.createdFrom === undefined ? undefined : new Date(query.createdFrom),
+      createdTo: query.createdTo === undefined ? undefined : new Date(query.createdTo),
+    };
+    return loadPage(
+      () => this.list(query),
+      () => this.auditRepository.count(filter),
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   async list(query: AuditLogsQueryDto): Promise<AuditLogResponseDto[]> {
@@ -37,6 +34,7 @@ export class AuditService {
     const logs = await this.auditRepository.list({
       page: query.page,
       limit: query.limit,
+      includeTotal: query.includeTotal,
       actorUserId: query.actorUserId,
       source: query.source,
       action: query.action,

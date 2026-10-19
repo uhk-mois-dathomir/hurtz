@@ -1,4 +1,4 @@
-import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
+import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
@@ -26,8 +26,13 @@ export class FleetService {
   async listPage(
     query: FleetVehiclesQueryDto,
   ): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
-    const [items, total] = await Promise.all([this.list(query), this.vehiclesService.countFleet()]);
-    return toPage(items, total, query.page, query.limit);
+    return loadPage(
+      () => this.list(query),
+      () => this.vehiclesService.countFleet(),
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   async historyPage(
@@ -35,15 +40,20 @@ export class FleetService {
     page: number,
     limit: number,
   ): Promise<PaginatedResponseDto<VehicleEventResponseDto>> {
-    const [items, total] = await Promise.all([
-      this.history(id, page, limit),
-      this.vehiclesService.countHistory(id),
-    ]);
-    return toPage(items, total, page, limit);
+    return loadPage(
+      () => this.history(id, page, limit),
+      () => this.vehiclesService.countHistory(id),
+      page,
+      limit,
+    );
   }
 
   async list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
-    const vehicles = await this.vehiclesService.listFleet(query.page, query.limit);
+    const vehicles = await this.vehiclesService.listFleet(
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
     const blocked = await this.reservationsService.findActiveMaintenanceVehicleIds(
       vehicles
         .filter((vehicle) => vehicle.status === VehicleStatus.AVAILABLE)

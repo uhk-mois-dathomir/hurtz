@@ -104,7 +104,7 @@ export class VehiclesRepository {
 
     const searchText = query.query?.trim();
     if (searchText) {
-      qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", {
+      qb.andWhere("(vehicle.make || ' ' || vehicle.model) ILIKE :searchText", {
         searchText: `%${searchText}%`,
       });
     }
@@ -143,7 +143,7 @@ export class VehiclesRepository {
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
-      .take(query.limit)
+      .take(query.limit + (query.includeTotal === false ? 1 : 0))
       .getMany();
   }
 
@@ -160,7 +160,7 @@ export class VehiclesRepository {
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
-      .take(query.limit)
+      .take(query.limit + (query.includeTotal === false ? 1 : 0))
       .getRawAndEntities<{
         vehicle_id: string;
         planned_branch_id: string;
@@ -191,8 +191,8 @@ export class VehiclesRepository {
       .getOne();
   }
 
-  async findById(id: string): Promise<Vehicle | null> {
-    return this.repository.findOne({ where: { id } });
+  async findById(id: string, manager?: EntityManager): Promise<Vehicle | null> {
+    return (manager?.getRepository(Vehicle) ?? this.repository).findOne({ where: { id } });
   }
 
   async findByIdForUpdate(manager: EntityManager, id: string): Promise<Vehicle | null> {
@@ -204,7 +204,7 @@ export class VehiclesRepository {
       .getOne();
   }
 
-  async findFleet(page: number, limit: number): Promise<Vehicle[]> {
+  async findFleet(page: number, limit: number, includeTotal = true): Promise<Vehicle[]> {
     return this.repository
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
@@ -213,7 +213,7 @@ export class VehiclesRepository {
       .addOrderBy('vehicle.model', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((page - 1) * limit)
-      .take(limit)
+      .take(limit + (includeTotal ? 0 : 1))
       .getMany();
   }
 

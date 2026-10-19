@@ -1,3 +1,4 @@
+import { WriteRateLimitException } from '../security/user-write-rate-limiter';
 import {
   ArgumentsHost,
   Catch,
@@ -60,6 +61,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       );
     }
 
+    if (exception instanceof WriteRateLimitException) {
+      response.setHeader('retry-after', exception.retryAfterSeconds);
+    }
     response.status(status).type('application/problem+json').json(body);
   }
 

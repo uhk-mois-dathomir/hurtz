@@ -118,6 +118,7 @@ export function AuditPage() {
                 page={logsQuery.data.page}
                 limit={logsQuery.data.limit}
                 total={logsQuery.data.total}
+                hasMore={logsQuery.data.hasMore}
                 onPageChange={(page) => setFilters((current) => ({ ...current, page }))}
               />
             )}

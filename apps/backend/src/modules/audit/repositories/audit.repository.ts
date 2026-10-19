@@ -5,6 +5,7 @@ import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
 import { AuditLog, AuditSource } from '../entities/audit-log.entity';
 
 export interface AuditLogsFilter {
+  readonly includeTotal?: boolean;
   readonly page: number;
   readonly limit: number;
   readonly actorUserId?: string;
@@ -68,7 +69,7 @@ export class AuditRepository {
       .orderBy('audit.createdAt', 'DESC')
       .addOrderBy('audit.id', 'DESC')
       .skip((filter.page - 1) * filter.limit)
-      .take(filter.limit)
+      .take(filter.limit + (filter.includeTotal === false ? 1 : 0))
       .getMany();
   }
 

@@ -78,19 +78,23 @@ export class AuthService {
   async login(dto: LoginDto): Promise<LoginResult> {
     const email = dto.email.trim().toLowerCase();
     const candidate = await this.usersRepository.findByEmail(email);
-    if (candidate === null || !candidate.isActive) {
+    if (
+      candidate === null ||
+      !candidate.isActive ||
+      !(await verifyPassword(dto.password, candidate.passwordHash))
+    ) {
       throw new UnauthorizedException('Invalid e-mail or password');
     }
 
-    // Serialize session creation with password changes and session revocation.
-    // Re-read the password while holding the user row lock, never trust the
-    // possibly stale user data fetched before acquiring it.
+    // Password work happens before acquiring a connection and row lock.
+    // Reject credentials changed or revoked while verification was in progress.
     return this.dataSource.transaction(async (manager) => {
       const user = await this.usersRepository.findByIdForUpdate(manager, candidate.id);
       if (
         user === null ||
         !user.isActive ||
-        !(await verifyPassword(dto.password, user.passwordHash))
+        user.passwordHash !== candidate.passwordHash ||
+        user.authVersion !== candidate.authVersion
       ) {
         throw new UnauthorizedException('Invalid e-mail or password');
       }
@@ -180,8 +184,6 @@ export class AuthService {
     user: Awaited<ReturnType<UsersRepository['create']>>,
     manager?: EntityManager,
   ): Promise<LoginResult> {
-    await this.cleanupExpiredSessions();
-
     const sessionToken = createSessionToken();
     const lifetimeSeconds = this.config.getOrThrow<number>('AUTH_SESSION_TTL_SECONDS');
     const expiresAt = new Date(Date.now() + lifetimeSeconds * 1000);

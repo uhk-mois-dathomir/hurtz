@@ -36,7 +36,7 @@ function hasConstraint(error: unknown, constraint: string): boolean {
 async function cleanDatabase(): Promise<void> {
   assertSafeE2eDatabase();
   await dataSource.query(
-    'TRUNCATE TABLE ' +
+    'TRUNCATE TABLE rate_limit_windows, ' +
       'audit_logs, auth_sessions, ' +
       'reservation_idempotency, vehicle_blocks, reservations, vehicle_events, vehicles, branches, users ' +
       'RESTART IDENTITY CASCADE',
@@ -766,6 +766,50 @@ describe('authenticated rental lifecycle e2e', () => {
       ).response.status,
       200,
     );
+    const page = await request(`/payments/reservations/${fixture.reservationId}?page=1&limit=1`, {
+      cookie: fixture.customer,
+    });
+    assert.equal(page.response.status, 200);
+    const pageBody = getObject(page.body);
+    assert.equal(pageBody.page, 1);
+    assert.equal(pageBody.limit, 1);
+    assert.equal(pageBody.total, 4);
+    assert.ok(Array.isArray(pageBody.items));
+    assert.equal(pageBody.items.length, 1);
+    const uncounted = await request(
+      `/payments/reservations/${fixture.reservationId}?page=1&limit=1&includeTotal=false`,
+      { cookie: fixture.customer },
+    );
+    const uncountedBody = getObject(uncounted.body);
+    assert.equal(uncountedBody.total, null);
+    assert.equal(uncountedBody.hasMore, true);
+    assert.ok(Array.isArray(uncountedBody.items));
+    assert.equal(uncountedBody.items.length, 1);
+    const uncountedLast = await request(
+      `/payments/reservations/${fixture.reservationId}?page=4&limit=1&includeTotal=false`,
+      { cookie: fixture.customer },
+    );
+    assert.equal(getObject(uncountedLast.body).hasMore, false);
+    const secondPage = await request(
+      `/payments/reservations/${fixture.reservationId}?page=2&limit=1`,
+      { cookie: fixture.customer },
+    );
+    const secondItems = getObject(secondPage.body).items;
+    assert.ok(Array.isArray(secondItems));
+    assert.notEqual(getObject(secondItems[0]).id, getObject(pageBody.items[0]).id);
+    const statement = await request(`/payments/reservations/${fixture.reservationId}/statement`, {
+      cookie: fixture.customer,
+    });
+    assert.equal(getObject(statement.body).rentalPaid, 0);
+    assert.equal(getObject(statement.body).rentalRemaining, 1000);
+    assert.equal(
+      (
+        await request(`/payments/reservations/${fixture.reservationId}?page=10001`, {
+          cookie: fixture.customer,
+        })
+      ).response.status,
+      400,
+    );
     const other = await register('other-payment@example.com', 'Other Customer');
     assert.equal(
       (await request(`/payments/reservations/${fixture.reservationId}`, { cookie: other })).response
@@ -922,6 +966,78 @@ describe('authenticated rental lifecycle e2e', () => {
       (error) => hasConstraint(error, 'service_immutable'),
     );
   });
+  it('preserves substring and cross-field reservation searches with count-free navigation', async () => {
+    const fixture = await createRentalFixture();
+    for (const query of ['Octavia', 'rental-customer', 'example.com Skoda', '%Oct_via', 'xy']) {
+      const result = await request(
+        `/reservations/admin?includeTotal=false&limit=1&query=${encodeURIComponent(query)}`,
+        { cookie: fixture.admin },
+      );
+      assert.equal(result.response.status, 200);
+      const body = getObject(result.body);
+      assert.equal(body.total, null);
+      assert.equal(body.hasMore, false);
+      assert.ok(Array.isArray(body.items));
+      assert.equal(body.items.length, query === 'xy' ? 0 : 1);
+    }
+    await dataSource.query('UPDATE vehicles SET model = $1 WHERE id = $2', [
+      'NewSearchModel',
+      fixture.vehicleId,
+    ]);
+    const updated = await request('/reservations/admin?query=NewSearchModel', {
+      cookie: fixture.admin,
+    });
+    const items = getObject(updated.body).items;
+    assert.ok(Array.isArray(items));
+    assert.equal(items.length, 1);
+  });
+
+  it('returns an advisory quote while another transaction holds the vehicle write lock', async () => {
+    const fixture = await createRentalFixture();
+    const blocker = dataSource.createQueryRunner();
+    await blocker.connect();
+    await blocker.startTransaction();
+    try {
+      await blocker.query('SELECT id FROM vehicles WHERE id = $1 FOR UPDATE', [fixture.vehicleId]);
+      const start = Date.now() + 3 * 86400000;
+      const quote = await request('/reservations/quote', {
+        method: 'POST',
+        body: {
+          vehicleId: fixture.vehicleId,
+          startAt: new Date(start).toISOString(),
+          endAt: new Date(start + 86400000).toISOString(),
+        },
+      });
+      assert.equal(quote.response.status, 200);
+    } finally {
+      await blocker.rollbackTransaction();
+      await blocker.release();
+    }
+  });
+
+  it('validates licence expiry in the configured database business time zone', async () => {
+    const fixture = await createRentalFixture();
+    for (const zone of ['America/Los_Angeles', 'Europe/Prague']) {
+      const runner = dataSource.createQueryRunner();
+      await runner.connect();
+      await runner.startTransaction();
+      try {
+        await runner.query("SELECT set_config('hurtz.business_time_zone', $1, true)", [zone]);
+        const update = () =>
+          runner.query(
+            'UPDATE reservations SET "pickupAt" = $1, "pickupOdometerKm" = 100 WHERE id = $2',
+            ['2031-01-01T01:00:00Z', fixture.reservationId],
+          );
+        if (zone === 'America/Los_Angeles') await update();
+        else
+          await assert.rejects(update, (error) => hasConstraint(error, 'driver_snapshot_required'));
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
+    }
+  });
+
   it('blocks pickup without category B and leaves vehicle and reservation untouched', async () => {
     const fixture = await createRentalFixture();
     await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [

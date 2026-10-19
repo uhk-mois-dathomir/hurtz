@@ -23,15 +23,3 @@ export function updateMyProfile(input: UpdateCustomerProfileInput): Promise<Cust
 export function getCustomerProfile(userId: string): Promise<CustomerProfile> {
   return apiFetch('/api/customers/' + encodeURIComponent(userId), customerProfileSchema);
 }
-
-/** Only an administrator may confirm that a licence was seen and accepted. */
-export function setDriverLicenseVerified(
-  userId: string,
-  verified: boolean,
-): Promise<CustomerProfile> {
-  return apiFetch(
-    `/api/customers/${encodeURIComponent(userId)}/driver-license-verification`,
-    customerProfileSchema,
-    { method: 'PATCH', body: JSON.stringify({ verified }) },
-  );
-}

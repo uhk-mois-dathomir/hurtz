@@ -43,6 +43,7 @@ export enum ReservationStatus {
 }
 
 @Entity({ name: 'reservations' })
+@Index('idx_reservations_customer_search_trgm', { synchronize: false })
 @Index('idx_reservations_number', ['reservationNumber'], { unique: true })
 @Check('chk_reservation_number', '"reservationNumber" ~ \'^HZ-[0-9]+$\'')
 @Index('idx_reservations_vehicle_interval', ['vehicleId', 'startAt', 'endAt'])

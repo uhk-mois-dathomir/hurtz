@@ -8,13 +8,21 @@ export class VehicleServiceRecordsRepository {
     @InjectRepository(VehicleServiceRecord)
     private readonly repository: Repository<VehicleServiceRecord>,
   ) {}
-  list(vehicleId: string, page: number, limit: number): Promise<[VehicleServiceRecord[], number]> {
-    return this.repository.findAndCount({
+  list(
+    vehicleId: string,
+    page: number,
+    limit: number,
+    includeTotal = true,
+  ): Promise<VehicleServiceRecord[]> {
+    return this.repository.find({
       where: { vehicleId },
       order: { completedAt: 'DESC', id: 'DESC' },
       skip: (page - 1) * limit,
-      take: limit,
+      take: limit + (includeTotal ? 0 : 1),
     });
+  }
+  count(vehicleId: string): Promise<number> {
+    return this.repository.countBy({ vehicleId });
   }
   insert(
     manager: EntityManager,

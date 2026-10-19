@@ -150,21 +150,6 @@ export function FleetVehiclePage() {
                 <dt className="muted">Daily rate</dt>
                 <dd>{formatMoney(vehicle.dailyRate, vehicle.currency)}</dd>
               </div>
-              <div>
-                <dt className="muted">Deposit</dt>
-                <dd>{formatMoney(vehicle.depositAmount, vehicle.currency)}</dd>
-              </div>
-              <div>
-                <dt className="muted">Included km / day</dt>
-                <dd>{vehicle.includedKmPerDay ?? 'Unlimited'}</dd>
-              </div>
-              <div>
-                <dt className="muted">Extra km / late hour</dt>
-                <dd>
-                  {formatMoney(vehicle.extraKmRate, vehicle.currency)} ·{' '}
-                  {formatMoney(vehicle.lateReturnHourlyRate, vehicle.currency)}
-                </dd>
-              </div>
             </dl>
           </section>
         )}

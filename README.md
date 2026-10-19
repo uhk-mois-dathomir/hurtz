@@ -391,10 +391,16 @@ existující databázi je nutná záloha. Migraci aplikujte pomocí
 
 ## Omezení požadavků a bezpečnost relací
 
-Rate limiting používá paměť jedné instance backendu. Restart počítadla vynuluje;
-před nasazením více replik bude potřeba sdílené úložiště. Nevytváří se databázová
-tabulka ani nová služba Redis. Živá počítadla se při dosažení kapacity paměti
-nevyhazují, aby rotací IP adres nešlo obnovovat vyčerpané limity.
+Rate limiting REST, přihlašování, MCP i rezervačních zápisů sdílí PostgreSQL tabulku
+`rate_limit_windows`. Rozpočet účtu/IP platí přes všechny repliky a přežije restart
+backendu. Klíče jsou SHA-256 otisky; úložiště má nejvýše 20000 položek. Nové klíče
+uvolňují expirované položky, živé rozpočty se nevyhazují. Při naplnění se další
+klienti dočasně odmítnou. Při chybě úložiště se požadavek odmítne (REST 503),
+nikoli propustí bez limitu. Redis ani další externí služba nejsou potřeba.
+Produkční služby vyžadují sdílený provider; paměťový adaptér se používá v unit testech.
+Rate limiter má vlastní pool nejvýše dvou spojení na repliku s timeoutem připojení
+2 s, SQL 2 s a čekání na zámek 1 s. Do rozpočtu PostgreSQL počítejte
+`(DB_POOL_MAX + 2) * počet_replik` a další administrační spojení.
 
 Veřejné REST endpointy mají samostatné limity na IP:
 
@@ -430,5 +436,74 @@ Frontend po přihlášení nebo odhlášení synchronizuje karty přes `Broadcas
 z cache. Při návratu do okna ověří identitu znovu na serveru. Mezi kartami se
 neposílají přihlašovací údaje. Tooltip mapy vkládá hodnoty vozidla přes `textContent`.
 
-Konfigurace Nginxu a důvěry k proxy není součástí těchto změn. Správnost klientské
-IP pro IP limity dál závisí na existujícím nastavení proxy řetězce.
+Pro produkční proxy nastavte `TRUST_PROXY_ADDRESSES` na skutečné IP/CIDR důvěryhodných
+proxy (seznam oddělený čárkami). Má přednost před starším `TRUST_PROXY=true`, které
+důvěřuje jednomu hopu. Výchozí `false` je vhodné pro přímé spojení. Při nasazení
+ověřte, že dva klienti za proxy mají odlišné `request.ip` a že přímý klient nemůže
+podvrhnout adresu hlavičkou `X-Forwarded-For`. Konkrétní adresy určuje síť nasazení.
+
+## Databázové limity a odolnost
+
+Přihlášení ověřuje heslo před otevřením transakce. Pod zámkem uživatele následně
+porovná hash i `authVersion`, aby souběžná změna hesla nebo odhlášení všech sessions
+zabránily vydání session ze starých údajů. Úklid expirovaných sessions běží pouze
+v plánované údržbě, nikoli během registrace či přihlášení.
+
+Cenová nabídka čte konzistentní snapshot (`REPEATABLE READ`) bez zámku vozidla.
+Závazná rezervace nadále zamyká vozidlo a znovu kontroluje cenu i dostupnost.
+Vytvoření, změna a zrušení rezervace sdílejí limit 30 pokusů za minutu na účet
+napříč REST a MCP. Započítávají se i neúspěšné pokusy; REST vrací 429 a `Retry-After`,
+MCP vrací `RATE_LIMITED` a prodlevu. Všechny repliky sdílejí stejné databázové rozpočty.
+
+`DB_LOCK_TIMEOUT_MS` (3000 ms) omezuje čekání na SQL zámky a musí být kratší než
+`DB_STATEMENT_TIMEOUT_MS` (15000 ms). Platí pro všechna aplikační pool spojení,
+včetně údržby. Dotazy přes `DB_SLOW_QUERY_MS` (1000 ms) zapisují událost `slow_query`
+s délkou běhu; SQL ani parametry se nelogují kvůli přihlašovacím a osobním údajům.
+Pomalé administrativní operace podléhají stejnému limitu; hodnoty upravte podle
+měření. Startup i CLI migrace mají request timeouty vypnuté. Startup používá
+jediné spojení pro advisory lock i migrace a poté obnoví aplikační timeouty.
+
+Trigger kontroly průkazu čte `hurtz.business_time_zone`, které aplikační i CLI
+spojení nastavují z `BUSINESS_TIME_ZONE`. Pro ruční SQL spojení bez tohoto nastavení
+zůstává výchozí `Europe/Prague`. Nová migrace nemění historické snapshoty.
+
+Stránkované vstupy REST i MCP přijímají nejvýše stránku 10000. Historie plateb
+`GET /api/payments/reservations/:reservationId` nyní vrací obálku
+`{ items, page, limit, total, hasMore }`, výchozí velikost 50, maximum 100. Totéž stránkování
+podporuje MCP nástroj `list_reservation_payments`. Administrace obsahuje navigaci
+stránkami; finanční souhrn počítá databáze nad celou historií včetně vratek nájemného.
+OAuth bez explicitního scope žádá pouze `mcp:read`; zápis musí klient vyžádat.
+Hodinová údržba zpracuje nejvýše 20 dávek po 500 expirovaných idempotency klíčích.
+
+Vyhledávání vozidel a rezervací má GIN trigramové indexy (`pg_trgm`) přidané novou
+migrací. Výrazy indexů odpovídají dotazům. Administrativní vyhledávání rezervací
+nejprve zúží kandidáty přes index zákaznických údajů a index vozidel, potom uplatní
+původní úplnou podmínku. Zachovává tak i fráze přes hranici zákazníka a auta,
+živé názvy vozidel a původní význam ILIKE wildcardů. Krátké vzory bez tří doslovných
+znaků používají původní filtr; zrychlení všech možných vzorů není zaručeno.
+
+U stránkovaného hledání, rezervací, flotily, auditu, plateb a servisních záznamů lze
+poslat `includeTotal=false`. Odpověď má `total: null` a přesné `hasMore` z jednoho
+řádku navíc; `items` stále obsahuje nejvýše `limit` záznamů. Výchozí `true` zachovává
+přesný počet, ale neúplná ne-prázdná stránka a první prázdná stránka jej odvodí bez
+COUNT. Prázdná stránka za koncem seznamu se nepovažuje za důkaz celkového počtu.
+Administrativní seznam rezervací, audit a historie plateb počty nevyžadují.
+MCP tuto volbu podporuje pro seznam vlastních rezervací a historii plateb.
+Historie událostí flotily a přehled opožděných vratek také vynechají COUNT,
+když lze počet odvodit z načtené stránky. OFFSET zůstává omezen stránkou 10000;
+kurzory nejsou potřebné pro splnění původního požadavku na horní hranici stránky.
+
+Opakovatelné měření na dočasných syntetických tabulkách (50000 vozidel a 200000
+rezervací; nejde o produkční zátěžový test) spustíte z kořene:
+
+```sh
+DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm db:benchmark:search
+```
+
+Skript porovnává `EXPLAIN (ANALYZE, BUFFERS)` před indexací a po ní a ověřuje
+shodu výsledků. Volitelný argument je cesta k JSON souboru s úplnými plány.
+V lokálním měření selektivních vzorů vyšly časy: vozidla 12,213 → 0,391 ms,
+rezervace podle auta 117,480 → 0,827 ms a podle zákazníka 116,359 → 2,000 ms.
+Tyto výsledky dokládají přínos na uvedeném datasetu, nikoli garantovanou latenci
+produkce. Integrační testy ověřují také hledání přes hranice polí, změnu názvu
+vozidla, stránkování bez počtů a atomický limit přes dvě nezávislá připojení.

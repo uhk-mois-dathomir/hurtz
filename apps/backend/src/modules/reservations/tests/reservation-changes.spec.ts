@@ -1,3 +1,5 @@
+import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -54,6 +56,7 @@ async function fixture(
   const module = await Test.createTestingModule({
     providers: [
       ReservationsService,
+      { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
       {
         provide: DataSource,
         useValue: {

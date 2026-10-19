@@ -60,7 +60,9 @@ describe('AuthService', () => {
         {
           provide: AuthSessionsRepository,
           useValue: {
-            deleteExpired: async () => 0,
+            deleteExpired: async () => {
+              throw new Error('Session cleanup must run only in maintenance');
+            },
             create: async (_userId: string, tokenHash: string, expiresAt: Date) => {
               assert.ok(expiresAt > new Date());
               storedTokenHash = tokenHash;
@@ -102,7 +104,9 @@ describe('AuthService', () => {
         {
           provide: DataSource,
           useValue: {
-            transaction: async (action: (manager: object) => Promise<unknown>) => action({}),
+            transaction: async () => {
+              throw new Error('Invalid credentials must not open a transaction');
+            },
           },
         },
         {
@@ -111,6 +115,7 @@ describe('AuthService', () => {
             findByEmail: async () => ({
               id: '11111111-1111-4111-8111-111111111111',
               isActive: true,
+              passwordHash,
             }),
             findByIdForUpdate: async () => ({
               id: '11111111-1111-4111-8111-111111111111',
@@ -207,7 +212,7 @@ describe('AuthService', () => {
 });
 
 describe('atomic login session creation', () => {
-  it('locks and verifies the current password before saving a session in the transaction', async () => {
+  it('rejects a password changed between verification and acquiring the lock', async () => {
     const oldHash = await hashPassword('old-valid-password');
     const updatedHash = await hashPassword('updated-password');
     const user = {
@@ -255,7 +260,9 @@ describe('atomic login session creation', () => {
         {
           provide: AuthSessionsRepository,
           useValue: {
-            deleteExpired: async () => 0,
+            deleteExpired: async () => {
+              throw new Error('Session cleanup must run only in maintenance');
+            },
             create: async () => {
               created = true;
             },
@@ -314,7 +321,9 @@ describe('atomic login session creation', () => {
         {
           provide: AuthSessionsRepository,
           useValue: {
-            deleteExpired: async () => 0,
+            deleteExpired: async () => {
+              throw new Error('Session cleanup must run only in maintenance');
+            },
             create: async (_id: string, _tokenHash: string, expiresAt: Date, value: object) => {
               assert.equal(value, manager);
               savedWithinTransaction = true;
@@ -482,7 +491,9 @@ describe('registration rollback and logout-all serialization', () => {
         {
           provide: AuthSessionsRepository,
           useValue: {
-            deleteExpired: async () => 0,
+            deleteExpired: async () => {
+              throw new Error('Session cleanup must run only in maintenance');
+            },
             create: async (_id: string, _token: string, expiresAt: Date, value: object) => {
               assert.equal(value, manager);
               events.push('create-session');
@@ -555,5 +566,43 @@ describe('registration rollback and logout-all serialization', () => {
 
     await moduleRef.get(AuthService).logoutAll(userId);
     assert.deepEqual(events, ['begin', 'lock', 'save', 'revoke', 'commit']);
+  });
+});
+
+describe('credential revocation during login', () => {
+  it('rejects login if logout-all changes the credential version while verification runs', async () => {
+    const passwordHash = await hashPassword('correct-password');
+    const candidate = { id: 'user', isActive: true, passwordHash, authVersion: 0 };
+    const module = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: ConfigService, useValue: {} },
+        {
+          provide: DataSource,
+          useValue: { transaction: async (run: (manager: object) => Promise<unknown>) => run({}) },
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByEmail: async () => candidate,
+            findByIdForUpdate: async () => ({ ...candidate, authVersion: 1 }),
+          },
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            create: async () => {
+              throw new Error('Revoked credentials must not issue sessions');
+            },
+          },
+        },
+      ],
+    }).compile();
+    await assert.rejects(
+      () =>
+        module.get(AuthService).login({ email: 'test@example.com', password: 'correct-password' }),
+      UnauthorizedException,
+    );
+    await module.close();
   });
 });

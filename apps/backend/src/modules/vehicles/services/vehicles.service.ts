@@ -1,4 +1,4 @@
-import { PaginatedResponseDto, toPage } from '../../../common/dto/paginated-response.dto';
+import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -75,11 +75,13 @@ export class VehiclesService {
   async searchPage(
     query: SearchVehiclesQueryDto,
   ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
-    const [items, total] = await Promise.all([
-      this.search(query),
-      this.vehiclesRepository.countSearch(query),
-    ]);
-    return toPage(items, total, query.page, query.limit);
+    return loadPage(
+      () => this.search(query),
+      () => this.vehiclesRepository.countSearch(query),
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   async search(query: SearchVehiclesQueryDto): Promise<PublicVehicleResponseDto[]> {
@@ -99,6 +101,15 @@ export class VehiclesService {
     return (await this.vehiclesRepository.findAvailable(query, startAt, endAt)).map(
       PublicVehicleResponseDto.fromEntity,
     );
+  }
+
+  async getReservationVehicle(
+    manager: EntityManager,
+    id: string,
+  ): Promise<ReservationVehicleSnapshot> {
+    const vehicle = await this.vehiclesRepository.findById(id, manager);
+    if (vehicle === null) throw new NotFoundException('Vehicle not found');
+    return vehicle;
   }
 
   async getReservationVehicleForUpdate(
@@ -217,8 +228,12 @@ export class VehiclesService {
     return FleetVehicleResponseDto.fromEntity(vehicle);
   }
 
-  async listFleet(page: number, limit: number): Promise<FleetVehicleResponseDto[]> {
-    const vehicles = await this.vehiclesRepository.findFleet(page, limit);
+  async listFleet(
+    page: number,
+    limit: number,
+    includeTotal = true,
+  ): Promise<FleetVehicleResponseDto[]> {
+    const vehicles = await this.vehiclesRepository.findFleet(page, limit, includeTotal);
     return vehicles.map(FleetVehicleResponseDto.fromEntity);
   }
 

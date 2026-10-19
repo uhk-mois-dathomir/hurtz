@@ -2,9 +2,6 @@ import type { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
 import {
-  ReservationChargesControllerCreateBody,
-  ReservationChargesControllerListResponse,
-  ReservationChargesControllerListResponseItem,
   ReservationsControllerCreateMaintenanceBody,
   ReservationsControllerGetDriverVerificationResponse,
   ReservationsControllerListMaintenanceResponse,
@@ -14,17 +11,14 @@ import {
 } from '../../../shared/api/generated/hurtz.zod';
 import { reservationSchema, type Reservation } from '../../../shared/api/types';
 
-export const reservationChargeSchema = ReservationChargesControllerListResponseItem;
 export const vehicleBlockSchema = ReservationsControllerListMaintenanceResponseItem;
 
-export type ReservationCharge = z.infer<typeof reservationChargeSchema>;
 export type VehicleBlock = z.infer<typeof vehicleBlockSchema>;
 export type DriverVerification = z.infer<
   typeof ReservationsControllerGetDriverVerificationResponse
 >;
 export type HandoverInput = z.infer<typeof ReservationsControllerPickupForAdminBody>;
 export type ReturnInput = z.infer<typeof ReservationsControllerReturnForAdminBody>;
-export type CreateChargeInput = z.infer<typeof ReservationChargesControllerCreateBody>;
 export type CreateVehicleBlockInput = z.infer<typeof ReservationsControllerCreateMaintenanceBody>;
 
 const adminPath = (id: string): string => '/api/reservations/admin/' + encodeURIComponent(id);
@@ -52,31 +46,6 @@ export function getDriverVerification(id: string): Promise<DriverVerification> {
   return apiFetch(
     adminPath(id) + '/driver-verification',
     ReservationsControllerGetDriverVerificationResponse,
-  );
-}
-
-export function getReservationCharges(id: string): Promise<ReservationCharge[]> {
-  return apiFetch(
-    '/api/reservations/' + encodeURIComponent(id) + '/charges',
-    ReservationChargesControllerListResponse,
-  );
-}
-
-export function createReservationCharge(
-  id: string,
-  input: CreateChargeInput,
-): Promise<ReservationCharge> {
-  return apiFetch(adminPath(id) + '/charges', reservationChargeSchema, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
-}
-
-export function voidReservationCharge(id: string, chargeId: string): Promise<ReservationCharge> {
-  return apiFetch(
-    `${adminPath(id)}/charges/${encodeURIComponent(chargeId)}/void`,
-    reservationChargeSchema,
-    { method: 'PATCH' },
   );
 }
 

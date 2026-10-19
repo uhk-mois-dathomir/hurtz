@@ -1,3 +1,6 @@
+import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
+import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { ForbiddenException } from '@nestjs/common';
@@ -48,6 +51,7 @@ async function setup(
   const moduleRef = await Test.createTestingModule({
     providers: [
       McpService,
+      { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
       { provide: CustomersService, useValue: options.customers ?? {} },
       { provide: PaymentsService, useValue: options.payments ?? {} },
       { provide: ReservationsService, useValue: reservations },
@@ -72,6 +76,17 @@ async function setup(
 }
 
 describe('standalone MCP rental tools', () => {
+  it('returns a retry delay when the shared REST/MCP reservation budget is exhausted', async () => {
+    const { service } = await setup({
+      cancel: async () => {
+        throw new WriteRateLimitException(42);
+      },
+    });
+    const result = await service.executeTool('cancel_reservation', { reservationId: vehicleId });
+    assert.equal(result.isError, true);
+    assert.deepEqual(result.structuredContent, { code: 'RATE_LIMITED', retryAfterSeconds: 42 });
+  });
+
   it('allows AI bursts and enforces a shared tool budget per account that expires', async (t) => {
     let now = 1000;
     t.mock.method(Date, 'now', () => now);

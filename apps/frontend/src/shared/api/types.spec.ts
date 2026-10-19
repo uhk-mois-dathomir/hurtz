@@ -37,9 +37,22 @@ describe('availabilityPageSchema', () => {
       page: 1,
       limit: 20,
       total: 30,
+      hasMore: true,
     });
 
     expect(result.success).toBe(true);
+  });
+
+  it('accepts navigation without an exact total', () => {
+    expect(
+      availabilityPageSchema.safeParse({
+        items: [vehicle],
+        page: 1,
+        limit: 1,
+        total: null,
+        hasMore: true,
+      }).success,
+    ).toBe(true);
   });
 
   it('rejects a bare array so a list endpoint cannot be read as one', () => {

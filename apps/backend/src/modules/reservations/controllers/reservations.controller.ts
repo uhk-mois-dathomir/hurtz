@@ -1,3 +1,4 @@
+import { MAX_PAGE } from '../../../common/dto/pagination';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
@@ -94,6 +95,7 @@ export class ReservationsController {
     if (
       !Number.isInteger(page) ||
       page < 1 ||
+      page > MAX_PAGE ||
       !Number.isInteger(limit) ||
       limit < 1 ||
       limit > 100

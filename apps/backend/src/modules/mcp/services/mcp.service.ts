@@ -1,3 +1,6 @@
+import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
+import { MAX_PAGE } from '../../../common/dto/pagination';
+import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
 import { ForbiddenException, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
@@ -16,7 +19,7 @@ import { UserRole } from '../../auth/entities/user.entity';
 import { CustomersService } from '../../customers/services/customers.service';
 import { PaymentsService } from '../../payments/services/payments.service';
 import { updateCustomerProfileInput } from '../schemas/customer-profile.schema';
-import { FixedWindowRateLimiter, type RateLimitRule } from '../../../common/security/rate-limit';
+import { type RateLimitRule, type RateLimiter } from '../../../common/security/rate-limit';
 
 const MCP_TOOL_RULE: RateLimitRule = {
   method: 'tools/call',
@@ -44,7 +47,8 @@ const reservationDetailsInput = z.object({
 });
 
 const myReservationsInput = z.object({
-  page: z.number().int().min(1).default(1),
+  includeTotal: z.boolean().optional(),
+  page: z.number().int().min(1).max(MAX_PAGE).default(1),
   limit: z.number().int().min(1).max(50).default(20),
 });
 
@@ -66,7 +70,7 @@ const searchVehiclesInput = z.object({
   seats: z.number().int().min(1).max(20).optional(),
   maxDailyRate: z.number().nonnegative().optional(),
   branch: z.string().min(1).max(120).optional(),
-  page: z.number().int().min(1).default(1),
+  page: z.number().int().min(1).max(MAX_PAGE).default(1),
   limit: z.number().int().min(1).max(100).default(20),
 });
 
@@ -111,7 +115,7 @@ export interface McpExecutionResult {
  */
 @Injectable()
 export class McpService implements OnModuleDestroy {
-  private readonly toolLimiter = new FixedWindowRateLimiter();
+  private readonly toolLimiter: RateLimiter;
   private readonly handler = createMcpHandler(() => this.buildServer(), {
     responseMode: 'json',
   });
@@ -127,7 +131,10 @@ export class McpService implements OnModuleDestroy {
     private readonly branchesService: BranchesService,
     private readonly customersService: CustomersService,
     private readonly paymentsService: PaymentsService,
-  ) {}
+    rateLimiter: PostgresRateLimiter,
+  ) {
+    this.toolLimiter = rateLimiter;
+  }
 
   async executeTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
     this.authContext.requireScope(writeTools.has(name) ? 'mcp:write' : 'mcp:read');
@@ -137,9 +144,9 @@ export class McpService implements OnModuleDestroy {
     }
     // Count actual tool executions, independently of REST, transport handshakes,
     // IP addresses and OAuth token rotation. All clients of one account share a budget.
-    let decision = this.toolLimiter.consume(`tools:${user.id}`, MCP_TOOL_RULE, Date.now());
+    let decision = await this.toolLimiter.consume(`tools:${user.id}`, MCP_TOOL_RULE, Date.now());
     if (decision.status === 'allowed' && writeTools.has(name)) {
-      decision = this.toolLimiter.consume(`writes:${user.id}`, MCP_WRITE_RULE, Date.now());
+      decision = await this.toolLimiter.consume(`writes:${user.id}`, MCP_WRITE_RULE, Date.now());
     }
     if (decision.status === 'throttled') {
       return {
@@ -148,6 +155,19 @@ export class McpService implements OnModuleDestroy {
         isError: true,
       };
     }
+    try {
+      return await this.dispatchTool(name, rawInput);
+    } catch (error: unknown) {
+      if (!(error instanceof WriteRateLimitException)) throw error;
+      return {
+        text: error.message,
+        structuredContent: { code: 'RATE_LIMITED', retryAfterSeconds: error.retryAfterSeconds },
+        isError: true,
+      };
+    }
+  }
+
+  private dispatchTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
     switch (name) {
       case 'quote_reservation_change':
         return this.quoteReservationChange(rawInput);
@@ -180,7 +200,7 @@ export class McpService implements OnModuleDestroy {
       case 'cancel_reservation':
         return this.cancelReservation(rawInput);
       default:
-        return { text: `Unknown MCP tool: ${name}`, isError: true };
+        return Promise.resolve({ text: `Unknown MCP tool: ${name}`, isError: true });
     }
   }
 
@@ -246,8 +266,21 @@ export class McpService implements OnModuleDestroy {
   }
 
   private async listReservationPayments(rawInput: unknown): Promise<McpExecutionResult> {
-    const { reservationId } = reservationDetailsInput.strict().parse(rawInput);
-    const payments = await this.paymentsService.list(reservationId, this.authContext.getRequired());
+    const { reservationId, page, limit, includeTotal } = reservationDetailsInput
+      .extend({
+        includeTotal: z.boolean().optional(),
+        page: z.number().int().min(1).max(MAX_PAGE).default(1),
+        limit: z.number().int().min(1).max(100).default(50),
+      })
+      .strict()
+      .parse(rawInput);
+    const payments = await this.paymentsService.list(
+      reservationId,
+      this.authContext.getRequired(),
+      page,
+      limit,
+      includeTotal,
+    );
     return { text: JSON.stringify(payments), structuredContent: { payments } };
   }
 
@@ -582,7 +615,13 @@ export class McpService implements OnModuleDestroy {
       {
         description:
           'Read payment and refund records for your own reservation, including status, method, amount and currency in major units. Does not initiate payment; Hurtz currently has no online payment-link provider.',
-        inputSchema: reservationDetailsInput.strict(),
+        inputSchema: reservationDetailsInput
+          .extend({
+            includeTotal: z.boolean().optional(),
+            page: z.number().int().min(1).max(MAX_PAGE).default(1),
+            limit: z.number().int().min(1).max(100).default(50),
+          })
+          .strict(),
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       },
       async (input) =>

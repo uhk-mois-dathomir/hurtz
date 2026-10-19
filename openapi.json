@@ -96,51 +96,6 @@
         ]
       }
     },
-    "/customers/{userId}/driver-license-verification": {
-      "patch": {
-        "operationId": "CustomersController_verify",
-        "parameters": [
-          {
-            "name": "userId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyDriverLicenseDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerProfileResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "hurtz-session": []
-          }
-        ],
-        "tags": [
-          "customers"
-        ]
-      }
-    },
     "/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -296,11 +251,22 @@
         "operationId": "AuditController_list",
         "parameters": [
           {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
               "minimum": 1,
+              "maximum": 10000,
               "default": 1,
               "type": "number"
             }
@@ -407,14 +373,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -442,6 +413,38 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -450,10 +453,38 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PaymentResponseDto"
-                  }
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PaymentResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
                 }
               }
             }
@@ -489,124 +520,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaymentStatementDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "hurtz-session": []
-          }
-        ],
-        "tags": [
-          "payments"
-        ]
-      }
-    },
-    "/payments/reservations/{reservationId}/deposit-applications": {
-      "get": {
-        "operationId": "PaymentsController_listDepositApplications",
-        "parameters": [
-          {
-            "name": "reservationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DepositApplicationResponseDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "hurtz-session": []
-          }
-        ],
-        "tags": [
-          "payments"
-        ]
-      }
-    },
-    "/payments/{id}/deposit-applications": {
-      "post": {
-        "operationId": "PaymentsController_applyDeposit",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApplyDepositDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DepositApplicationResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "hurtz-session": []
-          }
-        ],
-        "tags": [
-          "payments"
-        ]
-      }
-    },
-    "/payments/deposit-applications/{id}/void": {
-      "patch": {
-        "operationId": "PaymentsController_voidDepositApplication",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DepositApplicationResponseDto"
                 }
               }
             }
@@ -751,7 +664,136 @@
     "/reservations/availability": {
       "get": {
         "operationId": "ReservationsController_findAvailable",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "startAt",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endAt",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ECONOMY",
+                "COMPACT",
+                "SUV",
+                "VAN",
+                "PREMIUM"
+              ]
+            }
+          },
+          {
+            "name": "transmission",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MANUAL",
+                "AUTOMATIC"
+              ]
+            }
+          },
+          {
+            "name": "fuelType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PETROL",
+                "DIESEL",
+                "HYBRID",
+                "ELECTRIC"
+              ]
+            }
+          },
+          {
+            "name": "seats",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxDailyRate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "branch",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -776,14 +818,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -800,11 +847,22 @@
         "operationId": "ReservationsController_findForAdmin",
         "parameters": [
           {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
               "minimum": 1,
+              "maximum": 10000,
               "default": 1,
               "type": "number"
             }
@@ -886,14 +944,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -990,14 +1053,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -1136,11 +1204,22 @@
         "operationId": "ReservationsController_findByCustomer",
         "parameters": [
           {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
               "minimum": 1,
+              "maximum": 10000,
               "default": 1,
               "type": "number"
             }
@@ -1181,14 +1260,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -1493,132 +1577,6 @@
         ]
       }
     },
-    "/reservations/{id}/charges": {
-      "get": {
-        "operationId": "ReservationChargesController_list",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ReservationChargeResponseDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "hurtz-session": []
-          }
-        ],
-        "tags": [
-          "reservation billing"
-        ]
-      }
-    },
-    "/reservations/admin/{id}/charges": {
-      "post": {
-        "operationId": "ReservationChargesController_create",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateReservationChargeDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReservationChargeResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "hurtz-session": []
-          }
-        ],
-        "tags": [
-          "reservation billing"
-        ]
-      }
-    },
-    "/reservations/admin/{id}/charges/{chargeId}/void": {
-      "patch": {
-        "operationId": "ReservationChargesController_void",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "chargeId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReservationChargeResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "hurtz-session": []
-          }
-        ],
-        "tags": [
-          "reservation billing"
-        ]
-      }
-    },
     "/branches": {
       "get": {
         "operationId": "BranchesController_listActive",
@@ -1725,7 +1683,118 @@
     "/vehicles": {
       "get": {
         "operationId": "VehiclesController_search",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ECONOMY",
+                "COMPACT",
+                "SUV",
+                "VAN",
+                "PREMIUM"
+              ]
+            }
+          },
+          {
+            "name": "transmission",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MANUAL",
+                "AUTOMATIC"
+              ]
+            }
+          },
+          {
+            "name": "fuelType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PETROL",
+                "DIESEL",
+                "HYBRID",
+                "ELECTRIC"
+              ]
+            }
+          },
+          {
+            "name": "seats",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxDailyRate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "branch",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -1750,14 +1819,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -2181,11 +2255,22 @@
         "operationId": "FleetController_list",
         "parameters": [
           {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
               "minimum": 1,
+              "maximum": 10000,
               "default": 1,
               "type": "number"
             }
@@ -2226,14 +2311,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -2415,14 +2505,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -2452,11 +2547,22 @@
             }
           },
           {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
               "minimum": 1,
+              "maximum": 10000,
               "default": 1,
               "type": "number"
             }
@@ -2497,14 +2603,19 @@
                     },
                     "total": {
                       "type": "integer",
-                      "minimum": 0
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
                     "page",
                     "limit",
-                    "total"
+                    "total",
+                    "hasMore"
                   ]
                 }
               }
@@ -2757,16 +2868,6 @@
           "driverLicenseNumber": {
             "type": "string",
             "nullable": true
-          },
-          "driverLicenseVerifiedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "driverLicenseVerifiedBy": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
           }
         },
         "required": [
@@ -2775,9 +2876,7 @@
           "driverLicenseCategories",
           "userId",
           "phone",
-          "driverLicenseNumber",
-          "driverLicenseVerifiedAt",
-          "driverLicenseVerifiedBy"
+          "driverLicenseNumber"
         ]
       },
       "UpdateCustomerProfileDto": {
@@ -2832,17 +2931,6 @@
             "nullable": true
           }
         }
-      },
-      "VerifyDriverLicenseDto": {
-        "type": "object",
-        "properties": {
-          "verified": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "verified"
-        ]
       },
       "RegisterDto": {
         "type": "object",
@@ -3062,9 +3150,6 @@
           "baseRent": {
             "type": "number"
           },
-          "chargesTotal": {
-            "type": "number"
-          },
           "totalDue": {
             "type": "number"
           },
@@ -3073,96 +3158,15 @@
           },
           "rentalRemaining": {
             "type": "number"
-          },
-          "depositAmount": {
-            "type": "number"
-          },
-          "depositApplied": {
-            "type": "number"
-          },
-          "depositHeld": {
-            "type": "number"
-          },
-          "depositRemaining": {
-            "type": "number"
           }
         },
         "required": [
           "reservationId",
           "currency",
           "baseRent",
-          "chargesTotal",
           "totalDue",
           "rentalPaid",
-          "rentalRemaining",
-          "depositAmount",
-          "depositApplied",
-          "depositHeld",
-          "depositRemaining"
-        ]
-      },
-      "DepositApplicationResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "paymentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "reservationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "chargeId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "amount": {
-            "type": "number"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "voidedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "paymentId",
-          "reservationId",
-          "chargeId",
-          "amount",
-          "currency",
-          "createdAt",
-          "voidedAt"
-        ]
-      },
-      "ApplyDepositDto": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "number",
-            "minimum": 0.01,
-            "maximum": 99999999.99
-          },
-          "chargeId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "amount",
-          "chargeId"
+          "rentalRemaining"
         ]
       },
       "CreatePaymentDto": {
@@ -3175,8 +3179,7 @@
           "kind": {
             "type": "string",
             "enum": [
-              "RENTAL",
-              "DEPOSIT"
+              "RENTAL"
             ]
           },
           "amount": {
@@ -3300,24 +3303,6 @@
             "example": "HZ-100000",
             "readOnly": true
           },
-          "includedKmSnapshot": {
-            "type": "number",
-            "nullable": true,
-            "description": "Total included kilometres; null means unlimited"
-          },
-          "extraKmRateSnapshot": {
-            "type": "number",
-            "minimum": 0
-          },
-          "lateReturnHourlyRateSnapshot": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Charge per started hour of late return"
-          },
-          "depositAmountSnapshot": {
-            "type": "number",
-            "minimum": 0
-          },
           "id": {
             "type": "string"
           },
@@ -3417,10 +3402,6 @@
         },
         "required": [
           "reservationNumber",
-          "includedKmSnapshot",
-          "extraKmRateSnapshot",
-          "lateReturnHourlyRateSnapshot",
-          "depositAmountSnapshot",
           "id",
           "vehicle",
           "customerName",
@@ -3468,14 +3449,6 @@
               "type": "string"
             }
           },
-          "verifiedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "verifiedBy": {
-            "type": "string",
-            "format": "uuid"
-          },
           "capturedAt": {
             "type": "string",
             "format": "date-time"
@@ -3486,8 +3459,6 @@
           "driverLicenseNumber",
           "driverLicenseValidUntil",
           "driverLicenseCategories",
-          "verifiedAt",
-          "verifiedBy",
           "capturedAt"
         ]
       },
@@ -3600,24 +3571,6 @@
       "ReservationQuoteResponseDto": {
         "type": "object",
         "properties": {
-          "includedKmSnapshot": {
-            "type": "number",
-            "nullable": true,
-            "description": "Total included kilometres; null means unlimited"
-          },
-          "extraKmRateSnapshot": {
-            "type": "number",
-            "minimum": 0
-          },
-          "lateReturnHourlyRateSnapshot": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Charge per started hour of late return"
-          },
-          "depositAmount": {
-            "type": "number",
-            "minimum": 0
-          },
           "pickupBranchId": {
             "type": "string"
           },
@@ -3659,10 +3612,6 @@
           }
         },
         "required": [
-          "includedKmSnapshot",
-          "extraKmRateSnapshot",
-          "lateReturnHourlyRateSnapshot",
-          "depositAmount",
           "pickupBranchId",
           "returnBranchId",
           "pickupBranchName",
@@ -3766,93 +3715,6 @@
             "maxLength": 500
           }
         }
-      },
-      "ReservationChargeResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "reservationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "MILEAGE",
-              "LATE_RETURN",
-              "FUEL",
-              "DAMAGE",
-              "ACCESSORY",
-              "OTHER"
-            ]
-          },
-          "source": {
-            "type": "string",
-            "nullable": true
-          },
-          "description": {
-            "type": "string"
-          },
-          "amount": {
-            "type": "number"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "voidedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "reservationId",
-          "kind",
-          "source",
-          "description",
-          "amount",
-          "currency",
-          "createdAt",
-          "voidedAt"
-        ]
-      },
-      "CreateReservationChargeDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "MILEAGE",
-              "LATE_RETURN",
-              "FUEL",
-              "DAMAGE",
-              "ACCESSORY",
-              "OTHER"
-            ]
-          },
-          "description": {
-            "type": "string",
-            "maxLength": 500
-          },
-          "amount": {
-            "type": "number",
-            "minimum": 0.01,
-            "maximum": 99999999.99
-          }
-        },
-        "required": [
-          "kind",
-          "description",
-          "amount"
-        ]
       },
       "BranchOpeningHoursDto": {
         "type": "object",
@@ -4078,22 +3940,6 @@
           "dailyRate": {
             "type": "number"
           },
-          "includedKmPerDay": {
-            "type": "number",
-            "nullable": true
-          },
-          "extraKmRate": {
-            "type": "number",
-            "minimum": 0
-          },
-          "lateReturnHourlyRate": {
-            "type": "number",
-            "minimum": 0
-          },
-          "depositAmount": {
-            "type": "number",
-            "minimum": 0
-          },
           "currency": {
             "type": "string"
           },
@@ -4135,10 +3981,6 @@
           "fuelType",
           "seats",
           "dailyRate",
-          "includedKmPerDay",
-          "extraKmRate",
-          "lateReturnHourlyRate",
-          "depositAmount",
           "currency",
           "status",
           "isActive",
@@ -4214,31 +4056,6 @@
       "CreateFleetVehicleDto": {
         "type": "object",
         "properties": {
-          "includedKmPerDay": {
-            "type": "number",
-            "nullable": true,
-            "minimum": 0,
-            "maximum": 1000000,
-            "description": "Kilometres included per rental day; null means unlimited"
-          },
-          "extraKmRate": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99,
-            "description": "Price per excess kilometre in vehicle currency"
-          },
-          "lateReturnHourlyRate": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99,
-            "description": "Price per started hour after scheduled return; zero disables the charge"
-          },
-          "depositAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99,
-            "description": "Agreed security deposit in vehicle currency"
-          },
           "vin": {
             "type": "string",
             "example": "TMBJG7NE7L0123456",
@@ -4247,38 +4064,12 @@
           }
         },
         "required": [
-          "depositAmount",
           "vin"
         ]
       },
       "UpdateFleetVehicleDto": {
         "type": "object",
         "properties": {
-          "includedKmPerDay": {
-            "type": "number",
-            "nullable": true,
-            "minimum": 0,
-            "maximum": 1000000,
-            "description": "Kilometres included per rental day; null means unlimited"
-          },
-          "extraKmRate": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99,
-            "description": "Price per excess kilometre in vehicle currency"
-          },
-          "lateReturnHourlyRate": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99,
-            "description": "Price per started hour after scheduled return; zero disables the charge"
-          },
-          "depositAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99,
-            "description": "Agreed security deposit in vehicle currency"
-          },
           "vin": {
             "type": "string",
             "example": "TMBJG7NE7L0123456",
