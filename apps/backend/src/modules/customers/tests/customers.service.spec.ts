@@ -1,3 +1,5 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { DriverLicenseCategory } from '../types/driver-license-category';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -29,16 +31,16 @@ async function fixture(): Promise<{ service: CustomersService; profile: Customer
         useValue: { findActiveUser: async () => ({ role: UserRole.CUSTOMER }) },
       },
       {
-        provide: DataSource,
-        useValue: {
+        provide: TransactionHost,
+        useValue: createTestTransactionHost({
           transaction: (run: (manager: EntityManager) => Promise<unknown>) => run(manager),
-        },
+        }),
       },
       {
         provide: CustomerProfilesRepository,
         useValue: {
           lock: async () => profile,
-          save: async (_manager: EntityManager, value: CustomerProfile) => value,
+          save: async (value: CustomerProfile) => value,
         },
       },
       { provide: AuditService, useValue: { record: async () => undefined } },
@@ -59,28 +61,26 @@ describe('CustomersService', () => {
   });
   it('requires a valid category B license at pickup', async () => {
     const { service, profile } = await fixture();
-    const manager = new EntityManager(new DataSource({ type: 'postgres' }));
     const at = new Date('2026-10-10T22:30:00Z');
     profile.driverLicenseNumber = null;
-    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+    await assert.rejects(service.assertCanDrive('customer', at), ConflictException);
     profile.driverLicenseNumber = 'AB123456';
     profile.driverLicenseValidUntil = '2020-01-01';
-    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+    await assert.rejects(service.assertCanDrive('customer', at), ConflictException);
     profile.driverLicenseValidUntil = '2030-12-31';
     profile.driverLicenseCategories = [];
-    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+    await assert.rejects(service.assertCanDrive('customer', at), ConflictException);
   });
   it('requires an account, valid license and category B at pickup using the local business date', async () => {
     const { service, profile } = await fixture();
-    const manager = new EntityManager(new DataSource({ type: 'postgres' }));
     const at = new Date('2026-10-10T22:30:00Z'); // Already October 11 in Prague.
-    await assert.rejects(service.assertCanDrive(null, manager, at), ConflictException);
+    await assert.rejects(service.assertCanDrive(null, at), ConflictException);
     profile.driverLicenseValidUntil = '2026-10-10';
-    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+    await assert.rejects(service.assertCanDrive('customer', at), ConflictException);
     profile.driverLicenseValidUntil = '2026-10-11';
-    await service.assertCanDrive('customer', manager, at);
+    await service.assertCanDrive('customer', at);
     profile.driverLicenseCategories = [DriverLicenseCategory.A];
-    await assert.rejects(service.assertCanDrive('customer', manager, at), ConflictException);
+    await assert.rejects(service.assertCanDrive('customer', at), ConflictException);
     profile.driverLicenseCategories = [DriverLicenseCategory.B];
   });
 });

@@ -442,6 +442,27 @@ důvěřuje jednomu hopu. Výchozí `false` je vhodné pro přímé spojení. P�
 ověřte, že dva klienti za proxy mají odlišné `request.ip` a že přímý klient nemůže
 podvrhnout adresu hlavičkou `X-Forwarded-For`. Konkrétní adresy určuje síť nasazení.
 
+## Transakce v aplikačním kódu
+
+Transakce spravuje `@nestjs-cls/transactional` s TypeORM adaptérem. `@Transactional()`
+vyznačuje atomickou servisní operaci; vnořená volání standardně sdílejí jednu transakci
+(`REQUIRED`). Repozitáře získávají aktuální repozitář přes injektovaný
+`TransactionHost<TransactionalAdapterTypeOrm>` a jeho `tx.getRepository(Entity)`.
+`EntityManager` se neposílá v parametrech mezi službami ani repozitáři. Repozitář
+se vyhodnocuje při přístupu, nikoli jednou v konstruktoru, aby respektoval aktuální kontext.
+
+Běžná čtení (vyhledávání, seznamy, detaily) žádnou explicitní transakci neotevírají:
+`TransactionHost.tx` mimo transakci vrací standardní manager hlavního `DataSource`.
+Operace vyžadující konzistentní snapshot nebo zámky mají vlastní hranici; patří sem
+cenová nabídka a platební souhrn stejně jako před tímto refaktorem. Pro část metody,
+kde je potřeba zachovat přesný okamžik commitu nebo následného zpracování chyby,
+se používá `TransactionHost.withTransaction(() => ...)` bez manageru v callbacku.
+
+REST i MCP volají stejnou doménovou operaci. Ta uloží změnu i audit ve společné
+transakci a dostane pouze zdroj auditu (`REST` / `MCP`). Ověření hesla při přihlášení
+zůstává před transakcí. Rate limiting používá nezávislý `DataSource`, který není
+registrovaný do transakčního kontextu; jeho čítače se nevracejí s neúspěšnou operací.
+
 ## Databázové limity a odolnost
 
 Přihlášení ověřuje heslo před otevřením transakce. Pod zámkem uživatele následně

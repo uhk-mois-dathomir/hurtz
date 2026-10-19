@@ -1,15 +1,21 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { Payment, PaymentKind, PaymentStatus } from '../entities/payment.entity';
 @Injectable()
 export class PaymentsRepository {
-  constructor(@InjectRepository(Payment) private readonly repository: Repository<Payment>) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<Payment> {
+    return this.txHost.tx.getRepository(Payment);
+  }
+
   findById(id: string): Promise<Payment | null> {
     return this.repository.findOneBy({ id });
   }
-  findForUpdate(manager: EntityManager, id: string): Promise<Payment | null> {
-    return manager
+  findForUpdate(id: string): Promise<Payment | null> {
+    return this.txHost.tx
       .getRepository(Payment)
       .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
   }
@@ -31,8 +37,8 @@ export class PaymentsRepository {
     return this.repository.countBy({ reservationId });
   }
 
-  async rentalPaidCents(manager: EntityManager, reservationId: string): Promise<number> {
-    const row = await manager
+  async rentalPaidCents(reservationId: string): Promise<number> {
+    const row = await this.txHost.tx
       .getRepository(Payment)
       .createQueryBuilder('payment')
       .leftJoin(Payment, 'original', 'original.id = payment.originalPaymentId')
@@ -49,8 +55,8 @@ export class PaymentsRepository {
       .getRawOne<{ cents: string }>();
     return Number(row?.cents ?? 0);
   }
-  async refundedAmount(manager: EntityManager, originalPaymentId: string): Promise<number> {
-    const row = await manager
+  async refundedAmount(originalPaymentId: string): Promise<number> {
+    const row = await this.txHost.tx
       .getRepository(Payment)
       .createQueryBuilder('payment')
       .select('COALESCE(SUM(payment.amount), 0)', 'amount')
@@ -59,14 +65,11 @@ export class PaymentsRepository {
       .getRawOne<{ amount: string }>();
     return Number(row?.amount ?? 0);
   }
-  insert(
-    manager: EntityManager,
-    input: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>,
-  ): Promise<Payment> {
-    const repository = manager.getRepository(Payment);
+  insert(input: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>): Promise<Payment> {
+    const repository = this.txHost.tx.getRepository(Payment);
     return repository.save(repository.create(input));
   }
-  save(manager: EntityManager, payment: Payment): Promise<Payment> {
-    return manager.getRepository(Payment).save(payment);
+  save(payment: Payment): Promise<Payment> {
+    return this.txHost.tx.getRepository(Payment).save(payment);
   }
 }

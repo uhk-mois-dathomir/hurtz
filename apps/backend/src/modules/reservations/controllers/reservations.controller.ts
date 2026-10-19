@@ -242,6 +242,6 @@ export class ReservationsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CancelReservationDto = new CancelReservationDto(),
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.cancel(id, user.id, undefined, dto.reason);
+    return this.reservationsService.cancel(id, user.id, dto.reason);
   }
 }

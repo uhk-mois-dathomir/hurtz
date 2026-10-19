@@ -1,8 +1,9 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -18,15 +19,15 @@ describe('FleetService', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => {
               steps.push('begin');
               const result: unknown = await callback(manager);
               steps.push('commit');
               return result;
             },
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -43,8 +44,8 @@ describe('FleetService', () => {
         {
           provide: ReservationsService,
           useValue: {
-            hasFutureConfirmedReservation: async (_id: string, receivedManager: object) => {
-              assert.equal(receivedManager, manager);
+            hasFutureConfirmedReservation: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               steps.push('check');
               return true;
             },
@@ -77,10 +78,10 @@ describe('FleetService', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (action: (manager: object) => Promise<unknown>) => action(manager),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -137,10 +138,10 @@ describe('FleetService identity integrity', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (fn: (manager: object) => Promise<unknown>) => fn(manager),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -201,10 +202,10 @@ describe('FleetService booked vehicle specification changes', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (fn: (manager: object) => Promise<unknown>) => fn(manager),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -242,7 +243,7 @@ describe('FleetService effective maintenance status', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
         {
           provide: VehiclesService,
@@ -277,7 +278,7 @@ describe('FleetService effective maintenance status', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
         { provide: VehiclesService, useValue: { getFleetVehicleById: async () => vehicle } },
         {

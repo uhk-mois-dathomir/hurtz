@@ -1,3 +1,5 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -70,6 +72,7 @@ export interface OAuthBearer {
 export class OAuthService {
   constructor(
     private readonly repository: OAuthRepository,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly auth: AuthService,
     private readonly config: ConfigService,
   ) {}
@@ -188,12 +191,8 @@ export class OAuthService {
 
     const authVersion = user === null ? null : await this.auth.getActiveCredentialVersion(user.id);
     if (user !== null && authVersion === null) throw new OAuthError('access_denied');
-    return this.repository.transaction(async (manager) => {
-      const grant = await this.repository.consumeGrant(
-        OAuthGrantType.AUTH_REQUEST,
-        hash(ticket),
-        manager,
-      );
+    return this.txHost.withTransaction(async () => {
+      const grant = await this.repository.consumeGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket));
       if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
       const redirect = new URL(grant.redirectUri);
       if (user === null) redirect.searchParams.set('error', 'access_denied');
@@ -215,7 +214,6 @@ export class OAuthService {
             state: null,
             expiresAt: new Date(Date.now() + 300_000),
           }),
-          manager,
         );
         redirect.searchParams.set('code', code);
       }
@@ -231,14 +229,13 @@ export class OAuthService {
     const args = parsed.data;
     const client = await this.repository.findClient(args.client_id);
     if (client === null) throw new OAuthError('invalid_client');
-    const issued = await this.repository.transaction(async (manager) => {
+    const issued = await this.txHost.withTransaction(async () => {
       const isCode = args.grant_type === 'authorization_code';
       const value = isCode ? args.code : args.refresh_token;
       if (value === undefined) throw new OAuthError('invalid_request');
       const grant = await this.repository.consumeGrant(
         isCode ? OAuthGrantType.CODE : OAuthGrantType.REFRESH,
         hash(value),
-        manager,
       );
       if (
         grant === null ||
@@ -267,9 +264,8 @@ export class OAuthService {
       if (!isCode && grant.usedAt !== null) {
         // Commit the revocation; raising here would roll back the deletion.
         if (grant.familyId === null)
-          await this.repository.revokeClientForUser(grant.userId, grant.clientId, manager);
-        else
-          await this.repository.revokeFamily(manager, grant.familyId, grant.userId, grant.clientId);
+          await this.repository.revokeClientForUser(grant.userId, grant.clientId);
+        else await this.repository.revokeFamily(grant.familyId, grant.userId, grant.clientId);
         return { replayed: true as const };
       }
       const familyId = isCode ? randomUUID() : (grant.familyId ?? randomUUID());
@@ -290,7 +286,6 @@ export class OAuthService {
           usedAt: null,
           expiresAt: new Date(Date.now() + 3_600_000),
         }),
-        manager,
       );
       const result: {
         access_token: string;
@@ -317,7 +312,6 @@ export class OAuthService {
             usedAt: null,
             expiresAt: new Date(Date.now() + 30 * 86_400_000),
           }),
-          manager,
         );
         result.refresh_token = refresh;
       }
@@ -368,17 +362,17 @@ export class OAuthService {
     // Unknown tokens must not disclose whether a grant ever existed.
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
     const tokenHash = hash(token);
-    await this.repository.transaction(async (manager) => {
+    await this.txHost.withTransaction(async () => {
       for (const type of [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH]) {
-        const grant = await this.repository.findGrantForUpdate(type, tokenHash, manager);
+        const grant = await this.repository.findGrantForUpdate(type, tokenHash);
         if (grant === null || grant.clientId !== client.clientId) continue;
 
         // A refresh token can already have been rotated. Revoke its entire
         // family, including issued access tokens, instead of this row alone.
         if (grant.familyId !== null && grant.userId !== null) {
-          await this.repository.revokeFamily(manager, grant.familyId, grant.userId, grant.clientId);
+          await this.repository.revokeFamily(grant.familyId, grant.userId, grant.clientId);
         } else {
-          await this.repository.deleteGrant(type, tokenHash, manager);
+          await this.repository.deleteGrant(type, tokenHash);
         }
         return;
       }

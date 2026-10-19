@@ -1,3 +1,13 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { DataSource } from 'typeorm';
+import { AuditService } from '../../modules/audit/services/audit.service';
+import { AuditLog } from '../../modules/audit/entities/audit-log.entity';
+import { BranchesService } from '../../modules/branches/services/branches.service';
+import { Branch } from '../../modules/branches/entities/branch.entity';
+import { ReservationsService } from '../../modules/reservations/services/reservations.service';
+import { Vehicle, VehicleStatus } from '../../modules/vehicles/entities/vehicle.entity';
+import { VehicleEvent } from '../../modules/vehicles/entities/vehicle-event.entity';
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { VehicleBlock } from '../../modules/reservations/entities/vehicle-block.entity';
 import assert from 'node:assert/strict';
@@ -250,6 +260,124 @@ describe('authenticated rental lifecycle e2e', () => {
       await cleanDatabase();
       await dataSource.destroy();
     }
+  });
+
+  it('rolls back pickup, vehicle history and audit together when a nested service fails', async (t) => {
+    assert.ok(app);
+    const fixture = await createRentalFixture();
+    await dataSource.getRepository(Reservation).update(fixture.reservationId, {
+      startAt: new Date(Date.now() - 1000),
+    });
+    const actor = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ email: 'rental-admin@example.com' });
+    const historyBefore = await dataSource
+      .getRepository(VehicleEvent)
+      .countBy({ vehicleId: fixture.vehicleId });
+    const auditsBefore = await dataSource.getRepository(AuditLog).count();
+    const host = app.get<TransactionHost<TransactionalAdapterTypeOrm>>(TransactionHost);
+    const audit = app.get(AuditService);
+    const record = audit.record.bind(audit);
+    const failure = new Error('Audit storage failed after inserting the event');
+    const auditMock = t.mock.method(
+      audit,
+      'record',
+      async (input: Parameters<AuditService['record']>[0]) => {
+        assert.equal(host.isTransactionActive(), true);
+        await record(input);
+        throw failure;
+      },
+    );
+    await assert.rejects(
+      app
+        .get(ReservationsService)
+        .pickupForAdmin(fixture.reservationId, { odometerKm: 110 }, actor.id),
+      failure,
+    );
+    assert.equal(host.isTransactionActive(), false);
+    assert.equal(host.tx, app.get(DataSource).manager);
+    const reservation = await dataSource
+      .getRepository(Reservation)
+      .findOneByOrFail({ id: fixture.reservationId });
+    const vehicle = await dataSource
+      .getRepository(Vehicle)
+      .findOneByOrFail({ id: fixture.vehicleId });
+    assert.equal(reservation.pickupAt, null);
+    assert.equal(vehicle.status, VehicleStatus.AVAILABLE);
+    assert.equal(vehicle.odometerKm, 100);
+    assert.equal(
+      await dataSource.getRepository(VehicleEvent).countBy({ vehicleId: fixture.vehicleId }),
+      historyBefore,
+    );
+    assert.equal(await dataSource.getRepository(AuditLog).count(), auditsBefore);
+
+    auditMock.mock.restore();
+    await app
+      .get(ReservationsService)
+      .pickupForAdmin(fixture.reservationId, { odometerKm: 110 }, actor.id);
+    assert.equal(
+      (await dataSource.getRepository(Vehicle).findOneByOrFail({ id: fixture.vehicleId })).status,
+      VehicleStatus.RENTED,
+    );
+    assert.equal(
+      await dataSource.getRepository(VehicleEvent).countBy({ vehicleId: fixture.vehicleId }),
+      historyBefore + 1,
+    );
+    assert.equal(await dataSource.getRepository(AuditLog).count(), auditsBefore + 1);
+  });
+
+  it('keeps concurrent transaction contexts separate and joins nested service transactions', async () => {
+    assert.ok(app);
+    const host = app.get<TransactionHost<TransactionalAdapterTypeOrm>>(TransactionHost);
+    const branches = app.get(BranchesService);
+    let entered = 0;
+    let release: () => void = () => {
+      throw new Error('Barrier not initialized');
+    };
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const connections = new Set<unknown>();
+    const failure = new Error('Abort one concurrent operation');
+    const results = await Promise.allSettled(
+      ['commit', 'rollback'].map((outcome) =>
+        host.withTransaction(async () => {
+          const transaction = host.tx;
+          connections.add(transaction);
+          const runner = transaction.queryRunner;
+          assert.ok(runner);
+          assert.equal(runner.isTransactionActive, true);
+          await branches.create({ name: `context-${outcome}` });
+          assert.equal(host.tx, transaction);
+          entered += 1;
+          if (entered === 2) release();
+          await barrier;
+          assert.equal(host.tx, transaction);
+          if (outcome === 'rollback') throw failure;
+        }),
+      ),
+    );
+    assert.equal(connections.size, 2);
+    assert.equal(results[0]?.status, 'fulfilled');
+    assert.equal(results[1]?.status, 'rejected');
+    assert.ok(await dataSource.getRepository(Branch).findOneBy({ name: 'context-commit' }));
+    assert.equal(
+      await dataSource.getRepository(Branch).findOneBy({ name: 'context-rollback' }),
+      null,
+    );
+    assert.equal(host.isTransactionActive(), false);
+    assert.equal(host.tx, app.get(DataSource).manager);
+  });
+
+  it('reads through the fallback manager without opening a transaction', async (t) => {
+    assert.ok(app);
+    const host = app.get<TransactionHost<TransactionalAdapterTypeOrm>>(TransactionHost);
+    t.mock.method(app.get(DataSource), 'transaction', () => {
+      throw new Error('Read started an unexpected transaction');
+    });
+    assert.equal(host.isTransactionActive(), false);
+    assert.deepEqual(await app.get(BranchesService).listActive(), []);
+    assert.equal(host.isTransactionActive(), false);
   });
 
   it('removes legacy financial tables and columns without losing base rental pricing', async () => {

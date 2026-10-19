@@ -1,3 +1,4 @@
+import { Transactional } from '@nestjs-cls/transactional';
 import {
   BadRequestException,
   ConflictException,
@@ -5,7 +6,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { DataSource, type EntityManager } from 'typeorm';
+
 import { ConfigService } from '@nestjs/config';
 import { getLocalDate } from '../../../common/time/time-zone';
 import { DriverLicenseCategory } from '../types/driver-license-category';
@@ -22,17 +23,16 @@ export class CustomersService {
   constructor(
     private readonly profiles: CustomerProfilesRepository,
     private readonly auth: AuthService,
-    private readonly dataSource: DataSource,
     private readonly audit: AuditService,
     @Optional() private readonly config?: ConfigService,
   ) {}
-  async assertCanDrive(userId: string | null, manager: EntityManager, at: Date): Promise<void> {
+  async assertCanDrive(userId: string | null, at: Date): Promise<void> {
     if (userId === null)
       throw new ConflictException(
         'A customer account with valid driver-license details is required',
       );
     await this.requireCustomer(userId);
-    const profile = await this.profiles.lock(manager, userId);
+    const profile = await this.profiles.lock(userId);
     const localDate = getLocalDate(
       at,
       this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
@@ -61,47 +61,51 @@ export class CustomersService {
     source: AuditSource = AuditSource.REST,
   ): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);
-    return this.dataSource.transaction(async (manager) => {
-      const profile = await this.profiles.lock(manager, userId);
-      if (input.dateOfBirth !== undefined) {
-        if (input.dateOfBirth !== null && input.dateOfBirth > getLocalDate(new Date(), 'UTC')) {
-          throw new BadRequestException('Date of birth cannot be in the future');
-        }
-        profile.dateOfBirth = input.dateOfBirth;
+    return this.saveProfile(userId, input, source);
+  }
+
+  @Transactional()
+  private async saveProfile(
+    userId: string,
+    input: UpdateCustomerProfileDto,
+    source: AuditSource = AuditSource.REST,
+  ): Promise<CustomerProfileResponseDto> {
+    const profile = await this.profiles.lock(userId);
+    if (input.dateOfBirth !== undefined) {
+      if (input.dateOfBirth !== null && input.dateOfBirth > getLocalDate(new Date(), 'UTC')) {
+        throw new BadRequestException('Date of birth cannot be in the future');
       }
-      if (input.driverLicenseValidUntil !== undefined)
-        profile.driverLicenseValidUntil = input.driverLicenseValidUntil;
-      if (input.driverLicenseCategories !== undefined)
-        profile.driverLicenseCategories = [...input.driverLicenseCategories].sort();
-      if (input.phone !== undefined) profile.phone = input.phone?.trim() ?? null;
-      if (input.driverLicenseNumber !== undefined) {
-        const license = input.driverLicenseNumber?.trim().toUpperCase() ?? null;
-        profile.driverLicenseNumber = license;
-      }
-      if (input.driverLicenseNumber === null) {
-        profile.driverLicenseValidUntil = null;
-        profile.driverLicenseCategories = [];
-      }
-      if (
-        profile.driverLicenseNumber === null &&
-        (profile.driverLicenseValidUntil !== null || profile.driverLicenseCategories.length > 0)
-      ) {
-        throw new BadRequestException('License number is required for expiry and categories');
-      }
-      profile.updatedAt = new Date();
-      const saved = await this.profiles.save(manager, profile);
-      await this.audit.record(
-        {
-          actorUserId: userId,
-          source,
-          action: 'update_customer_profile',
-          entityType: 'customer_profile',
-          entityId: userId,
-          metadata: { changedFields: Object.keys(input) },
-        },
-        manager,
-      );
-      return CustomerProfileResponseDto.fromProfile(userId, saved);
+      profile.dateOfBirth = input.dateOfBirth;
+    }
+    if (input.driverLicenseValidUntil !== undefined)
+      profile.driverLicenseValidUntil = input.driverLicenseValidUntil;
+    if (input.driverLicenseCategories !== undefined)
+      profile.driverLicenseCategories = [...input.driverLicenseCategories].sort();
+    if (input.phone !== undefined) profile.phone = input.phone?.trim() ?? null;
+    if (input.driverLicenseNumber !== undefined) {
+      const license = input.driverLicenseNumber?.trim().toUpperCase() ?? null;
+      profile.driverLicenseNumber = license;
+    }
+    if (input.driverLicenseNumber === null) {
+      profile.driverLicenseValidUntil = null;
+      profile.driverLicenseCategories = [];
+    }
+    if (
+      profile.driverLicenseNumber === null &&
+      (profile.driverLicenseValidUntil !== null || profile.driverLicenseCategories.length > 0)
+    ) {
+      throw new BadRequestException('License number is required for expiry and categories');
+    }
+    profile.updatedAt = new Date();
+    const saved = await this.profiles.save(profile);
+    await this.audit.record({
+      actorUserId: userId,
+      source,
+      action: 'update_customer_profile',
+      entityType: 'customer_profile',
+      entityId: userId,
+      metadata: { changedFields: Object.keys(input) },
     });
+    return CustomerProfileResponseDto.fromProfile(userId, saved);
   }
 }

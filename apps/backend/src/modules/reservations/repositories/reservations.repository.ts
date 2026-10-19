@@ -1,7 +1,8 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { findSearchAnchor } from '../../../common/database/search-anchor';
 import { ConflictException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
+import type { Repository, SelectQueryBuilder } from 'typeorm';
 
 import {
   Reservation,
@@ -56,13 +57,14 @@ const ACTIVE_STATUSES = [ReservationStatus.CONFIRMED] as const;
 
 @Injectable()
 export class ReservationsRepository {
-  constructor(
-    @InjectRepository(Reservation)
-    private readonly repository: Repository<Reservation>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<Reservation> {
+    return this.txHost.tx.getRepository(Reservation);
+  }
 
   async deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {
-    const expiredIds = this.repository.manager
+    const expiredIds = this.txHost.tx
       .getRepository(ReservationIdempotency)
       .createQueryBuilder('request')
       .select('request.id')
@@ -72,7 +74,7 @@ export class ReservationsRepository {
       .addOrderBy('request.id', 'ASC')
       .limit(limit);
 
-    const deleted = await this.repository.manager
+    const deleted = await this.txHost.tx
       .getRepository(ReservationIdempotency)
       .createQueryBuilder()
       .delete()
@@ -83,12 +85,11 @@ export class ReservationsRepository {
   }
 
   async claimIdempotencyKey(
-    manager: EntityManager,
     userId: string,
     key: string,
     requestHash: string,
   ): Promise<string | null> {
-    const repository = manager.getRepository(ReservationIdempotency);
+    const repository = this.txHost.tx.getRepository(ReservationIdempotency);
     // PostgreSQL waits for a concurrent insertion of the same unique key.
     // Both claim and booking complete in a single transaction.
     await repository
@@ -112,13 +113,10 @@ export class ReservationsRepository {
     return null;
   }
 
-  async completeIdempotencyKey(
-    manager: EntityManager,
-    userId: string,
-    key: string,
-    reservationId: string,
-  ): Promise<void> {
-    await manager.getRepository(ReservationIdempotency).update({ userId, key }, { reservationId });
+  async completeIdempotencyKey(userId: string, key: string, reservationId: string): Promise<void> {
+    await this.txHost.tx
+      .getRepository(ReservationIdempotency)
+      .update({ userId, key }, { reservationId });
   }
 
   async findOverlappingVehicleIds(
@@ -144,12 +142,11 @@ export class ReservationsRepository {
   }
 
   async findPreviousReturnBranch(
-    manager: EntityManager,
     vehicleId: string,
     startAt: Date,
     excludedId?: string,
   ): Promise<string | null> {
-    const query = manager
+    const query = this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .select(['reservation.id', 'reservation.returnBranchId'])
@@ -164,13 +161,12 @@ export class ReservationsRepository {
   }
 
   async hasFollowingBranchConflict(
-    manager: EntityManager,
     vehicleId: string,
     endAt: Date,
     branchId: string,
     excludedId: string,
   ): Promise<boolean> {
-    const next = await manager
+    const next = await this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .select(['reservation.id', 'reservation.pickupBranchId'])
@@ -189,7 +185,6 @@ export class ReservationsRepository {
   }
 
   async hasBranchConflict(
-    manager: EntityManager,
     vehicleId: string,
     startAt: Date,
     endAt: Date,
@@ -197,7 +192,7 @@ export class ReservationsRepository {
     returnBranchId: string,
     excludedId?: string,
   ): Promise<boolean> {
-    const repository = manager.getRepository(Reservation);
+    const repository = this.txHost.tx.getRepository(Reservation);
     const queries = [
       repository
         .createQueryBuilder('reservation')
@@ -231,13 +226,12 @@ export class ReservationsRepository {
   }
 
   async hasOverlap(
-    manager: EntityManager,
     vehicleId: string,
     startAt: Date,
     endAt: Date,
     excludedId?: string,
   ): Promise<boolean> {
-    const query = manager
+    const query = this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
@@ -248,8 +242,8 @@ export class ReservationsRepository {
     return query.getExists();
   }
 
-  hasOverdueOpenRental(manager: EntityManager, vehicleId: string, now: Date): Promise<boolean> {
-    return manager
+  hasOverdueOpenRental(vehicleId: string, now: Date): Promise<boolean> {
+    return this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
@@ -259,8 +253,8 @@ export class ReservationsRepository {
       .getExists();
   }
 
-  async create(manager: EntityManager, input: ReservationInsert): Promise<Reservation> {
-    const repository = manager.getRepository(Reservation);
+  async create(input: ReservationInsert): Promise<Reservation> {
+    const repository = this.txHost.tx.getRepository(Reservation);
     const reservation = repository.create({
       ...input,
       status: ReservationStatus.CONFIRMED,
@@ -272,15 +266,15 @@ export class ReservationsRepository {
     return repository.save(reservation);
   }
 
-  async findById(id: string, manager?: EntityManager): Promise<Reservation | null> {
-    return (manager?.getRepository(Reservation) ?? this.repository).findOne({
+  async findById(id: string): Promise<Reservation | null> {
+    return this.repository.findOne({
       where: { id },
       relations: { vehicle: true },
     });
   }
 
-  async findByIdForUpdate(manager: EntityManager, id: string): Promise<Reservation | null> {
-    return manager
+  async findByIdForUpdate(id: string): Promise<Reservation | null> {
+    return this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .setLock('pessimistic_write')
@@ -317,12 +311,8 @@ export class ReservationsRepository {
     });
   }
 
-  async hasFutureConfirmedReservation(
-    vehicleId: string,
-    now: Date,
-    manager?: EntityManager,
-  ): Promise<boolean> {
-    return (manager?.getRepository(Reservation) ?? this.repository)
+  async hasFutureConfirmedReservation(vehicleId: string, now: Date): Promise<boolean> {
+    return this.repository
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
       .andWhere('reservation.status = :status', {
@@ -462,9 +452,5 @@ export class ReservationsRepository {
 
   async save(reservation: Reservation): Promise<Reservation> {
     return this.repository.save(reservation);
-  }
-
-  async saveWithManager(manager: EntityManager, reservation: Reservation): Promise<Reservation> {
-    return manager.getRepository(Reservation).save(reservation);
   }
 }

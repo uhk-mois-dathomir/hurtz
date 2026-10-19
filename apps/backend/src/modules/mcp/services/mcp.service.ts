@@ -4,11 +4,10 @@ import { WriteRateLimitException } from '../../../common/security/user-write-rat
 import { ForbiddenException, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
-import { DataSource } from 'typeorm';
+
 import { z } from 'zod';
 
 import { AuditSource } from '../../audit/entities/audit-log.entity';
-import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
@@ -125,8 +124,6 @@ export class McpService implements OnModuleDestroy {
   constructor(
     private readonly reservationsService: ReservationsService,
     private readonly authContext: RequestAuthContextService,
-    private readonly auditService: AuditService,
-    private readonly dataSource: DataSource,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
     private readonly customersService: CustomersService,
@@ -393,72 +390,42 @@ export class McpService implements OnModuleDestroy {
     const input = createReservationInput.parse(rawInput);
     const user = this.authContext.getRequired();
 
-    // The database transaction encompasses the rental mutation AND its audit event.
-    // ReservationsService rechecks availability, quoted terms and pricing under lock.
-    return this.dataSource.transaction(async (manager) => {
-      const reservation = await this.reservationsService.create(
-        {
-          vehicleId: input.vehicleId,
-          pickupBranchId: input.pickupBranchId,
-          returnBranchId: input.returnBranchId,
-          startAt: new Date(input.startAt),
-          endAt: new Date(input.endAt),
-          quotedTotalPriceCents: input.quotedTotalPriceCents,
-          quotedCurrency: input.quotedCurrency,
-          quoteFingerprint: input.quoteFingerprint,
-          idempotencyKey: input.idempotencyKey,
-          customerUserId: user.id,
-          customerName: user.fullName,
-          customerEmail: user.email,
-        },
-        manager,
-      );
-
-      await this.auditService.record(
-        {
-          actorUserId: user.id,
-          source: AuditSource.MCP,
-          action: 'create_reservation',
-          entityType: 'reservation',
-          entityId: reservation.id,
-          metadata: { vehicleId: input.vehicleId },
-        },
-        manager,
-      );
-
-      return {
-        text: `Reservation ${reservation.id} created.`,
-        structuredContent: { reservation },
-      };
-    });
+    const reservation = await this.reservationsService.create(
+      {
+        vehicleId: input.vehicleId,
+        pickupBranchId: input.pickupBranchId,
+        returnBranchId: input.returnBranchId,
+        startAt: new Date(input.startAt),
+        endAt: new Date(input.endAt),
+        quotedTotalPriceCents: input.quotedTotalPriceCents,
+        quotedCurrency: input.quotedCurrency,
+        quoteFingerprint: input.quoteFingerprint,
+        idempotencyKey: input.idempotencyKey,
+        customerUserId: user.id,
+        customerName: user.fullName,
+        customerEmail: user.email,
+      },
+      AuditSource.MCP,
+    );
+    return {
+      text: `Reservation ${reservation.id} created.`,
+      structuredContent: { reservation },
+    };
   }
 
   private async cancelReservation(rawInput: unknown): Promise<McpExecutionResult> {
     const input = cancelReservationInput.parse(rawInput);
     const user = this.authContext.getRequired();
-
-    return this.dataSource.transaction(async (manager) => {
-      const reservation = await this.reservationsService.cancel(
-        input.reservationId,
-        user.id,
-        manager,
-      );
-      await this.auditService.record(
-        {
-          actorUserId: user.id,
-          source: AuditSource.MCP,
-          action: 'cancel_reservation',
-          entityType: 'reservation',
-          entityId: reservation.id,
-        },
-        manager,
-      );
-
-      return {
-        text: `Reservation ${reservation.id} cancelled.`,
-        structuredContent: { reservation },
-      };
-    });
+    const reservation = await this.reservationsService.cancel(
+      input.reservationId,
+      user.id,
+      undefined,
+      AuditSource.MCP,
+    );
+    return {
+      text: `Reservation ${reservation.id} cancelled.`,
+      structuredContent: { reservation },
+    };
   }
 
   private buildServer(): McpServer {

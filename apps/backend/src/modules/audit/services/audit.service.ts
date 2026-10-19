@@ -1,6 +1,5 @@
 import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
 
 import { AuditLogResponseDto } from '../dto/audit-log-response.dto';
 import { AuditLogsQueryDto } from '../dto/audit-logs-query.dto';
@@ -46,7 +45,7 @@ export class AuditService {
     return logs.map(AuditLogResponseDto.fromEntity);
   }
 
-  record(input: CreateAuditLogInput, manager?: EntityManager): Promise<void> {
-    return this.auditRepository.create(input, manager);
+  record(input: CreateAuditLogInput): Promise<void> {
+    return this.auditRepository.create(input);
   }
 }

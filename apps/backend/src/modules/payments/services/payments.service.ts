@@ -1,3 +1,5 @@
+import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
@@ -6,7 +8,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
+import { QueryFailedError } from 'typeorm';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
@@ -22,7 +24,7 @@ export class PaymentsService {
   constructor(
     private readonly payments: PaymentsRepository,
     private readonly reservations: ReservationsService,
-    private readonly dataSource: DataSource,
+    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly audit: AuditService,
   ) {}
   async list(
@@ -48,29 +50,18 @@ export class PaymentsService {
   async statement(reservationId: string, user: AuthenticatedUser): Promise<PaymentStatementDto> {
     if (user.role !== UserRole.ADMIN)
       await this.reservations.getByCustomerId(reservationId, user.id);
-    return this.dataSource.transaction(async (manager) => {
-      const context = await this.reservations.getPaymentContext(reservationId, manager);
-      const paidCents = await this.payments.rentalPaidCents(manager, reservationId);
-      return {
-        reservationId,
-        currency: context.currency,
-        baseRent: context.totalPrice,
-        totalDue: context.totalPrice,
-        rentalPaid: paidCents / 100,
-        rentalRemaining: Math.max(0, Math.round(context.totalPrice * 100) - paidCents) / 100,
-      };
-    });
+    return this.readStatement(reservationId);
   }
   async create(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
     this.toCents(input.amount);
-    return this.write(async (manager) => {
-      const reservation = await this.reservations.getPaymentContext(input.reservationId, manager);
+    return this.write(async () => {
+      const reservation = await this.reservations.getPaymentContext(input.reservationId);
       if (!reservation.canCollectPayment) {
         throw new ConflictException(
           'Cannot create a payment for a cancelled or missed reservation',
         );
       }
-      const payment = await this.payments.insert(manager, {
+      const payment = await this.payments.insert({
         reservationId: input.reservationId,
         kind: input.kind,
         amount: input.amount,
@@ -81,7 +72,7 @@ export class PaymentsService {
         paidAt: null,
         recordedBy: actorUserId,
       });
-      await this.recordAudit(manager, payment, actorUserId, 'create_payment');
+      await this.recordAudit(payment, actorUserId, 'create_payment');
       return PaymentResponseDto.fromEntity(payment);
     });
   }
@@ -92,12 +83,9 @@ export class PaymentsService {
   ): Promise<PaymentResponseDto> {
     const candidate = await this.payments.findById(id);
     if (candidate === null) throw new NotFoundException('Payment not found');
-    return this.write(async (manager) => {
-      const reservation = await this.reservations.getPaymentContext(
-        candidate.reservationId,
-        manager,
-      );
-      const payment = await this.payments.findForUpdate(manager, id);
+    return this.write(async () => {
+      const reservation = await this.reservations.getPaymentContext(candidate.reservationId);
+      const payment = await this.payments.findForUpdate(id);
       if (payment === null) throw new NotFoundException('Payment not found');
       if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
       if (payment.status !== PaymentStatus.PENDING)
@@ -111,8 +99,8 @@ export class PaymentsService {
       payment.status = status;
       payment.paidAt = status === PaymentStatus.PAID ? new Date() : null;
       payment.updatedAt = new Date();
-      const saved = await this.payments.save(manager, payment);
-      await this.recordAudit(manager, saved, actorUserId, 'update_payment_status');
+      const saved = await this.payments.save(payment);
+      await this.recordAudit(saved, actorUserId, 'update_payment_status');
       return PaymentResponseDto.fromEntity(saved);
     });
   }
@@ -120,18 +108,18 @@ export class PaymentsService {
     const cents = this.toCents(amount);
     const candidate = await this.payments.findById(id);
     if (candidate === null) throw new NotFoundException('Payment not found');
-    return this.write(async (manager) => {
-      await this.reservations.getPaymentContext(candidate.reservationId, manager);
-      const original = await this.payments.findForUpdate(manager, id);
+    return this.write(async () => {
+      await this.reservations.getPaymentContext(candidate.reservationId);
+      const original = await this.payments.findForUpdate(id);
       if (original === null) throw new NotFoundException('Payment not found');
       if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
         throw new ConflictException('Only a paid rental or historical deposit can be refunded');
       }
-      const refunded = await this.payments.refundedAmount(manager, id);
+      const refunded = await this.payments.refundedAmount(id);
       if (cents + Math.round(refunded * 100) > this.toCents(original.amount)) {
         throw new ConflictException('Refund exceeds the remaining paid amount');
       }
-      const payment = await this.payments.insert(manager, {
+      const payment = await this.payments.insert({
         reservationId: original.reservationId,
         kind: PaymentKind.REFUND,
         status: PaymentStatus.PAID,
@@ -142,7 +130,7 @@ export class PaymentsService {
         paidAt: new Date(),
         recordedBy: actorUserId,
       });
-      await this.recordAudit(manager, payment, actorUserId, 'refund_payment');
+      await this.recordAudit(payment, actorUserId, 'refund_payment');
       return PaymentResponseDto.fromEntity(payment);
     });
   }
@@ -158,9 +146,9 @@ export class PaymentsService {
     }
     return cents;
   }
-  private async write<T>(operation: (manager: EntityManager) => Promise<T>): Promise<T> {
+  private async write<T>(operation: () => Promise<T>): Promise<T> {
     try {
-      return await this.dataSource.transaction(operation);
+      return await this.txHost.withTransaction(operation);
     } catch (error: unknown) {
       if (error instanceof QueryFailedError) {
         const cause: unknown = error.driverError;
@@ -183,28 +171,34 @@ export class PaymentsService {
       throw error;
     }
   }
-  private recordAudit(
-    manager: EntityManager,
-    payment: Payment,
-    actorUserId: string,
-    action: string,
-  ): Promise<void> {
-    return this.audit.record(
-      {
-        actorUserId,
-        source: AuditSource.REST,
-        action,
-        entityType: 'payment',
-        entityId: payment.id,
-        metadata: {
-          reservationId: payment.reservationId,
-          kind: payment.kind,
-          amount: payment.amount,
-          currency: payment.currency,
-          status: payment.status,
-        },
+  private recordAudit(payment: Payment, actorUserId: string, action: string): Promise<void> {
+    return this.audit.record({
+      actorUserId,
+      source: AuditSource.REST,
+      action,
+      entityType: 'payment',
+      entityId: payment.id,
+      metadata: {
+        reservationId: payment.reservationId,
+        kind: payment.kind,
+        amount: payment.amount,
+        currency: payment.currency,
+        status: payment.status,
       },
-      manager,
-    );
+    });
+  }
+
+  @Transactional()
+  private async readStatement(reservationId: string): Promise<PaymentStatementDto> {
+    const context = await this.reservations.getPaymentContext(reservationId);
+    const paidCents = await this.payments.rentalPaidCents(reservationId);
+    return {
+      reservationId,
+      currency: context.currency,
+      baseRent: context.totalPrice,
+      totalDue: context.totalPrice,
+      rentalPaid: paidCents / 100,
+      rentalRemaining: Math.max(0, Math.round(context.totalPrice * 100) - paidCents) / 100,
+    };
   }
 }

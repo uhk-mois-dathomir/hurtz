@@ -1,3 +1,4 @@
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
@@ -57,7 +58,7 @@ function createFixture() {
       grants.delete(token);
       return grant;
     },
-    revokeFamily: async (_manager: object, familyId: string) => {
+    revokeFamily: async (familyId: string) => {
       for (const [key, grant] of grants) if (grant.familyId === familyId) grants.delete(key);
     },
     revokeClientForUser: async (userId: string, clientId: string) => {
@@ -109,6 +110,7 @@ function createFixture() {
   };
   const service = new OAuthService(
     repository as unknown as OAuthRepository,
+    createTestTransactionHost(repository),
     auth as unknown as AuthService,
     config as unknown as ConfigService,
   );

@@ -1,6 +1,6 @@
+import { Transactional } from '@nestjs-cls/transactional';
 import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
 import { ConflictException, Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 
 import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
 
@@ -20,7 +20,6 @@ export class FleetService {
     private readonly vehiclesService: VehiclesService,
     private readonly reservationsService: ReservationsService,
     private readonly branchesService: BranchesService,
-    private readonly dataSource: DataSource,
   ) {}
 
   async listPage(
@@ -64,30 +63,7 @@ export class FleetService {
 
   async create(dto: CreateFleetVehicleDto, actorUserId?: string): Promise<FleetVehicleResponseDto> {
     try {
-      return await this.dataSource.transaction(async (manager) => {
-        await this.branchesService.assertActive(dto.branchName, manager);
-        return this.vehiclesService.createFleetVehicle(
-          {
-            make: dto.make,
-            model: dto.model,
-            registrationPlate: dto.registrationPlate,
-            vin: dto.vin,
-            category: dto.category,
-            transmission: dto.transmission,
-            fuelType: dto.fuelType,
-            seats: dto.seats,
-            dailyRate: dto.dailyRate,
-            currency: dto.currency,
-            status: dto.status,
-            odometerKm: dto.odometerKm,
-            branchName: dto.branchName,
-            latitude: dto.latitude ?? null,
-            longitude: dto.longitude ?? null,
-          },
-          manager,
-          actorUserId,
-        );
-      });
+      return await this.createVehicle(dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
         throw new ConflictException('Vehicle registration plate already exists');
@@ -126,69 +102,7 @@ export class FleetService {
     actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
     try {
-      return await this.dataSource.transaction(async (manager) => {
-        // Reservation creation locks the same vehicle row before inserting a booking.
-        // Lock first so the availability check and state update cannot race.
-        const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(manager, id);
-        if (dto.odometerKm !== undefined && vehicle.status === VehicleStatus.RENTED) {
-          throw new ConflictException('A rented vehicle odometer can only be updated upon return');
-        }
-        const registrationPlateChanged =
-          dto.registrationPlate !== undefined &&
-          dto.registrationPlate.trim().toUpperCase() !== vehicle.registrationPlate;
-        const vinChanged = dto.vin !== undefined && dto.vin.trim().toUpperCase() !== vehicle.vin;
-        if (
-          (registrationPlateChanged || vinChanged) &&
-          (vehicle.status === VehicleStatus.RENTED ||
-            (await this.reservationsService.hasFutureConfirmedReservation(id, manager)))
-        ) {
-          throw new ConflictException(
-            'VIN and registration plate cannot change while the vehicle has active or upcoming rentals',
-          );
-        }
-
-        const characteristicsChanged =
-          (dto.make !== undefined && dto.make.trim() !== vehicle.make) ||
-          (dto.model !== undefined && dto.model.trim() !== vehicle.model) ||
-          (dto.category !== undefined && dto.category !== vehicle.category) ||
-          (dto.transmission !== undefined && dto.transmission !== vehicle.transmission) ||
-          (dto.fuelType !== undefined && dto.fuelType !== vehicle.fuelType) ||
-          (dto.seats !== undefined && dto.seats !== vehicle.seats);
-
-        if (
-          characteristicsChanged &&
-          (vehicle.status === VehicleStatus.RENTED ||
-            (await this.reservationsService.hasFutureConfirmedReservation(id, manager)))
-        ) {
-          throw new ConflictException(
-            'Vehicle specifications cannot change during active or future bookings',
-          );
-        }
-
-        if (dto.branchName !== undefined && dto.branchName.trim() !== vehicle.branchName) {
-          await this.branchesService.assertActive(dto.branchName, manager);
-          if (
-            vehicle.status === VehicleStatus.RENTED ||
-            (await this.reservationsService.hasFutureConfirmedReservation(id, manager))
-          ) {
-            throw new ConflictException(
-              'Vehicle with active or future bookings cannot change branches',
-            );
-          }
-        }
-
-        if (dto.status === VehicleStatus.MAINTENANCE || dto.status === VehicleStatus.INACTIVE) {
-          const hasFutureReservation = await this.reservationsService.hasFutureConfirmedReservation(
-            id,
-            manager,
-          );
-          if (hasFutureReservation) {
-            throw new ConflictException('Vehicle has an active or future confirmed reservation');
-          }
-        }
-
-        return this.vehiclesService.updateFleetVehicle(id, dto, manager, actorUserId);
-      });
+      return await this.updateVehicle(id, dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
         throw new ConflictException('Vehicle registration plate already exists');
@@ -198,5 +112,99 @@ export class FleetService {
       }
       throw error;
     }
+  }
+
+  @Transactional()
+  private async createVehicle(
+    dto: CreateFleetVehicleDto,
+    actorUserId?: string,
+  ): Promise<FleetVehicleResponseDto> {
+    await this.branchesService.assertActive(dto.branchName);
+    return this.vehiclesService.createFleetVehicle(
+      {
+        make: dto.make,
+        model: dto.model,
+        registrationPlate: dto.registrationPlate,
+        vin: dto.vin,
+        category: dto.category,
+        transmission: dto.transmission,
+        fuelType: dto.fuelType,
+        seats: dto.seats,
+        dailyRate: dto.dailyRate,
+        currency: dto.currency,
+        status: dto.status,
+        odometerKm: dto.odometerKm,
+        branchName: dto.branchName,
+        latitude: dto.latitude ?? null,
+        longitude: dto.longitude ?? null,
+      },
+      actorUserId,
+    );
+  }
+
+  @Transactional()
+  private async updateVehicle(
+    id: string,
+    dto: UpdateFleetVehicleDto,
+    actorUserId?: string,
+  ): Promise<FleetVehicleResponseDto> {
+    // Reservation creation locks the same vehicle row before inserting a booking.
+    // Lock first so the availability check and state update cannot race.
+    const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(id);
+    if (dto.odometerKm !== undefined && vehicle.status === VehicleStatus.RENTED) {
+      throw new ConflictException('A rented vehicle odometer can only be updated upon return');
+    }
+    const registrationPlateChanged =
+      dto.registrationPlate !== undefined &&
+      dto.registrationPlate.trim().toUpperCase() !== vehicle.registrationPlate;
+    const vinChanged = dto.vin !== undefined && dto.vin.trim().toUpperCase() !== vehicle.vin;
+    if (
+      (registrationPlateChanged || vinChanged) &&
+      (vehicle.status === VehicleStatus.RENTED ||
+        (await this.reservationsService.hasFutureConfirmedReservation(id)))
+    ) {
+      throw new ConflictException(
+        'VIN and registration plate cannot change while the vehicle has active or upcoming rentals',
+      );
+    }
+
+    const characteristicsChanged =
+      (dto.make !== undefined && dto.make.trim() !== vehicle.make) ||
+      (dto.model !== undefined && dto.model.trim() !== vehicle.model) ||
+      (dto.category !== undefined && dto.category !== vehicle.category) ||
+      (dto.transmission !== undefined && dto.transmission !== vehicle.transmission) ||
+      (dto.fuelType !== undefined && dto.fuelType !== vehicle.fuelType) ||
+      (dto.seats !== undefined && dto.seats !== vehicle.seats);
+
+    if (
+      characteristicsChanged &&
+      (vehicle.status === VehicleStatus.RENTED ||
+        (await this.reservationsService.hasFutureConfirmedReservation(id)))
+    ) {
+      throw new ConflictException(
+        'Vehicle specifications cannot change during active or future bookings',
+      );
+    }
+
+    if (dto.branchName !== undefined && dto.branchName.trim() !== vehicle.branchName) {
+      await this.branchesService.assertActive(dto.branchName);
+      if (
+        vehicle.status === VehicleStatus.RENTED ||
+        (await this.reservationsService.hasFutureConfirmedReservation(id))
+      ) {
+        throw new ConflictException(
+          'Vehicle with active or future bookings cannot change branches',
+        );
+      }
+    }
+
+    if (dto.status === VehicleStatus.MAINTENANCE || dto.status === VehicleStatus.INACTIVE) {
+      const hasFutureReservation = await this.reservationsService.hasFutureConfirmedReservation(id);
+      if (hasFutureReservation) {
+        throw new ConflictException('Vehicle has an active or future confirmed reservation');
+      }
+    }
+
+    return this.vehiclesService.updateFleetVehicle(id, dto, actorUserId);
   }
 }

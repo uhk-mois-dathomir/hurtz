@@ -1,3 +1,5 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -30,10 +32,10 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
     providers: [
       PaymentsService,
       {
-        provide: DataSource,
-        useValue: {
+        provide: TransactionHost,
+        useValue: createTestTransactionHost({
           transaction: (run: (manager: EntityManager) => Promise<unknown>) => run(manager),
-        },
+        }),
       },
       {
         provide: ReservationsService,
@@ -49,12 +51,9 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
         useValue: {
           findById: async () => payment,
           findForUpdate: async () => payment,
-          save: async (_manager: EntityManager, value: Payment) => value,
+          save: async (value: Payment) => value,
           refundedAmount: async () => 0.1,
-          insert: async (
-            _manager: EntityManager,
-            value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>,
-          ) =>
+          insert: async (value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>) =>
             Object.assign(new Payment(), value, {
               id: 'refund',
               createdAt: new Date(),

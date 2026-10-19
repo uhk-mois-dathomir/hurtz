@@ -1,3 +1,4 @@
+import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
 import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
@@ -5,12 +6,10 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 
 import { McpService } from '../services/mcp.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
-import { AuditService } from '../../audit/services/audit.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -38,7 +37,6 @@ afterEach(async () => {
 
 async function setup(
   reservations: Record<string, unknown>,
-  audit: Record<string, unknown> = { record: async () => undefined },
   options: {
     branches?: Record<string, unknown>;
     vehicles?: Record<string, unknown>;
@@ -47,7 +45,6 @@ async function setup(
     payments?: Record<string, unknown>;
   } = {},
 ) {
-  const transactionManager = {};
   const moduleRef = await Test.createTestingModule({
     providers: [
       McpService,
@@ -61,18 +58,11 @@ async function setup(
         provide: RequestAuthContextService,
         useValue: options.auth ?? { getRequired: () => user, requireScope: () => undefined },
       },
-      { provide: AuditService, useValue: audit },
-      {
-        provide: DataSource,
-        useValue: {
-          transaction: async (cb: (manager: object) => Promise<unknown>) => cb(transactionManager),
-        },
-      },
     ],
   }).compile();
   const service = moduleRef.get(McpService);
   services.push(service);
-  return { service, transactionManager };
+  return { service };
 }
 
 describe('standalone MCP rental tools', () => {
@@ -92,15 +82,18 @@ describe('standalone MCP rental tools', () => {
     t.mock.method(Date, 'now', () => now);
     let currentUser = user;
     let calls = 0;
-    const { service } = await setup({}, undefined, {
-      auth: { getRequired: () => currentUser, requireScope: () => undefined },
-      branches: {
-        listActive: async () => {
-          calls += 1;
-          return [];
+    const { service } = await setup(
+      {},
+      {
+        auth: { getRequired: () => currentUser, requireScope: () => undefined },
+        branches: {
+          listActive: async () => {
+            calls += 1;
+            return [];
+          },
         },
       },
-    });
+    );
     const burst = await Promise.all(
       Array.from({ length: 20 }, () => service.executeTool('list_branches', {})),
     );
@@ -126,7 +119,6 @@ describe('standalone MCP rental tools', () => {
           return { id: vehicleId };
         },
       },
-      undefined,
       {
         branches: { listActive: async () => [] },
       },
@@ -146,14 +138,17 @@ describe('standalone MCP rental tools', () => {
   it('lists only active branches through the domain service', async () => {
     const branches = [{ name: 'Hradec Kralove', address: 'City centre', isActive: true }];
     let calls = 0;
-    const { service } = await setup({}, undefined, {
-      branches: {
-        listActive: async () => {
-          calls += 1;
-          return branches;
+    const { service } = await setup(
+      {},
+      {
+        branches: {
+          listActive: async () => {
+            calls += 1;
+            return branches;
+          },
         },
       },
-    });
+    );
     const result = await service.executeTool('list_branches', {});
     assert.deepEqual(result.structuredContent?.branches, branches);
     assert.equal(calls, 1);
@@ -169,14 +164,17 @@ describe('standalone MCP rental tools', () => {
       currency: 'CZK',
       branchName: 'Hradec Kralove',
     };
-    const { service } = await setup({}, undefined, {
-      vehicles: {
-        getById: async (id: string) => {
-          assert.equal(id, vehicleId);
-          return publicVehicle;
+    const { service } = await setup(
+      {},
+      {
+        vehicles: {
+          getById: async (id: string) => {
+            assert.equal(id, vehicleId);
+            return publicVehicle;
+          },
         },
       },
-    });
+    );
     const result = await service.executeTool('get_vehicle_details', { vehicleId });
     assert.deepEqual(result.structuredContent?.vehicle, publicVehicle);
     assert.equal('latitude' in (result.structuredContent?.vehicle ?? {}), false);
@@ -231,7 +229,6 @@ describe('standalone MCP rental tools', () => {
           wrote = true;
         },
       },
-      undefined,
       {
         auth: {
           getRequired: () => user,
@@ -329,28 +326,19 @@ describe('standalone MCP rental tools', () => {
     assert.equal(creates, 0);
   });
 
-  it('binds the booking to the authenticated user and audits the transaction', async () => {
+  it('binds booking identity and delegates the MCP audit source to the domain service', async () => {
     let createdFor: string | undefined;
-    const audits: string[] = [];
-    const { service, transactionManager } = await setup(
-      {
-        create: async (
-          input: { customerUserId: string; quoteFingerprint: string },
-          manager: object,
-        ) => {
-          assert.equal(manager, transactionManager);
-          createdFor = input.customerUserId;
-          assert.equal(input.quoteFingerprint, fingerprint);
-          return { id: '33333333-3333-4333-8333-333333333333' };
-        },
+    const { service } = await setup({
+      create: async (
+        input: { customerUserId: string; quoteFingerprint: string },
+        source: AuditSource,
+      ) => {
+        createdFor = input.customerUserId;
+        assert.equal(input.quoteFingerprint, fingerprint);
+        assert.equal(source, AuditSource.MCP);
+        return { id: '33333333-3333-4333-8333-333333333333' };
       },
-      {
-        record: async (event: { action: string }, manager: object) => {
-          assert.equal(manager, transactionManager);
-          audits.push(event.action);
-        },
-      },
-    );
+    });
     const result = await service.executeTool('create_reservation', {
       ...period,
       quotedTotalPriceCents: 258000,
@@ -360,43 +348,38 @@ describe('standalone MCP rental tools', () => {
     });
     assert.equal(result.isError, undefined);
     assert.equal(createdFor, user.id);
-    assert.deepEqual(audits, ['create_reservation']);
   });
 
-  it('cancels only through the authenticated customer service and records audit', async () => {
-    const audits: string[] = [];
-    const { service } = await setup(
-      {
-        cancel: async (_id: string, owner: string) => {
-          assert.equal(owner, user.id);
-          return { id: '33333333-3333-4333-8333-333333333333' };
-        },
+  it('cancels through the authenticated customer service with the MCP audit source', async () => {
+    let cancelled = false;
+    const { service } = await setup({
+      cancel: async (
+        id: string,
+        owner: string,
+        reason: string | undefined,
+        source: AuditSource,
+      ) => {
+        assert.equal(owner, user.id);
+        assert.equal(reason, undefined);
+        assert.equal(source, AuditSource.MCP);
+        cancelled = true;
+        return { id };
       },
-      {
-        record: async (event: { action: string }) => {
-          audits.push(event.action);
-        },
-      },
-    );
+    });
     const result = await service.executeTool('cancel_reservation', {
       reservationId: '33333333-3333-4333-8333-333333333333',
     });
     assert.equal(result.isError, undefined);
-    assert.deepEqual(audits, ['cancel_reservation']);
+    assert.equal(cancelled, true);
   });
 
-  it('rolls back a write if auditing fails', async () => {
+  it('propagates domain transaction failures', async () => {
     const error = new Error('audit failed');
-    const { service } = await setup(
-      {
-        cancel: async () => ({ id: '33333333-3333-4333-8333-333333333333' }),
+    const { service } = await setup({
+      cancel: async () => {
+        throw error;
       },
-      {
-        record: async () => {
-          throw error;
-        },
-      },
-    );
+    });
     await assert.rejects(
       () =>
         service.executeTool('cancel_reservation', {
@@ -420,20 +403,23 @@ describe('customer MCP account and billing tools', () => {
 
   it('binds profile writes to the current customer and marks the domain audit as MCP', async () => {
     let writes = 0;
-    const { service } = await setup({}, undefined, {
-      customers: {
-        getProfile: async (owner: string) => {
-          assert.equal(owner, user.id);
-          return profile;
-        },
-        updateProfile: async (owner: string, input: unknown, source: string) => {
-          assert.equal(owner, user.id);
-          assert.deepEqual(input, { phone: '+420777123456' });
-          assert.equal(source, 'MCP');
-          writes++;
+    const { service } = await setup(
+      {},
+      {
+        customers: {
+          getProfile: async (owner: string) => {
+            assert.equal(owner, user.id);
+            return profile;
+          },
+          updateProfile: async (owner: string, input: unknown, source: string) => {
+            assert.equal(owner, user.id);
+            assert.deepEqual(input, { phone: '+420777123456' });
+            assert.equal(source, 'MCP');
+            writes++;
+          },
         },
       },
-    });
+    );
     const read = await service.executeTool('get_my_profile', {});
     assert.equal(read.structuredContent?.profile !== undefined, true);
     assert.equal(JSON.stringify(read).includes('staff'), false);
@@ -459,9 +445,12 @@ describe('customer MCP account and billing tools', () => {
       ids.push(id);
       return [];
     };
-    const { service } = await setup({}, undefined, {
-      payments: { statement: read, list: read },
-    });
+    const { service } = await setup(
+      {},
+      {
+        payments: { statement: read, list: read },
+      },
+    );
     await service.executeTool('get_reservation_statement', { reservationId });
     await service.executeTool('list_reservation_payments', { reservationId });
     assert.deepEqual(ids, [reservationId, reservationId]);
@@ -478,7 +467,6 @@ describe('customer MCP account and billing tools', () => {
           writes++;
         },
       },
-      undefined,
       {
         customers: {
           updateProfile: async () => {
@@ -500,12 +488,15 @@ describe('customer MCP account and billing tools', () => {
   });
 
   it('does not expose customer tools as an administrator API', async () => {
-    const { service } = await setup({}, undefined, {
-      auth: {
-        requireScope: () => undefined,
-        getRequired: () => ({ ...user, role: UserRole.ADMIN }),
+    const { service } = await setup(
+      {},
+      {
+        auth: {
+          requireScope: () => undefined,
+          getRequired: () => ({ ...user, role: UserRole.ADMIN }),
+        },
       },
-    });
+    );
     await assert.rejects(() => service.executeTool('get_my_profile', {}), ForbiddenException);
   });
 

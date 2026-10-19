@@ -1,9 +1,10 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 
 import { UserRole } from '../entities/user.entity';
 import { AuthSessionsRepository } from '../repositories/auth-sessions.repository';
@@ -22,15 +23,15 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => {
               steps.push('begin');
               const result = await callback(manager);
               steps.push('commit');
               return result;
             },
-          },
+          }),
         },
         {
           provide: UsersRepository,
@@ -102,12 +103,12 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async () => {
               throw new Error('Invalid credentials must not open a transaction');
             },
-          },
+          }),
         },
         {
           provide: UsersRepository,
@@ -165,7 +166,7 @@ describe('AuthService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: UsersRepository, useValue: {} },
         {
           provide: AuthSessionsRepository,
@@ -233,8 +234,8 @@ describe('atomic login session creation', () => {
         AuthService,
         { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => {
               events.push('begin');
               try {
@@ -243,14 +244,14 @@ describe('atomic login session creation', () => {
                 events.push('end');
               }
             },
-          },
+          }),
         },
         {
           provide: UsersRepository,
           useValue: {
             findByEmail: async () => ({ ...user, passwordHash: oldHash }),
-            findByIdForUpdate: async (value: object, id: string) => {
-              assert.equal(value, manager);
+            findByIdForUpdate: async (id: string) => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               assert.equal(id, user.id);
               events.push('lock');
               return user;
@@ -302,18 +303,18 @@ describe('atomic login session creation', () => {
         AuthService,
         { provide: ConfigService, useValue: { getOrThrow: () => 3600 } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) =>
               callback(manager),
-          },
+          }),
         },
         {
           provide: UsersRepository,
           useValue: {
             findByEmail: async () => user,
-            findByIdForUpdate: async (value: object) => {
-              assert.equal(value, manager);
+            findByIdForUpdate: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               return user;
             },
           },
@@ -324,8 +325,8 @@ describe('atomic login session creation', () => {
             deleteExpired: async () => {
               throw new Error('Session cleanup must run only in maintenance');
             },
-            create: async (_id: string, _tokenHash: string, expiresAt: Date, value: object) => {
-              assert.equal(value, manager);
+            create: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               savedWithinTransaction = true;
             },
           },
@@ -357,25 +358,25 @@ describe('atomic password change', () => {
         AuthService,
         { provide: ConfigService, useValue: {} },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<void>) => {
               events.push('begin');
               await callback(manager);
               events.push('commit');
             },
-          },
+          }),
         },
         {
           provide: UsersRepository,
           useValue: {
-            findByIdForUpdate: async (value: object) => {
-              assert.equal(value, manager);
+            findByIdForUpdate: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               events.push('lock');
               return user;
             },
-            save: async (_user: object, value: object) => {
-              assert.equal(value, manager);
+            save: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               events.push('save');
             },
           },
@@ -383,8 +384,8 @@ describe('atomic password change', () => {
         {
           provide: AuthSessionsRepository,
           useValue: {
-            deleteByUserId: async (_id: string, value: object) => {
-              assert.equal(value, manager);
+            deleteByUserId: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               events.push('revoke');
             },
           },
@@ -408,10 +409,10 @@ describe('atomic password change', () => {
         AuthService,
         { provide: ConfigService, useValue: {} },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
-          },
+          }),
         },
         {
           provide: UsersRepository,
@@ -453,8 +454,8 @@ describe('registration rollback and logout-all serialization', () => {
       providers: [
         AuthService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => {
               events.push('begin');
               try {
@@ -466,14 +467,14 @@ describe('registration rollback and logout-all serialization', () => {
                 throw error;
               }
             },
-          },
+          }),
         },
         {
           provide: UsersRepository,
           useValue: {
             findByEmail: async () => null,
-            create: async (_input: unknown, value: object) => {
-              assert.equal(value, manager);
+            create: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               events.push('create-user');
               return {
                 id: '11111111-1111-4111-8111-111111111111',
@@ -494,8 +495,8 @@ describe('registration rollback and logout-all serialization', () => {
             deleteExpired: async () => {
               throw new Error('Session cleanup must run only in maintenance');
             },
-            create: async (_id: string, _token: string, expiresAt: Date, value: object) => {
-              assert.equal(value, manager);
+            create: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               events.push('create-session');
               throw new Error('session insert failed');
             },
@@ -525,26 +526,26 @@ describe('registration rollback and logout-all serialization', () => {
       providers: [
         AuthService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<void>) => {
               events.push('begin');
               await callback(manager);
               events.push('commit');
             },
-          },
+          }),
         },
         {
           provide: UsersRepository,
           useValue: {
-            findByIdForUpdate: async (value: object, id: string) => {
-              assert.equal(value, manager);
+            findByIdForUpdate: async (id: string) => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               assert.equal(id, userId);
               events.push('lock');
               return { id: userId, isActive: true, authVersion: 0 };
             },
-            save: async (user: { authVersion: number }, tx: object) => {
-              assert.equal(tx, manager);
+            save: async (user: { authVersion: number }) => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               assert.equal(user.authVersion, 1);
               events.push('save');
             },
@@ -553,9 +554,9 @@ describe('registration rollback and logout-all serialization', () => {
         {
           provide: AuthSessionsRepository,
           useValue: {
-            deleteByUserId: async (id: string, value: object) => {
+            deleteByUserId: async (id: string) => {
               assert.equal(id, userId);
-              assert.equal(value, manager);
+              assert.equal(TransactionHost.getInstance().tx, manager);
               events.push('revoke');
             },
           },
@@ -578,8 +579,10 @@ describe('credential revocation during login', () => {
         AuthService,
         { provide: ConfigService, useValue: {} },
         {
-          provide: DataSource,
-          useValue: { transaction: async (run: (manager: object) => Promise<unknown>) => run({}) },
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
+            transaction: async (run: (manager: object) => Promise<unknown>) => run({}),
+          }),
         },
         {
           provide: UsersRepository,

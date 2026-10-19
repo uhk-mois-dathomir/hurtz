@@ -49,7 +49,7 @@ describe('reservation idempotency retention', () => {
         },
       },
     };
-    const reservations = new ReservationsRepository(repository as never);
+    const reservations = new ReservationsRepository({ tx: repository.manager } as never);
     const cutoff = new Date('2026-09-08T12:00:00Z');
     const removed = await reservations.deleteExpiredIdempotencyKeys(cutoff, 500);
     assert.equal(removed, 3);

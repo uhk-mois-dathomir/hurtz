@@ -1,23 +1,20 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 
 import { AuthSession } from '../entities/auth-session.entity';
 
 @Injectable()
 export class AuthSessionsRepository {
-  constructor(
-    @InjectRepository(AuthSession)
-    private readonly repository: Repository<AuthSession>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
 
-  async create(
-    userId: string,
-    tokenHash: string,
-    expiresAt: Date,
-    manager?: EntityManager,
-  ): Promise<AuthSession> {
-    const repository = manager?.getRepository(AuthSession) ?? this.repository;
+  private get repository(): Repository<AuthSession> {
+    return this.txHost.tx.getRepository(AuthSession);
+  }
+
+  async create(userId: string, tokenHash: string, expiresAt: Date): Promise<AuthSession> {
+    const repository = this.repository;
     const session = repository.create({
       userId,
       tokenHash,
@@ -37,8 +34,8 @@ export class AuthSessionsRepository {
     await this.repository.delete({ tokenHash });
   }
 
-  async deleteByUserId(userId: string, manager?: EntityManager): Promise<void> {
-    await (manager?.getRepository(AuthSession) ?? this.repository).delete({ userId });
+  async deleteByUserId(userId: string): Promise<void> {
+    await this.repository.delete({ userId });
   }
 
   async deleteExpired(now: Date): Promise<number> {

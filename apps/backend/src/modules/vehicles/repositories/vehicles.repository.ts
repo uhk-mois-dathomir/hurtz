@@ -1,6 +1,7 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
+import type { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
@@ -39,10 +40,11 @@ export interface FleetStats {
 
 @Injectable()
 export class VehiclesRepository {
-  constructor(
-    @InjectRepository(Vehicle)
-    private readonly repository: Repository<Vehicle>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<Vehicle> {
+    return this.txHost.tx.getRepository(Vehicle);
+  }
 
   private buildPublicSearchQuery(
     query: SearchVehiclesQueryDto,
@@ -191,12 +193,12 @@ export class VehiclesRepository {
       .getOne();
   }
 
-  async findById(id: string, manager?: EntityManager): Promise<Vehicle | null> {
-    return (manager?.getRepository(Vehicle) ?? this.repository).findOne({ where: { id } });
+  async findById(id: string): Promise<Vehicle | null> {
+    return this.repository.findOne({ where: { id } });
   }
 
-  async findByIdForUpdate(manager: EntityManager, id: string): Promise<Vehicle | null> {
-    return manager
+  async findByIdForUpdate(id: string): Promise<Vehicle | null> {
+    return this.txHost.tx
       .getRepository(Vehicle)
       .createQueryBuilder('vehicle')
       .setLock('pessimistic_write')
@@ -291,9 +293,5 @@ export class VehiclesRepository {
 
   async save(vehicle: Vehicle): Promise<Vehicle> {
     return this.repository.save(vehicle);
-  }
-
-  async saveWithManager(manager: EntityManager, vehicle: Vehicle): Promise<Vehicle> {
-    return manager.getRepository(Vehicle).save(vehicle);
   }
 }

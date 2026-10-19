@@ -1,3 +1,5 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
 import assert from 'node:assert/strict';
@@ -58,10 +60,10 @@ async function fixture(
       ReservationsService,
       { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
       {
-        provide: DataSource,
-        useValue: {
+        provide: TransactionHost,
+        useValue: createTestTransactionHost({
           transaction: (run: (value: EntityManager) => Promise<unknown>) => run(manager),
-        },
+        }),
       },
       { provide: CustomersService, useValue: {} },
       {
@@ -85,17 +87,11 @@ async function fixture(
           hasFollowingBranchConflict: async () => false,
           hasBranchConflict: async () => options.branchConflict ?? false,
           hasOverdueOpenRental: async () => false,
-          hasOverlap: async (
-            _manager: EntityManager,
-            _id: string,
-            _start: Date,
-            _end: Date,
-            excluded: string,
-          ) => {
+          hasOverlap: async (_id: string, _start: Date, _end: Date, excluded: string) => {
             assert.equal(excluded, reservation.id);
             return options.overlap ?? false;
           },
-          saveWithManager: async () => {
+          save: async () => {
             writes++;
           },
         },
@@ -103,9 +99,9 @@ async function fixture(
       {
         provide: AuditService,
         useValue: {
-          record: async (event: { source: AuditSource }, value: EntityManager) => {
+          record: async (event: { source: AuditSource }) => {
             assert.equal(event.source, AuditSource.MCP);
-            assert.equal(value, manager);
+            assert.equal(TransactionHost.getInstance().tx, manager);
             audits++;
           },
         },

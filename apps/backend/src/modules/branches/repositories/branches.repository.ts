@@ -1,21 +1,23 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 
 import { Branch } from '../entities/branch.entity';
 
 @Injectable()
 export class BranchesRepository {
-  constructor(
-    @InjectRepository(Branch)
-    private readonly repository: Repository<Branch>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
 
-  findByName(name: string, manager?: EntityManager): Promise<Branch | null> {
-    if (manager !== undefined) {
+  private get repository(): Repository<Branch> {
+    return this.txHost.tx.getRepository(Branch);
+  }
+
+  findByName(name: string): Promise<Branch | null> {
+    if (this.txHost.isTransactionActive()) {
       // Hold a shared lock until the booking transaction commits.
       // A concurrent branch deactivation must wait for the booking to finish.
-      return manager.getRepository(Branch).findOne({
+      return this.txHost.tx.getRepository(Branch).findOne({
         where: { name },
         lock: { mode: 'pessimistic_read' },
       });
@@ -23,17 +25,19 @@ export class BranchesRepository {
     return this.repository.findOne({ where: { name } });
   }
 
-  findByNameForUpdate(manager: EntityManager, name: string): Promise<Branch | null> {
-    return manager.getRepository(Branch).findOne({
+  findByNameForUpdate(name: string): Promise<Branch | null> {
+    return this.txHost.tx.getRepository(Branch).findOne({
       where: { name },
       lock: { mode: 'pessimistic_write' },
     });
   }
 
-  findById(id: string, manager?: EntityManager): Promise<Branch | null> {
-    return (manager?.getRepository(Branch) ?? this.repository).findOne({
+  findById(id: string): Promise<Branch | null> {
+    return this.repository.findOne({
       where: { id },
-      ...(manager === undefined ? {} : { lock: { mode: 'pessimistic_read' } as const }),
+      ...(!this.txHost.isTransactionActive()
+        ? {}
+        : { lock: { mode: 'pessimistic_read' } as const }),
     });
   }
 
@@ -44,8 +48,8 @@ export class BranchesRepository {
     });
   }
 
-  async save(branch: Branch, manager?: EntityManager): Promise<Branch> {
-    return (manager?.getRepository(Branch) ?? this.repository).save(branch);
+  async save(branch: Branch): Promise<Branch> {
+    return this.repository.save(branch);
   }
 
   create(name: string): Branch {

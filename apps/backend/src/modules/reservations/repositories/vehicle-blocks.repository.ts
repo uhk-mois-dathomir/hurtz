@@ -1,25 +1,23 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { VehicleBlock } from '../entities/vehicle-block.entity';
 
 @Injectable()
 export class VehicleBlocksRepository {
-  constructor(
-    @InjectRepository(VehicleBlock) private readonly repository: Repository<VehicleBlock>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
 
-  findById(manager: EntityManager, id: string, vehicleId: string): Promise<VehicleBlock | null> {
-    return manager.getRepository(VehicleBlock).findOneBy({ id, vehicleId });
+  private get repository(): Repository<VehicleBlock> {
+    return this.txHost.tx.getRepository(VehicleBlock);
   }
 
-  hasOverlap(
-    manager: EntityManager,
-    vehicleId: string,
-    startAt: Date,
-    endAt: Date,
-  ): Promise<boolean> {
-    return manager
+  findById(id: string, vehicleId: string): Promise<VehicleBlock | null> {
+    return this.txHost.tx.getRepository(VehicleBlock).findOneBy({ id, vehicleId });
+  }
+
+  hasOverlap(vehicleId: string, startAt: Date, endAt: Date): Promise<boolean> {
+    return this.txHost.tx
       .getRepository(VehicleBlock)
       .createQueryBuilder('block')
       .where('block.vehicleId = :vehicleId', { vehicleId })
@@ -47,22 +45,17 @@ export class VehicleBlocksRepository {
   }
 
   async insert(
-    manager: EntityManager,
     vehicleId: string,
     startAt: Date,
     endAt: Date,
     reason: string,
   ): Promise<VehicleBlock> {
-    const repository = manager.getRepository(VehicleBlock);
+    const repository = this.txHost.tx.getRepository(VehicleBlock);
     return repository.save(repository.create({ vehicleId, startAt, endAt, reason }));
   }
 
-  async delete(
-    manager: EntityManager,
-    id: string,
-    vehicleId: string,
-  ): Promise<VehicleBlock | null> {
-    const repository = manager.getRepository(VehicleBlock);
+  async delete(id: string, vehicleId: string): Promise<VehicleBlock | null> {
+    const repository = this.txHost.tx.getRepository(VehicleBlock);
     const block = await repository.findOne({
       where: { id, vehicleId },
       lock: { mode: 'pessimistic_write' },

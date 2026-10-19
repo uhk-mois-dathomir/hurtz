@@ -1,3 +1,5 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
 import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
@@ -7,7 +9,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 import { BranchesService } from '../../branches/services/branches.service';
 
 import {
@@ -67,7 +68,7 @@ describe('ReservationsService', () => {
         ReservationsService,
         { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: ReservationsRepository, useValue: { findById: async () => reservation } },
         {
           provide: VehiclesService,
@@ -104,7 +105,7 @@ describe('ReservationsService', () => {
           },
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         {
           provide: VehiclesService,
           useValue: {
@@ -175,8 +176,10 @@ describe('ReservationsService', () => {
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
-          provide: DataSource,
-          useValue: { transaction: async (cb: (manager: object) => Promise<void>) => cb({}) },
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
+            transaction: async (cb: (manager: object) => Promise<void>) => cb({}),
+          }),
         },
         {
           provide: VehiclesService,
@@ -191,7 +194,7 @@ describe('ReservationsService', () => {
             findPreviousReturnBranch: async () => null,
             hasFollowingBranchConflict: async () => false,
             findById: async () => reservation,
-            saveWithManager: async (_manager: object, value: typeof reservation) => {
+            save: async (value: typeof reservation) => {
               savedStatus = value.status;
               return value;
             },
@@ -225,11 +228,11 @@ describe('ReservationsService', () => {
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) =>
               callback(manager),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -291,10 +294,10 @@ describe('AI-approved quote revalidation', () => {
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (run: (manager: object) => Promise<unknown>) => run({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -350,7 +353,7 @@ describe('Customer reservation paging', () => {
         ReservationsService,
         { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
         {
           provide: VehiclesService,
@@ -387,13 +390,13 @@ describe('advisory reservation quote', () => {
         { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: {} },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (isolation: string, run: (value: object) => Promise<unknown>) => {
               assert.equal(isolation, 'REPEATABLE READ');
               return run(manager);
             },
-          },
+          }),
         },
         {
           provide: BranchesService,
@@ -407,8 +410,8 @@ describe('advisory reservation quote', () => {
         {
           provide: VehiclesService,
           useValue: {
-            getReservationVehicle: async (value: object) => {
-              assert.equal(value, manager);
+            getReservationVehicle: async () => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               return { ...firstVehicle, isActive: true };
             },
             getReservationVehicleForUpdate: async () => {
@@ -447,7 +450,7 @@ describe('shared reservation mutation budget', () => {
         { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
         ...[
           CustomersService,
-          DataSource,
+          TransactionHost,
           BranchesService,
           VehicleBlocksRepository,
           VehiclesService,
