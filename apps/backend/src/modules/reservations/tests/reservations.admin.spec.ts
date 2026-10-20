@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
-import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
-import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -70,7 +70,7 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -118,7 +118,7 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -174,7 +174,7 @@ describe('ReservationsService admin audit', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
@@ -254,7 +254,7 @@ describe('ReservationsService admin audit', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },

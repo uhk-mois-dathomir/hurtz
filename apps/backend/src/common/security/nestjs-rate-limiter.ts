@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { getStorageToken, type ThrottlerStorage } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -18,9 +25,14 @@ export class NestRateLimiter implements RateLimiter {
 
   async consume(key: string, rule: RateLimitRule): Promise<RateLimitDecision> {
     const hash = createHash('sha256').update(`${rule.method} ${rule.path} ${key}`).digest('hex');
-    // A zero block duration immediately releases excess requests in the NestJS store.
     // Block for the rule window; rejected attempts do not extend this duration.
-    const result = await this.storage.increment(hash, rule.windowMs, rule.limit, rule.windowMs, 'hurtz');
+    const result = await this.storage.increment(
+      hash,
+      rule.windowMs,
+      rule.limit,
+      rule.windowMs,
+      'hurtz',
+    );
     return result.isBlocked
       ? { status: 'throttled', retryAfterSeconds: Math.max(1, result.timeToBlockExpire) }
       : { status: 'allowed' };
@@ -44,6 +56,9 @@ export class NestRateLimitGuard implements CanActivate {
     }
     if (decision?.status !== 'throttled') return true;
     response.setHeader('retry-after', decision.retryAfterSeconds);
-    throw new HttpException('Too many attempts. Please wait before trying again.', HttpStatus.TOO_MANY_REQUESTS);
+    throw new HttpException(
+      'Too many attempts. Please wait before trying again.',
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 }

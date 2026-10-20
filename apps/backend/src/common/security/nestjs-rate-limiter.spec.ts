@@ -39,10 +39,12 @@ describe('NestJS throttler integration', () => {
         limiter,
       ),
     );
-    app.getHttpAdapter().getInstance().post(
-      '/oauth/consent',
-      (_request: Request, response: Response) => response.status(204).end(),
-    );
+    app
+      .getHttpAdapter()
+      .getInstance()
+      .post('/oauth/consent', (_request: Request, response: Response) =>
+        response.status(204).end(),
+      );
     app.useGlobalFilters(new ProblemDetailsFilter());
     await app.listen(0, '127.0.0.1');
     baseUrl = await app.getUrl();

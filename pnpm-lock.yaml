@@ -992,7 +992,7 @@ packages:
         optional: true
 
   '@nestjs/throttler@6.7.1':
-    resolution: {tarball: https://registry.npmjs.org/@nestjs/throttler/-/throttler-6.7.1.tgz}
+    resolution: {integrity: sha512-gAyY1AkU+cSK5DCjFOB43xax9oakameH4xZa9kAgqBqSBQZgmv3DZylLV8KyZNzOGhceL3kDVtby+CF8VAdmEA==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
     peerDependencies:
       '@nestjs/common': ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0

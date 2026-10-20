@@ -153,11 +153,9 @@ export class PaymentsService {
           typeof cause === 'object' &&
           cause !== null &&
           'constraint' in cause &&
-          [
-            'payment_refund_limit',
-            'payment_currency',
-            'payment_rental_limit',
-          ].includes(String(cause.constraint))
+          ['payment_refund_limit', 'payment_currency', 'payment_rental_limit'].includes(
+            String(cause.constraint),
+          )
         ) {
           throw new ConflictException(
             'Payment violates reservation currency, amount or refund rules',

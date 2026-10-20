@@ -6,7 +6,11 @@ import { NestRateLimitGuard, NestRateLimiter } from '../../common/security/nestj
 @Global()
 @Module({
   imports: [ThrottlerModule.forRoot([{ name: 'hurtz', ttl: 60_000, limit: 120 }])],
-  providers: [NestRateLimiter, NestRateLimitGuard, { provide: APP_GUARD, useExisting: NestRateLimitGuard }],
+  providers: [
+    NestRateLimiter,
+    NestRateLimitGuard,
+    { provide: APP_GUARD, useExisting: NestRateLimitGuard },
+  ],
   exports: [NestRateLimiter],
 })
 export class RateLimitsModule {}

@@ -12,7 +12,7 @@ import { Reservation } from '../../modules/reservations/entities/reservation.ent
 import { VehicleBlock } from '../../modules/reservations/entities/vehicle-block.entity';
 import assert from 'node:assert/strict';
 import { Server } from 'node:http';
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { ValidationPipe } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
@@ -227,7 +227,12 @@ describe('authenticated rental lifecycle e2e', () => {
       await dataSource.initialize();
     }
     await dataSource.runMigrations();
+  });
 
+  beforeEach(async () => {
+    await cleanDatabase();
+
+    // Each scenario owns its in-memory rate limits as well as its database fixtures.
     app = await NestFactory.create(AppModule, { logger: false });
     app.useGlobalPipes(
       new ValidationPipe({
@@ -250,12 +255,12 @@ describe('authenticated rental lifecycle e2e', () => {
     baseUrl = `http://127.0.0.1:${address.port}/api`;
   });
 
-  beforeEach(async () => {
-    await cleanDatabase();
+  afterEach(async () => {
+    if (app !== undefined) await app.close();
+    app = undefined;
   });
 
   after(async () => {
-    if (app !== undefined) await app.close();
     if (dataSource.isInitialized) {
       await cleanDatabase();
       await dataSource.destroy();

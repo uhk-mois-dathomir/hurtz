@@ -11,7 +11,9 @@ export class RemoveRateLimitWindowsAndDeposits1792537200000 implements Migration
       SELECT id FROM public.payments WHERE kind = 'DEPOSIT')`);
     await runner.query(`DELETE FROM public.payments WHERE kind = 'DEPOSIT'`);
     await runner.query(`ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS payments_kind_check`);
-    await runner.query(`ALTER TABLE public.payments ADD CONSTRAINT payments_kind_check CHECK (kind IN ('RENTAL','REFUND'))`);
+    await runner.query(
+      `ALTER TABLE public.payments ADD CONSTRAINT payments_kind_check CHECK (kind IN ('RENTAL','REFUND'))`,
+    );
     await runner.query(`CREATE OR REPLACE FUNCTION public.guard_payment() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE booking_currency char(3); booking_total numeric; booking_status varchar;
   original record; refunded numeric; collected numeric;
@@ -74,6 +76,8 @@ END $$;`);
   }
 
   down(): Promise<void> {
-    return Promise.reject(new Error('Removal of deposit history is irreversible; restore a database backup.'));
+    return Promise.reject(
+      new Error('Removal of deposit history is irreversible; restore a database backup.'),
+    );
   }
 }

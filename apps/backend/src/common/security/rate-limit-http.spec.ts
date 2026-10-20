@@ -22,10 +22,13 @@ describe('rate limiting over HTTP', () => {
     app.useBodyParser('json');
     app.useBodyParser('urlencoded', { extended: false });
     app.use(
-      createRateLimitMiddleware([
-        { method: 'POST', path: '/api/auth/login', limit: 3, windowMs: 60_000 },
-        { method: 'POST', path: '/oauth/consent', limit: 3, windowMs: 60_000 },
-      ], new FixedWindowRateLimiter()),
+      createRateLimitMiddleware(
+        [
+          { method: 'POST', path: '/api/auth/login', limit: 3, windowMs: 60_000 },
+          { method: 'POST', path: '/oauth/consent', limit: 3, windowMs: 60_000 },
+        ],
+        new FixedWindowRateLimiter(),
+      ),
     );
     app.use((_request: Request, response: Response) => {
       response.status(204).end();

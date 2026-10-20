@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import {
-  credentialAccountKey,
-  findMatchingRule,
-  type RateLimitRule,
-} from './rate-limit';
+import { credentialAccountKey, findMatchingRule, type RateLimitRule } from './rate-limit';
 import { FixedWindowRateLimiter } from './rate-limit-test-helper';
 
 const loginRule: RateLimitRule = {
