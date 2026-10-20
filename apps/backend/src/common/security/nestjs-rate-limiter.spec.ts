@@ -78,7 +78,7 @@ describe('NestJS throttler integration', () => {
       const response = await fetch(baseUrl + '/api/auth/login', { method: 'POST' });
       assert.equal(response.status, 429);
       assert.ok(Number(response.headers.get('retry-after')) > 0);
-      assert.match(response.headers.get('content-type') ?? '', /application\\/problem\\+json/);
+      assert.match(response.headers.get('content-type') ?? '', /application\/problem\+json/);
       await response.arrayBuffer();
     }
   });

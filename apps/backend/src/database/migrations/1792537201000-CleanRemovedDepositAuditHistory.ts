@@ -5,13 +5,10 @@ export class CleanRemovedDepositAuditHistory1792537201000 implements MigrationIn
   name = 'CleanRemovedDepositAuditHistory1792537201000';
 
   async up(runner: QueryRunner): Promise<void> {
-    // Ordinary rental payment and refund audit entries still point to a valid payment.
-    await runner.query(`DELETE FROM public.audit_logs AS audit
-      WHERE audit."entityType" = 'payment'
-        AND (audit.metadata->>'kind' = 'DEPOSIT'
-          OR (audit."entityId" IS NOT NULL AND NOT EXISTS (
-            SELECT 1 FROM public.payments AS payment WHERE payment.id::text = audit."entityId"
-          )))`);
+    // Only delete records explicitly identified as deposit audits.
+    // Other orphaned payment audits may be legitimate financial history.
+    await runner.query(`DELETE FROM public.audit_logs
+      WHERE "entityType" = 'payment' AND metadata->>'kind' = 'DEPOSIT'`);
   }
 
   down(): Promise<void> {
