@@ -3083,7 +3083,6 @@
             "type": "string",
             "enum": [
               "RENTAL",
-              "DEPOSIT",
               "REFUND"
             ]
           },

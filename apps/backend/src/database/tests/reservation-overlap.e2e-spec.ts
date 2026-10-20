@@ -95,7 +95,7 @@ describe('reservation overlap database constraint', () => {
     if (!dataSource.isInitialized) return;
     assertSafeE2eDatabase();
     await dataSource.query(
-      'TRUNCATE TABLE rate_limit_windows, reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE reservations, vehicle_events, vehicles, branches RESTART IDENTITY CASCADE',
     );
   });
 

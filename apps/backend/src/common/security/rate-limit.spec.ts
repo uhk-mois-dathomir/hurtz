@@ -3,10 +3,10 @@ import { describe, it } from 'node:test';
 
 import {
   credentialAccountKey,
-  FixedWindowRateLimiter,
   findMatchingRule,
   type RateLimitRule,
 } from './rate-limit';
+import { FixedWindowRateLimiter } from './rate-limit-test-helper';
 
 const loginRule: RateLimitRule = {
   method: 'POST',

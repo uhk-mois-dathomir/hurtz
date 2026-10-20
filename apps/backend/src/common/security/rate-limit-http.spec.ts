@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 
 import { createRateLimitMiddleware } from './rate-limit';
+import { FixedWindowRateLimiter } from './rate-limit-test-helper';
 
 @Module({})
 class TestModule {}
@@ -24,7 +25,7 @@ describe('rate limiting over HTTP', () => {
       createRateLimitMiddleware([
         { method: 'POST', path: '/api/auth/login', limit: 3, windowMs: 60_000 },
         { method: 'POST', path: '/oauth/consent', limit: 3, windowMs: 60_000 },
-      ]),
+      ], new FixedWindowRateLimiter()),
     );
     app.use((_request: Request, response: Response) => {
       response.status(204).end();

@@ -53,8 +53,7 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
         logging: false,
         logger: new SlowQueryLogger(),
         maxQueryExecutionTime: config.getOrThrow<number>('DB_SLOW_QUERY_MS'),
-        // Sized per replica: (DB_POOL_MAX + 2 limiter connections) * replicas must stay below the
-        // PostgreSQL max_connections budget. Requests queue instead of
+        // Pool size applies to the main application data source. Requests queue instead of
         // opening unbounded connections, and dead sockets are reclaimed.
         extra: {
           max: config.getOrThrow<number>('DB_POOL_MAX'),

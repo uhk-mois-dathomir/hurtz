@@ -123,7 +123,7 @@ Nástroje MCP (všechny přes `src/modules/mcp/`):
 - `cancel_reservation`: storno vlastní rezervace
 - `get_my_profile`: vlastní kontaktní údaje, řidičský průkaz a stav jeho ověření
 - `update_my_profile`: změna telefonu, data narození a údajů řidičského průkazu; změna průkazu ruší ověření
-- `get_reservation_statement`: vlastní vyúčtování, doplatky, držená/použitá kauce a její použití
+- `get_reservation_statement`: vlastní vyúčtování, doplatky, zaplacené nájemné a zbývající doplatek
 - `list_reservation_payments`: vlastní platby a refundace včetně stavu
 - `get_rental_instructions`: termíny, adresy, otevírací doba a podmínky vlastní výpůjčky
 - `quote_reservation_change`: nabídka změny termínu nebo prodloužení s novou celkovou cenou
@@ -261,7 +261,7 @@ aby zůstal funkční stávající registrační a rezervační formulář.
 
 Platbu založte například s tělem
 `{ "reservationId": "UUID rezervace", "kind": "RENTAL", "method": "SIMULATED", "amount": 1000 }`.
-Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`; nové kauce se neevidují.
+Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`; evidují se jen platby nájemného a jejich vratky.
 Nová platba má stav `PENDING`; přes endpoint pro stav ji označte `{ "status": "PAID" }`
 nebo `{ "status": "FAILED" }`. Vrácení peněz přijímá `{ "amount": 200 }` a vytvoří
 samostatný záznam navázaný na původní platbu. Měna se přebírá z rezervace.
@@ -285,14 +285,12 @@ a kolize rezervací se servisními blokacemi i při přímém SQL zápisu.
 ### Jednoduché vyúčtování
 
 Cena rezervace je součinem sjednané denní sazby a počtu účtovaných dnů.
-Dodatečné platební položky, sazby za kilometry, pozdní vrácení a kauce byly
+Dodatečné platební položky a sazby za kilometry a pozdní vrácení byly
 odstraněny. `GET /api/payments/reservations/:id/statement` vrací cenu
 pronájmu, uhrazené nájemné a zbývající částku. Nadále je možné evidovat
 platbu za pronájem (`kind: "RENTAL"`) a provést refundaci.
 
-Historické platby `DEPOSIT` zůstávají v tabulce `payments` pro
-dohledatelnost a případné vrácení. Nové kauce ani započtení na příplatky
-vytvořit nelze.
+Platby obsahují pouze nájemné (`RENTAL`) a vratky (`REFUND`). Historické platby předchozího typu jsou odstraněny datovou migrací.
 
 ### Platnost a skupiny řidičského průkazu
 
@@ -392,7 +390,7 @@ existující databázi je nutná záloha. Migraci aplikujte pomocí
 ## Omezení požadavků a bezpečnost relací
 
 Rate limiting REST, přihlašování, MCP i rezervačních zápisů sdílí PostgreSQL tabulku
-`rate_limit_windows`. Rozpočet účtu/IP platí přes všechny repliky a přežije restart
+paměťové úložiště NestJS throttleru. Limity se resetují při restartu backendu a nejsou sdíleny mezi replikami
 backendu. Klíče jsou SHA-256 otisky; úložiště má nejvýše 20000 položek. Nové klíče
 uvolňují expirované položky, živé rozpočty se nevyhazují. Při naplnění se další
 klienti dočasně odmítnou. Při chybě úložiště se požadavek odmítne (REST 503),

@@ -90,9 +90,6 @@ export class PaymentsService {
       if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
       if (payment.status !== PaymentStatus.PENDING)
         throw new ConflictException('A processed payment cannot change status');
-      if (status === PaymentStatus.PAID && payment.kind === PaymentKind.DEPOSIT) {
-        throw new ConflictException('Security deposits are no longer accepted');
-      }
       if (status === PaymentStatus.PAID && !reservation.canCollectPayment) {
         throw new ConflictException('Cannot collect payment for a cancelled or missed reservation');
       }
@@ -113,7 +110,7 @@ export class PaymentsService {
       const original = await this.payments.findForUpdate(id);
       if (original === null) throw new NotFoundException('Payment not found');
       if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
-        throw new ConflictException('Only a paid rental or historical deposit can be refunded');
+        throw new ConflictException('Only a paid rental payment can be refunded');
       }
       const refunded = await this.payments.refundedAmount(id);
       if (cents + Math.round(refunded * 100) > this.toCents(original.amount)) {
@@ -160,7 +157,6 @@ export class PaymentsService {
             'payment_refund_limit',
             'payment_currency',
             'payment_rental_limit',
-            'payment_deposit_disabled',
           ].includes(String(cause.constraint))
         ) {
           throw new ConflictException(

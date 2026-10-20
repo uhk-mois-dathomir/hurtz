@@ -1,4 +1,3 @@
-import { RateLimitWindow } from '../common/database/rate-limit-window.entity';
 import { VehicleImage } from '../modules/vehicles/entities/vehicle-image.entity';
 import { VehicleServiceRecord } from '../modules/fleet/entities/vehicle-service-record.entity';
 import { resolve } from 'node:path';
@@ -38,7 +37,6 @@ const dataSource = new DataSource({
   // CLI migrations deliberately have no request SQL timeouts.
   extra: { options: `-c hurtz.business_time_zone=${environment.BUSINESS_TIME_ZONE}` },
   entities: [
-    RateLimitWindow,
     VehicleServiceRecord,
     CustomerProfile,
     Payment,

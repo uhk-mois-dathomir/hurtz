@@ -146,7 +146,7 @@ export const PaymentsControllerListResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),
@@ -187,7 +187,7 @@ export const PaymentsControllerCreateBody = zod.object({
 export const PaymentsControllerCreateResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),
@@ -205,7 +205,7 @@ export const PaymentsControllerSetStatusBody = zod.object({
 export const PaymentsControllerSetStatusResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),
@@ -228,7 +228,7 @@ export const PaymentsControllerRefundBody = zod.object({
 export const PaymentsControllerRefundResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),

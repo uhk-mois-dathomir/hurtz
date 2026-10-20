@@ -1,6 +1,6 @@
 import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { CustomersService } from '../../customers/services/customers.service';
@@ -108,7 +108,7 @@ export class ReservationsService {
     private readonly branchesService: BranchesService,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     private readonly customers: CustomersService,
-    rateLimiter: PostgresRateLimiter,
+    rateLimiter: NestRateLimiter,
     @Optional() private readonly config?: ConfigService,
     @Optional() private readonly auditService?: AuditService,
   ) {

@@ -1,6 +1,6 @@
 import { AuditSource } from '../../audit/entities/audit-log.entity';
-import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
-import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -48,7 +48,7 @@ async function setup(
   const moduleRef = await Test.createTestingModule({
     providers: [
       McpService,
-      { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+      { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       { provide: CustomersService, useValue: options.customers ?? {} },
       { provide: PaymentsService, useValue: options.payments ?? {} },
       { provide: ReservationsService, useValue: reservations },

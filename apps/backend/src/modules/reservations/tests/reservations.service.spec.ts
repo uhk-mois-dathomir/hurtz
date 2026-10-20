@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
-import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
-import { FixedWindowRateLimiter } from '../../../common/security/rate-limit';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
 import { BadRequestException } from '@nestjs/common';
 import { CustomersService } from '../../customers/services/customers.service';
@@ -66,7 +66,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: ReservationsRepository, useValue: { findById: async () => reservation } },
@@ -94,7 +94,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -164,7 +164,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -216,7 +216,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -282,7 +282,7 @@ describe('AI-approved quote revalidation', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -351,7 +351,7 @@ describe('Customer reservation paging', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
@@ -387,7 +387,7 @@ describe('advisory reservation quote', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: {} },
         {
           provide: TransactionHost,
@@ -447,7 +447,7 @@ describe('shared reservation mutation budget', () => {
     const module = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        { provide: PostgresRateLimiter, useValue: new FixedWindowRateLimiter() },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         ...[
           CustomersService,
           TransactionHost,

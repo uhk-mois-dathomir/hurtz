@@ -24,56 +24,6 @@ export interface RateLimiter {
   ): RateLimitDecision | Promise<RateLimitDecision>;
 }
 
-interface CounterWindow {
-  count: number;
-  resetAt: number;
-}
-
-// Memory is bounded for rotating source addresses. Never evict live windows:
-// otherwise cycling enough addresses/accounts would reset an attacker's budget.
-const MAX_TRACKED_COUNTERS = 20_000;
-const CLEANUP_INTERVAL_MS = 1000;
-const MILLISECONDS_PER_SECOND = 1000;
-const UNKNOWN_CLIENT = 'unknown';
-
-export class FixedWindowRateLimiter {
-  private readonly counters = new Map<string, CounterWindow>();
-  private nextCleanupAt = 0;
-
-  consume(key: string, rule: RateLimitRule, now: number): RateLimitDecision {
-    const existing = this.counters.get(key);
-    if (existing === undefined || existing.resetAt <= now) {
-      this.pruneExpired(now);
-      if (existing === undefined && this.counters.size >= MAX_TRACKED_COUNTERS) {
-        return { status: 'throttled', retryAfterSeconds: 1 };
-      }
-      this.counters.set(key, { count: 1, resetAt: now + rule.windowMs });
-      return { status: 'allowed' };
-    }
-
-    if (existing.count >= rule.limit) {
-      return {
-        status: 'throttled',
-        retryAfterSeconds: Math.max(
-          1,
-          Math.ceil((existing.resetAt - now) / MILLISECONDS_PER_SECOND),
-        ),
-      };
-    }
-
-    existing.count += 1;
-    return { status: 'allowed' };
-  }
-
-  private pruneExpired(now: number): void {
-    if (now < this.nextCleanupAt) return;
-    this.nextCleanupAt = now + CLEANUP_INTERVAL_MS;
-    for (const [key, window] of this.counters) {
-      if (window.resetAt <= now) this.counters.delete(key);
-    }
-  }
-}
-
 export function findMatchingRule(
   rules: readonly RateLimitRule[],
   method: string,
@@ -119,9 +69,47 @@ export function credentialAccountKey(
   return `account:${createHash('sha256').update(email).digest('hex')}`;
 }
 
+const MINUTE_MS = 60_000;
+export const PUBLIC_RATE_LIMIT_RULES: readonly RateLimitRule[] = [
+  { method: 'GET', path: '/api/weather', includeChildren: true, limit: 30, windowMs: MINUTE_MS },
+  { method: 'POST', path: '/api/reservations/quote', limit: 30, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/api/reservations/availability', limit: 60, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/api/vehicles', includeChildren: true, limit: 120, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/api/branches', includeChildren: true, limit: 120, windowMs: MINUTE_MS },
+  { method: 'POST', path: '/api/auth/login', limit: 20, windowMs: 5 * MINUTE_MS },
+  { method: 'POST', path: '/api/auth/register', limit: 30, windowMs: 15 * MINUTE_MS },
+  { method: 'POST', path: '/api/auth/change-password', limit: 20, windowMs: 15 * MINUTE_MS },
+  // Consent accepts Hurtz credentials, so it needs the same budget as login.
+  { method: 'POST', path: '/oauth/consent', limit: 20, windowMs: 5 * MINUTE_MS },
+  { method: 'POST', path: '/oauth/register-account', limit: 30, windowMs: 15 * MINUTE_MS },
+  // Open dynamic client registration is unauthenticated by design (RFC 7591).
+  { method: 'POST', path: '/oauth/register', limit: 20, windowMs: 60 * MINUTE_MS },
+  { method: 'POST', path: '/oauth/token', limit: 120, windowMs: 5 * MINUTE_MS },
+  // AI hosts can share an egress IP. This coarse ceiling allows bursts and
+  // handshakes; actual MCP tool calls have separate per-account budgets.
+  { method: 'POST', path: '/mcp', limit: 1200, windowMs: MINUTE_MS },
+  { method: 'GET', path: '/mcp', limit: 1200, windowMs: MINUTE_MS },
+  { method: 'DELETE', path: '/mcp', limit: 1200, windowMs: MINUTE_MS },
+];
+
+export async function checkRateLimit(
+  request: Pick<Request, 'method' | 'path' | 'body' | 'ip'>,
+  rules: readonly RateLimitRule[],
+  limiter: RateLimiter,
+): Promise<RateLimitDecision | null> {
+  const rule = findMatchingRule(rules, request.method, request.path);
+  if (rule === null) return null;
+  const client = request.ip ?? 'unknown';
+  let decision = await limiter.consume(`${rule.method} ${rule.path} ${client}`, rule);
+  const accountKey = credentialAccountKey(request);
+  if (decision.status === 'allowed' && accountKey !== null)
+    decision = await limiter.consume(accountKey, ACCOUNT_RULE);
+  return decision;
+}
+
 export function createRateLimitMiddleware(
   rules: readonly RateLimitRule[],
-  limiter: RateLimiter = new FixedWindowRateLimiter(),
+  limiter: RateLimiter,
 ): (request: Request, response: Response, next: NextFunction) => void {
   return (request, response, next) => {
     void handle(request, response, next).catch(() => {
@@ -138,19 +126,10 @@ export function createRateLimitMiddleware(
   };
 
   async function handle(request: Request, response: Response, next: NextFunction): Promise<void> {
-    const rule = findMatchingRule(rules, request.method, request.path);
-    if (rule === null) {
+    const decision = await checkRateLimit(request, rules, limiter);
+    if (decision === null) {
       next();
       return;
-    }
-
-    // request.ip honours the configured trust proxy setting; an absent address
-    // shares one conservative bucket rather than bypassing the limit entirely.
-    const client = request.ip ?? UNKNOWN_CLIENT;
-    let decision = await limiter.consume(`${rule.method} ${rule.path} ${client}`, rule, Date.now());
-    const accountKey = credentialAccountKey(request);
-    if (decision.status === 'allowed' && accountKey !== null) {
-      decision = await limiter.consume(accountKey, ACCOUNT_RULE, Date.now());
     }
     if (decision.status === 'allowed') {
       next();

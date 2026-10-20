@@ -1,4 +1,4 @@
-import { PostgresRateLimiter } from '../../../common/security/postgres-rate-limiter';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { MAX_PAGE } from '../../../common/dto/pagination';
 import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
 import { ForbiddenException, Injectable, OnModuleDestroy } from '@nestjs/common';
@@ -128,7 +128,7 @@ export class McpService implements OnModuleDestroy {
     private readonly branchesService: BranchesService,
     private readonly customersService: CustomersService,
     private readonly paymentsService: PaymentsService,
-    rateLimiter: PostgresRateLimiter,
+    rateLimiter: NestRateLimiter,
   ) {
     this.toolLimiter = rateLimiter;
   }

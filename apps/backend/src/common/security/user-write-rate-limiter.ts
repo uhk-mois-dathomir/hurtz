@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-import { FixedWindowRateLimiter, type RateLimitRule, type RateLimiter } from './rate-limit';
+import { type RateLimitRule, type RateLimiter } from './rate-limit';
 
 const RESERVATION_WRITE_RULE: RateLimitRule = {
   method: 'WRITE',
@@ -20,7 +20,7 @@ export class WriteRateLimitException extends HttpException {
 
 /** Share the account budget across REST and MCP, including unsuccessful attempts. */
 export class UserWriteRateLimiter {
-  constructor(private readonly limiter: RateLimiter = new FixedWindowRateLimiter()) {}
+  constructor(private readonly limiter: RateLimiter) {}
 
   async assertAllowed(userId: string, now = Date.now()): Promise<void> {
     const decision = await this.limiter.consume(userId, RESERVATION_WRITE_RULE, now);

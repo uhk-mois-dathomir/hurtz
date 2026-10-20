@@ -27,7 +27,7 @@ celková cena je `dailyRate × rentalDays`. Po vytvoření rezervace se do
 `reservations` uchovává `dailyRateSnapshot`, `rentalDays`, `currency`
 a `totalPrice`. Při změně data se zachovává původní sjednaná denní sazba.
 
-Zrušeny jsou sazby za kilometry, pozdní vrácení i kauce. Vrácení auta stále
+Zrušeny jsou sazby za kilometry a pozdní vrácení. Vrácení auta stále
 eviduje tachometr, stav paliva a poznámky, ale nevytváří další platební
 položky. Původní tabulky `reservation_charges`, `deposit_applications` a
 `reservation_amendments` jsou odstraněny; datumové změny dál zaznamenává
@@ -39,9 +39,7 @@ audit `change_reservation`.
 částku. `PATCH /api/payments/:id/status` potvrdí nebo zamítne platbu;
 `POST /api/payments/:id/refunds` zapisuje refundaci. Endpoint
 `GET /api/payments/reservations/:id/statement` vrací `baseRent`,
-`totalDue`, `rentalPaid`, `rentalRemaining` a měnu. Nové kauce
-nelze zakládat; existující historické platby `DEPOSIT` zůstávají v
-`payments` a lze je případně vrátit, pokud byly uhrazené.
+`totalDue`, `rentalPaid`, `rentalRemaining` a měnu. Evidují se pouze platby nájemného a vratky; historické záznamy odstranila migrace.
 
 ## Řidičský průkaz
 

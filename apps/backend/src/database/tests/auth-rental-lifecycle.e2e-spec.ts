@@ -46,7 +46,7 @@ function hasConstraint(error: unknown, constraint: string): boolean {
 async function cleanDatabase(): Promise<void> {
   assertSafeE2eDatabase();
   await dataSource.query(
-    'TRUNCATE TABLE rate_limit_windows, ' +
+    'TRUNCATE TABLE ' +
       'audit_logs, auth_sessions, ' +
       'reservation_idempotency, vehicle_blocks, reservations, vehicle_events, vehicles, branches, users ' +
       'RESTART IDENTITY CASCADE',
@@ -857,12 +857,12 @@ describe('authenticated rental lifecycle e2e', () => {
       body: { status: 'FAILED' },
     });
     assert.equal(immutable.response.status, 409);
-    const unsupportedDeposit = await request('/payments', {
+    const unsupportedPaymentKind = await request('/payments', {
       method: 'POST',
       cookie: fixture.admin,
-      body: { reservationId: fixture.reservationId, kind: 'DEPOSIT', method: 'CASH', amount: 5000 },
+      body: { reservationId: fixture.reservationId, kind: 'INVALID', method: 'CASH', amount: 5000 },
     });
-    assert.equal(unsupportedDeposit.response.status, 400);
+    assert.equal(unsupportedPaymentKind.response.status, 400);
     const overpayment = await request('/payments', {
       method: 'POST',
       cookie: fixture.admin,
