@@ -14,7 +14,7 @@ export class FixedWindowRateLimiter {
   private readonly counters = new Map<string, CounterWindow>();
   private nextCleanupAt = 0;
 
-  consume(key: string, rule: RateLimitRule, now: number): RateLimitDecision {
+  consume(key: string, rule: RateLimitRule, now = Date.now()): RateLimitDecision {
     const existing = this.counters.get(key);
     if (existing === undefined || existing.resetAt <= now) {
       this.pruneExpired(now);

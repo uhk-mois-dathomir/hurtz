@@ -389,16 +389,17 @@ existující databázi je nutná záloha. Migraci aplikujte pomocí
 
 ## Omezení požadavků a bezpečnost relací
 
-Rate limiting REST, přihlašování, MCP i rezervačních zápisů sdílí PostgreSQL tabulku
-paměťové úložiště NestJS throttleru. Limity se resetují při restartu backendu a nejsou sdíleny mezi replikami
-backendu. Klíče jsou SHA-256 otisky; úložiště má nejvýše 20000 položek. Nové klíče
-uvolňují expirované položky, živé rozpočty se nevyhazují. Při naplnění se další
-klienti dočasně odmítnou. Při chybě úložiště se požadavek odmítne (REST 503),
-nikoli propustí bez limitu. Redis ani další externí služba nejsou potřeba.
-Produkční služby vyžadují sdílený provider; paměťový adaptér se používá v unit testech.
-Rate limiter má vlastní pool nejvýše dvou spojení na repliku s timeoutem připojení
-2 s, SQL 2 s a čekání na zámek 1 s. Do rozpočtu PostgreSQL počítejte
-`(DB_POOL_MAX + 2) * počet_replik` a další administrační spojení.
+Rate limiting vybraných REST endpointů, přihlašování, OAuth, MCP a rezervačních
+zápisů používá společné paměťové úložiště `@nestjs/throttler` v rámci jedné
+instance backendu. Nevytváří databázové tabulky ani vlastní PostgreSQL spojení.
+Limity se po restartu resetují a mezi více instancemi nejsou sdíleny; nasazení
+s jednou instancí proto nepotřebuje Redis. Klíče jsou SHA-256 otisky.
+Standardní úložiště NestJS nemá vlastní hranici 20000 klíčů (tu používá jen
+testovací `FixedWindowRateLimiter`). Po překročení limitu se požadavky blokují
+po dobu příslušného okna; odmítnutí blokaci neprodlužují. Při selhání úložiště
+se požadavek zamítne, REST vrací HTTP 503. Globální guard uplatňuje jen pravidla
+výslovně vyjmenovaná v `PUBLIC_RATE_LIMIT_RULES`, nikoli plošný limit na každou
+REST cestu.
 
 Veřejné REST endpointy mají samostatné limity na IP:
 
@@ -458,8 +459,8 @@ se používá `TransactionHost.withTransaction(() => ...)` bez manageru v callba
 
 REST i MCP volají stejnou doménovou operaci. Ta uloží změnu i audit ve společné
 transakci a dostane pouze zdroj auditu (`REST` / `MCP`). Ověření hesla při přihlášení
-zůstává před transakcí. Rate limiting používá nezávislý `DataSource`, který není
-registrovaný do transakčního kontextu; jeho čítače se nevracejí s neúspěšnou operací.
+zůstává před transakcí. Rate limiting používá paměťové úložiště NestJS mimo
+transakční kontext; pokusy se proto započítávají i při neúspěšné operaci.
 
 ## Databázové limity a odolnost
 
@@ -472,7 +473,7 @@ Cenová nabídka čte konzistentní snapshot (`REPEATABLE READ`) bez zámku vozi
 Závazná rezervace nadále zamyká vozidlo a znovu kontroluje cenu i dostupnost.
 Vytvoření, změna a zrušení rezervace sdílejí limit 30 pokusů za minutu na účet
 napříč REST a MCP. Započítávají se i neúspěšné pokusy; REST vrací 429 a `Retry-After`,
-MCP vrací `RATE_LIMITED` a prodlevu. Všechny repliky sdílejí stejné databázové rozpočty.
+MCP vrací `RATE_LIMITED` a prodlevu. Počítadla se sdílejí pouze uvnitř jedné instance backendu.
 
 `DB_LOCK_TIMEOUT_MS` (3000 ms) omezuje čekání na SQL zámky a musí být kratší než
 `DB_STATEMENT_TIMEOUT_MS` (15000 ms). Platí pro všechna aplikační pool spojení,
