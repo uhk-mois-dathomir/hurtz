@@ -37,6 +37,11 @@ export class BranchesService {
     return branches.map(BranchResponseDto.fromEntity);
   }
 
+  async listAll(): Promise<BranchResponseDto[]> {
+    const branches = await this.branchesRepository.findAll();
+    return branches.map(BranchResponseDto.fromEntity);
+  }
+
   async assertActive(name: string, manager?: EntityManager): Promise<void> {
     const branch = await this.branchesRepository.findByName(name.trim(), manager);
     if (branch === null || !branch.isActive) {

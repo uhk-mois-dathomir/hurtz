@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -51,4 +52,13 @@ export class AdminReservationsQueryDto {
   @IsOptional()
   @IsISO8601({ strict: true })
   startTo?: string;
+
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Ordering by pick-up time; ASC lists the nearest pick-ups first',
+  })
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  order: 'ASC' | 'DESC' = 'DESC';
 }

@@ -37,6 +37,11 @@ export class BranchesRepository {
     });
   }
 
+  /** Administration must also see deactivated branches so they can be restored. */
+  findAll(): Promise<Branch[]> {
+    return this.repository.find({ order: { name: 'ASC' } });
+  }
+
   findActive(): Promise<Branch[]> {
     return this.repository.find({
       where: { isActive: true },

@@ -1,0 +1,267 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { useFieldArray, useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
+import type { Branch } from '../../../shared/api/types';
+
+export const WEEKDAYS = [
+  [1, 'Mon'],
+  [2, 'Tue'],
+  [3, 'Wed'],
+  [4, 'Thu'],
+  [5, 'Fri'],
+  [6, 'Sat'],
+  [7, 'Sun'],
+] as const;
+
+const OPENS_AT_PATTERN = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+const CLOSES_AT_PATTERN = /^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/;
+const MAX_OPENING_PERIODS = 42;
+
+const openingPeriodSchema = z
+  .object({
+    dayOfWeek: z.string(),
+    opensAt: z.string().regex(OPENS_AT_PATTERN, 'Use HH:MM'),
+    closesAt: z.string().regex(CLOSES_AT_PATTERN, 'Use HH:MM or 24:00'),
+  })
+  .refine((period) => period.opensAt < period.closesAt, {
+    path: ['closesAt'],
+    message: 'Closing time must be after opening time',
+  });
+
+const branchSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(120),
+  address: z.string().trim().max(240),
+  timeZone: z.string().trim().min(1, 'Time zone is required'),
+  latitude: z
+    .string()
+    .refine(
+      (value) => value === '' || (Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 90),
+      'Invalid latitude',
+    ),
+  longitude: z
+    .string()
+    .refine(
+      (value) => value === '' || (Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 180),
+      'Invalid longitude',
+    ),
+  /** Unrestricted means the branch is never closed; the backend models that as null. */
+  isUnrestricted: z.boolean(),
+  openingHours: z.array(openingPeriodSchema).max(MAX_OPENING_PERIODS),
+});
+
+export type BranchFormValues = z.infer<typeof branchSchema>;
+
+/** The shape both create and update accept; `isActive` is toggled from the table. */
+export interface BranchFormOutput {
+  readonly name: string;
+  readonly address?: string;
+  readonly timeZone: string;
+  readonly latitude?: number;
+  readonly longitude?: number;
+  readonly openingHours: { dayOfWeek: number; opensAt: string; closesAt: string }[] | null;
+}
+
+const SERVER_FIELDS = [
+  'name',
+  'address',
+  'timeZone',
+  'latitude',
+  'longitude',
+  'openingHours',
+] as const satisfies readonly (keyof BranchFormValues)[];
+
+const EMPTY_BRANCH: BranchFormValues = {
+  name: '',
+  address: '',
+  timeZone: 'Europe/Prague',
+  latitude: '',
+  longitude: '',
+  isUnrestricted: true,
+  openingHours: [],
+};
+
+function toFormValues(branch: Branch): BranchFormValues {
+  return {
+    name: branch.name,
+    address: branch.address ?? '',
+    timeZone: branch.timeZone,
+    latitude: branch.latitude === null ? '' : String(branch.latitude),
+    longitude: branch.longitude === null ? '' : String(branch.longitude),
+    isUnrestricted: branch.openingHours === null,
+    openingHours: (branch.openingHours ?? []).map((period) => ({
+      dayOfWeek: String(period.dayOfWeek),
+      opensAt: period.opensAt,
+      closesAt: period.closesAt,
+    })),
+  };
+}
+
+function toOutput(values: BranchFormValues): BranchFormOutput {
+  return {
+    name: values.name.trim(),
+    address: values.address.trim() === '' ? undefined : values.address.trim(),
+    timeZone: values.timeZone.trim(),
+    latitude: values.latitude === '' ? undefined : Number(values.latitude),
+    longitude: values.longitude === '' ? undefined : Number(values.longitude),
+    openingHours: values.isUnrestricted
+      ? null
+      : values.openingHours.map((period) => ({
+          dayOfWeek: Number(period.dayOfWeek),
+          opensAt: period.opensAt,
+          closesAt: period.closesAt,
+        })),
+  };
+}
+
+interface BranchFormProps {
+  readonly title: string;
+  readonly submitLabel: string;
+  /** Omitted when creating a new branch. */
+  readonly branch?: Branch;
+  readonly onSubmit: (input: BranchFormOutput) => Promise<unknown>;
+}
+
+export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormProps) {
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSaved, setIsSaved] = useState(false);
+
+  const form = useForm<BranchFormValues>({
+    resolver: zodResolver(branchSchema),
+    // Re-syncs when another branch is selected in the table.
+    values: branch === undefined ? EMPTY_BRANCH : toFormValues(branch),
+  });
+  const periods = useFieldArray({ control: form.control, name: 'openingHours' });
+  const isUnrestricted = form.watch('isUnrestricted');
+
+  const submit = form.handleSubmit(async (values) => {
+    setErrorMessage(null);
+    setIsSaved(false);
+    try {
+      await onSubmit(toOutput(values));
+      setIsSaved(true);
+      if (branch === undefined) form.reset(EMPTY_BRANCH);
+    } catch (error: unknown) {
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      for (const field of assigned.fields) {
+        form.setError(field.name, { type: 'server', message: field.message });
+      }
+      setErrorMessage(summarizeServerError(error, assigned));
+    }
+  });
+
+  return (
+    <form
+      className="fleet-editor stack-md"
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+    >
+      <h2>{title}</h2>
+      <div className="form-grid">
+        <label>
+          Name
+          <input maxLength={120} {...form.register('name')} />
+          <span className="field-error">{form.formState.errors.name?.message}</span>
+        </label>
+        <label>
+          Address
+          <input maxLength={240} placeholder="optional" {...form.register('address')} />
+          <span className="field-error">{form.formState.errors.address?.message}</span>
+        </label>
+        <label>
+          Time zone
+          <input placeholder="Europe/Prague" {...form.register('timeZone')} />
+          <span className="field-error">{form.formState.errors.timeZone?.message}</span>
+        </label>
+        <label>
+          Latitude
+          <input inputMode="decimal" {...form.register('latitude')} />
+          <span className="field-error">{form.formState.errors.latitude?.message}</span>
+        </label>
+        <label>
+          Longitude
+          <input inputMode="decimal" {...form.register('longitude')} />
+          <span className="field-error">{form.formState.errors.longitude?.message}</span>
+        </label>
+      </div>
+
+      <fieldset className="stack-md">
+        <legend className="eyebrow">Opening hours</legend>
+        <label>
+          <input type="checkbox" {...form.register('isUnrestricted')} /> Open around the clock (no
+          restriction)
+        </label>
+        {!isUnrestricted && (
+          <>
+            {periods.fields.length === 0 && (
+              <p className="muted">
+                No period defined — the branch counts as closed all week and cannot be booked.
+              </p>
+            )}
+            {periods.fields.map((field, index) => (
+              <div className="form-grid" key={field.id}>
+                <label>
+                  Day
+                  <select {...form.register(`openingHours.${index}.dayOfWeek`)}>
+                    {WEEKDAYS.map(([value, label]) => (
+                      <option key={value} value={String(value)}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Opens
+                  <input placeholder="08:00" {...form.register(`openingHours.${index}.opensAt`)} />
+                  <span className="field-error">
+                    {form.formState.errors.openingHours?.[index]?.opensAt?.message}
+                  </span>
+                </label>
+                <label>
+                  Closes
+                  <input placeholder="18:00" {...form.register(`openingHours.${index}.closesAt`)} />
+                  <span className="field-error">
+                    {form.formState.errors.openingHours?.[index]?.closesAt?.message}
+                  </span>
+                </label>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => periods.remove(index)}
+                >
+                  Remove period
+                </button>
+              </div>
+            ))}
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={periods.fields.length >= MAX_OPENING_PERIODS}
+              onClick={() =>
+                periods.append({ dayOfWeek: '1', opensAt: '08:00', closesAt: '18:00' })
+              }
+            >
+              Add period
+            </button>
+          </>
+        )}
+      </fieldset>
+
+      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
+      {isSaved && <div className="success-inline">Branch saved.</div>}
+      <button
+        className="button button-primary"
+        type="submit"
+        disabled={form.formState.isSubmitting}
+      >
+        {form.formState.isSubmitting ? 'Saving…' : submitLabel}
+      </button>
+    </form>
+  );
+}

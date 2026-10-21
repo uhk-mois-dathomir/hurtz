@@ -129,7 +129,14 @@ export function ProfilePage() {
   });
 
   const profile = profileQuery.data;
-  const isVerified = profile?.driverLicenseVerifiedAt !== null;
+  // An absent profile is not a verified one, so the check must not read `undefined`
+  // as "not null".
+  const isVerified = profile !== undefined && profile.driverLicenseVerifiedAt !== null;
+  const hasLicenceDetails =
+    profile !== undefined &&
+    profile.driverLicenseNumber !== null &&
+    profile.driverLicenseValidUntil !== null &&
+    profile.driverLicenseCategories.length > 0;
 
   return (
     <div className="stack-lg">
@@ -155,6 +162,11 @@ export function ProfilePage() {
                 <p>
                   Verified on {formatDateTime(profile.driverLicenseVerifiedAt ?? '')}. You are ready
                   to pick up a car.
+                </p>
+              ) : hasLicenceDetails ? (
+                <p>
+                  Your licence details are filled in but not verified yet. Bring the licence to the
+                  branch; an administrator confirms it when you collect the car.
                 </p>
               ) : (
                 <p>

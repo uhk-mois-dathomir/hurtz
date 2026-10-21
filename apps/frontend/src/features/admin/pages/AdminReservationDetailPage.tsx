@@ -6,8 +6,8 @@ import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import { getCustomerProfile, setDriverLicenseVerified } from '../../customers/api/customers.api';
-import { getMyReservation } from '../../reservations/api/reservations.api';
 import {
+  getAdminReservation,
   getDriverVerification,
   getReservationCharges,
   markNoShow,
@@ -26,7 +26,7 @@ export function AdminReservationDetailPage() {
 
   const reservationQuery = useQuery({
     queryKey: ['admin-reservation', reservationId],
-    queryFn: () => getMyReservation(reservationId),
+    queryFn: () => getAdminReservation(reservationId),
     enabled: reservationId !== '',
   });
   const chargesQuery = useQuery({
@@ -41,12 +41,14 @@ export function AdminReservationDetailPage() {
   });
 
   const reservation = reservationQuery.data;
-  const customerUserId = verificationQuery.data?.snapshot?.customerUserId;
+  // Taken from the reservation itself, not from the licence snapshot, so the
+  // profile is reachable before the car is handed over.
+  const customerUserId = reservation?.customerUserId ?? null;
 
   const profileQuery = useQuery({
     queryKey: ['customer-profile', customerUserId],
     queryFn: () => getCustomerProfile(customerUserId ?? ''),
-    enabled: customerUserId !== undefined,
+    enabled: customerUserId !== null,
   });
 
   const refresh = async (): Promise<void> => {
@@ -212,9 +214,33 @@ export function AdminReservationDetailPage() {
                   loadingLabel="Loading licence…"
                 >
                   {verificationQuery.data?.snapshot === null ? (
-                    <p className="muted">
-                      No licence snapshot yet — it is captured when the car is handed over.
-                    </p>
+                    <>
+                      <p className="muted">
+                        No licence snapshot yet — it is captured when the car is handed over. The
+                        details below come from the customer's profile and are not proof of
+                        eligibility.
+                      </p>
+                      {profileQuery.data !== undefined && (
+                        <dl className="spec-grid">
+                          <div>
+                            <dt className="muted">Number</dt>
+                            <dd>{profileQuery.data.driverLicenseNumber ?? '—'}</dd>
+                          </div>
+                          <div>
+                            <dt className="muted">Valid until</dt>
+                            <dd>{profileQuery.data.driverLicenseValidUntil ?? '—'}</dd>
+                          </div>
+                          <div>
+                            <dt className="muted">Categories</dt>
+                            <dd>
+                              {profileQuery.data.driverLicenseCategories.length === 0
+                                ? '—'
+                                : profileQuery.data.driverLicenseCategories.join(', ')}
+                            </dd>
+                          </div>
+                        </dl>
+                      )}
+                    </>
                   ) : (
                     <dl className="spec-grid">
                       <div>

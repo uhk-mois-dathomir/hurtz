@@ -32,6 +32,9 @@ const AdminDashboardPage = lazy(async () => ({
 const AdminReservationsPage = lazy(async () => ({
   default: (await import('../features/admin')).AdminReservationsPage,
 }));
+const AdminOverdueRentalsPage = lazy(async () => ({
+  default: (await import('../features/admin')).AdminOverdueRentalsPage,
+}));
 const AdminReservationDetailPage = lazy(async () => ({
   default: (await import('../features/admin')).AdminReservationDetailPage,
 }));
@@ -79,6 +82,7 @@ export function App() {
             <Route index element={<AdminDashboardPage />} />
             <Route path="reservations" element={<AdminReservationsPage />} />
             <Route path="reservations/:reservationId" element={<AdminReservationDetailPage />} />
+            <Route path="overdue" element={<AdminOverdueRentalsPage />} />
             <Route path="fleet" element={<FleetPage />} />
             <Route path="fleet/:vehicleId" element={<FleetVehiclePage />} />
             <Route path="branches" element={<BranchesPage />} />

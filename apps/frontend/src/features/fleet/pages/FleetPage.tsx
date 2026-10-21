@@ -5,6 +5,8 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
+import { Pagination } from '../../../shared/components/Pagination';
+import { QueryPanel } from '../../../shared/components/QueryPanel';
 import {
   splitServerFieldErrors,
   summarizeServerError,
@@ -12,30 +14,25 @@ import {
 import { createFleetVehicle, getFleet, updateFleetVehicle } from '../api/fleet.api';
 import { CreateFleetVehicleForm } from '../components/CreateFleetVehicleForm';
 import { FleetMap } from '../components/FleetMap';
+import {
+  EDITABLE_STATUS_OPTIONS,
+  editableStatusField,
+  integerField,
+  optionalCoordinateField,
+  toOptionalNumber,
+} from '../components/vehicle-fields';
 
-const FLEET_PAGE_SIZE = 100;
+const FLEET_PAGE_SIZE = 25;
 
+/**
+ * The map-side editor covers the values an operator changes while looking at the
+ * map. Everything else belongs to the vehicle page, which owns the full form.
+ */
 const fleetUpdateSchema = z.object({
-  odometerKm: z
-    .string()
-    .min(1, 'Odometer is required')
-    .refine(
-      (value) => Number.isInteger(Number(value)) && Number(value) >= 0,
-      'Enter a valid odometer',
-    ),
-  status: z.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
-  latitude: z
-    .string()
-    .refine(
-      (value) => value === '' || (Number(value) >= -90 && Number(value) <= 90),
-      'Invalid latitude',
-    ),
-  longitude: z
-    .string()
-    .refine(
-      (value) => value === '' || (Number(value) >= -180 && Number(value) <= 180),
-      'Invalid longitude',
-    ),
+  odometerKm: integerField(0, 2_147_483_647, 'Enter a valid odometer'),
+  status: editableStatusField,
+  latitude: optionalCoordinateField(90, 'Invalid latitude'),
+  longitude: optionalCoordinateField(180, 'Invalid longitude'),
 });
 
 type FleetUpdateForm = z.infer<typeof fleetUpdateSchema>;
@@ -49,15 +46,17 @@ const UPDATE_SERVER_FIELDS = [
 
 export function FleetPage() {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>();
   const fleetQuery = useQuery({
-    queryKey: ['fleet'],
-    queryFn: () => getFleet({ limit: FLEET_PAGE_SIZE }),
+    queryKey: ['fleet', page],
+    queryFn: () => getFleet({ page, limit: FLEET_PAGE_SIZE }),
   });
 
   const selectedVehicle = fleetQuery.data?.items.find(
     (vehicle) => vehicle.id === selectedVehicleId,
   );
+  const isOnRental = selectedVehicle?.status === 'RENTED';
 
   const form = useForm<FleetUpdateForm>({
     resolver: zodResolver(fleetUpdateSchema),
@@ -73,7 +72,7 @@ export function FleetPage() {
     if (selectedVehicle === undefined) return;
     form.reset({
       odometerKm: String(selectedVehicle.odometerKm),
-      status: selectedVehicle.status,
+      status: selectedVehicle.status === 'RENTED' ? 'AVAILABLE' : selectedVehicle.status,
       latitude: selectedVehicle.latitude === null ? '' : String(selectedVehicle.latitude),
       longitude: selectedVehicle.longitude === null ? '' : String(selectedVehicle.longitude),
     });
@@ -84,9 +83,10 @@ export function FleetPage() {
       if (selectedVehicle === undefined) throw new Error('Select a vehicle first');
       return updateFleetVehicle(selectedVehicle.id, {
         odometerKm: Number(value.odometerKm),
-        status: value.status,
-        latitude: value.latitude === '' ? undefined : Number(value.latitude),
-        longitude: value.longitude === '' ? undefined : Number(value.longitude),
+        // Only the return workflow may clear RENTED, so a rented car keeps its state.
+        ...(selectedVehicle.status === 'RENTED' ? {} : { status: value.status }),
+        latitude: toOptionalNumber(value.latitude),
+        longitude: toOptionalNumber(value.longitude),
       });
     },
     onSuccess: async () => {
@@ -111,10 +111,8 @@ export function FleetPage() {
     },
   });
 
-  if (fleetQuery.isLoading) return <div className="panel">Loading fleet…</div>;
-  if (fleetQuery.isError) return <div className="error-panel">{fleetQuery.error.message}</div>;
-
-  const vehicles = fleetQuery.data?.items ?? [];
+  const fleetPage = fleetQuery.data;
+  const vehicles = fleetPage?.items ?? [];
 
   return (
     <div className="stack-lg">
@@ -126,16 +124,16 @@ export function FleetPage() {
         </div>
         <div className="fleet-kpis">
           <div>
-            <strong>{vehicles.length}</strong>
+            <strong>{fleetPage?.total ?? 0}</strong>
             <span>vehicles</span>
           </div>
           <div>
             <strong>{vehicles.filter((vehicle) => vehicle.status === 'AVAILABLE').length}</strong>
-            <span>available</span>
+            <span>available on this page</span>
           </div>
           <div>
             <strong>{vehicles.filter((vehicle) => vehicle.status === 'MAINTENANCE').length}</strong>
-            <span>maintenance</span>
+            <span>maintenance on this page</span>
           </div>
         </div>
       </section>
@@ -145,129 +143,163 @@ export function FleetPage() {
         onCreate={(input) => createMutation.mutateAsync(input)}
       />
 
-      <section className="fleet-grid">
-        <div className="map-card">
-          <FleetMap
-            vehicles={vehicles}
-            selectedVehicleId={selectedVehicleId}
-            onSelect={setSelectedVehicleId}
-          />
-        </div>
-        <aside className="fleet-editor">
-          {selectedVehicle === undefined ? (
-            <div className="empty-selection">
-              <p className="eyebrow">Vehicle editor</p>
-              <h2>Select a car</h2>
-              <p className="muted">Choose a row or a point on the map to update its fleet data.</p>
+      <QueryPanel
+        isPending={fleetQuery.isPending}
+        error={fleetQuery.error}
+        loadingLabel="Loading fleet…"
+      >
+        <>
+          <section className="fleet-grid">
+            <div className="map-card">
+              <FleetMap
+                vehicles={vehicles}
+                selectedVehicleId={selectedVehicleId}
+                onSelect={setSelectedVehicleId}
+              />
             </div>
-          ) : (
-            <form
-              className="stack-md"
-              onSubmit={(event) => {
-                void form.handleSubmit(async (value) => {
-                  setUpdateError(null);
-                  try {
-                    await updateMutation.mutateAsync(value);
-                  } catch (error: unknown) {
-                    const assigned = splitServerFieldErrors(error, UPDATE_SERVER_FIELDS);
-                    for (const field of assigned.fields) {
-                      form.setError(field.name, { type: 'server', message: field.message });
-                    }
-                    setUpdateError(summarizeServerError(error, assigned));
-                  }
-                })(event);
-              }}
-            >
-              <div>
-                <p className="eyebrow">Vehicle editor</p>
-                <h2>
-                  {selectedVehicle.make} {selectedVehicle.model}
-                </h2>
-                <p className="muted">{selectedVehicle.branchName}</p>
-              </div>
-              <label>
-                Odometer (km)
-                <input type="number" min="0" {...form.register('odometerKm')} />
-                <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
-              </label>
-              <label>
-                Status
-                <select {...form.register('status')}>
-                  <option value="AVAILABLE">Available</option>
-                  <option value="RENTED" disabled>
-                    Rented (managed by pick-up)
-                  </option>
-                  <option value="MAINTENANCE">Maintenance</option>
-                  <option value="INACTIVE">Inactive</option>
-                </select>
-              </label>
-              <div className="form-grid">
-                <label>
-                  Latitude
-                  <input inputMode="decimal" {...form.register('latitude')} />
-                </label>
-                <label>
-                  Longitude
-                  <input inputMode="decimal" {...form.register('longitude')} />
-                </label>
-              </div>
-              {updateError !== null && <div className="error-panel">{updateError}</div>}
-              {updateMutation.isSuccess && <div className="success-inline">Fleet data saved.</div>}
-              <button
-                className="button button-primary"
-                type="submit"
-                disabled={updateMutation.isPending}
-              >
-                {updateMutation.isPending ? 'Saving…' : 'Save vehicle'}
-              </button>
-            </form>
-          )}
-        </aside>
-      </section>
+            <aside className="fleet-editor">
+              {selectedVehicle === undefined ? (
+                <div className="empty-selection">
+                  <p className="eyebrow">Vehicle editor</p>
+                  <h2>Select a car</h2>
+                  <p className="muted">
+                    Choose a row or a point on the map to update its fleet data.
+                  </p>
+                </div>
+              ) : (
+                <form
+                  className="stack-md"
+                  onSubmit={(event) => {
+                    void form.handleSubmit(async (value) => {
+                      setUpdateError(null);
+                      try {
+                        await updateMutation.mutateAsync(value);
+                      } catch (error: unknown) {
+                        const assigned = splitServerFieldErrors(error, UPDATE_SERVER_FIELDS);
+                        for (const field of assigned.fields) {
+                          form.setError(field.name, { type: 'server', message: field.message });
+                        }
+                        setUpdateError(summarizeServerError(error, assigned));
+                      }
+                    })(event);
+                  }}
+                >
+                  <div>
+                    <p className="eyebrow">Vehicle editor</p>
+                    <h2>
+                      {selectedVehicle.make} {selectedVehicle.model}
+                    </h2>
+                    <p className="muted">{selectedVehicle.branchName}</p>
+                  </div>
+                  <label>
+                    Odometer (km)
+                    <input type="number" min="0" {...form.register('odometerKm')} />
+                    <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+                  </label>
+                  <label>
+                    Status
+                    <select disabled={isOnRental} {...form.register('status')}>
+                      {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    {isOnRental && (
+                      <span className="muted">Rented — cleared by the return workflow.</span>
+                    )}
+                  </label>
+                  <div className="form-grid">
+                    <label>
+                      Latitude
+                      <input inputMode="decimal" {...form.register('latitude')} />
+                      <span className="field-error">{form.formState.errors.latitude?.message}</span>
+                    </label>
+                    <label>
+                      Longitude
+                      <input inputMode="decimal" {...form.register('longitude')} />
+                      <span className="field-error">
+                        {form.formState.errors.longitude?.message}
+                      </span>
+                    </label>
+                  </div>
+                  {updateError !== null && <div className="error-panel">{updateError}</div>}
+                  {updateMutation.isSuccess && (
+                    <div className="success-inline">Fleet data saved.</div>
+                  )}
+                  <div className="card-actions">
+                    <button
+                      className="button button-primary"
+                      type="submit"
+                      disabled={updateMutation.isPending}
+                    >
+                      {updateMutation.isPending ? 'Saving…' : 'Save vehicle'}
+                    </button>
+                    <Link
+                      className="button button-secondary"
+                      to={`/admin/fleet/${selectedVehicle.id}`}
+                    >
+                      Full detail
+                    </Link>
+                  </div>
+                </form>
+              )}
+            </aside>
+          </section>
 
-      <section className="table-card">
-        <table className="fleet-table">
-          <thead>
-            <tr>
-              <th>Vehicle</th>
-              <th>Branch</th>
-              <th>Status</th>
-              <th>Odometer</th>
-              <th>Rate</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {vehicles.map((vehicle) => (
-              <tr
-                key={vehicle.id}
-                className={vehicle.id === selectedVehicleId ? 'is-selected' : undefined}
-                onClick={() => setSelectedVehicleId(vehicle.id)}
-              >
-                <td>
-                  <strong>
-                    {vehicle.make} {vehicle.model}
-                  </strong>
-                  <span>{vehicle.category}</span>
-                </td>
-                <td>{vehicle.branchName}</td>
-                <td>
-                  <span className={`status status-${vehicle.status.toLowerCase()}`}>
-                    {vehicle.status}
-                  </span>
-                </td>
-                <td>{vehicle.odometerKm.toLocaleString('cs-CZ')} km</td>
-                <td>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč/day</td>
-                <td>
-                  <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>
-                    Open
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+          <section className="table-card stack-md">
+            <table className="fleet-table">
+              <thead>
+                <tr>
+                  <th>Vehicle</th>
+                  <th>Branch</th>
+                  <th>Status</th>
+                  <th>Odometer</th>
+                  <th>Rate</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {vehicles.map((vehicle) => (
+                  <tr
+                    key={vehicle.id}
+                    className={vehicle.id === selectedVehicleId ? 'is-selected' : undefined}
+                    onClick={() => setSelectedVehicleId(vehicle.id)}
+                  >
+                    <td>
+                      <strong>
+                        {vehicle.make} {vehicle.model}
+                      </strong>
+                      <span>{vehicle.category}</span>
+                    </td>
+                    <td>{vehicle.branchName}</td>
+                    <td>
+                      <span className={`status status-${vehicle.status.toLowerCase()}`}>
+                        {vehicle.status}
+                      </span>
+                    </td>
+                    <td>{vehicle.odometerKm.toLocaleString('cs-CZ')} km</td>
+                    <td>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč/day</td>
+                    <td>
+                      <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>
+                        Open
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {fleetPage !== undefined && (
+              <Pagination
+                page={fleetPage.page}
+                limit={fleetPage.limit}
+                total={fleetPage.total}
+                onPageChange={setPage}
+              />
+            )}
+          </section>
+        </>
+      </QueryPanel>
     </div>
   );
 }

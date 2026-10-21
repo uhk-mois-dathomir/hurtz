@@ -18,6 +18,20 @@ export async function apiFetch<T>(
   schema: z.ZodType<T>,
   init?: RequestInit,
 ): Promise<T> {
+  const response = await request(path, init);
+  const body: unknown = await response.json();
+  return schema.parse(body);
+}
+
+/**
+ * For endpoints that answer 204. The response carries no body to validate, but a
+ * failure must still surface the Problem Details so forms can mark their fields.
+ */
+export async function apiSend(path: string, init?: RequestInit): Promise<void> {
+  await request(path, init);
+}
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(path, {
     ...init,
     headers: {
@@ -34,9 +48,7 @@ export async function apiFetch<T>(
       problem?.errors ?? {},
     );
   }
-
-  const body: unknown = await response.json();
-  return schema.parse(body);
+  return response;
 }
 
 async function readProblemDetails(response: Response) {

@@ -28,6 +28,7 @@ import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
+import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
@@ -141,6 +142,7 @@ export class ReservationsService {
         query: query.query,
         startFrom: query.startFrom === undefined ? undefined : new Date(query.startFrom),
         startTo: query.startTo === undefined ? undefined : new Date(query.startTo),
+        order: query.order,
       }),
     ]);
     return toPage(items, total, query.page, query.limit);
@@ -700,6 +702,15 @@ export class ReservationsService {
     return ReservationResponseDto.fromEntity(reservation);
   }
 
+  /** Administrator lookup: no ownership filter, so it must stay behind RolesGuard. */
+  async getForAdmin(id: string): Promise<AdminReservationResponseDto> {
+    const reservation = await this.reservationsRepository.findById(id);
+    if (reservation === null) {
+      throw new NotFoundException('Reservation not found');
+    }
+    return AdminReservationResponseDto.fromReservation(reservation);
+  }
+
   async findByCustomerUserId(
     customerUserId: string,
     query: CustomerReservationsQueryDto = new CustomerReservationsQueryDto(),
@@ -739,6 +750,7 @@ export class ReservationsService {
       query: query.query,
       startFrom,
       startTo,
+      order: query.order,
     });
     return reservations.map(ReservationResponseDto.fromEntity);
   }

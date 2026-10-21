@@ -463,6 +463,60 @@ export const ReservationsControllerFindOverdueRentalsForAdminResponse = zod.obje
 })
 
 
+export const reservationsControllerGetForAdminResponseExtraKmRateSnapshotMin = 0;
+
+export const reservationsControllerGetForAdminResponseLateReturnHourlyRateSnapshotMin = 0;
+
+export const reservationsControllerGetForAdminResponseDepositAmountSnapshotMin = 0;
+
+
+
+export const ReservationsControllerGetForAdminResponse = zod.object({
+  "reservationNumber": zod.string(),
+  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
+  "extraKmRateSnapshot": zod.number().min(reservationsControllerGetForAdminResponseExtraKmRateSnapshotMin),
+  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerGetForAdminResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
+  "depositAmountSnapshot": zod.number().min(reservationsControllerGetForAdminResponseDepositAmountSnapshotMin),
+  "id": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "customerName": zod.string(),
+  "customerEmail": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRateSnapshot": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number(),
+  "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+  "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "pickupAt": zod.iso.datetime({"offset":true}).nullable(),
+  "pickupOdometerKm": zod.number().nullable(),
+  "returnAt": zod.iso.datetime({"offset":true}).nullable(),
+  "returnOdometerKm": zod.number().nullable(),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchNameSnapshot": zod.string(),
+  "returnBranchNameSnapshot": zod.string(),
+  "pickupFuelPercent": zod.number().nullable(),
+  "returnFuelPercent": zod.number().nullable(),
+  "pickupConditionNotes": zod.string().nullable(),
+  "returnConditionNotes": zod.string().nullable(),
+  "customerUserId": zod.uuid().nullable().describe('Account the reservation belongs to; null for a deleted account')
+})
+
+
 export const ReservationsControllerListMaintenanceResponseItem = zod.object({
   "id": zod.uuid(),
   "vehicleId": zod.uuid(),
@@ -718,6 +772,121 @@ export const ReservationsControllerQuoteResponse = zod.object({
   "currency": zod.string(),
   "totalPrice": zod.number(),
   "fingerprint": zod.string().describe('Submit this fingerprint with the reservation to accept the displayed vehicle and price.')
+})
+
+
+export const ReservationsControllerQuoteChangeBody = zod.object({
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true})
+})
+
+export const reservationsControllerQuoteChangeResponseExtraKmRateSnapshotMin = 0;
+
+export const reservationsControllerQuoteChangeResponseLateReturnHourlyRateSnapshotMin = 0;
+
+export const reservationsControllerQuoteChangeResponseDepositAmountMin = 0;
+
+
+
+export const ReservationsControllerQuoteChangeResponse = zod.object({
+  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
+  "extraKmRateSnapshot": zod.number().min(reservationsControllerQuoteChangeResponseExtraKmRateSnapshotMin),
+  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerQuoteChangeResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
+  "depositAmount": zod.number().min(reservationsControllerQuoteChangeResponseDepositAmountMin),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchName": zod.string(),
+  "returnBranchName": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRate": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number(),
+  "fingerprint": zod.string().describe('Submit this fingerprint with the reservation to accept the displayed vehicle and price.'),
+  "reservationId": zod.uuid(),
+  "previousStartAt": zod.iso.datetime({"offset":true}),
+  "previousEndAt": zod.iso.datetime({"offset":true}),
+  "previousTotalPrice": zod.number(),
+  "priceDifference": zod.number().describe('New total minus the previous one; negative means cheaper'),
+  "totalPriceCents": zod.number().describe('New total in minor currency units; replay it unchanged when confirming')
+})
+
+
+export const reservationsControllerChangeBodyQuotedTotalPriceCentsMin = 0;
+
+
+
+export const ReservationsControllerChangeBody = zod.object({
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "quoteFingerprint": zod.string().describe('Fingerprint received from POST /reservations/:id/change-quote.'),
+  "quotedTotalPriceCents": zod.number().min(reservationsControllerChangeBodyQuotedTotalPriceCentsMin).describe('Quoted new total in minor units'),
+  "quotedCurrency": zod.string()
+})
+
+export const reservationsControllerChangeResponseExtraKmRateSnapshotMin = 0;
+
+export const reservationsControllerChangeResponseLateReturnHourlyRateSnapshotMin = 0;
+
+export const reservationsControllerChangeResponseDepositAmountSnapshotMin = 0;
+
+
+
+export const ReservationsControllerChangeResponse = zod.object({
+  "reservationNumber": zod.string(),
+  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
+  "extraKmRateSnapshot": zod.number().min(reservationsControllerChangeResponseExtraKmRateSnapshotMin),
+  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerChangeResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
+  "depositAmountSnapshot": zod.number().min(reservationsControllerChangeResponseDepositAmountSnapshotMin),
+  "id": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "customerName": zod.string(),
+  "customerEmail": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRateSnapshot": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number(),
+  "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+  "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "pickupAt": zod.iso.datetime({"offset":true}).nullable(),
+  "pickupOdometerKm": zod.number().nullable(),
+  "returnAt": zod.iso.datetime({"offset":true}).nullable(),
+  "returnOdometerKm": zod.number().nullable(),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchNameSnapshot": zod.string(),
+  "returnBranchNameSnapshot": zod.string(),
+  "pickupFuelPercent": zod.number().nullable(),
+  "returnFuelPercent": zod.number().nullable(),
+  "pickupConditionNotes": zod.string().nullable(),
+  "returnConditionNotes": zod.string().nullable()
 })
 
 
@@ -1047,6 +1216,16 @@ export const BranchesControllerListActiveResponse = zod.array(BranchesController
 
 export const branchesControllerCreateBodyOpeningHoursItemDayOfWeekMax = 7;
 
+export const branchesControllerCreateBodyNameMax = 120;
+
+export const branchesControllerCreateBodyAddressMax = 240;
+
+export const branchesControllerCreateBodyLatitudeMin = -90;
+export const branchesControllerCreateBodyLatitudeMax = 90;
+
+export const branchesControllerCreateBodyLongitudeMin = -180;
+export const branchesControllerCreateBodyLongitudeMax = 180;
+
 
 
 export const BranchesControllerCreateBody = zod.object({
@@ -1055,7 +1234,11 @@ export const BranchesControllerCreateBody = zod.object({
   "opensAt": zod.string(),
   "closesAt": zod.string().describe('24:00 is allowed; overnight periods must be split across days')
 })).nullish().describe('null = unrestricted; [] = closed all week'),
-  "timeZone": zod.string().optional()
+  "timeZone": zod.string().optional(),
+  "name": zod.string().min(1).max(branchesControllerCreateBodyNameMax),
+  "address": zod.string().max(branchesControllerCreateBodyAddressMax).optional(),
+  "latitude": zod.number().min(branchesControllerCreateBodyLatitudeMin).max(branchesControllerCreateBodyLatitudeMax).optional(),
+  "longitude": zod.number().min(branchesControllerCreateBodyLongitudeMin).max(branchesControllerCreateBodyLongitudeMax).optional()
 })
 
 export const branchesControllerCreateResponseOpeningHoursItemDayOfWeekMax = 7;
@@ -1078,7 +1261,38 @@ export const BranchesControllerCreateResponse = zod.object({
 })
 
 
+export const branchesControllerListAllForAdminResponseOpeningHoursItemDayOfWeekMax = 7;
+
+
+
+export const BranchesControllerListAllForAdminResponseItem = zod.object({
+  "openingHours": zod.array(zod.object({
+  "dayOfWeek": zod.number().min(1).max(branchesControllerListAllForAdminResponseOpeningHoursItemDayOfWeekMax).describe('ISO weekday: Monday = 1, Sunday = 7'),
+  "opensAt": zod.string(),
+  "closesAt": zod.string().describe('24:00 is allowed; overnight periods must be split across days')
+})).nullable(),
+  "timeZone": zod.string(),
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "address": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "isActive": zod.boolean()
+})
+export const BranchesControllerListAllForAdminResponse = zod.array(BranchesControllerListAllForAdminResponseItem)
+
+
 export const branchesControllerUpdateBodyOpeningHoursItemDayOfWeekMax = 7;
+
+export const branchesControllerUpdateBodyNameMax = 120;
+
+export const branchesControllerUpdateBodyAddressMax = 240;
+
+export const branchesControllerUpdateBodyLatitudeMin = -90;
+export const branchesControllerUpdateBodyLatitudeMax = 90;
+
+export const branchesControllerUpdateBodyLongitudeMin = -180;
+export const branchesControllerUpdateBodyLongitudeMax = 180;
 
 
 
@@ -1089,7 +1303,11 @@ export const BranchesControllerUpdateBody = zod.object({
   "closesAt": zod.string().describe('24:00 is allowed; overnight periods must be split across days')
 })).nullish().describe('null = unrestricted; [] = closed all week'),
   "timeZone": zod.string().optional(),
-  "name": zod.string().optional().describe('New branch name; its identifier stays unchanged')
+  "name": zod.string().min(1).max(branchesControllerUpdateBodyNameMax).optional().describe('New branch name; its identifier stays unchanged'),
+  "address": zod.string().max(branchesControllerUpdateBodyAddressMax).optional(),
+  "latitude": zod.number().min(branchesControllerUpdateBodyLatitudeMin).max(branchesControllerUpdateBodyLatitudeMax).optional(),
+  "longitude": zod.number().min(branchesControllerUpdateBodyLongitudeMin).max(branchesControllerUpdateBodyLongitudeMax).optional(),
+  "isActive": zod.boolean().optional().describe('Deactivated branches stay bookable for existing rentals')
 })
 
 export const branchesControllerUpdateResponseOpeningHoursItemDayOfWeekMax = 7;
@@ -1283,8 +1501,34 @@ export const fleetControllerCreateBodyLateReturnHourlyRateMax = 99999999.99;
 export const fleetControllerCreateBodyDepositAmountMin = 0;
 export const fleetControllerCreateBodyDepositAmountMax = 99999999.99;
 
+export const fleetControllerCreateBodyMakeMax = 80;
+
+export const fleetControllerCreateBodyModelMax = 80;
+
+export const fleetControllerCreateBodyRegistrationPlateMin = 2;
+export const fleetControllerCreateBodyRegistrationPlateMax = 20;
+
 export const fleetControllerCreateBodyVinMin = 17;
 export const fleetControllerCreateBodyVinMax = 17;
+
+export const fleetControllerCreateBodySeatsMax = 20;
+
+export const fleetControllerCreateBodyDailyRateMin = 0;
+export const fleetControllerCreateBodyDailyRateMax = 99999999.99;
+
+export const fleetControllerCreateBodyCurrencyDefault = `CZK`;
+export const fleetControllerCreateBodyCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const fleetControllerCreateBodyStatusDefault = `AVAILABLE`;
+export const fleetControllerCreateBodyOdometerKmMin = 0;
+export const fleetControllerCreateBodyOdometerKmMax = 2147483647;
+
+export const fleetControllerCreateBodyBranchNameMax = 120;
+
+export const fleetControllerCreateBodyLatitudeMin = -90;
+export const fleetControllerCreateBodyLatitudeMax = 90;
+
+export const fleetControllerCreateBodyLongitudeMin = -180;
+export const fleetControllerCreateBodyLongitudeMax = 180;
 
 
 
@@ -1292,8 +1536,22 @@ export const FleetControllerCreateBody = zod.object({
   "includedKmPerDay": zod.number().min(fleetControllerCreateBodyIncludedKmPerDayMin).max(fleetControllerCreateBodyIncludedKmPerDayMax).nullish().describe('Kilometres included per rental day; null means unlimited'),
   "extraKmRate": zod.number().min(fleetControllerCreateBodyExtraKmRateMin).max(fleetControllerCreateBodyExtraKmRateMax).optional().describe('Price per excess kilometre in vehicle currency'),
   "lateReturnHourlyRate": zod.number().min(fleetControllerCreateBodyLateReturnHourlyRateMin).max(fleetControllerCreateBodyLateReturnHourlyRateMax).optional().describe('Price per started hour after scheduled return; zero disables the charge'),
-  "depositAmount": zod.number().min(fleetControllerCreateBodyDepositAmountMin).max(fleetControllerCreateBodyDepositAmountMax).describe('Agreed security deposit in vehicle currency'),
-  "vin": zod.string().min(fleetControllerCreateBodyVinMin).max(fleetControllerCreateBodyVinMax)
+  "depositAmount": zod.number().min(fleetControllerCreateBodyDepositAmountMin).max(fleetControllerCreateBodyDepositAmountMax).optional().describe('Agreed security deposit in vehicle currency'),
+  "make": zod.string().min(1).max(fleetControllerCreateBodyMakeMax),
+  "model": zod.string().min(1).max(fleetControllerCreateBodyModelMax),
+  "registrationPlate": zod.string().min(fleetControllerCreateBodyRegistrationPlateMin).max(fleetControllerCreateBodyRegistrationPlateMax),
+  "vin": zod.string().min(fleetControllerCreateBodyVinMin).max(fleetControllerCreateBodyVinMax),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number().min(1).max(fleetControllerCreateBodySeatsMax),
+  "dailyRate": zod.number().min(fleetControllerCreateBodyDailyRateMin).max(fleetControllerCreateBodyDailyRateMax),
+  "currency": zod.string().regex(fleetControllerCreateBodyCurrencyRegExp).default(fleetControllerCreateBodyCurrencyDefault),
+  "status": zod.enum(['AVAILABLE', 'MAINTENANCE', 'INACTIVE']).default(fleetControllerCreateBodyStatusDefault).describe('RENTED belongs to the reservation pick-up workflow and cannot be set here'),
+  "odometerKm": zod.number().min(fleetControllerCreateBodyOdometerKmMin).max(fleetControllerCreateBodyOdometerKmMax),
+  "branchName": zod.string().min(1).max(fleetControllerCreateBodyBranchNameMax),
+  "latitude": zod.number().min(fleetControllerCreateBodyLatitudeMin).max(fleetControllerCreateBodyLatitudeMax).optional(),
+  "longitude": zod.number().min(fleetControllerCreateBodyLongitudeMin).max(fleetControllerCreateBodyLongitudeMax).optional()
 })
 
 export const fleetControllerCreateResponseExtraKmRateMin = 0;
@@ -1374,8 +1632,31 @@ export const fleetControllerUpdateBodyLateReturnHourlyRateMax = 99999999.99;
 export const fleetControllerUpdateBodyDepositAmountMin = 0;
 export const fleetControllerUpdateBodyDepositAmountMax = 99999999.99;
 
+export const fleetControllerUpdateBodyMakeMax = 80;
+
+export const fleetControllerUpdateBodyModelMax = 80;
+
+export const fleetControllerUpdateBodyRegistrationPlateMin = 2;
+export const fleetControllerUpdateBodyRegistrationPlateMax = 20;
+
 export const fleetControllerUpdateBodyVinMin = 17;
 export const fleetControllerUpdateBodyVinMax = 17;
+
+export const fleetControllerUpdateBodySeatsMax = 20;
+
+export const fleetControllerUpdateBodyDailyRateMin = 0;
+export const fleetControllerUpdateBodyDailyRateMax = 99999999.99;
+
+export const fleetControllerUpdateBodyBranchNameMax = 120;
+
+export const fleetControllerUpdateBodyOdometerKmMin = 0;
+export const fleetControllerUpdateBodyOdometerKmMax = 2147483647;
+
+export const fleetControllerUpdateBodyLatitudeMin = -90;
+export const fleetControllerUpdateBodyLatitudeMax = 90;
+
+export const fleetControllerUpdateBodyLongitudeMin = -180;
+export const fleetControllerUpdateBodyLongitudeMax = 180;
 
 
 
@@ -1384,7 +1665,20 @@ export const FleetControllerUpdateBody = zod.object({
   "extraKmRate": zod.number().min(fleetControllerUpdateBodyExtraKmRateMin).max(fleetControllerUpdateBodyExtraKmRateMax).optional().describe('Price per excess kilometre in vehicle currency'),
   "lateReturnHourlyRate": zod.number().min(fleetControllerUpdateBodyLateReturnHourlyRateMin).max(fleetControllerUpdateBodyLateReturnHourlyRateMax).optional().describe('Price per started hour after scheduled return; zero disables the charge'),
   "depositAmount": zod.number().min(fleetControllerUpdateBodyDepositAmountMin).max(fleetControllerUpdateBodyDepositAmountMax).optional().describe('Agreed security deposit in vehicle currency'),
-  "vin": zod.string().min(fleetControllerUpdateBodyVinMin).max(fleetControllerUpdateBodyVinMax).optional()
+  "make": zod.string().min(1).max(fleetControllerUpdateBodyMakeMax).optional(),
+  "model": zod.string().min(1).max(fleetControllerUpdateBodyModelMax).optional(),
+  "registrationPlate": zod.string().min(fleetControllerUpdateBodyRegistrationPlateMin).max(fleetControllerUpdateBodyRegistrationPlateMax).optional(),
+  "vin": zod.string().min(fleetControllerUpdateBodyVinMin).max(fleetControllerUpdateBodyVinMax).optional(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']).optional(),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']).optional(),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']).optional(),
+  "seats": zod.number().min(1).max(fleetControllerUpdateBodySeatsMax).optional(),
+  "dailyRate": zod.number().min(fleetControllerUpdateBodyDailyRateMin).max(fleetControllerUpdateBodyDailyRateMax).optional(),
+  "branchName": zod.string().min(1).max(fleetControllerUpdateBodyBranchNameMax).optional(),
+  "odometerKm": zod.number().min(fleetControllerUpdateBodyOdometerKmMin).max(fleetControllerUpdateBodyOdometerKmMax).optional(),
+  "status": zod.enum(['AVAILABLE', 'MAINTENANCE', 'INACTIVE']).optional().describe('RENTED belongs to the reservation pick-up workflow and cannot be set here'),
+  "latitude": zod.number().min(fleetControllerUpdateBodyLatitudeMin).max(fleetControllerUpdateBodyLatitudeMax).optional(),
+  "longitude": zod.number().min(fleetControllerUpdateBodyLongitudeMin).max(fleetControllerUpdateBodyLongitudeMax).optional()
 })
 
 export const fleetControllerUpdateResponseExtraKmRateMin = 0;

@@ -7,6 +7,7 @@ import { formatDateTime } from '../../../shared/utils/date';
 import { getReservationStatement } from '../../payments/api/payments.api';
 import { cancelReservation, getMyReservation } from '../api/reservations.api';
 import { getReservationCharges } from '../api/reservation-admin.api';
+import { ChangeReservationDatesForm } from '../components/ChangeReservationDatesForm';
 import { formatMoney } from '../../../shared/utils/money';
 
 export function ReservationDetailPage() {
@@ -30,15 +31,18 @@ export function ReservationDetailPage() {
     enabled: reservationId !== '',
   });
 
+  const refresh = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['reservation', reservationId] }),
+      queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
+      queryClient.invalidateQueries({ queryKey: ['my-reservations'] }),
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
+    ]);
+  };
+
   const cancelMutation = useMutation({
     mutationFn: () => cancelReservation(reservationId, reason.trim() === '' ? undefined : reason),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['reservation', reservationId] }),
-        queryClient.invalidateQueries({ queryKey: ['my-reservations'] }),
-        queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
-      ]);
-    },
+    onSuccess: refresh,
   });
 
   return (
@@ -61,6 +65,12 @@ export function ReservationDetailPage() {
               reservation.status === 'CONFIRMED' &&
               reservation.pickupAt === null &&
               new Date(reservation.startAt).getTime() > Date.now();
+            // Before pick-up the window may move; during the rental it may only be
+            // extended. A finished or cancelled booking can no longer change.
+            const canChangeDates =
+              reservation.status === 'CONFIRMED' &&
+              reservation.returnAt === null &&
+              new Date(reservation.endAt).getTime() > Date.now();
 
             return (
               <div className="detail-layout">
@@ -159,6 +169,10 @@ export function ReservationDetailPage() {
                         {cancelMutation.isPending ? 'Cancelling…' : 'Cancel reservation'}
                       </button>
                     </div>
+                  )}
+
+                  {canChangeDates && (
+                    <ChangeReservationDatesForm reservation={reservation} onChanged={refresh} />
                   )}
                 </section>
 

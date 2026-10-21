@@ -17,8 +17,6 @@ import {
   MinLength,
 } from 'class-validator';
 
-// TODO(contract): name, address, latitude, longitude and isActive have no @ApiProperty,
-// so the published request schema omits them. Annotate them, then `pnpm api:client`.
 export class UpdateBranchDto {
   @ApiPropertyOptional({
     type: [BranchOpeningHoursDto],
@@ -37,17 +35,24 @@ export class UpdateBranchDto {
   @IsTimeZone()
   timeZone?: string;
 
-  @ApiPropertyOptional({ description: 'New branch name; its identifier stays unchanged' })
+  @ApiPropertyOptional({
+    minLength: 1,
+    maxLength: 120,
+    description: 'New branch name; its identifier stays unchanged',
+  })
   @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   name?: string;
+
+  @ApiPropertyOptional({ maxLength: 240, example: 'Wilsonova 300/8, 110 00 Praha 1' })
   @IsOptional()
   @IsString()
   @MaxLength(240)
   address?: string;
 
+  @ApiPropertyOptional({ minimum: -90, maximum: 90, example: 50.0832 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -55,6 +60,7 @@ export class UpdateBranchDto {
   @Max(90)
   latitude?: number;
 
+  @ApiPropertyOptional({ minimum: -180, maximum: 180, example: 14.4356 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -62,6 +68,7 @@ export class UpdateBranchDto {
   @Max(180)
   longitude?: number;
 
+  @ApiPropertyOptional({ description: 'Deactivated branches stay bookable for existing rentals' })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;

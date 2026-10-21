@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { Pagination } from '../../../shared/components/Pagination';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
@@ -16,10 +17,14 @@ import {
   getVehicleHistory,
   getVehicleImages,
   replaceVehicleImages,
+  updateFleetVehicle,
+  type UpdateFleetVehicleInput,
 } from '../api/fleet.api';
+import { EditFleetVehicleForm } from '../components/EditFleetVehicleForm';
 import { ServiceRecordForm } from '../components/ServiceRecordForm';
 
 const MAX_IMAGES = 20;
+const HISTORY_PAGE_SIZE = 20;
 
 export function FleetVehiclePage() {
   const { vehicleId = '' } = useParams();
@@ -30,6 +35,8 @@ export function FleetVehiclePage() {
   const [blockReason, setBlockReason] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imageDescription, setImageDescription] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
+  const [servicePage, setServicePage] = useState(1);
 
   const enabled = vehicleId !== '';
   const vehicleQuery = useQuery({
@@ -43,19 +50,31 @@ export function FleetVehiclePage() {
     enabled,
   });
   const historyQuery = useQuery({
-    queryKey: ['fleet-vehicle-history', vehicleId],
-    queryFn: () => getVehicleHistory(vehicleId, { limit: 20 }),
+    queryKey: ['fleet-vehicle-history', vehicleId, historyPage],
+    queryFn: () => getVehicleHistory(vehicleId, { page: historyPage, limit: HISTORY_PAGE_SIZE }),
     enabled,
   });
   const serviceQuery = useQuery({
-    queryKey: ['fleet-service-records', vehicleId],
-    queryFn: () => getServiceRecords(vehicleId, { limit: 20 }),
+    queryKey: ['fleet-service-records', vehicleId, servicePage],
+    queryFn: () => getServiceRecords(vehicleId, { page: servicePage, limit: HISTORY_PAGE_SIZE }),
     enabled,
   });
   const blocksQuery = useQuery({
     queryKey: ['fleet-vehicle-blocks', vehicleId],
     queryFn: () => getVehicleBlocks(vehicleId),
     enabled,
+  });
+
+  const saveVehicleMutation = useMutation({
+    mutationFn: (input: UpdateFleetVehicleInput) => updateFleetVehicle(vehicleId, input),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
+      ]);
+    },
   });
 
   const imagesMutation = useMutation({
@@ -124,49 +143,32 @@ export function FleetVehiclePage() {
         loadingLabel="Loading vehicle…"
       >
         {vehicle !== undefined && (
-          <section className="detail-card stack-md">
-            <dl className="spec-grid">
-              <div>
-                <dt className="muted">Status</dt>
-                <dd>
-                  <span className={`status status-${vehicle.status.toLowerCase()}`}>
-                    {vehicle.status}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt className="muted">VIN</dt>
-                <dd>{vehicle.vin ?? '—'}</dd>
-              </div>
-              <div>
-                <dt className="muted">Odometer</dt>
-                <dd>{vehicle.odometerKm.toLocaleString('cs-CZ')} km</dd>
-              </div>
-              <div>
-                <dt className="muted">Branch</dt>
-                <dd>{vehicle.branchName}</dd>
-              </div>
-              <div>
-                <dt className="muted">Daily rate</dt>
-                <dd>{formatMoney(vehicle.dailyRate, vehicle.currency)}</dd>
-              </div>
-              <div>
-                <dt className="muted">Deposit</dt>
-                <dd>{formatMoney(vehicle.depositAmount, vehicle.currency)}</dd>
-              </div>
-              <div>
-                <dt className="muted">Included km / day</dt>
-                <dd>{vehicle.includedKmPerDay ?? 'Unlimited'}</dd>
-              </div>
-              <div>
-                <dt className="muted">Extra km / late hour</dt>
-                <dd>
-                  {formatMoney(vehicle.extraKmRate, vehicle.currency)} ·{' '}
-                  {formatMoney(vehicle.lateReturnHourlyRate, vehicle.currency)}
-                </dd>
-              </div>
-            </dl>
-          </section>
+          <div className="stack-lg">
+            <EditFleetVehicleForm
+              vehicle={vehicle}
+              onSave={(input) => saveVehicleMutation.mutateAsync(input)}
+            />
+            <section className="detail-card stack-md">
+              <h2>Rental terms</h2>
+              <dl className="spec-grid">
+                <div>
+                  <dt className="muted">Deposit</dt>
+                  <dd>{formatMoney(vehicle.depositAmount, vehicle.currency)}</dd>
+                </div>
+                <div>
+                  <dt className="muted">Included km / day</dt>
+                  <dd>{vehicle.includedKmPerDay ?? 'Unlimited'}</dd>
+                </div>
+                <div>
+                  <dt className="muted">Extra km / late hour</dt>
+                  <dd>
+                    {formatMoney(vehicle.extraKmRate, vehicle.currency)} ·{' '}
+                    {formatMoney(vehicle.lateReturnHourlyRate, vehicle.currency)}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </div>
         )}
       </QueryPanel>
 
@@ -394,6 +396,14 @@ export function FleetVehiclePage() {
               </tbody>
             </table>
           )}
+          {serviceQuery.data !== undefined && (
+            <Pagination
+              page={serviceQuery.data.page}
+              limit={serviceQuery.data.limit}
+              total={serviceQuery.data.total}
+              onPageChange={setServicePage}
+            />
+          )}
         </QueryPanel>
         <ServiceRecordForm
           vehicleId={vehicleId}
@@ -443,6 +453,14 @@ export function FleetVehiclePage() {
                 ))}
               </tbody>
             </table>
+          )}
+          {historyQuery.data !== undefined && (
+            <Pagination
+              page={historyQuery.data.page}
+              limit={historyQuery.data.limit}
+              total={historyQuery.data.total}
+              onPageChange={setHistoryPage}
+            />
           )}
         </QueryPanel>
       </section>

@@ -2,7 +2,9 @@ import type { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
 import {
+  FleetControllerCreateBody,
   FleetControllerHistoryResponse,
+  FleetControllerUpdateBody,
   FleetVehicleImagesControllerListResponse,
   FleetVehicleImagesControllerReplaceBody,
   VehicleServiceRecordsControllerCreateBody,
@@ -13,44 +15,10 @@ import {
   fleetVehicleSchema,
   type FleetVehicle,
   type Page,
-  type FuelType,
-  type Transmission,
-  type VehicleCategory,
-  type VehicleStatus,
 } from '../../../shared/api/types';
 
-export interface UpdateFleetVehicleInput {
-  readonly make?: string;
-  readonly model?: string;
-  readonly registrationPlate?: string;
-  readonly category?: VehicleCategory;
-  readonly transmission?: Transmission;
-  readonly fuelType?: FuelType;
-  readonly seats?: number;
-  readonly dailyRate?: number;
-  readonly branchName?: string;
-  readonly odometerKm?: number;
-  readonly status?: VehicleStatus;
-  readonly latitude?: number;
-  readonly longitude?: number;
-}
-
-export interface CreateFleetVehicleInput {
-  readonly make: string;
-  readonly model: string;
-  readonly registrationPlate: string;
-  readonly category: VehicleCategory;
-  readonly transmission: Transmission;
-  readonly fuelType: FuelType;
-  readonly seats: number;
-  readonly dailyRate: number;
-  readonly currency: string;
-  readonly status: VehicleStatus;
-  readonly odometerKm: number;
-  readonly branchName: string;
-  readonly latitude?: number;
-  readonly longitude?: number;
-}
+export type UpdateFleetVehicleInput = z.infer<typeof FleetControllerUpdateBody>;
+export type CreateFleetVehicleInput = z.infer<typeof FleetControllerCreateBody>;
 
 export interface FleetQuery {
   readonly page?: number;

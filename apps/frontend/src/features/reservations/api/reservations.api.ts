@@ -1,4 +1,10 @@
+import type { z } from 'zod';
+
 import { apiFetch } from '../../../shared/api/http';
+import {
+  ReservationsControllerChangeBody,
+  ReservationsControllerQuoteChangeResponse,
+} from '../../../shared/api/generated/hurtz.zod';
 import {
   myReservationsPageSchema,
   reservationQuoteSchema,
@@ -63,5 +69,33 @@ export function cancelReservation(id: string, reason?: string): Promise<Reservat
   return apiFetch('/api/reservations/' + encodeURIComponent(id) + '/cancel', reservationSchema, {
     method: 'PATCH',
     body: JSON.stringify(reason === undefined ? {} : { reason }),
+  });
+}
+
+export const reservationChangeQuoteSchema = ReservationsControllerQuoteChangeResponse;
+export type ReservationChangeQuote = z.infer<typeof reservationChangeQuoteSchema>;
+export type ChangeReservationInput = z.infer<typeof ReservationsControllerChangeBody>;
+
+export interface RentalWindowInput {
+  readonly startAt: string;
+  readonly endAt: string;
+}
+
+/** Prices a new rental window for an existing booking without applying it. */
+export function quoteReservationChange(
+  id: string,
+  input: RentalWindowInput,
+): Promise<ReservationChangeQuote> {
+  return apiFetch(
+    '/api/reservations/' + encodeURIComponent(id) + '/change-quote',
+    reservationChangeQuoteSchema,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+}
+
+export function changeReservation(id: string, input: ChangeReservationInput): Promise<Reservation> {
+  return apiFetch('/api/reservations/' + encodeURIComponent(id) + '/change', reservationSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
   });
 }

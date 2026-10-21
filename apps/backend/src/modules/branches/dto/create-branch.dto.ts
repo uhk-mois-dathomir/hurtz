@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
 import {
   IsNumber,
@@ -16,8 +16,6 @@ import {
   MinLength,
 } from 'class-validator';
 
-// TODO(contract): name, address, latitude and longitude have no @ApiProperty, so the
-// published request schema omits them. Annotate them, then `pnpm api:client`.
 export class CreateBranchDto {
   @ApiPropertyOptional({
     type: [BranchOpeningHoursDto],
@@ -36,16 +34,19 @@ export class CreateBranchDto {
   @IsTimeZone()
   timeZone?: string;
 
+  @ApiProperty({ minLength: 1, maxLength: 120, example: 'Praha – Hlavní nádraží' })
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   name!: string;
 
+  @ApiPropertyOptional({ maxLength: 240, example: 'Wilsonova 300/8, 110 00 Praha 1' })
   @IsOptional()
   @IsString()
   @MaxLength(240)
   address?: string;
 
+  @ApiPropertyOptional({ minimum: -90, maximum: 90, example: 50.0832 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -53,6 +54,7 @@ export class CreateBranchDto {
   @Max(90)
   latitude?: number;
 
+  @ApiPropertyOptional({ minimum: -180, maximum: 180, example: 14.4356 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

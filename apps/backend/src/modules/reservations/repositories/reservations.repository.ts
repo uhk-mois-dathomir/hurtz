@@ -41,6 +41,8 @@ export interface AdminReservationsFilter {
   readonly query?: string;
   readonly startFrom?: Date;
   readonly startTo?: Date;
+  /** Newest first by default; ascending serves the "next pick-ups" view. */
+  readonly order?: 'ASC' | 'DESC';
 }
 
 export interface RevenueByCurrency {
@@ -381,9 +383,10 @@ export class ReservationsRepository {
   }
 
   findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
+    const order = filter.order ?? 'DESC';
     return this.buildAdminQuery(filter)
-      .orderBy('reservation.startAt', 'DESC')
-      .addOrderBy('reservation.id', 'DESC')
+      .orderBy('reservation.startAt', order)
+      .addOrderBy('reservation.id', order)
       .skip((filter.page - 1) * filter.limit)
       .take(filter.limit)
       .getMany();

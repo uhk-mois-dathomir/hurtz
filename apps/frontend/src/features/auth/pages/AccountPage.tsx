@@ -6,7 +6,9 @@ import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
-import { getCurrentUser, login, logout, register } from '../api/auth.api';
+import { getCurrentUser, login, logout, logoutAllSessions, register } from '../api/auth.api';
+import { ChangePasswordForm } from '../components/ChangePasswordForm';
+import { ConnectedAppsPanel } from '../components/ConnectedAppsPanel';
 
 const CREDENTIAL_FIELDS = ['fullName', 'email', 'password'] as const;
 
@@ -34,12 +36,17 @@ export function AccountPage() {
       void navigate(destination);
     },
   });
-  const signOutMutation = useMutation({
-    mutationFn: logout,
-    onSuccess: () => {
-      queryClient.clear();
-      void navigate('/');
-    },
+  // Every sign-out path drops the cached server state: the session cookie it was
+  // fetched with is gone.
+  const endSession = (): void => {
+    queryClient.clear();
+    void navigate('/');
+  };
+
+  const signOutMutation = useMutation({ mutationFn: logout, onSuccess: endSession });
+  const signOutEverywhereMutation = useMutation({
+    mutationFn: logoutAllSessions,
+    onSuccess: endSession,
   });
 
   // Derived during render: no effect needed to mirror the latest failure.
@@ -50,23 +57,43 @@ export function AccountPage() {
 
   if (userQuery.data !== undefined) {
     return (
-      <section className="form-card stack-md">
-        <h1>Account</h1>
-        <p>
-          Signed in as <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
-        </p>
-        <p>Role: {userQuery.data.role}</p>
-        {signOutMutation.isError && (
-          <div className="error-panel">{signOutMutation.error.message}</div>
-        )}
-        <button
-          className="button button-secondary"
-          disabled={signOutMutation.isPending}
-          onClick={() => signOutMutation.mutate()}
-        >
-          Sign out
-        </button>
-      </section>
+      <div className="stack-lg">
+        <section className="form-card stack-md">
+          <h1>Account</h1>
+          <p>
+            Signed in as <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
+          </p>
+          <p>Role: {userQuery.data.role}</p>
+          {signOutMutation.isError && (
+            <div className="error-panel">{signOutMutation.error.message}</div>
+          )}
+          {signOutEverywhereMutation.isError && (
+            <div className="error-panel">{signOutEverywhereMutation.error.message}</div>
+          )}
+          <div className="card-actions">
+            <button
+              className="button button-secondary"
+              disabled={signOutMutation.isPending}
+              onClick={() => signOutMutation.mutate()}
+            >
+              Sign out
+            </button>
+            <button
+              className="button button-secondary"
+              disabled={signOutEverywhereMutation.isPending}
+              onClick={() => signOutEverywhereMutation.mutate()}
+            >
+              Sign out everywhere
+            </button>
+          </div>
+        </section>
+
+        <section className="form-card">
+          <ChangePasswordForm onChanged={endSession} />
+        </section>
+
+        <ConnectedAppsPanel />
+      </div>
     );
   }
 

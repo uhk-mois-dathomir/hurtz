@@ -23,6 +23,15 @@ export class BranchesController {
     return this.branchesService.listActive();
   }
 
+  @Get('admin')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiCookieAuth('hurtz-session')
+  @ApiOkResponse({ type: BranchResponseDto, isArray: true })
+  listAllForAdmin(): Promise<BranchResponseDto[]> {
+    return this.branchesService.listAll();
+  }
+
   @Post()
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)

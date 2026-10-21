@@ -1,10 +1,11 @@
 import type { z } from 'zod';
 
-import { apiFetch } from '../../../shared/api/http';
+import { apiFetch, apiSend } from '../../../shared/api/http';
 import {
   ReservationChargesControllerCreateBody,
   ReservationChargesControllerListResponse,
   ReservationChargesControllerListResponseItem,
+  ReservationsControllerGetForAdminResponse,
   ReservationsControllerCreateMaintenanceBody,
   ReservationsControllerGetDriverVerificationResponse,
   ReservationsControllerListMaintenanceResponse,
@@ -14,9 +15,11 @@ import {
 } from '../../../shared/api/generated/hurtz.zod';
 import { reservationSchema, type Reservation } from '../../../shared/api/types';
 
+export const adminReservationSchema = ReservationsControllerGetForAdminResponse;
 export const reservationChargeSchema = ReservationChargesControllerListResponseItem;
 export const vehicleBlockSchema = ReservationsControllerListMaintenanceResponseItem;
 
+export type AdminReservation = z.infer<typeof adminReservationSchema>;
 export type ReservationCharge = z.infer<typeof reservationChargeSchema>;
 export type VehicleBlock = z.infer<typeof vehicleBlockSchema>;
 export type DriverVerification = z.infer<
@@ -28,6 +31,14 @@ export type CreateChargeInput = z.infer<typeof ReservationChargesControllerCreat
 export type CreateVehicleBlockInput = z.infer<typeof ReservationsControllerCreateMaintenanceBody>;
 
 const adminPath = (id: string): string => '/api/reservations/admin/' + encodeURIComponent(id);
+
+/**
+ * Administrator lookup. The customer endpoint filters by the signed-in account,
+ * so the back office cannot use it to open somebody else's booking.
+ */
+export function getAdminReservation(id: string): Promise<AdminReservation> {
+  return apiFetch(adminPath(id), adminReservationSchema);
+}
 
 export function pickupReservation(id: string, input: HandoverInput): Promise<Reservation> {
   return apiFetch(adminPath(id) + '/pickup', reservationSchema, {
@@ -97,9 +108,8 @@ export function createVehicleBlock(
   });
 }
 
-export async function deleteVehicleBlock(vehicleId: string, blockId: string): Promise<void> {
-  const response = await fetch(`${maintenancePath(vehicleId)}/${encodeURIComponent(blockId)}`, {
+export function deleteVehicleBlock(vehicleId: string, blockId: string): Promise<void> {
+  return apiSend(`${maintenancePath(vehicleId)}/${encodeURIComponent(blockId)}`, {
     method: 'DELETE',
   });
-  if (!response.ok) throw new Error('Could not remove the maintenance block');
 }

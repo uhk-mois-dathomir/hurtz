@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
+import { ReservationsControllerFindOverdueRentalsForAdminResponse } from '../../../shared/api/generated/hurtz.zod';
 import {
   adminReservationsPageSchema,
-  reservationSchema,
   type Page,
   type Reservation,
   type ReservationStatus,
@@ -30,6 +30,8 @@ export interface AdminReservationFilters {
   readonly startTo?: string;
   readonly page?: number;
   readonly limit?: number;
+  /** Pick-up ordering; ASC lists the nearest pick-ups first. */
+  readonly order?: 'ASC' | 'DESC';
 }
 
 export function getAdminDashboard(): Promise<AdminDashboard> {
@@ -47,39 +49,25 @@ export function getAdminReservations(filters: AdminReservationFilters): Promise<
   if (filters.startTo !== undefined) params.set('startTo', filters.startTo);
   if (filters.page !== undefined) params.set('page', String(filters.page));
   if (filters.limit !== undefined) params.set('limit', String(filters.limit));
+  if (filters.order !== undefined) params.set('order', filters.order);
 
   const suffix = params.size === 0 ? '' : `?${params.toString()}`;
   return apiFetch(`/api/reservations/admin${suffix}`, adminReservationsPageSchema);
 }
 
-export function pickupAdminReservation(id: string, odometerKm: number): Promise<Reservation> {
-  return apiFetch(
-    '/api/reservations/admin/' + encodeURIComponent(id) + '/pickup',
-    reservationSchema,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ odometerKm }),
-    },
-  );
+export interface PageQuery {
+  readonly page?: number;
+  readonly limit?: number;
 }
 
-export function returnAdminReservation(id: string, odometerKm: number): Promise<Reservation> {
+/** Rentals whose return time has passed while the car is still out. */
+export function getOverdueRentals(query: PageQuery = {}): Promise<Page<Reservation>> {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set('page', String(query.page));
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  const suffix = params.size === 0 ? '' : `?${params.toString()}`;
   return apiFetch(
-    '/api/reservations/admin/' + encodeURIComponent(id) + '/return',
-    reservationSchema,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({ odometerKm }),
-    },
-  );
-}
-
-export function markNoShowAdminReservation(id: string): Promise<Reservation> {
-  return apiFetch(
-    '/api/reservations/admin/' + encodeURIComponent(id) + '/no-show',
-    reservationSchema,
-    {
-      method: 'PATCH',
-    },
+    `/api/reservations/admin/overdue${suffix}`,
+    ReservationsControllerFindOverdueRentalsForAdminResponse,
   );
 }

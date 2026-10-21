@@ -751,7 +751,130 @@
     "/reservations/availability": {
       "get": {
         "operationId": "ReservationsController_findAvailable",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "startAt",
+            "required": true,
+            "in": "query",
+            "description": "Start of the rental interval",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endAt",
+            "required": true,
+            "in": "query",
+            "description": "End of the rental interval",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Free-text match on make and model",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ECONOMY",
+                "COMPACT",
+                "SUV",
+                "VAN",
+                "PREMIUM"
+              ]
+            }
+          },
+          {
+            "name": "transmission",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MANUAL",
+                "AUTOMATIC"
+              ]
+            }
+          },
+          {
+            "name": "fuelType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PETROL",
+                "DIESEL",
+                "HYBRID",
+                "ELECTRIC"
+              ]
+            }
+          },
+          {
+            "name": "seats",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxDailyRate",
+            "required": false,
+            "in": "query",
+            "description": "Upper bound on the daily rate",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "branch",
+            "required": false,
+            "in": "query",
+            "description": "Branch name the vehicle is stationed at",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -860,6 +983,20 @@
               "format": "date-time",
               "type": "string"
             }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Ordering by pick-up time; ASC lists the nearest pick-ups first",
+            "schema": {
+              "default": "DESC",
+              "type": "string",
+              "enum": [
+                "ASC",
+                "DESC"
+              ]
+            }
           }
         ],
         "responses": {
@@ -951,18 +1088,23 @@
         "parameters": [
           {
             "name": "page",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
             }
           },
           {
             "name": "limit",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
             }
           }
         ],
@@ -999,6 +1141,41 @@
                     "limit",
                     "total"
                   ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}": {
+      "get": {
+        "operationId": "ReservationsController_getForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReservationResponseDto"
                 }
               }
             }
@@ -1318,6 +1495,96 @@
             }
           }
         },
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/change-quote": {
+      "post": {
+        "operationId": "ReservationsController_quoteChange",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteReservationChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationChangeQuoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/change": {
+      "patch": {
+        "operationId": "ReservationsController_change",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
         "tags": [
           "reservations"
         ]
@@ -1677,6 +1944,35 @@
         ]
       }
     },
+    "/branches/admin": {
+      "get": {
+        "operationId": "BranchesController_listAllForAdmin",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BranchResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "branches"
+        ]
+      }
+    },
     "/branches/{name}": {
       "patch": {
         "operationId": "BranchesController_update",
@@ -1725,7 +2021,110 @@
     "/vehicles": {
       "get": {
         "operationId": "VehiclesController_search",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Free-text match on make and model",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ECONOMY",
+                "COMPACT",
+                "SUV",
+                "VAN",
+                "PREMIUM"
+              ]
+            }
+          },
+          {
+            "name": "transmission",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MANUAL",
+                "AUTOMATIC"
+              ]
+            }
+          },
+          {
+            "name": "fuelType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PETROL",
+                "DIESEL",
+                "HYBRID",
+                "ELECTRIC"
+              ]
+            }
+          },
+          {
+            "name": "seats",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxDailyRate",
+            "required": false,
+            "in": "query",
+            "description": "Upper bound on the daily rate",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "branch",
+            "required": false,
+            "in": "query",
+            "description": "Branch name the vehicle is stationed at",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -3509,6 +3908,169 @@
           "snapshot"
         ]
       },
+      "AdminReservationResponseDto": {
+        "type": "object",
+        "properties": {
+          "reservationNumber": {
+            "type": "string",
+            "example": "HZ-100000",
+            "readOnly": true
+          },
+          "includedKmSnapshot": {
+            "type": "number",
+            "nullable": true,
+            "description": "Total included kilometres; null means unlimited"
+          },
+          "extraKmRateSnapshot": {
+            "type": "number",
+            "minimum": 0
+          },
+          "lateReturnHourlyRateSnapshot": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Charge per started hour of late return"
+          },
+          "depositAmountSnapshot": {
+            "type": "number",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dailyRateSnapshot": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED",
+              "NO_SHOW"
+            ]
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancellationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pickupOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "returnOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchNameSnapshot": {
+            "type": "string"
+          },
+          "returnBranchNameSnapshot": {
+            "type": "string"
+          },
+          "pickupFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupConditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnConditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerUserId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Account the reservation belongs to; null for a deleted account"
+          }
+        },
+        "required": [
+          "reservationNumber",
+          "includedKmSnapshot",
+          "extraKmRateSnapshot",
+          "lateReturnHourlyRateSnapshot",
+          "depositAmountSnapshot",
+          "id",
+          "vehicle",
+          "customerName",
+          "customerEmail",
+          "startAt",
+          "endAt",
+          "dailyRateSnapshot",
+          "rentalDays",
+          "currency",
+          "totalPrice",
+          "status",
+          "cancelledAt",
+          "cancellationReason",
+          "pickupAt",
+          "pickupOdometerKm",
+          "returnAt",
+          "returnOdometerKm",
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchNameSnapshot",
+          "returnBranchNameSnapshot",
+          "pickupFuelPercent",
+          "returnFuelPercent",
+          "pickupConditionNotes",
+          "returnConditionNotes",
+          "customerUserId"
+        ]
+      },
       "VehicleBlockResponseDto": {
         "type": "object",
         "properties": {
@@ -3710,6 +4272,165 @@
           "startAt",
           "endAt",
           "quoteFingerprint"
+        ]
+      },
+      "QuoteReservationChangeDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ]
+      },
+      "ReservationChangeQuoteResponseDto": {
+        "type": "object",
+        "properties": {
+          "includedKmSnapshot": {
+            "type": "number",
+            "nullable": true,
+            "description": "Total included kilometres; null means unlimited"
+          },
+          "extraKmRateSnapshot": {
+            "type": "number",
+            "minimum": 0
+          },
+          "lateReturnHourlyRateSnapshot": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Charge per started hour of late return"
+          },
+          "depositAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchName": {
+            "type": "string"
+          },
+          "returnBranchName": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dailyRate": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousTotalPrice": {
+            "type": "number"
+          },
+          "priceDifference": {
+            "type": "number",
+            "description": "New total minus the previous one; negative means cheaper"
+          },
+          "totalPriceCents": {
+            "type": "number",
+            "description": "New total in minor currency units; replay it unchanged when confirming"
+          }
+        },
+        "required": [
+          "includedKmSnapshot",
+          "extraKmRateSnapshot",
+          "lateReturnHourlyRateSnapshot",
+          "depositAmount",
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchName",
+          "returnBranchName",
+          "vehicle",
+          "startAt",
+          "endAt",
+          "dailyRate",
+          "rentalDays",
+          "currency",
+          "totalPrice",
+          "fingerprint",
+          "reservationId",
+          "previousStartAt",
+          "previousEndAt",
+          "previousTotalPrice",
+          "priceDifference",
+          "totalPriceCents"
+        ]
+      },
+      "ChangeReservationDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quoteFingerprint": {
+            "type": "string",
+            "description": "Fingerprint received from POST /reservations/:id/change-quote."
+          },
+          "quotedTotalPriceCents": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quoted new total in minor units"
+          },
+          "quotedCurrency": {
+            "type": "string",
+            "example": "CZK"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "quoteFingerprint",
+          "quotedTotalPriceCents",
+          "quotedCurrency"
         ]
       },
       "PickupReservationDto": {
@@ -3941,8 +4662,34 @@
           "timeZone": {
             "type": "string",
             "example": "Europe/Prague"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Praha – Hlavní nádraží"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 240,
+            "example": "Wilsonova 300/8, 110 00 Praha 1"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
           }
-        }
+        },
+        "required": [
+          "name"
+        ]
       },
       "UpdateBranchDto": {
         "type": "object",
@@ -3961,7 +4708,30 @@
           },
           "name": {
             "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
             "description": "New branch name; its identifier stays unchanged"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 240,
+            "example": "Wilsonova 300/8, 110 00 Praha 1"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Deactivated branches stay bookable for existing rentals"
           }
         }
       },
@@ -4239,16 +5009,121 @@
             "maximum": 99999999.99,
             "description": "Agreed security deposit in vehicle currency"
           },
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Skoda"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Octavia"
+          },
+          "registrationPlate": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20,
+            "example": "1AB 2345"
+          },
           "vin": {
             "type": "string",
             "example": "TMBJG7NE7L0123456",
             "minLength": 17,
             "maxLength": 17
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
+          },
+          "seats": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20,
+            "example": 5
+          },
+          "dailyRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99,
+            "example": 1290
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "default": "CZK",
+            "example": "CZK"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "MAINTENANCE",
+              "INACTIVE"
+            ],
+            "default": "AVAILABLE",
+            "description": "RENTED belongs to the reservation pick-up workflow and cannot be set here"
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 12500
+          },
+          "branchName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Praha"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
           }
         },
         "required": [
-          "depositAmount",
-          "vin"
+          "make",
+          "model",
+          "registrationPlate",
+          "vin",
+          "category",
+          "transmission",
+          "fuelType",
+          "seats",
+          "dailyRate",
+          "odometerKm",
+          "branchName"
         ]
       },
       "UpdateFleetVehicleDto": {
@@ -4279,11 +5154,100 @@
             "maximum": 99999999.99,
             "description": "Agreed security deposit in vehicle currency"
           },
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Skoda"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Octavia"
+          },
+          "registrationPlate": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20,
+            "example": "1AB 2345"
+          },
           "vin": {
             "type": "string",
             "example": "TMBJG7NE7L0123456",
             "minLength": 17,
             "maxLength": 17
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
+          },
+          "seats": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20,
+            "example": 5
+          },
+          "dailyRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99,
+            "example": 1290
+          },
+          "branchName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Praha"
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 12500
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "MAINTENANCE",
+              "INACTIVE"
+            ],
+            "description": "RENTED belongs to the reservation pick-up workflow and cannot be set here"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
           }
         }
       },

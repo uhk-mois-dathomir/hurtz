@@ -1,34 +1,25 @@
+import type { z } from 'zod';
+
 import { apiFetch } from '../../../shared/api/http';
-import { BranchesControllerListActiveResponse } from '../../../shared/api/generated/hurtz.zod';
-import { branchSchema, type Branch, type BranchOpeningHours } from '../../../shared/api/types';
+import {
+  BranchesControllerCreateBody,
+  BranchesControllerListActiveResponse,
+  BranchesControllerListAllForAdminResponse,
+  BranchesControllerUpdateBody,
+} from '../../../shared/api/generated/hurtz.zod';
+import { branchSchema, type Branch } from '../../../shared/api/types';
 
-/**
- * Declared here rather than taken from the generated contract: `name`, `address`,
- * `latitude`, `longitude` and `isActive` carry no `@ApiProperty` on the backend, so
- * they are missing from openapi.json. See the TODO(contract) notes on
- * CreateBranchDto / UpdateBranchDto; delete these types once they are annotated.
- */
-export interface CreateBranchInput {
-  readonly name: string;
-  readonly address?: string;
-  readonly latitude?: number;
-  readonly longitude?: number;
-  readonly timeZone?: string;
-  readonly openingHours?: readonly BranchOpeningHours[] | null;
-}
+export type CreateBranchInput = z.infer<typeof BranchesControllerCreateBody>;
+export type UpdateBranchInput = z.infer<typeof BranchesControllerUpdateBody>;
 
-export interface UpdateBranchInput {
-  readonly name?: string;
-  readonly address?: string;
-  readonly latitude?: number;
-  readonly longitude?: number;
-  readonly isActive?: boolean;
-  readonly timeZone?: string;
-  readonly openingHours?: readonly BranchOpeningHours[] | null;
-}
-
+/** Public listing: only branches a customer can currently book from. */
 export function getBranches(): Promise<Branch[]> {
   return apiFetch('/api/branches', BranchesControllerListActiveResponse);
+}
+
+/** Administration also needs the deactivated ones, otherwise they cannot be restored. */
+export function getAllBranches(): Promise<Branch[]> {
+  return apiFetch('/api/branches/admin', BranchesControllerListAllForAdminResponse);
 }
 
 export function createBranch(input: CreateBranchInput): Promise<Branch> {

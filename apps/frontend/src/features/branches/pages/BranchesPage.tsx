@@ -3,20 +3,12 @@ import { useState } from 'react';
 
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import type { Branch } from '../../../shared/api/types';
-import { createBranch, getBranches, updateBranch } from '../api/branches.api';
-
-const WEEKDAYS = [
-  [1, 'Mon'],
-  [2, 'Tue'],
-  [3, 'Wed'],
-  [4, 'Thu'],
-  [5, 'Fri'],
-  [6, 'Sat'],
-  [7, 'Sun'],
-] as const;
+import { createBranch, getAllBranches, updateBranch } from '../api/branches.api';
+import { BranchForm, WEEKDAYS, type BranchFormOutput } from '../components/BranchForm';
 
 function describeHours(branch: Branch): string {
-  if (branch.openingHours === null || branch.openingHours.length === 0) return 'Not set';
+  if (branch.openingHours === null) return 'Unrestricted';
+  if (branch.openingHours.length === 0) return 'Closed all week';
   return branch.openingHours
     .map((period) => {
       const day = WEEKDAYS.find(([value]) => value === period.dayOfWeek);
@@ -25,39 +17,49 @@ function describeHours(branch: Branch): string {
     .join(', ');
 }
 
+function describeCoordinates(branch: Branch): string {
+  if (branch.latitude === null || branch.longitude === null) return '—';
+  return `${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`;
+}
+
 export function BranchesPage() {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
-  const branchesQuery = useQuery({ queryKey: ['branches'], queryFn: getBranches });
+  const [selectedBranchName, setSelectedBranchName] = useState<string>();
+
+  // The administration list includes deactivated branches; the public endpoint
+  // hides them, which would make a deactivated branch impossible to restore.
+  const branchesQuery = useQuery({ queryKey: ['admin-branches'], queryFn: getAllBranches });
+  const selectedBranch = branchesQuery.data?.find((branch) => branch.name === selectedBranchName);
 
   const refresh = async (): Promise<void> => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin-branches'] }),
       queryClient.invalidateQueries({ queryKey: ['branches'] }),
       queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
     ]);
   };
-
-  const createMutation = useMutation({
-    mutationFn: () =>
-      createBranch({
-        name: name.trim(),
-        address: address.trim() === '' ? undefined : address.trim(),
-      }),
-    onSuccess: async () => {
-      setName('');
-      setAddress('');
-      await refresh();
-    },
-    onError: (error: Error) => setActionError(error.message),
-  });
 
   const toggleMutation = useMutation({
     mutationFn: (branch: Branch) => updateBranch(branch.name, { isActive: !branch.isActive }),
     onSuccess: refresh,
     onError: (error: Error) => setActionError(error.message),
   });
+
+  const saveBranch = async (input: BranchFormOutput): Promise<void> => {
+    setActionError(null);
+    if (selectedBranch === undefined) return;
+    const saved = await updateBranch(selectedBranch.name, input);
+    // A rename changes the identifier used by the endpoint, so follow it.
+    setSelectedBranchName(saved.name);
+    await refresh();
+  };
+
+  const addBranch = async (input: BranchFormOutput): Promise<void> => {
+    setActionError(null);
+    await createBranch(input);
+    await refresh();
+  };
 
   return (
     <div className="stack-lg">
@@ -67,6 +69,7 @@ export function BranchesPage() {
           <h1>Branches</h1>
           <p className="muted">
             Opening hours gate both quoting and hand-over. A booking outside them is rejected.
+            Coordinates feed the weather forecast shown with a vehicle.
           </p>
         </div>
       </section>
@@ -84,32 +87,49 @@ export function BranchesPage() {
               <tr>
                 <th>Name</th>
                 <th>Address</th>
+                <th>Coordinates</th>
                 <th>Time zone</th>
                 <th>Opening hours</th>
                 <th>Active</th>
-                <th />
+                <th aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
               {branchesQuery.data?.map((branch) => (
-                <tr key={branch.id}>
+                <tr
+                  key={branch.id}
+                  className={branch.name === selectedBranchName ? 'is-selected' : undefined}
+                >
                   <td>{branch.name}</td>
                   <td>{branch.address ?? '—'}</td>
+                  <td>{describeCoordinates(branch)}</td>
                   <td>{branch.timeZone}</td>
                   <td>{describeHours(branch)}</td>
                   <td>{branch.isActive ? 'Yes' : 'No'}</td>
                   <td>
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      disabled={toggleMutation.isPending}
-                      onClick={() => {
-                        setActionError(null);
-                        toggleMutation.mutate(branch);
-                      }}
-                    >
-                      {branch.isActive ? 'Deactivate' : 'Activate'}
-                    </button>
+                    <div className="card-actions">
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        onClick={() => {
+                          setActionError(null);
+                          setSelectedBranchName(branch.name);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={toggleMutation.isPending}
+                        onClick={() => {
+                          setActionError(null);
+                          toggleMutation.mutate(branch);
+                        }}
+                      >
+                        {branch.isActive ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -118,39 +138,17 @@ export function BranchesPage() {
         </section>
       </QueryPanel>
 
-      <section className="fleet-editor stack-md">
-        <h2>Add a branch</h2>
-        <div className="form-grid">
-          <label>
-            Name
-            <input maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label>
-            Address
-            <input
-              maxLength={240}
-              placeholder="optional"
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-            />
-          </label>
-        </div>
-        <p className="muted">
-          Opening hours and coordinates are not editable here yet; the backend accepts them on the
-          same endpoint.
-        </p>
-        <button
-          className="button button-primary"
-          type="button"
-          disabled={createMutation.isPending || name.trim() === ''}
-          onClick={() => {
-            setActionError(null);
-            createMutation.mutate();
-          }}
-        >
-          {createMutation.isPending ? 'Saving…' : 'Create branch'}
-        </button>
-      </section>
+      {selectedBranch !== undefined && (
+        <BranchForm
+          key={selectedBranch.id}
+          title={`Edit ${selectedBranch.name}`}
+          submitLabel="Save branch"
+          branch={selectedBranch}
+          onSubmit={saveBranch}
+        />
+      )}
+
+      <BranchForm title="Add a branch" submitLabel="Create branch" onSubmit={addBranch} />
     </div>
   );
 }

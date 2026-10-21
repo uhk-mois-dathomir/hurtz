@@ -5,6 +5,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { defaultRentalInterval, formatDateTime, toDateTimeLocal } from '../../../shared/utils/date';
+import { formatMoney } from '../../../shared/utils/money';
+import { getBranches } from '../../branches';
 import { getVehicle } from '../../vehicles/api/vehicles.api';
 import { getCurrentUser } from '../../auth/api/auth.api';
 import { ApiError } from '../../../shared/api/http';
@@ -15,6 +17,9 @@ const rentalPeriodSchema = z
   .object({
     startAt: z.string().min(1),
     endAt: z.string().min(1),
+    /** Empty means "use the branch the car is stationed at". */
+    pickupBranchId: z.string(),
+    returnBranchId: z.string(),
   })
   .superRefine((value, context) => {
     if (new Date(value.endAt).getTime() <= new Date(value.startAt).getTime()) {
@@ -23,10 +28,6 @@ const rentalPeriodSchema = z
   });
 
 type RentalPeriodForm = z.infer<typeof rentalPeriodSchema>;
-
-function formatMoney(amount: number, currency: string): string {
-  return `${amount.toLocaleString('cs-CZ')} ${currency}`;
-}
 
 export function CreateReservationPage() {
   const { vehicleId } = useParams();
@@ -40,6 +41,8 @@ export function CreateReservationPage() {
     defaultValues: {
       startAt: initialStart === null ? fallback.startAt : toDateTimeLocal(new Date(initialStart)),
       endAt: initialEnd === null ? fallback.endAt : toDateTimeLocal(new Date(initialEnd)),
+      pickupBranchId: '',
+      returnBranchId: '',
     },
   });
 
@@ -50,6 +53,7 @@ export function CreateReservationPage() {
   });
 
   const userQuery = useQuery({ queryKey: ['auth-user'], queryFn: getCurrentUser, retry: false });
+  const branchesQuery = useQuery({ queryKey: ['branches'], queryFn: getBranches });
 
   const quoteMutation = useMutation({
     mutationFn: (value: RentalPeriodForm) =>
@@ -57,6 +61,8 @@ export function CreateReservationPage() {
         vehicleId: vehicleId ?? '',
         startAt: new Date(value.startAt).toISOString(),
         endAt: new Date(value.endAt).toISOString(),
+        pickupBranchId: value.pickupBranchId === '' ? undefined : value.pickupBranchId,
+        returnBranchId: value.returnBranchId === '' ? undefined : value.returnBranchId,
       }),
   });
 
@@ -77,12 +83,12 @@ export function CreateReservationPage() {
     },
   });
 
-  // Editing the period invalidates the quote the customer was shown.
-  const periodField = (name: keyof RentalPeriodForm) => {
+  // Editing the period or a branch invalidates the quote the customer was shown.
+  const quotedField = (name: keyof RentalPeriodForm) => {
     const field = form.register(name);
     return {
       ...field,
-      onChange: async (event: React.ChangeEvent<HTMLInputElement>) => {
+      onChange: async (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         quoteMutation.reset();
         confirmMutation.reset();
         await field.onChange(event);
@@ -95,6 +101,7 @@ export function CreateReservationPage() {
   if (vehicleQuery.data === undefined) return <div className="panel">Vehicle not found.</div>;
 
   const vehicle = vehicleQuery.data;
+  const branches = branchesQuery.data ?? [];
   const quote = quoteMutation.data;
   const reservation = confirmMutation.data;
   const isSignedIn = userQuery.data !== undefined;
@@ -203,14 +210,41 @@ export function CreateReservationPage() {
         <div className="form-grid">
           <label>
             Pick-up
-            <input type="datetime-local" {...periodField('startAt')} />
+            <input type="datetime-local" {...quotedField('startAt')} />
           </label>
           <label>
             Return
-            <input type="datetime-local" {...periodField('endAt')} />
+            <input type="datetime-local" {...quotedField('endAt')} />
             <span className="field-error">{form.formState.errors.endAt?.message}</span>
           </label>
+          <label>
+            Pick-up branch
+            <select {...quotedField('pickupBranchId')}>
+              <option value="">Where the car is stationed ({vehicle.branchName})</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Return branch
+            <select {...quotedField('returnBranchId')}>
+              <option value="">Same as pick-up</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
+        {branchesQuery.isError && (
+          <p className="muted">
+            Branches could not be loaded; the booking will use the car&apos;s own branch.
+          </p>
+        )}
 
         {userQuery.error instanceof ApiError && userQuery.error.status === 401 && (
           <div className="panel">

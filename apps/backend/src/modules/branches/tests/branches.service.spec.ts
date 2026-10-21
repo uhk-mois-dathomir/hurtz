@@ -24,6 +24,37 @@ describe('BranchesService', () => {
     );
   });
 
+  it('lists deactivated branches for administration but hides them from customers', async () => {
+    const branches = [
+      { id: 'a', name: 'Praha', isActive: true },
+      { id: 'b', name: 'Brno', isActive: false },
+    ] as Branch[];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BranchesService,
+        {
+          provide: BranchesRepository,
+          useValue: {
+            findAll: async () => branches,
+            findActive: async () => branches.filter((branch) => branch.isActive),
+          },
+        },
+        { provide: DataSource, useValue: {} },
+      ],
+    }).compile();
+    const service = moduleRef.get(BranchesService);
+
+    // Without the inactive one, administration could never reactivate it.
+    assert.deepEqual(
+      (await service.listAll()).map((branch) => branch.name),
+      ['Praha', 'Brno'],
+    );
+    assert.deepEqual(
+      (await service.listActive()).map((branch) => branch.name),
+      ['Praha'],
+    );
+  });
+
   function setup(branch: Branch | null, failOnSave = false) {
     const manager = {};
     const calls: string[] = [];

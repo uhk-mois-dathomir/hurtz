@@ -1,18 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Pagination } from '../../../shared/components/Pagination';
 import { ApiError } from '../../../shared/api/http';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import { getMyReservations } from '../api/reservations.api';
 
+const MY_RESERVATIONS_PAGE_SIZE = 10;
+
 export function MyReservationsPage() {
+  const [page, setPage] = useState(1);
   const reservationsQuery = useQuery({
-    queryKey: ['my-reservations'],
-    queryFn: () => getMyReservations(),
+    queryKey: ['my-reservations', page],
+    queryFn: () => getMyReservations({ page, limit: MY_RESERVATIONS_PAGE_SIZE }),
     retry: false,
   });
-  const reservations = reservationsQuery.data?.items;
+  const reservationsPage = reservationsQuery.data;
+  const reservations = reservationsPage?.items;
   if (reservationsQuery.error instanceof ApiError && reservationsQuery.error.status === 401) {
     return (
       <section className="panel stack-md">
@@ -66,6 +72,14 @@ export function MyReservationsPage() {
           </article>
         ))}
       </div>
+      {reservationsPage !== undefined && (
+        <Pagination
+          page={reservationsPage.page}
+          limit={reservationsPage.limit}
+          total={reservationsPage.total}
+          onPageChange={setPage}
+        />
+      )}
     </div>
   );
 }

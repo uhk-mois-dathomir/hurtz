@@ -29,6 +29,7 @@ export function AppShell() {
                 Dashboard
               </NavLink>
               <NavLink to="/admin/reservations">Bookings</NavLink>
+              <NavLink to="/admin/overdue">Overdue</NavLink>
               <NavLink to="/admin/fleet">Fleet</NavLink>
               <NavLink to="/admin/branches">Branches</NavLink>
               <NavLink to="/admin/audit">Audit</NavLink>
