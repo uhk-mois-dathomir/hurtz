@@ -1,0 +1,238 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import { QueryPanel } from '../../../shared/components/QueryPanel';
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
+import { getMyProfile, updateMyProfile } from '../api/customers.api';
+
+const LICENSE_CATEGORIES = [
+  'AM',
+  'A1',
+  'A2',
+  'A',
+  'B1',
+  'B',
+  'BE',
+  'C1',
+  'C1E',
+  'C',
+  'CE',
+  'D1',
+  'D1E',
+  'D',
+  'DE',
+  'T',
+] as const;
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+const profileSchema = z.object({
+  phone: z
+    .string()
+    .refine(
+      (value) => value === '' || /^\+?[0-9][0-9 ()-]{5,30}[0-9]$/.test(value),
+      'Invalid phone',
+    )
+    .optional(),
+  dateOfBirth: z
+    .string()
+    .refine((value) => value === '' || DATE_PATTERN.test(value), 'Use YYYY-MM-DD'),
+  driverLicenseNumber: z
+    .string()
+    .refine(
+      (value) => value === '' || /^[A-Za-z0-9][A-Za-z0-9 -]{3,38}[A-Za-z0-9]$/.test(value),
+      'Invalid licence number',
+    ),
+  driverLicenseValidUntil: z
+    .string()
+    .refine((value) => value === '' || DATE_PATTERN.test(value), 'Use YYYY-MM-DD'),
+  driverLicenseCategories: z.array(z.enum(LICENSE_CATEGORIES)),
+});
+
+type ProfileForm = z.infer<typeof profileSchema>;
+
+const SERVER_FIELDS = [
+  'phone',
+  'dateOfBirth',
+  'driverLicenseNumber',
+  'driverLicenseValidUntil',
+  'driverLicenseCategories',
+] as const satisfies readonly (keyof ProfileForm)[];
+
+export function ProfilePage() {
+  const queryClient = useQueryClient();
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSaved, setIsSaved] = useState(false);
+  const profileQuery = useQuery({ queryKey: ['customer-profile'], queryFn: getMyProfile });
+
+  const form = useForm<ProfileForm>({
+    resolver: zodResolver(profileSchema),
+    // The query result arrives before the form is shown, so values come from it
+    // directly instead of being synchronised by an effect.
+    values:
+      profileQuery.data === undefined
+        ? undefined
+        : {
+            phone: profileQuery.data.phone ?? '',
+            dateOfBirth: profileQuery.data.dateOfBirth ?? '',
+            driverLicenseNumber: profileQuery.data.driverLicenseNumber ?? '',
+            driverLicenseValidUntil: profileQuery.data.driverLicenseValidUntil ?? '',
+            driverLicenseCategories: profileQuery.data.driverLicenseCategories.filter(
+              (category): category is (typeof LICENSE_CATEGORIES)[number] =>
+                LICENSE_CATEGORIES.some((known) => known === category),
+            ),
+          },
+    defaultValues: {
+      phone: '',
+      dateOfBirth: '',
+      driverLicenseNumber: '',
+      driverLicenseValidUntil: '',
+      driverLicenseCategories: [],
+    },
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (values: ProfileForm) =>
+      updateMyProfile({
+        phone: values.phone === '' ? null : values.phone,
+        dateOfBirth: values.dateOfBirth === '' ? null : values.dateOfBirth,
+        driverLicenseNumber: values.driverLicenseNumber === '' ? null : values.driverLicenseNumber,
+        driverLicenseValidUntil:
+          values.driverLicenseValidUntil === '' ? null : values.driverLicenseValidUntil,
+        driverLicenseCategories: values.driverLicenseCategories,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['customer-profile'] });
+    },
+  });
+
+  const submit = form.handleSubmit(async (values) => {
+    setErrorMessage(null);
+    setIsSaved(false);
+    try {
+      await saveMutation.mutateAsync(values);
+      setIsSaved(true);
+    } catch (error: unknown) {
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      for (const field of assigned.fields) {
+        form.setError(field.name, { type: 'server', message: field.message });
+      }
+      setErrorMessage(summarizeServerError(error, assigned));
+    }
+  });
+
+  const profile = profileQuery.data;
+  // Eligibility is decided by the server at hand-over; this only tells the
+  // customer whether anything is still missing from the profile.
+  const hasLicenceDetails =
+    profile !== undefined &&
+    profile.driverLicenseNumber !== null &&
+    profile.driverLicenseValidUntil !== null &&
+    profile.driverLicenseCategories.length > 0;
+
+  return (
+    <div className="stack-lg">
+      <section>
+        <p className="eyebrow">Customer area</p>
+        <h1>Driver profile</h1>
+        <p className="muted">
+          A current category B licence is required before a car can be handed over. Show your
+          licence at the branch when you collect the car.
+        </p>
+      </section>
+
+      <QueryPanel
+        isPending={profileQuery.isPending}
+        error={profileQuery.error}
+        loadingLabel="Loading profile…"
+      >
+        {profile !== undefined && (
+          <>
+            <section className="panel stack-md">
+              <p className="eyebrow">Licence details</p>
+              {hasLicenceDetails ? (
+                <p>
+                  Your licence details are complete. Show the licence when you collect the car; the
+                  branch checks it at hand-over.
+                </p>
+              ) : (
+                <p>
+                  Some licence details are still missing. Fill them in below, then show your licence
+                  when you collect the car.
+                </p>
+              )}
+            </section>
+
+            <form
+              className="form-card stack-md"
+              onSubmit={(event) => {
+                void submit(event);
+              }}
+            >
+              <div className="form-grid">
+                <label>
+                  Phone
+                  <input placeholder="+420 123 456 789" {...form.register('phone')} />
+                  <span className="field-error">{form.formState.errors.phone?.message}</span>
+                </label>
+                <label>
+                  Date of birth
+                  <input type="date" {...form.register('dateOfBirth')} />
+                  <span className="field-error">{form.formState.errors.dateOfBirth?.message}</span>
+                </label>
+                <label>
+                  Licence number
+                  <input {...form.register('driverLicenseNumber')} />
+                  <span className="field-error">
+                    {form.formState.errors.driverLicenseNumber?.message}
+                  </span>
+                </label>
+                <label>
+                  Licence valid until
+                  <input type="date" {...form.register('driverLicenseValidUntil')} />
+                  <span className="field-error">
+                    {form.formState.errors.driverLicenseValidUntil?.message}
+                  </span>
+                </label>
+              </div>
+
+              <fieldset className="checkbox-grid">
+                <legend className="eyebrow">Licence categories</legend>
+                {LICENSE_CATEGORIES.map((category) => (
+                  <label key={category}>
+                    <input
+                      type="checkbox"
+                      value={category}
+                      {...form.register('driverLicenseCategories')}
+                    />{' '}
+                    {category}
+                  </label>
+                ))}
+              </fieldset>
+              <span className="field-error">
+                {form.formState.errors.driverLicenseCategories?.message}
+              </span>
+
+              {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
+              {isSaved && <div className="success-inline">Profile saved.</div>}
+
+              <button
+                className="button button-primary"
+                type="submit"
+                disabled={saveMutation.isPending}
+              >
+                {saveMutation.isPending ? 'Saving…' : 'Save profile'}
+              </button>
+            </form>
+          </>
+        )}
+      </QueryPanel>
+    </div>
+  );
+}

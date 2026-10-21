@@ -23,7 +23,10 @@ describe('reservation idempotency retention', () => {
       },
       orderBy: () => query,
       addOrderBy: () => query,
-      limit: (value: number) => { capturedLimit = value; return query; },
+      limit: (value: number) => {
+        capturedLimit = value;
+        return query;
+      },
       getQuery: () => 'SELECT request.id FROM reservation_idempotency request WHERE ...',
       getParameters: () => ({ cutoff: capturedCutoff }),
     };
@@ -41,14 +44,12 @@ describe('reservation idempotency retention', () => {
           assert.equal(entity, ReservationIdempotency);
           return {
             createQueryBuilder: (alias?: string) =>
-              alias === 'request'
-                ? query
-                : { delete: () => deleted },
+              alias === 'request' ? query : { delete: () => deleted },
           };
         },
       },
     };
-    const reservations = new ReservationsRepository(repository as never);
+    const reservations = new ReservationsRepository({ tx: repository.manager } as never);
     const cutoff = new Date('2026-09-08T12:00:00Z');
     const removed = await reservations.deleteExpiredIdempotencyKeys(cutoff, 500);
     assert.equal(removed, 3);

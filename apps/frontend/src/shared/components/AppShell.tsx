@@ -1,6 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom';
 
+import { useCurrentUser } from '../auth/useCurrentUser';
+
 export function AppShell() {
+  const userQuery = useCurrentUser();
+  const user = userQuery.data;
+  const isAdmin = user?.role === 'ADMIN';
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -8,14 +14,28 @@ export function AppShell() {
           HURTZ
         </NavLink>
         <nav className="nav-links" aria-label="Main navigation">
-          <NavLink to="/">Cars</NavLink>
-          <NavLink to="/reservations">My reservations</NavLink>
-          <NavLink to="/account">Account</NavLink>
-          <NavLink to="/admin" end>
-            Dashboard
+          <NavLink to="/" end>
+            Cars
           </NavLink>
-          <NavLink to="/admin/reservations">Bookings</NavLink>
-          <NavLink to="/admin/fleet">Fleet</NavLink>
+          {user !== undefined && (
+            <>
+              <NavLink to="/reservations">My reservations</NavLink>
+              {!isAdmin && <NavLink to="/profile">Driver profile</NavLink>}
+            </>
+          )}
+          {isAdmin && (
+            <>
+              <NavLink to="/admin" end>
+                Dashboard
+              </NavLink>
+              <NavLink to="/admin/reservations">Bookings</NavLink>
+              <NavLink to="/admin/overdue">Overdue</NavLink>
+              <NavLink to="/admin/fleet">Fleet</NavLink>
+              <NavLink to="/admin/branches">Branches</NavLink>
+              <NavLink to="/admin/audit">Audit</NavLink>
+            </>
+          )}
+          <NavLink to="/account">{user === undefined ? 'Sign in' : 'Account'}</NavLink>
         </nav>
         <div className="ai-badge" title="MCP tools are exposed by the backend at /mcp">
           MCP ready

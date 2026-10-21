@@ -1,10 +1,7 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Transactional } from '@nestjs-cls/transactional';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
+import { QueryFailedError } from 'typeorm';
 
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
@@ -45,7 +42,6 @@ export class AuthService {
     private readonly usersRepository: UsersRepository,
     private readonly sessionsRepository: AuthSessionsRepository,
     private readonly config: ConfigService,
-    private readonly dataSource: DataSource,
   ) {}
 
   async register(dto: RegisterDto): Promise<LoginResult> {
@@ -58,16 +54,7 @@ export class AuthService {
     const passwordHash = await hashPassword(dto.password);
 
     try {
-      return await this.dataSource.transaction(async (manager) => {
-        const user = await this.usersRepository.create({
-          fullName: dto.fullName.trim(),
-          email,
-          passwordHash,
-          role: UserRole.CUSTOMER,
-        }, manager);
-
-        return this.createLoginResult(user, manager);
-      });
+      return await this.registerAccount(dto, email, passwordHash);
     } catch (error: unknown) {
       if (hasDatabaseErrorCode(error, UNIQUE_VIOLATION_SQLSTATE)) {
         throw new ConflictException('Account with this e-mail already exists');
@@ -79,24 +66,17 @@ export class AuthService {
   async login(dto: LoginDto): Promise<LoginResult> {
     const email = dto.email.trim().toLowerCase();
     const candidate = await this.usersRepository.findByEmail(email);
-    if (candidate === null || !candidate.isActive) {
+    if (
+      candidate === null ||
+      !candidate.isActive ||
+      !(await verifyPassword(dto.password, candidate.passwordHash))
+    ) {
       throw new UnauthorizedException('Invalid e-mail or password');
     }
 
-    // Serialize session creation with password changes and session revocation.
-    // Re-read the password while holding the user row lock, never trust the
-    // possibly stale user data fetched before acquiring it.
-    return this.dataSource.transaction(async (manager) => {
-      const user = await this.usersRepository.findByIdForUpdate(manager, candidate.id);
-      if (
-        user === null ||
-        !user.isActive ||
-        !(await verifyPassword(dto.password, user.passwordHash))
-      ) {
-        throw new UnauthorizedException('Invalid e-mail or password');
-      }
-      return this.createLoginResult(user, manager);
-    });
+    // Password work happens before acquiring a connection and row lock.
+    // Reject credentials changed or revoked while verification was in progress.
+    return this.issueLoginSession(candidate);
   }
 
   async authenticateCredentials(email: string, password: string): Promise<AuthenticatedUser> {
@@ -122,11 +102,7 @@ export class AuthService {
     const tokenHash = hashSessionToken(sessionToken);
     const session = await this.sessionsRepository.findByTokenHash(tokenHash);
 
-    if (
-      session === null ||
-      session.expiresAt.getTime() <= Date.now() ||
-      !session.user.isActive
-    ) {
+    if (session === null || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
       if (session !== null) {
         await this.sessionsRepository.deleteByTokenHash(tokenHash);
       }
@@ -141,39 +117,33 @@ export class AuthService {
     };
   }
 
-  async changePassword(
-    userId: string,
-    dto: ChangePasswordDto,
-  ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      const user = await this.usersRepository.findByIdForUpdate(manager, userId);
-      if (
-        user === null ||
-        !user.isActive ||
-        !(await verifyPassword(dto.currentPassword, user.passwordHash))
-      ) {
-        throw new UnauthorizedException('Current password is invalid');
-      }
-      user.passwordHash = await hashPassword(dto.newPassword);
-      user.authVersion = (user.authVersion ?? 0) + 1;
-      user.updatedAt = new Date();
-      await this.usersRepository.save(user, manager);
-      await this.sessionsRepository.deleteByUserId(user.id, manager);
-    });
+  @Transactional()
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+    const user = await this.usersRepository.findByIdForUpdate(userId);
+    if (
+      user === null ||
+      !user.isActive ||
+      !(await verifyPassword(dto.currentPassword, user.passwordHash))
+    ) {
+      throw new UnauthorizedException('Current password is invalid');
+    }
+    user.passwordHash = await hashPassword(dto.newPassword);
+    user.authVersion = (user.authVersion ?? 0) + 1;
+    user.updatedAt = new Date();
+    await this.usersRepository.save(user);
+    await this.sessionsRepository.deleteByUserId(user.id);
   }
 
+  @Transactional()
   async logoutAll(userId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      // Serialize revocation with login session issuance and password changes.
-      const user = await this.usersRepository.findByIdForUpdate(manager, userId);
-      if (user === null || !user.isActive) {
-        throw new UnauthorizedException('Authentication is required');
-      }
-      user.authVersion = (user.authVersion ?? 0) + 1;
-      user.updatedAt = new Date();
-      await this.usersRepository.save(user, manager);
-      await this.sessionsRepository.deleteByUserId(userId, manager);
-    });
+    const user = await this.usersRepository.findByIdForUpdate(userId);
+    if (user === null || !user.isActive) {
+      throw new UnauthorizedException('Authentication is required');
+    }
+    user.authVersion = (user.authVersion ?? 0) + 1;
+    user.updatedAt = new Date();
+    await this.usersRepository.save(user);
+    await this.sessionsRepository.deleteByUserId(userId);
   }
 
   async cleanupExpiredSessions(): Promise<number> {
@@ -181,34 +151,54 @@ export class AuthService {
   }
 
   async logout(sessionToken: string): Promise<void> {
-    await this.sessionsRepository.deleteByTokenHash(
-      hashSessionToken(sessionToken),
-    );
+    await this.sessionsRepository.deleteByTokenHash(hashSessionToken(sessionToken));
   }
 
   private async createLoginResult(
     user: Awaited<ReturnType<UsersRepository['create']>>,
-    manager?: EntityManager,
   ): Promise<LoginResult> {
-    await this.cleanupExpiredSessions();
-
     const sessionToken = createSessionToken();
-    const lifetimeSeconds = this.config.getOrThrow<number>(
-      'AUTH_SESSION_TTL_SECONDS',
-    );
+    const lifetimeSeconds = this.config.getOrThrow<number>('AUTH_SESSION_TTL_SECONDS');
     const expiresAt = new Date(Date.now() + lifetimeSeconds * 1000);
 
-    await this.sessionsRepository.create(
-      user.id,
-      hashSessionToken(sessionToken),
-      expiresAt,
-      manager,
-    );
+    await this.sessionsRepository.create(user.id, hashSessionToken(sessionToken), expiresAt);
 
     return {
       user: AuthUserResponseDto.fromEntity(user),
       sessionToken,
       expiresAt,
     };
+  }
+
+  @Transactional()
+  private async issueLoginSession(
+    candidate: NonNullable<Awaited<ReturnType<UsersRepository['findByEmail']>>>,
+  ): Promise<LoginResult> {
+    const user = await this.usersRepository.findByIdForUpdate(candidate.id);
+    if (
+      user === null ||
+      !user.isActive ||
+      user.passwordHash !== candidate.passwordHash ||
+      user.authVersion !== candidate.authVersion
+    ) {
+      throw new UnauthorizedException('Invalid e-mail or password');
+    }
+    return this.createLoginResult(user);
+  }
+
+  @Transactional()
+  private async registerAccount(
+    dto: RegisterDto,
+    email: string,
+    passwordHash: string,
+  ): Promise<LoginResult> {
+    const user = await this.usersRepository.create({
+      fullName: dto.fullName.trim(),
+      email,
+      passwordHash,
+      role: UserRole.CUSTOMER,
+    });
+
+    return this.createLoginResult(user);
   }
 }

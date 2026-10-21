@@ -1,3 +1,4 @@
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
@@ -57,7 +58,7 @@ function createFixture() {
       grants.delete(token);
       return grant;
     },
-    revokeFamily: async (_manager: object, familyId: string) => {
+    revokeFamily: async (familyId: string) => {
       for (const [key, grant] of grants) if (grant.familyId === familyId) grants.delete(key);
     },
     revokeClientForUser: async (userId: string, clientId: string) => {
@@ -109,6 +110,7 @@ function createFixture() {
   };
   const service = new OAuthService(
     repository as unknown as OAuthRepository,
+    createTestTransactionHost(repository),
     auth as unknown as AuthService,
     config as unknown as ConfigService,
   );
@@ -143,6 +145,25 @@ async function begin(service: OAuthService, scope = 'mcp:read mcp:write offline_
 }
 
 describe('OAuth authorization for external MCP clients', () => {
+  it('defaults omitted scopes to read-only access', async () => {
+    const { service } = createFixture();
+    const client = await service.register({
+      client_name: 'Read-only client',
+      redirect_uris: ['http://localhost:4444/callback'],
+      token_endpoint_auth_method: 'none',
+    });
+    const authorization = await service.authorize({
+      response_type: 'code',
+      client_id: client.client_id,
+      redirect_uri: client.redirect_uris[0],
+      code_challenge: CHALLENGE,
+      code_challenge_method: 'S256',
+      resource: RESOURCE,
+    });
+    assert.equal(authorization.scope, 'mcp:read');
+    assert.equal((await service.getPendingAuthorization(authorization.ticket)).scope, 'mcp:read');
+  });
+
   it('registers a new customer with a valid ticket but requires separate OAuth consent', async () => {
     const { service, grants } = createFixture();
     const { authorization } = await begin(service);

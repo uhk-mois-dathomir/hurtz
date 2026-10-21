@@ -2,7 +2,6 @@ import { Column, Entity, Index, PrimaryGeneratedColumn, Check, ForeignKey } from
 import { numericTransformer } from '../../../common/database/numeric.transformer';
 export enum PaymentKind {
   RENTAL = 'RENTAL',
-  DEPOSIT = 'DEPOSIT',
   REFUND = 'REFUND',
 }
 export enum PaymentStatus {
@@ -18,7 +17,7 @@ export enum PaymentMethod {
 @Entity({ name: 'payments' })
 @Index('idx_payments_reservation_created', ['reservationId', 'createdAt'])
 @Index('idx_payments_original', ['originalPaymentId'])
-@Check('payments_kind_check', "\"kind\" IN ('RENTAL','DEPOSIT','REFUND')")
+@Check('payments_kind_check', "\"kind\" IN ('RENTAL','REFUND')")
 @Check('payments_status_check', "\"status\" IN ('PENDING','PAID','FAILED')")
 @Check('payments_method_check', "\"method\" IN ('CASH','BANK_TRANSFER','SIMULATED')")
 @Check('chk_payment_amount', '((amount > (0)::numeric) AND (amount <= 99999999.99))')

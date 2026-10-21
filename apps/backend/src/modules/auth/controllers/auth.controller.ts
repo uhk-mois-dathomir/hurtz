@@ -1,22 +1,7 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Post,
-  Req,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  ApiCookieAuth,
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-
 
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
@@ -107,11 +92,7 @@ export class AuthController {
     return request.authUser;
   }
 
-  private setSessionCookie(
-    response: Response,
-    token: string,
-    expiresAt: Date,
-  ): void {
+  private setSessionCookie(response: Response, token: string, expiresAt: Date): void {
     response.cookie(AUTH_COOKIE_NAME, token, {
       ...this.cookieOptions(),
       expires: expiresAt,

@@ -4,15 +4,31 @@ import { Link } from 'react-router-dom';
 import { formatDateTime } from '../../../shared/utils/date';
 import { getAdminDashboard, getAdminReservations } from '../api/admin.api';
 
+const UPCOMING_PICKUP_COUNT = 5;
+/** Rounding keeps the query key stable so the list is not refetched every render. */
+const QUERY_WINDOW_MS = 60_000;
+
+function roundToMinute(timestamp: number): number {
+  return Math.floor(timestamp / QUERY_WINDOW_MS) * QUERY_WINDOW_MS;
+}
+
 export function AdminDashboardPage() {
   const dashboardQuery = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: getAdminDashboard,
   });
 
+  // Asking the server for the nearest future pick-ups, rather than filtering the
+  // newest page client-side, keeps the list correct however large the table gets.
+  const upcomingFilters = {
+    status: 'CONFIRMED',
+    startFrom: new Date(roundToMinute(Date.now())).toISOString(),
+    order: 'ASC',
+    limit: UPCOMING_PICKUP_COUNT,
+  } as const;
   const reservationsQuery = useQuery({
-    queryKey: ['admin-reservations', { status: 'CONFIRMED' }],
-    queryFn: () => getAdminReservations({ status: 'CONFIRMED' }),
+    queryKey: ['admin-reservations', upcomingFilters],
+    queryFn: () => getAdminReservations(upcomingFilters),
   });
 
   if (dashboardQuery.isPending) {
@@ -23,10 +39,7 @@ export function AdminDashboardPage() {
   }
 
   const dashboard = dashboardQuery.data;
-  const upcomingReservations = (reservationsQuery.data ?? [])
-    .filter((reservation) => new Date(reservation.startAt).getTime() >= Date.now())
-    .sort((first, second) => new Date(first.startAt).getTime() - new Date(second.startAt).getTime())
-    .slice(0, 5);
+  const upcomingReservations = reservationsQuery.data?.items ?? [];
 
   return (
     <div className="stack-lg">
@@ -39,6 +52,9 @@ export function AdminDashboardPage() {
         <div className="card-actions">
           <Link className="button button-secondary" to="/admin/reservations">
             Reservations
+          </Link>
+          <Link className="button button-secondary" to="/admin/overdue">
+            Overdue
           </Link>
           <Link className="button button-primary" to="/admin/fleet">
             Fleet

@@ -1,3 +1,7 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -43,10 +47,6 @@ async function fixture(
     totalPrice: 1000,
     rentalDays: 1,
     currency: 'CZK',
-    depositAmountSnapshot: 2000,
-    includedKmSnapshot: 300,
-    extraKmRateSnapshot: 5,
-    lateReturnHourlyRateSnapshot: 100,
     pickupBranchId: 'branch',
     returnBranchId: 'branch',
     pickupBranchNameSnapshot: 'Branch',
@@ -58,11 +58,12 @@ async function fixture(
   const module = await Test.createTestingModule({
     providers: [
       ReservationsService,
+      { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       {
-        provide: DataSource,
-        useValue: {
+        provide: TransactionHost,
+        useValue: createTestTransactionHost({
           transaction: (run: (value: EntityManager) => Promise<unknown>) => run(manager),
-        },
+        }),
       },
       { provide: CustomersService, useValue: {} },
       {
@@ -86,20 +87,11 @@ async function fixture(
           hasFollowingBranchConflict: async () => false,
           hasBranchConflict: async () => options.branchConflict ?? false,
           hasOverdueOpenRental: async () => false,
-          hasOverlap: async (
-            _manager: EntityManager,
-            _id: string,
-            _start: Date,
-            _end: Date,
-            excluded: string,
-          ) => {
+          hasOverlap: async (_id: string, _start: Date, _end: Date, excluded: string) => {
             assert.equal(excluded, reservation.id);
             return options.overlap ?? false;
           },
-          recordAmendment: async () => {
-            writes++;
-          },
-          saveWithManager: async () => {
+          save: async () => {
             writes++;
           },
         },
@@ -107,9 +99,9 @@ async function fixture(
       {
         provide: AuditService,
         useValue: {
-          record: async (event: { source: AuditSource }, value: EntityManager) => {
+          record: async (event: { source: AuditSource }) => {
             assert.equal(event.source, AuditSource.MCP);
-            assert.equal(value, manager);
+            assert.equal(TransactionHost.getInstance().tx, manager);
             audits++;
           },
         },
@@ -129,13 +121,11 @@ async function fixture(
 }
 
 describe('customer reservation changes', () => {
-  it('quotes without writing, preserves agreed rates and mileage, then audits the accepted change', async () => {
-    const { service, reservation, input, counts } = await fixture();
+  it('quotes without writing, preserves agreed daily rate, then audits the accepted change', async () => {
+    const { service, input, counts } = await fixture();
     const quote = await service.quoteChangeForCustomer('customer', input);
     assert.deepEqual(counts(), { writes: 0, audits: 0 });
     assert.equal(quote.dailyRate, 1000);
-    assert.equal(quote.includedKmSnapshot, 300);
-    assert.equal(quote.depositAmount, 2000);
     assert.equal(quote.priceDifference, quote.totalPrice - 1000);
     const result = await service.changeForCustomer(
       'customer',
@@ -148,8 +138,7 @@ describe('customer reservation changes', () => {
       AuditSource.MCP,
     );
     assert.equal(result.endAt, input.endAt);
-    assert.equal(reservation.includedKmSnapshot, 300);
-    assert.deepEqual(counts(), { writes: 2, audits: 1 });
+    assert.deepEqual(counts(), { writes: 1, audits: 1 });
   });
 
   it('rejects another customer before preparing or changing their reservation', async () => {

@@ -2,9 +2,12 @@ import { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
 import {
-  vehicleSchema,
+  availabilityPageSchema,
   branchSchema,
+  vehicleSchema,
+  type Branch,
   type FuelType,
+  type Page,
   type Transmission,
   type Vehicle,
   type VehicleCategory,
@@ -13,6 +16,8 @@ import {
 export interface AvailabilityFilters {
   readonly startAt: string;
   readonly endAt: string;
+  readonly page?: number;
+  readonly limit?: number;
   readonly query?: string;
   readonly category?: VehicleCategory;
   readonly transmission?: Transmission;
@@ -24,7 +29,7 @@ export interface AvailabilityFilters {
 
 export async function searchAvailableVehicles(
   filters: AvailabilityFilters,
-): Promise<Vehicle[]> {
+): Promise<Page<Vehicle>> {
   const params = new URLSearchParams({
     startAt: filters.startAt,
     endAt: filters.endAt,
@@ -51,11 +56,14 @@ export async function searchAvailableVehicles(
   if (filters.branch !== undefined && filters.branch !== '') {
     params.set('branch', filters.branch);
   }
+  if (filters.page !== undefined) {
+    params.set('page', String(filters.page));
+  }
+  if (filters.limit !== undefined) {
+    params.set('limit', String(filters.limit));
+  }
 
-  return apiFetch(
-    `/api/reservations/availability?${params.toString()}`,
-    z.array(vehicleSchema),
-  );
+  return apiFetch(`/api/reservations/availability?${params.toString()}`, availabilityPageSchema);
 }
 
 export function getVehicle(id: string): Promise<Vehicle> {
@@ -66,6 +74,6 @@ export function getBranches(): Promise<string[]> {
   return apiFetch('/api/vehicles/branches', z.array(z.string().min(1)));
 }
 
-export function getBranchDetails() {
+export function getBranchDetails(): Promise<Branch[]> {
   return apiFetch('/api/branches', z.array(branchSchema));
 }

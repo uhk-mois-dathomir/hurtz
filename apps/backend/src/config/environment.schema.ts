@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 import { parseAllowedOrigins } from '../common/security/origin-policy';
@@ -21,6 +22,29 @@ export const environmentSchema = z
     DB_NAME: z.string().min(1).default('hurtz'),
     DB_USERNAME: z.string().min(1).default('hurtz'),
     DB_PASSWORD: z.string().min(1).default('hurtz-local-only-change-before-deploy'),
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(10_000),
+    DB_POOL_IDLE_TIMEOUT_MS: z.coerce.number().int().positive().max(600_000).default(30_000),
+    DB_LOCK_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(3000),
+    DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().positive().max(600_000).default(15_000),
+    DB_SLOW_QUERY_MS: z.coerce.number().int().positive().max(600_000).default(1000),
+    TRUST_PROXY_ADDRESSES: z
+      .string()
+      .refine(
+        (value) =>
+          value.split(',').every((entry) => {
+            const [address, prefix, extra] = entry.trim().split('/');
+            if (address === undefined || extra !== undefined) return false;
+            const version = isIP(address);
+            return (
+              version !== 0 &&
+              (prefix === undefined ||
+                (/^\d+$/.test(prefix) && Number(prefix) <= (version === 4 ? 32 : 128)))
+            );
+          }),
+        'Use comma-separated proxy IP addresses or CIDR ranges',
+      )
+      .optional(),
     AUTH_SESSION_TTL_SECONDS: z.coerce.number().int().positive().max(2_592_000).default(604_800),
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     AUTH_COOKIE_SECURE: z
@@ -52,6 +76,13 @@ export const environmentSchema = z
     DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   })
   .superRefine((environment, ctx) => {
+    if (environment.DB_LOCK_TIMEOUT_MS >= environment.DB_STATEMENT_TIMEOUT_MS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DB_LOCK_TIMEOUT_MS'],
+        message: 'Lock timeout must be shorter than statement timeout',
+      });
+    }
     if (
       (environment.MCP_PUBLIC_URL === undefined) !==
       (environment.MCP_OAUTH_ISSUER === undefined)

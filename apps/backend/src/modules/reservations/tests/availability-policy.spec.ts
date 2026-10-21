@@ -7,12 +7,13 @@ describe('availability and booking share rental policy', () => {
   const now = new Date('2026-10-08T12:00:00.000Z');
   it('refuses a start already passed', () => {
     assert.throws(
-      () => validateRentalWindow(
-        new Date('2026-10-08T11:59:59.999Z'),
-        new Date('2026-10-09T12:00:00.000Z'),
-        'Europe/Prague',
-        now,
-      ),
+      () =>
+        validateRentalWindow(
+          new Date('2026-10-08T11:59:59.999Z'),
+          new Date('2026-10-09T12:00:00.000Z'),
+          'Europe/Prague',
+          now,
+        ),
       BadRequestException,
     );
   });

@@ -15,10 +15,10 @@ export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const roles = this.reflector.getAllAndOverride<readonly UserRole[]>(
-      ROLES_METADATA_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    const roles = this.reflector.getAllAndOverride<readonly UserRole[]>(ROLES_METADATA_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     if (roles === undefined || roles.length === 0) {
       return true;

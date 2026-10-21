@@ -44,6 +44,39 @@ describe('data retention cleanup', () => {
     await service.runOnce(now);
     assert.deepEqual(events, ['sessions', 'oauthGrants', 'idempotency', 'oauthClients']);
   });
+  it('drains multiple full batches but bounds work per run', async () => {
+    for (const backlog of [1201, 20000]) {
+      let remaining = backlog;
+      let calls = 0;
+      const module = await Test.createTestingModule({
+        providers: [
+          DataMaintenanceService,
+          { provide: ConfigService, useValue: new ConfigService({ DATA_RETENTION_DAYS: 30 }) },
+          { provide: AuthService, useValue: { cleanupExpiredSessions: async () => 0 } },
+          {
+            provide: OAuthService,
+            useValue: { cleanupExpired: async () => 0, cleanupOrphanedClients: async () => 0 },
+          },
+          {
+            provide: ReservationsService,
+            useValue: {
+              deleteExpiredIdempotencyKeys: async (_cutoff: Date, limit: number) => {
+                calls += 1;
+                const removed = Math.min(remaining, limit);
+                remaining -= removed;
+                return removed;
+              },
+            },
+          },
+        ],
+      }).compile();
+      await module.get(DataMaintenanceService).runOnce();
+      assert.equal(remaining, backlog === 1201 ? 0 : 10000);
+      assert.equal(calls, backlog === 1201 ? 3 : 20);
+      await module.close();
+    }
+  });
+
   it('waits for active cleanup before database shutdown', async () => {
     let release = () => {};
     const pending = new Promise<void>((resolve) => {

@@ -1,0 +1,5015 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/customers/me": {
+      "get": {
+        "operationId": "CustomersController_getMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      },
+      "patch": {
+        "operationId": "CustomersController_updateMine",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/customers/{userId}": {
+      "get": {
+        "operationId": "CustomersController_getProfile",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout-all": {
+      "post": {
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUserResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/admin/audit": {
+      "get": {
+        "operationId": "AuditController_list",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "actorUserId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MCP",
+                "REST"
+              ]
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditLogResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/payments/reservations/{reservationId}": {
+      "get": {
+        "operationId": "PaymentsController_list",
+        "parameters": [
+          {
+            "name": "reservationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PaymentResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/reservations/{reservationId}/statement": {
+      "get": {
+        "operationId": "PaymentsController_statement",
+        "parameters": [
+          {
+            "name": "reservationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatementDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments": {
+      "post": {
+        "operationId": "PaymentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/{id}/status": {
+      "patch": {
+        "operationId": "PaymentsController_setStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePaymentStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/{id}/refunds": {
+      "post": {
+        "operationId": "PaymentsController_refund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/reservations/availability": {
+      "get": {
+        "operationId": "ReservationsController_findAvailable",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "startAt",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endAt",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ECONOMY",
+                "COMPACT",
+                "SUV",
+                "VAN",
+                "PREMIUM"
+              ]
+            }
+          },
+          {
+            "name": "transmission",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MANUAL",
+                "AUTOMATIC"
+              ]
+            }
+          },
+          {
+            "name": "fuelType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PETROL",
+                "DIESEL",
+                "HYBRID",
+                "ELECTRIC"
+              ]
+            }
+          },
+          {
+            "name": "seats",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxDailyRate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "branch",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicVehicleResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin": {
+      "get": {
+        "operationId": "ReservationsController_findForAdmin",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED",
+                "CANCELLED",
+                "COMPLETED",
+                "NO_SHOW"
+              ]
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Matches customer name/e-mail or vehicle make/model.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "startTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "Ordering by pick-up time; ASC lists the nearest pick-ups first",
+            "schema": {
+              "default": "DESC",
+              "type": "string",
+              "enum": [
+                "ASC",
+                "DESC"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReservationResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/driver-verification": {
+      "get": {
+        "operationId": "ReservationsController_getDriverVerification",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverVerificationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/overdue": {
+      "get": {
+        "operationId": "ReservationsController_findOverdueRentalsForAdmin",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReservationResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}": {
+      "get": {
+        "operationId": "ReservationsController_getForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/vehicles/{vehicleId}/maintenance": {
+      "get": {
+        "operationId": "ReservationsController_listMaintenance",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleBlockResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      },
+      "post": {
+        "operationId": "ReservationsController_createMaintenance",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleBlockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleBlockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/vehicles/{vehicleId}/maintenance/{blockId}": {
+      "delete": {
+        "operationId": "ReservationsController_deleteMaintenance",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blockId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations": {
+      "get": {
+        "operationId": "ReservationsController_findByCustomer",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReservationResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      },
+      "post": {
+        "operationId": "ReservationsController_create",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Unique client retry key, 1–128 printable ASCII characters. Matching retries return the original booking while the key is retained (DATA_RETENTION_DAYS, default 30).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}": {
+      "get": {
+        "operationId": "ReservationsController_getMine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/quote": {
+      "post": {
+        "operationId": "ReservationsController_quote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationQuoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/change-quote": {
+      "post": {
+        "operationId": "ReservationsController_quoteChange",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteReservationChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationChangeQuoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/change": {
+      "patch": {
+        "operationId": "ReservationsController_change",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/pickup": {
+      "patch": {
+        "operationId": "ReservationsController_pickupForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/return": {
+      "patch": {
+        "operationId": "ReservationsController_returnForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/no-show": {
+      "patch": {
+        "operationId": "ReservationsController_markNoShowForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/cancel": {
+      "patch": {
+        "operationId": "ReservationsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/branches": {
+      "get": {
+        "operationId": "BranchesController_listActive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BranchResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "branches"
+        ]
+      },
+      "post": {
+        "operationId": "BranchesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBranchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "branches"
+        ]
+      }
+    },
+    "/branches/admin": {
+      "get": {
+        "operationId": "BranchesController_listAllForAdmin",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BranchResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "branches"
+        ]
+      }
+    },
+    "/branches/{name}": {
+      "patch": {
+        "operationId": "BranchesController_update",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBranchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "branches"
+        ]
+      }
+    },
+    "/vehicles": {
+      "get": {
+        "operationId": "VehiclesController_search",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ECONOMY",
+                "COMPACT",
+                "SUV",
+                "VAN",
+                "PREMIUM"
+              ]
+            }
+          },
+          {
+            "name": "transmission",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MANUAL",
+                "AUTOMATIC"
+              ]
+            }
+          },
+          {
+            "name": "fuelType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PETROL",
+                "DIESEL",
+                "HYBRID",
+                "ELECTRIC"
+              ]
+            }
+          },
+          {
+            "name": "seats",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxDailyRate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "branch",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicVehicleResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/vehicles/branches": {
+      "get": {
+        "operationId": "VehiclesController_findBranches",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/vehicles/{id}": {
+      "get": {
+        "operationId": "VehiclesController_getById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicVehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/vehicles/{id}/images": {
+      "get": {
+        "operationId": "PublicVehicleImagesController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleImageResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/fleet/{id}/images": {
+      "get": {
+        "operationId": "FleetVehicleImagesController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleImageResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet"
+        ]
+      },
+      "put": {
+        "operationId": "FleetVehicleImagesController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceVehicleImagesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleImageResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "degraded"
+                      ],
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up",
+                          "responseTime": 12
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down"
+                            ]
+                          },
+                          "responseTime": {
+                            "type": "number",
+                            "description": "Time the health indicator took to respond, in ms"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down"
+                            ]
+                          },
+                          "responseTime": {
+                            "type": "number",
+                            "description": "Time the health indicator took to respond, in ms"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up",
+                          "responseTime": 12
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down"
+                            ]
+                          },
+                          "responseTime": {
+                            "type": "number",
+                            "description": "Time the health indicator took to respond, in ms"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "shutting_down"
+                      ],
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up",
+                          "responseTime": 12
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down"
+                            ]
+                          },
+                          "responseTime": {
+                            "type": "number",
+                            "description": "Time the health indicator took to respond, in ms"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect",
+                          "responseTime": 3005
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down"
+                            ]
+                          },
+                          "responseTime": {
+                            "type": "number",
+                            "description": "Time the health indicator took to respond, in ms"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up",
+                          "responseTime": 12
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect",
+                          "responseTime": 3005
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down"
+                            ]
+                          },
+                          "responseTime": {
+                            "type": "number",
+                            "description": "Time the health indicator took to respond, in ms"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/fleet": {
+      "get": {
+        "operationId": "FleetController_list",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FleetVehicleResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet"
+        ]
+      },
+      "post": {
+        "operationId": "FleetController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFleetVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetVehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/fleet/{id}": {
+      "get": {
+        "operationId": "FleetController_getById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetVehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet"
+        ]
+      },
+      "patch": {
+        "operationId": "FleetController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFleetVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetVehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/fleet/{id}/history": {
+      "get": {
+        "operationId": "FleetController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VehicleEventResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/fleet/{vehicleId}/service-records": {
+      "get": {
+        "operationId": "VehicleServiceRecordsController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VehicleServiceRecordResponseDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet service history"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleServiceRecordsController_create",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleServiceRecordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleServiceRecordResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "fleet service history"
+        ]
+      }
+    },
+    "/admin/dashboard": {
+      "get": {
+        "operationId": "AdminController_getDashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDashboardResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/weather/forecast": {
+      "get": {
+        "operationId": "WeatherController_getForecast",
+        "parameters": [
+          {
+            "name": "latitude",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 50.2104,
+              "type": "number"
+            }
+          },
+          {
+            "name": "longitude",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": 15.8252,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherForecastResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Weather provider unavailable and no usable cached forecast"
+          }
+        },
+        "tags": [
+          "weather"
+        ]
+      }
+    },
+    "/auth/connected-apps": {
+      "get": {
+        "operationId": "ConnectedAppsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectedAppResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/connected-apps/{clientId}": {
+      "delete": {
+        "operationId": "ConnectedAppsController_disconnect",
+        "parameters": [
+          {
+            "name": "clientId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Hurtz API",
+    "description": "Car rental and fleet management API",
+    "version": "0.1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "hurtz-session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "hurtz_session",
+        "description": "Authenticated Hurtz session cookie"
+      }
+    },
+    "schemas": {
+      "CustomerProfileResponseDto": {
+        "type": "object",
+        "properties": {
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "driverLicenseValidUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "driverLicenseCategories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AM",
+                "A1",
+                "A2",
+                "A",
+                "B1",
+                "B",
+                "BE",
+                "C1",
+                "C1E",
+                "C",
+                "CE",
+                "D1",
+                "D1E",
+                "D",
+                "DE",
+                "T"
+              ]
+            }
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverLicenseNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "dateOfBirth",
+          "driverLicenseValidUntil",
+          "driverLicenseCategories",
+          "userId",
+          "phone",
+          "driverLicenseNumber"
+        ]
+      },
+      "UpdateCustomerProfileDto": {
+        "type": "object",
+        "properties": {
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2000-05-20"
+          },
+          "driverLicenseValidUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2030-12-31"
+          },
+          "driverLicenseCategories": {
+            "type": "array",
+            "example": [
+              "B"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "AM",
+                "A1",
+                "A2",
+                "A",
+                "B1",
+                "B",
+                "BE",
+                "C1",
+                "C1E",
+                "C",
+                "CE",
+                "D1",
+                "D1E",
+                "D",
+                "DE",
+                "T"
+              ]
+            }
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+420 777 123 456"
+          },
+          "driverLicenseNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RegisterDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "example": "Dominik Tuzil"
+          },
+          "email": {
+            "type": "string",
+            "example": "dominik@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "password"
+        ]
+      },
+      "AuthUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "ADMIN"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "email",
+          "role"
+        ]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "dominik@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "AuditLogResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MCP",
+              "REST"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "string",
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "actorUserId",
+          "source",
+          "action",
+          "entityType",
+          "entityId",
+          "metadata",
+          "createdAt"
+        ]
+      },
+      "PaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RENTAL",
+              "REFUND"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PAID",
+              "FAILED"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "BANK_TRANSFER",
+              "SIMULATED"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "originalPaymentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reservationId",
+          "kind",
+          "status",
+          "method",
+          "amount",
+          "currency",
+          "originalPaymentId",
+          "paidAt",
+          "createdAt"
+        ]
+      },
+      "PaymentStatementDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "baseRent": {
+            "type": "number"
+          },
+          "totalDue": {
+            "type": "number"
+          },
+          "rentalPaid": {
+            "type": "number"
+          },
+          "rentalRemaining": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "reservationId",
+          "currency",
+          "baseRent",
+          "totalDue",
+          "rentalPaid",
+          "rentalRemaining"
+        ]
+      },
+      "CreatePaymentDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RENTAL"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 99999999.99
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "BANK_TRANSFER",
+              "SIMULATED"
+            ]
+          }
+        },
+        "required": [
+          "reservationId",
+          "kind",
+          "amount",
+          "method"
+        ]
+      },
+      "UpdatePaymentStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "FAILED"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "RefundPaymentDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 99999999.99
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "PublicVehicleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
+          },
+          "seats": {
+            "type": "number"
+          },
+          "dailyRate": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "branchName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "category",
+          "transmission",
+          "fuelType",
+          "seats",
+          "dailyRate",
+          "currency",
+          "branchName"
+        ]
+      },
+      "ReservationResponseDto": {
+        "type": "object",
+        "properties": {
+          "reservationNumber": {
+            "type": "string",
+            "example": "HZ-100000",
+            "readOnly": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dailyRateSnapshot": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED",
+              "NO_SHOW"
+            ]
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancellationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pickupOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "returnOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchNameSnapshot": {
+            "type": "string"
+          },
+          "returnBranchNameSnapshot": {
+            "type": "string"
+          },
+          "pickupFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupConditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnConditionNotes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "reservationNumber",
+          "id",
+          "vehicle",
+          "customerName",
+          "customerEmail",
+          "startAt",
+          "endAt",
+          "dailyRateSnapshot",
+          "rentalDays",
+          "currency",
+          "totalPrice",
+          "status",
+          "cancelledAt",
+          "cancellationReason",
+          "pickupAt",
+          "pickupOdometerKm",
+          "returnAt",
+          "returnOdometerKm",
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchNameSnapshot",
+          "returnBranchNameSnapshot",
+          "pickupFuelPercent",
+          "returnFuelPercent",
+          "pickupConditionNotes",
+          "returnConditionNotes"
+        ]
+      },
+      "DriverVerificationSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "customerUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "driverLicenseNumber": {
+            "type": "string"
+          },
+          "driverLicenseValidUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "driverLicenseCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "customerUserId",
+          "driverLicenseNumber",
+          "driverLicenseValidUntil",
+          "driverLicenseCategories",
+          "capturedAt"
+        ]
+      },
+      "DriverVerificationResponseDto": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "nullable": true,
+            "description": "Immutable verification captured at pickup; null before pickup or for legacy rentals",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DriverVerificationSnapshotDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "snapshot"
+        ]
+      },
+      "AdminReservationResponseDto": {
+        "type": "object",
+        "properties": {
+          "reservationNumber": {
+            "type": "string",
+            "example": "HZ-100000",
+            "readOnly": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dailyRateSnapshot": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED",
+              "NO_SHOW"
+            ]
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "cancellationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickupAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pickupOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "returnOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchNameSnapshot": {
+            "type": "string"
+          },
+          "returnBranchNameSnapshot": {
+            "type": "string"
+          },
+          "pickupFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupConditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnConditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerUserId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Account the reservation belongs to; null for a deleted account"
+          }
+        },
+        "required": [
+          "reservationNumber",
+          "id",
+          "vehicle",
+          "customerName",
+          "customerEmail",
+          "startAt",
+          "endAt",
+          "dailyRateSnapshot",
+          "rentalDays",
+          "currency",
+          "totalPrice",
+          "status",
+          "cancelledAt",
+          "cancellationReason",
+          "pickupAt",
+          "pickupOdometerKm",
+          "returnAt",
+          "returnOdometerKm",
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchNameSnapshot",
+          "returnBranchNameSnapshot",
+          "pickupFuelPercent",
+          "returnFuelPercent",
+          "pickupConditionNotes",
+          "returnConditionNotes",
+          "customerUserId"
+        ]
+      },
+      "VehicleBlockResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startAt",
+          "endAt",
+          "reason",
+          "createdAt"
+        ]
+      },
+      "CreateVehicleBlockDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "reason"
+        ]
+      },
+      "CreateReservationDto": {
+        "type": "object",
+        "properties": {
+          "pickupBranchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "returnBranchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "vehicleId",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "ReservationQuoteResponseDto": {
+        "type": "object",
+        "properties": {
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchName": {
+            "type": "string"
+          },
+          "returnBranchName": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dailyRate": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
+          }
+        },
+        "required": [
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchName",
+          "returnBranchName",
+          "vehicle",
+          "startAt",
+          "endAt",
+          "dailyRate",
+          "rentalDays",
+          "currency",
+          "totalPrice",
+          "fingerprint"
+        ]
+      },
+      "ConfirmReservationDto": {
+        "type": "object",
+        "properties": {
+          "pickupBranchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "returnBranchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quoteFingerprint": {
+            "type": "string",
+            "description": "Fingerprint received from POST /reservations/quote."
+          }
+        },
+        "required": [
+          "vehicleId",
+          "startAt",
+          "endAt",
+          "quoteFingerprint"
+        ]
+      },
+      "QuoteReservationChangeDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ]
+      },
+      "ReservationChangeQuoteResponseDto": {
+        "type": "object",
+        "properties": {
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchName": {
+            "type": "string"
+          },
+          "returnBranchName": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dailyRate": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousTotalPrice": {
+            "type": "number"
+          },
+          "priceDifference": {
+            "type": "number",
+            "description": "New total minus the previous one; negative means cheaper"
+          },
+          "totalPriceCents": {
+            "type": "number",
+            "description": "New total in minor currency units; replay it unchanged when confirming"
+          }
+        },
+        "required": [
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchName",
+          "returnBranchName",
+          "vehicle",
+          "startAt",
+          "endAt",
+          "dailyRate",
+          "rentalDays",
+          "currency",
+          "totalPrice",
+          "fingerprint",
+          "reservationId",
+          "previousStartAt",
+          "previousEndAt",
+          "previousTotalPrice",
+          "priceDifference",
+          "totalPriceCents"
+        ]
+      },
+      "ChangeReservationDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quoteFingerprint": {
+            "type": "string",
+            "description": "Fingerprint received from POST /reservations/:id/change-quote."
+          },
+          "quotedTotalPriceCents": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quoted new total in minor units"
+          },
+          "quotedCurrency": {
+            "type": "string",
+            "example": "CZK"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt",
+          "quoteFingerprint",
+          "quotedTotalPriceCents",
+          "quotedCurrency"
+        ]
+      },
+      "PickupReservationDto": {
+        "type": "object",
+        "properties": {
+          "fuelPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Fuel or battery level in percent."
+          },
+          "conditionNotes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0,
+            "example": 42500
+          }
+        },
+        "required": [
+          "odometerKm"
+        ]
+      },
+      "ReturnReservationDto": {
+        "type": "object",
+        "properties": {
+          "fuelPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Fuel or battery level in percent."
+          },
+          "conditionNotes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0,
+            "example": 43120
+          }
+        },
+        "required": [
+          "odometerKm"
+        ]
+      },
+      "CancelReservationDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "BranchOpeningHoursDto": {
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "ISO weekday: Monday = 1, Sunday = 7"
+          },
+          "opensAt": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "closesAt": {
+            "type": "string",
+            "example": "18:00",
+            "description": "24:00 is allowed; overnight periods must be split across days"
+          }
+        },
+        "required": [
+          "dayOfWeek",
+          "opensAt",
+          "closesAt"
+        ]
+      },
+      "BranchResponseDto": {
+        "type": "object",
+        "properties": {
+          "openingHours": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchOpeningHoursDto"
+            }
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "openingHours",
+          "timeZone",
+          "id",
+          "name",
+          "address",
+          "latitude",
+          "longitude",
+          "isActive"
+        ]
+      },
+      "CreateBranchDto": {
+        "type": "object",
+        "properties": {
+          "openingHours": {
+            "nullable": true,
+            "description": "null = unrestricted; [] = closed all week",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchOpeningHoursDto"
+            }
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Praha – Hlavní nádraží"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 240,
+            "example": "Wilsonova 300/8, 110 00 Praha 1"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateBranchDto": {
+        "type": "object",
+        "properties": {
+          "openingHours": {
+            "nullable": true,
+            "description": "null = unrestricted; [] = closed all week",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchOpeningHoursDto"
+            }
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "New branch name; its identifier stays unchanged"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 240,
+            "example": "Wilsonova 300/8, 110 00 Praha 1"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Deactivated branches stay bookable for existing rentals"
+          }
+        }
+      },
+      "VehicleImageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "position": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 19
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "position",
+          "description"
+        ]
+      },
+      "VehicleImageInputDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://example.com/car.jpg",
+            "maxLength": 2048
+          },
+          "description": {
+            "type": "string",
+            "example": "Front view",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "url",
+          "description"
+        ]
+      },
+      "ReplaceVehicleImagesDto": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "maxItems": 20,
+            "description": "Complete gallery in display order; first image is the cover. Empty array clears the gallery.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleImageInputDto"
+            }
+          }
+        },
+        "required": [
+          "images"
+        ]
+      },
+      "FleetVehicleResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "registrationPlate": {
+            "type": "string"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true,
+            "example": "TMBJG7NE7L0123456"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
+          },
+          "seats": {
+            "type": "number"
+          },
+          "dailyRate": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "RENTED",
+              "MAINTENANCE",
+              "INACTIVE"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "odometerKm": {
+            "type": "number"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "registrationPlate",
+          "vin",
+          "category",
+          "transmission",
+          "fuelType",
+          "seats",
+          "dailyRate",
+          "currency",
+          "status",
+          "isActive",
+          "odometerKm",
+          "branchName",
+          "latitude",
+          "longitude"
+        ]
+      },
+      "VehicleEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_CREATED",
+              "FLEET_UPDATED",
+              "RENTAL_PICKUP",
+              "RENTAL_RETURN"
+            ]
+          },
+          "actorUserId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "RENTED",
+              "MAINTENANCE",
+              "INACTIVE"
+            ],
+            "nullable": true
+          },
+          "odometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "branchName": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "actorUserId",
+          "status",
+          "odometerKm",
+          "branchName",
+          "latitude",
+          "longitude",
+          "createdAt"
+        ]
+      },
+      "CreateFleetVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Skoda"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Octavia"
+          },
+          "registrationPlate": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20,
+            "example": "1AB 2345"
+          },
+          "vin": {
+            "type": "string",
+            "example": "TMBJG7NE7L0123456",
+            "minLength": 17,
+            "maxLength": 17
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
+          },
+          "seats": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20,
+            "example": 5
+          },
+          "dailyRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99,
+            "example": 1290
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "default": "CZK",
+            "example": "CZK"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "MAINTENANCE",
+              "INACTIVE"
+            ],
+            "default": "AVAILABLE",
+            "description": "RENTED belongs to the reservation pick-up workflow and cannot be set here"
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 12500
+          },
+          "branchName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Praha"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "registrationPlate",
+          "vin",
+          "category",
+          "transmission",
+          "fuelType",
+          "seats",
+          "dailyRate",
+          "odometerKm",
+          "branchName"
+        ]
+      },
+      "UpdateFleetVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Skoda"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Octavia"
+          },
+          "registrationPlate": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20,
+            "example": "1AB 2345"
+          },
+          "vin": {
+            "type": "string",
+            "example": "TMBJG7NE7L0123456",
+            "minLength": 17,
+            "maxLength": 17
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
+          },
+          "seats": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 20,
+            "example": 5
+          },
+          "dailyRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99,
+            "example": 1290
+          },
+          "branchName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "Praha"
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 12500
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "MAINTENANCE",
+              "INACTIVE"
+            ],
+            "description": "RENTED belongs to the reservation pick-up workflow and cannot be set here"
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 50.0832
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 14.4356
+          }
+        }
+      },
+      "VehicleServiceRecordResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleBlockId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "odometerKm": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "vehicleBlockId",
+          "completedAt",
+          "result",
+          "provider",
+          "cost",
+          "currency",
+          "odometerKm",
+          "createdAt"
+        ]
+      },
+      "CreateVehicleServiceRecordDto": {
+        "type": "object",
+        "properties": {
+          "vehicleBlockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "completedAt",
+          "result",
+          "cost",
+          "odometerKm"
+        ]
+      },
+      "CurrencyRevenueDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "amount"
+        ]
+      },
+      "AdminDashboardResponseDto": {
+        "type": "object",
+        "properties": {
+          "totalVehicles": {
+            "type": "number"
+          },
+          "availableVehicles": {
+            "type": "number"
+          },
+          "rentedVehicles": {
+            "type": "number"
+          },
+          "maintenanceVehicles": {
+            "type": "number"
+          },
+          "inactiveVehicles": {
+            "type": "number"
+          },
+          "totalReservations": {
+            "type": "number"
+          },
+          "activeReservations": {
+            "type": "number"
+          },
+          "todayPickups": {
+            "type": "number"
+          },
+          "bookedRevenue": {
+            "type": "number",
+            "description": "Booked revenue in CZK only; no cross-currency addition."
+          },
+          "bookedRevenueByCurrency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyRevenueDto"
+            }
+          }
+        },
+        "required": [
+          "totalVehicles",
+          "availableVehicles",
+          "rentedVehicles",
+          "maintenanceVehicles",
+          "inactiveVehicles",
+          "totalReservations",
+          "activeReservations",
+          "todayPickups",
+          "bookedRevenue",
+          "bookedRevenueByCurrency"
+        ]
+      },
+      "WeatherForecastDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-10-08"
+          },
+          "weatherCode": {
+            "type": "number"
+          },
+          "temperatureMin": {
+            "type": "number"
+          },
+          "temperatureMax": {
+            "type": "number"
+          },
+          "precipitationProbabilityMax": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "date",
+          "weatherCode",
+          "temperatureMin",
+          "temperatureMax",
+          "precipitationProbabilityMax"
+        ]
+      },
+      "WeatherForecastResponseDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "isStale": {
+            "type": "boolean",
+            "description": "True when serving cached data during a provider outage"
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the provider response was fetched"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeatherForecastDayDto"
+            }
+          }
+        },
+        "required": [
+          "source",
+          "days"
+        ]
+      },
+      "ConnectedAppResponseDto": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "clientName"
+        ]
+      }
+    }
+  }
+}

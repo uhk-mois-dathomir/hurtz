@@ -1,10 +1,12 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
+import type { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { AuditLog, AuditSource } from '../entities/audit-log.entity';
 
 export interface AuditLogsFilter {
+  readonly includeTotal?: boolean;
   readonly page: number;
   readonly limit: number;
   readonly actorUserId?: string;
@@ -27,10 +29,11 @@ export interface CreateAuditLogInput {
 
 @Injectable()
 export class AuditRepository {
-  constructor(
-    @InjectRepository(AuditLog)
-    private readonly repository: Repository<AuditLog>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<AuditLog> {
+    return this.txHost.tx.getRepository(AuditLog);
+  }
 
   private buildFilteredQuery(filter: AuditLogsFilter): SelectQueryBuilder<AuditLog> {
     const query = this.repository.createQueryBuilder('audit');
@@ -68,12 +71,12 @@ export class AuditRepository {
       .orderBy('audit.createdAt', 'DESC')
       .addOrderBy('audit.id', 'DESC')
       .skip((filter.page - 1) * filter.limit)
-      .take(filter.limit)
+      .take(filter.limit + (filter.includeTotal === false ? 1 : 0))
       .getMany();
   }
 
-  async create(input: CreateAuditLogInput, manager?: EntityManager): Promise<void> {
-    const repository = manager?.getRepository(AuditLog) ?? this.repository;
+  async create(input: CreateAuditLogInput): Promise<void> {
+    const repository = this.repository;
     await repository.save(
       repository.create({
         actorUserId: input.actorUserId,

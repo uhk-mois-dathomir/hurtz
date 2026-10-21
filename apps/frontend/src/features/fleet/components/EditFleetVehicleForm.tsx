@@ -1,0 +1,248 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
+import type { FleetVehicle } from '../../../shared/api/types';
+import type { UpdateFleetVehicleInput } from '../api/fleet.api';
+import {
+  CATEGORY_OPTIONS,
+  EDITABLE_STATUS_OPTIONS,
+  FUEL_OPTIONS,
+  TRANSMISSION_OPTIONS,
+  categoryField,
+  decimalField,
+  editableStatusField,
+  fuelTypeField,
+  integerField,
+  optionalCoordinateField,
+  toOptionalNumber,
+  transmissionField,
+  vinField,
+} from './vehicle-fields';
+
+const editVehicleSchema = z.object({
+  registrationPlate: z.string().trim().min(2).max(20),
+  // A known VIN cannot be cleared, so an empty field only means "still unknown".
+  vin: z.union([z.literal(''), vinField]),
+  make: z.string().trim().min(1, 'Make is required').max(80),
+  model: z.string().trim().min(1, 'Model is required').max(80),
+  category: categoryField,
+  transmission: transmissionField,
+  fuelType: fuelTypeField,
+  seats: integerField(1, 20, 'Seats must be between 1 and 20'),
+  dailyRate: decimalField(0, 'Enter a valid daily rate'),
+  status: editableStatusField,
+  odometerKm: integerField(0, 2_147_483_647, 'Enter a valid odometer'),
+  branchName: z.string().trim().min(1, 'Branch is required').max(120),
+  latitude: optionalCoordinateField(90, 'Invalid latitude'),
+  longitude: optionalCoordinateField(180, 'Invalid longitude'),
+});
+
+type EditVehicleFormValues = z.infer<typeof editVehicleSchema>;
+
+const SERVER_FIELDS = [
+  'registrationPlate',
+  'vin',
+  'make',
+  'model',
+  'category',
+  'transmission',
+  'fuelType',
+  'seats',
+  'dailyRate',
+  'status',
+  'odometerKm',
+  'branchName',
+  'latitude',
+  'longitude',
+] as const satisfies readonly (keyof EditVehicleFormValues)[];
+
+interface EditFleetVehicleFormProps {
+  readonly vehicle: FleetVehicle;
+  /** Rejections are awaited here so the server can mark the offending fields. */
+  readonly onSave: (input: UpdateFleetVehicleInput) => Promise<unknown>;
+}
+
+function toFormValues(vehicle: FleetVehicle): EditVehicleFormValues {
+  return {
+    registrationPlate: vehicle.registrationPlate,
+    vin: vehicle.vin ?? '',
+    make: vehicle.make,
+    model: vehicle.model,
+    category: vehicle.category,
+    transmission: vehicle.transmission,
+    fuelType: vehicle.fuelType,
+    seats: String(vehicle.seats),
+    dailyRate: String(vehicle.dailyRate),
+    // RENTED is not offered; the field falls back to the state a return restores.
+    status: vehicle.status === 'RENTED' ? 'AVAILABLE' : vehicle.status,
+    odometerKm: String(vehicle.odometerKm),
+    branchName: vehicle.branchName,
+    latitude: vehicle.latitude === null ? '' : String(vehicle.latitude),
+    longitude: vehicle.longitude === null ? '' : String(vehicle.longitude),
+  };
+}
+
+export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormProps) {
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSaved, setIsSaved] = useState(false);
+  const isOnRental = vehicle.status === 'RENTED';
+
+  const form = useForm<EditVehicleFormValues>({
+    resolver: zodResolver(editVehicleSchema),
+    // `values` re-syncs the form whenever the query returns a newer vehicle.
+    values: toFormValues(vehicle),
+  });
+
+  const submit = form.handleSubmit(async (values) => {
+    setErrorMessage(null);
+    setIsSaved(false);
+    try {
+      await onSave({
+        registrationPlate: values.registrationPlate.trim(),
+        ...(values.vin === '' ? {} : { vin: values.vin }),
+        make: values.make.trim(),
+        model: values.model.trim(),
+        category: values.category,
+        transmission: values.transmission,
+        fuelType: values.fuelType,
+        seats: Number(values.seats),
+        dailyRate: Number(values.dailyRate),
+        // A rented car keeps its status; only the return workflow may clear RENTED.
+        ...(isOnRental ? {} : { status: values.status }),
+        odometerKm: Number(values.odometerKm),
+        branchName: values.branchName.trim(),
+        latitude: toOptionalNumber(values.latitude),
+        longitude: toOptionalNumber(values.longitude),
+      });
+      setIsSaved(true);
+    } catch (error: unknown) {
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      for (const field of assigned.fields) {
+        form.setError(field.name, { type: 'server', message: field.message });
+      }
+      setErrorMessage(summarizeServerError(error, assigned));
+    }
+  });
+
+  return (
+    <form
+      className="detail-card stack-md"
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+    >
+      <h2>Vehicle details</h2>
+      <div className="form-grid">
+        <label>
+          Registration plate
+          <input {...form.register('registrationPlate')} />
+          <span className="field-error">{form.formState.errors.registrationPlate?.message}</span>
+        </label>
+        <label>
+          VIN
+          <input maxLength={17} autoComplete="off" {...form.register('vin')} />
+          <span className="field-error">{form.formState.errors.vin?.message}</span>
+          {vehicle.vin === null && (
+            <span className="muted">Not recorded yet; it can be supplied here.</span>
+          )}
+        </label>
+        <label>
+          Make
+          <input {...form.register('make')} />
+          <span className="field-error">{form.formState.errors.make?.message}</span>
+        </label>
+        <label>
+          Model
+          <input {...form.register('model')} />
+          <span className="field-error">{form.formState.errors.model?.message}</span>
+        </label>
+        <label>
+          Category
+          <select {...form.register('category')}>
+            {CATEGORY_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Transmission
+          <select {...form.register('transmission')}>
+            {TRANSMISSION_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Fuel
+          <select {...form.register('fuelType')}>
+            {FUEL_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Seats
+          <input inputMode="numeric" {...form.register('seats')} />
+          <span className="field-error">{form.formState.errors.seats?.message}</span>
+        </label>
+        <label>
+          Daily rate ({vehicle.currency})
+          <input inputMode="decimal" {...form.register('dailyRate')} />
+          <span className="field-error">{form.formState.errors.dailyRate?.message}</span>
+        </label>
+        <label>
+          Odometer (km)
+          <input inputMode="numeric" {...form.register('odometerKm')} />
+          <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+        </label>
+        <label>
+          Branch
+          <input {...form.register('branchName')} />
+          <span className="field-error">{form.formState.errors.branchName?.message}</span>
+        </label>
+        <label>
+          Status
+          <select disabled={isOnRental} {...form.register('status')}>
+            {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {isOnRental && <span className="muted">Rented — cleared by the return workflow.</span>}
+        </label>
+        <label>
+          Latitude
+          <input inputMode="decimal" {...form.register('latitude')} />
+          <span className="field-error">{form.formState.errors.latitude?.message}</span>
+        </label>
+        <label>
+          Longitude
+          <input inputMode="decimal" {...form.register('longitude')} />
+          <span className="field-error">{form.formState.errors.longitude?.message}</span>
+        </label>
+      </div>
+      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
+      {isSaved && <div className="success-inline">Vehicle saved.</div>}
+      <button
+        className="button button-primary"
+        type="submit"
+        disabled={form.formState.isSubmitting}
+      >
+        {form.formState.isSubmitting ? 'Saving…' : 'Save vehicle'}
+      </button>
+    </form>
+  );
+}

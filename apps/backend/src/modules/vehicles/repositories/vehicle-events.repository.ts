@@ -1,19 +1,18 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 
-import {
-  VehicleEvent,
-  VehicleEventType,
-} from '../entities/vehicle-event.entity';
+import { VehicleEvent, VehicleEventType } from '../entities/vehicle-event.entity';
 import { Vehicle } from '../entities/vehicle.entity';
 
 @Injectable()
 export class VehicleEventsRepository {
-  constructor(
-    @InjectRepository(VehicleEvent)
-    private readonly repository: Repository<VehicleEvent>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<VehicleEvent> {
+    return this.txHost.tx.getRepository(VehicleEvent);
+  }
 
   async record(
     vehicle: Vehicle,
@@ -23,19 +22,6 @@ export class VehicleEventsRepository {
   ): Promise<void> {
     await this.repository.save(
       this.repository.create(this.toEvent(vehicle, eventType, metadata, actorUserId)),
-    );
-  }
-
-  async recordWithManager(
-    manager: EntityManager,
-    vehicle: Vehicle,
-    eventType: VehicleEventType,
-    metadata?: Record<string, unknown>,
-    actorUserId?: string,
-  ): Promise<void> {
-    const repository = manager.getRepository(VehicleEvent);
-    await repository.save(
-      repository.create(this.toEvent(vehicle, eventType, metadata, actorUserId)),
     );
   }
 

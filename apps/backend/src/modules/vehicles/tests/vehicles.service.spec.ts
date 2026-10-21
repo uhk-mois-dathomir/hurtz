@@ -1,8 +1,9 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 
 import { VehicleStatus } from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
@@ -14,16 +15,30 @@ describe('VehiclesService fleet status rules', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         VehiclesService,
-        { provide: DataSource, useValue: {} },
-        { provide: VehiclesRepository, useValue: { create: () => { throw new Error('unexpected persistence'); } } },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
+        {
+          provide: VehiclesRepository,
+          useValue: {
+            create: () => {
+              throw new Error('unexpected persistence');
+            },
+          },
+        },
         { provide: VehicleEventsRepository, useValue: {} },
       ],
     }).compile();
     const service = moduleRef.get(VehiclesService);
-    await assert.rejects(() => service.createFleetVehicle({
-      make: '  ', model: 'Fabia', registrationPlate: 'AB123',
-      vin: 'TMBJG7NE7L0123456', branchName: 'Praha',
-    } as never), BadRequestException);
+    await assert.rejects(
+      () =>
+        service.createFleetVehicle({
+          make: '  ',
+          model: 'Fabia',
+          registrationPlate: 'AB123',
+          vin: 'TMBJG7NE7L0123456',
+          branchName: 'Praha',
+        } as never),
+      BadRequestException,
+    );
   });
 
   for (const status of [VehicleStatus.AVAILABLE, VehicleStatus.RENTED]) {
@@ -38,7 +53,12 @@ describe('VehiclesService fleet status rules', () => {
       const moduleRef = await Test.createTestingModule({
         providers: [
           VehiclesService,
-          { provide: DataSource, useValue: { transaction: async (action: (manager: object) => Promise<unknown>) => action({}) } },
+          {
+            provide: TransactionHost,
+            useValue: createTestTransactionHost({
+              transaction: async (action: (manager: object) => Promise<unknown>) => action({}),
+            }),
+          },
           {
             provide: VehiclesRepository,
             useValue: { findByIdForUpdate: async () => vehicle },
@@ -49,9 +69,11 @@ describe('VehiclesService fleet status rules', () => {
 
       const service = moduleRef.get(VehiclesService);
       await assert.rejects(
-        () => service.updateFleetVehicle(vehicle.id, {
-          status: status === VehicleStatus.AVAILABLE ? VehicleStatus.RENTED : VehicleStatus.AVAILABLE,
-        }),
+        () =>
+          service.updateFleetVehicle(vehicle.id, {
+            status:
+              status === VehicleStatus.AVAILABLE ? VehicleStatus.RENTED : VehicleStatus.AVAILABLE,
+          }),
         ConflictException,
       );
     });
@@ -61,7 +83,7 @@ describe('VehiclesService fleet status rules', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         VehiclesService,
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: VehiclesRepository, useValue: { findPublicById: async () => null } },
         { provide: VehicleEventsRepository, useValue: {} },
       ],

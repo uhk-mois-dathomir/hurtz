@@ -3,7 +3,6 @@ import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
-  BadRequestException,
   Body,
   Controller,
   Headers,
@@ -32,9 +31,13 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
+import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
+import { OverdueRentalsQueryDto } from '../dto/overdue-rentals-query.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
+import { ChangeReservationDto, QuoteReservationChangeDto } from '../dto/change-reservation.dto';
+import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { ConfirmReservationDto } from '../dto/confirm-reservation.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
@@ -86,21 +89,18 @@ export class ReservationsController {
   @Roles(UserRole.ADMIN)
   @ApiPaginatedResponse(ReservationResponseDto)
   findOverdueRentalsForAdmin(
-    @Query('page') pageValue?: string,
-    @Query('limit') limitValue?: string,
+    @Query() query: OverdueRentalsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
-    const page = pageValue === undefined ? 1 : Number(pageValue);
-    const limit = limitValue === undefined ? 100 : Number(limitValue);
-    if (
-      !Number.isInteger(page) ||
-      page < 1 ||
-      !Number.isInteger(limit) ||
-      limit < 1 ||
-      limit > 100
-    ) {
-      throw new BadRequestException('Invalid overdue reservation pagination');
-    }
-    return this.reservationsService.findOverdueRentalsForAdminPage(page, limit);
+    return this.reservationsService.findOverdueRentalsForAdminPage(query.page, query.limit);
+  }
+
+  @Get('admin/:id')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: AdminReservationResponseDto })
+  getForAdmin(@Param('id', ParseUUIDPipe) id: string): Promise<AdminReservationResponseDto> {
+    return this.reservationsService.getForAdmin(id);
   }
 
   @Get('admin/vehicles/:vehicleId/maintenance')
@@ -193,6 +193,44 @@ export class ReservationsController {
     });
   }
 
+  @Post(':id/change-quote')
+  @HttpCode(200)
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard)
+  @ApiOkResponse({ type: ReservationChangeQuoteResponseDto })
+  async quoteChange(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: QuoteReservationChangeDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ReservationChangeQuoteResponseDto> {
+    return ReservationChangeQuoteResponseDto.fromChangeQuote(
+      await this.reservationsService.quoteChangeForCustomer(user.id, {
+        reservationId: id,
+        startAt: dto.startAt,
+        endAt: dto.endAt,
+      }),
+    );
+  }
+
+  @Patch(':id/change')
+  @ApiCookieAuth('hurtz-session')
+  @UseGuards(AuthGuard)
+  @ApiOkResponse({ type: ReservationResponseDto })
+  change(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeReservationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ReservationResponseDto> {
+    return this.reservationsService.changeForCustomer(user.id, {
+      reservationId: id,
+      startAt: dto.startAt,
+      endAt: dto.endAt,
+      quoteFingerprint: dto.quoteFingerprint,
+      quotedTotalPriceCents: dto.quotedTotalPriceCents,
+      quotedCurrency: dto.quotedCurrency,
+    });
+  }
+
   @Patch('admin/:id/pickup')
   @ApiCookieAuth('hurtz-session')
   @UseGuards(AuthGuard, RolesGuard)
@@ -240,6 +278,6 @@ export class ReservationsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CancelReservationDto = new CancelReservationDto(),
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.cancel(id, user.id, undefined, dto.reason);
+    return this.reservationsService.cancel(id, user.id, dto.reason);
   }
 }

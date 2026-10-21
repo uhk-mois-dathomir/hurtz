@@ -30,6 +30,7 @@ export class RequestAuthContextService {
   requireScope(scope: string): void {
     const identity = this.storage.getStore();
     if (identity === undefined) throw new UnauthorizedException('Authentication is required');
-    if (!identity.scopes.has(scope)) throw new ForbiddenException('Insufficient MCP scope: ' + scope);
+    if (!identity.scopes.has(scope))
+      throw new ForbiddenException('Insufficient MCP scope: ' + scope);
   }
 }

@@ -1,7 +1,10 @@
+import { OptionalTotalQueryDto } from '../../../common/dto/optional-total-query.dto';
+import { MAX_PAGE } from '../../../common/dto/pagination';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsISO8601,
   IsOptional,
@@ -13,12 +16,13 @@ import {
 
 import { ReservationStatus } from '../entities/reservation.entity';
 
-export class AdminReservationsQueryDto {
-  @ApiPropertyOptional({ minimum: 1, default: 1 })
+export class AdminReservationsQueryDto extends OptionalTotalQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: MAX_PAGE, default: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   page: number = 1;
 
   @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
@@ -51,4 +55,13 @@ export class AdminReservationsQueryDto {
   @IsOptional()
   @IsISO8601({ strict: true })
   startTo?: string;
+
+  @ApiPropertyOptional({
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+    description: 'Ordering by pick-up time; ASC lists the nearest pick-ups first',
+  })
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  order: 'ASC' | 'DESC' = 'DESC';
 }

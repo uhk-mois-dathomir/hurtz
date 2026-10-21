@@ -1,25 +1,25 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { VehicleImage } from '../entities/vehicle-image.entity';
 import type { VehicleImageInputDto } from '../dto/vehicle-images.dto';
 @Injectable()
 export class VehicleImagesRepository {
-  constructor(
-    @InjectRepository(VehicleImage) private readonly repository: Repository<VehicleImage>,
-  ) {}
-  list(vehicleId: string, manager?: EntityManager): Promise<VehicleImage[]> {
-    return (manager?.getRepository(VehicleImage) ?? this.repository).find({
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<VehicleImage> {
+    return this.txHost.tx.getRepository(VehicleImage);
+  }
+
+  list(vehicleId: string): Promise<VehicleImage[]> {
+    return this.repository.find({
       where: { vehicleId },
       order: { position: 'ASC' },
     });
   }
-  async replace(
-    manager: EntityManager,
-    vehicleId: string,
-    images: VehicleImageInputDto[],
-  ): Promise<VehicleImage[]> {
-    const repository = manager.getRepository(VehicleImage);
+  async replace(vehicleId: string, images: VehicleImageInputDto[]): Promise<VehicleImage[]> {
+    const repository = this.txHost.tx.getRepository(VehicleImage);
     await repository.delete({ vehicleId });
     if (images.length === 0) return [];
     return repository.save(

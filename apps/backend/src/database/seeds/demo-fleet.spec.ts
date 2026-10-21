@@ -10,10 +10,10 @@ describe('demo fleet seed fixtures', () => {
   it('defines exactly two active Hradec Králové branches with valid opening hours', () => {
     const branches = Object.values(DEMO_BRANCHES);
     assert.equal(branches.length, 2);
-    assert.deepEqual(
-      branches.map((branch) => branch.name).sort(),
-      ['Hurtz – Kukleny', 'Hurtz – Moravské Předměstí'],
-    );
+    assert.deepEqual(branches.map((branch) => branch.name).sort(), [
+      'Hurtz – Kukleny',
+      'Hurtz – Moravské Předměstí',
+    ]);
     for (const branch of branches) {
       assert.equal(branch.isActive, true);
       assert.equal(branch.timeZone, 'Europe/Prague');
@@ -44,12 +44,7 @@ describe('demo fleet seed fixtures', () => {
       assert.equal(vehicle.currency, 'CZK');
       assert.ok(validCategories.has(vehicle.category));
       assert.ok(vehicle.seats >= 1 && vehicle.seats <= 20);
-      assert.ok(vehicle.dailyRate > 0 && vehicle.depositAmount >= 0);
-      assert.ok(
-        vehicle.includedKmPerDay === null ||
-          (vehicle.includedKmPerDay >= 0 && vehicle.includedKmPerDay <= 1_000_000),
-      );
-      assert.ok(vehicle.extraKmRate >= 0 && vehicle.lateReturnHourlyRate >= 0);
+      assert.ok(vehicle.dailyRate > 0);
       assert.ok(Number.isInteger(vehicle.odometerKm) && vehicle.odometerKm >= 0);
       assert.equal(vehicle.isActive, vehicle.status !== VehicleStatus.INACTIVE);
       assert.notEqual(vehicle.status, VehicleStatus.RENTED);

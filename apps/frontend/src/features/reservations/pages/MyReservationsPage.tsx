@@ -1,33 +1,32 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Pagination } from '../../../shared/components/Pagination';
 import { ApiError } from '../../../shared/api/http';
 import { formatDateTime } from '../../../shared/utils/date';
-import { cancelReservation, getMyReservations } from '../api/reservations.api';
+import { formatMoney } from '../../../shared/utils/money';
+import { getMyReservations } from '../api/reservations.api';
+
+const MY_RESERVATIONS_PAGE_SIZE = 10;
 
 export function MyReservationsPage() {
-  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
   const reservationsQuery = useQuery({
-    queryKey: ['my-reservations'],
-    queryFn: getMyReservations,
+    queryKey: ['my-reservations', page],
+    queryFn: () => getMyReservations({ page, limit: MY_RESERVATIONS_PAGE_SIZE }),
     retry: false,
   });
-  const cancelMutation = useMutation({
-    mutationFn: cancelReservation,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['my-reservations'] }),
-        queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
-      ]);
-    },
-  });
-
+  const reservationsPage = reservationsQuery.data;
+  const reservations = reservationsPage?.items;
   if (reservationsQuery.error instanceof ApiError && reservationsQuery.error.status === 401) {
     return (
       <section className="panel stack-md">
         <h1>My reservations</h1>
         <p>Sign in to see the reservations belonging to your account.</p>
-        <Link className="button button-primary" to="/account">Sign in</Link>
+        <Link className="button button-primary" to="/account">
+          Sign in
+        </Link>
       </section>
     );
   }
@@ -40,45 +39,48 @@ export function MyReservationsPage() {
         <p className="muted">Only reservations belonging to your signed-in account are shown.</p>
       </section>
       {reservationsQuery.isLoading && <div className="panel">Loading reservations…</div>}
-      {reservationsQuery.isError && <div className="error-panel">{reservationsQuery.error.message}</div>}
-      {cancelMutation.isError && <div className="error-panel">{cancelMutation.error.message}</div>}
-      {reservationsQuery.data?.length === 0 && <div className="panel">No reservations found.</div>}
+      {reservationsQuery.isError && (
+        <div className="error-panel">{reservationsQuery.error.message}</div>
+      )}
+      {reservations?.length === 0 && <div className="panel">No reservations found.</div>}
 
       <div className="reservation-list">
-        {reservationsQuery.data?.map((reservation) => {
-          const canCancel =
-            reservation.status === 'CONFIRMED' && reservation.pickupAt === null &&
-            new Date(reservation.startAt).getTime() > Date.now();
-
-          return (
-            <article className="reservation-card" key={reservation.id}>
-              <div>
-                <span className="pill">{reservation.status}</span>
-                <h2>{reservation.vehicle.make} {reservation.vehicle.model}</h2>
-                <p className="muted">{reservation.vehicle.branchName}</p>
-              </div>
-              <div>
-                <strong>{formatDateTime(reservation.startAt)}</strong>
-                <span className="reservation-arrow">→</span>
-                <strong>{formatDateTime(reservation.endAt)}</strong>
-              </div>
-              <div className="stack-md">
-                <strong className="price-large">{reservation.totalPrice.toLocaleString('cs-CZ')} {reservation.currency}</strong>
-                {canCancel && (
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={cancelMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm('Cancel this reservation?')) cancelMutation.mutate(reservation.id);
-                    }}
-                  >Cancel reservation</button>
-                )}
-              </div>
-            </article>
-          );
-        })}
+        {reservations?.map((reservation) => (
+          <article className="reservation-card" key={reservation.id}>
+            <div>
+              <span className="pill">{reservation.status}</span>
+              <h2>
+                {reservation.vehicle.make} {reservation.vehicle.model}
+              </h2>
+              <p className="muted">
+                {reservation.reservationNumber} · {reservation.pickupBranchNameSnapshot}
+              </p>
+            </div>
+            <div>
+              <strong>{formatDateTime(reservation.startAt)}</strong>
+              <span className="reservation-arrow">→</span>
+              <strong>{formatDateTime(reservation.endAt)}</strong>
+            </div>
+            <div className="stack-md">
+              <strong className="price-large">
+                {formatMoney(reservation.totalPrice, reservation.currency)}
+              </strong>
+              <Link className="button button-secondary" to={`/reservations/${reservation.id}`}>
+                Detail and billing
+              </Link>
+            </div>
+          </article>
+        ))}
       </div>
+      {reservationsPage !== undefined && (
+        <Pagination
+          page={reservationsPage.page}
+          limit={reservationsPage.limit}
+          total={reservationsPage.total}
+          hasMore={reservationsPage.hasMore}
+          onPageChange={setPage}
+        />
+      )}
     </div>
   );
 }

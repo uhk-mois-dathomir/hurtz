@@ -21,7 +21,7 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   registrationPlate!: string;
 
-  @ApiProperty({ nullable: true, example: 'TMBJG7NE7L0123456' })
+  @ApiProperty({ type: String, nullable: true, example: 'TMBJG7NE7L0123456' })
   vin!: string | null;
 
   @ApiProperty({ enum: VehicleCategory })
@@ -39,11 +39,6 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   dailyRate!: number;
 
-  @ApiProperty({ type: Number, nullable: true }) includedKmPerDay!: number | null;
-  @ApiProperty({ minimum: 0 }) extraKmRate!: number;
-  @ApiProperty({ minimum: 0 }) lateReturnHourlyRate!: number;
-  @ApiProperty({ minimum: 0 }) depositAmount!: number;
-
   @ApiProperty()
   currency!: string;
 
@@ -59,10 +54,10 @@ export class FleetVehicleResponseDto {
   @ApiProperty()
   branchName!: string;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   latitude!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   longitude!: number | null;
 
   static fromEntity(this: void, vehicle: Vehicle): FleetVehicleResponseDto {
@@ -77,10 +72,6 @@ export class FleetVehicleResponseDto {
       fuelType: vehicle.fuelType,
       seats: vehicle.seats,
       dailyRate: vehicle.dailyRate,
-      includedKmPerDay: vehicle.includedKmPerDay,
-      extraKmRate: vehicle.extraKmRate,
-      lateReturnHourlyRate: vehicle.lateReturnHourlyRate,
-      depositAmount: vehicle.depositAmount,
       currency: vehicle.currency,
       status: vehicle.status,
       isActive: vehicle.isActive,

@@ -1,65 +1,62 @@
-import { DepositApplication } from '../entities/deposit-application.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository } from 'typeorm';
-import { Payment, PaymentStatus } from '../entities/payment.entity';
+import type { Repository } from 'typeorm';
+import { Payment, PaymentKind, PaymentStatus } from '../entities/payment.entity';
 @Injectable()
 export class PaymentsRepository {
-  constructor(@InjectRepository(Payment) private readonly repository: Repository<Payment>) {}
-  listDepositApplications(
-    manager: EntityManager,
-    reservationId: string,
-  ): Promise<DepositApplication[]> {
-    return manager
-      .getRepository(DepositApplication)
-      .find({ where: { reservationId }, order: { createdAt: 'ASC', id: 'ASC' } });
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<Payment> {
+    return this.txHost.tx.getRepository(Payment);
   }
-  async appliedAmount(manager: EntityManager, paymentId: string): Promise<number> {
-    const row = await manager
-      .getRepository(DepositApplication)
-      .createQueryBuilder('application')
-      .select('COALESCE(SUM(application.amount), 0)', 'amount')
-      .where('application.paymentId = :paymentId AND application.voidedAt IS NULL', { paymentId })
-      .getRawOne<{ amount: string }>();
-    return Number(row?.amount ?? 0);
-  }
-  insertDepositApplication(
-    manager: EntityManager,
-    input: Omit<DepositApplication, 'id' | 'createdAt'>,
-  ): Promise<DepositApplication> {
-    const repository = manager.getRepository(DepositApplication);
-    return repository.save(repository.create(input));
-  }
-  findDepositApplication(id: string): Promise<DepositApplication | null> {
-    return this.repository.manager.getRepository(DepositApplication).findOneBy({ id });
-  }
-  lockDepositApplication(manager: EntityManager, id: string): Promise<DepositApplication | null> {
-    return manager
-      .getRepository(DepositApplication)
-      .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
-  }
-  saveDepositApplication(
-    manager: EntityManager,
-    value: DepositApplication,
-  ): Promise<DepositApplication> {
-    return manager.getRepository(DepositApplication).save(value);
-  }
+
   findById(id: string): Promise<Payment | null> {
     return this.repository.findOneBy({ id });
   }
-  findForUpdate(manager: EntityManager, id: string): Promise<Payment | null> {
-    return manager
+  findForUpdate(id: string): Promise<Payment | null> {
+    return this.txHost.tx
       .getRepository(Payment)
       .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
   }
-  list(reservationId: string, manager?: EntityManager): Promise<Payment[]> {
-    return (manager?.getRepository(Payment) ?? this.repository).find({
+  list(
+    reservationId: string,
+    page: number,
+    limit: number,
+    includeTotal = true,
+  ): Promise<Payment[]> {
+    return this.repository.find({
       where: { reservationId },
       order: { createdAt: 'ASC', id: 'ASC' },
+      skip: (page - 1) * limit,
+      take: limit + (includeTotal ? 0 : 1),
     });
   }
-  async refundedAmount(manager: EntityManager, originalPaymentId: string): Promise<number> {
-    const row = await manager
+
+  count(reservationId: string): Promise<number> {
+    return this.repository.countBy({ reservationId });
+  }
+
+  async rentalPaidCents(reservationId: string): Promise<number> {
+    const row = await this.txHost.tx
+      .getRepository(Payment)
+      .createQueryBuilder('payment')
+      .leftJoin(Payment, 'original', 'original.id = payment.originalPaymentId')
+      .select(
+        `COALESCE(SUM(CASE
+        WHEN payment.kind = :rental THEN payment.amount
+        WHEN payment.kind = :refund AND original.kind = :rental THEN -payment.amount
+        ELSE 0 END), 0) * 100`,
+        'cents',
+      )
+      .where('payment.reservationId = :reservationId', { reservationId })
+      .andWhere('payment.status = :paid', { paid: PaymentStatus.PAID })
+      .setParameters({ rental: PaymentKind.RENTAL, refund: PaymentKind.REFUND })
+      .getRawOne<{ cents: string }>();
+    return Number(row?.cents ?? 0);
+  }
+  async refundedAmount(originalPaymentId: string): Promise<number> {
+    const row = await this.txHost.tx
       .getRepository(Payment)
       .createQueryBuilder('payment')
       .select('COALESCE(SUM(payment.amount), 0)', 'amount')
@@ -68,14 +65,11 @@ export class PaymentsRepository {
       .getRawOne<{ amount: string }>();
     return Number(row?.amount ?? 0);
   }
-  insert(
-    manager: EntityManager,
-    input: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>,
-  ): Promise<Payment> {
-    const repository = manager.getRepository(Payment);
+  insert(input: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>): Promise<Payment> {
+    const repository = this.txHost.tx.getRepository(Payment);
     return repository.save(repository.create(input));
   }
-  save(manager: EntityManager, payment: Payment): Promise<Payment> {
-    return manager.getRepository(Payment).save(payment);
+  save(payment: Payment): Promise<Payment> {
+    return this.txHost.tx.getRepository(Payment).save(payment);
   }
 }

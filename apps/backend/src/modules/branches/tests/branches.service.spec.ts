@@ -1,9 +1,11 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { QueryFailedError } from 'typeorm';
 
 import { BranchesRepository } from '../repositories/branches.repository';
 import { BranchesService } from '../services/branches.service';
@@ -15,7 +17,7 @@ describe('BranchesService', () => {
       providers: [
         BranchesService,
         { provide: BranchesRepository, useValue: {} },
-        { provide: DataSource, useValue: {} },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
       ],
     }).compile();
     await assert.rejects(
@@ -24,17 +26,48 @@ describe('BranchesService', () => {
     );
   });
 
+  it('lists deactivated branches for administration but hides them from customers', async () => {
+    const branches = [
+      { id: 'a', name: 'Praha', isActive: true },
+      { id: 'b', name: 'Brno', isActive: false },
+    ] as Branch[];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        BranchesService,
+        {
+          provide: BranchesRepository,
+          useValue: {
+            findAll: async () => branches,
+            findActive: async () => branches.filter((branch) => branch.isActive),
+          },
+        },
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
+      ],
+    }).compile();
+    const service = moduleRef.get(BranchesService);
+
+    // Without the inactive one, administration could never reactivate it.
+    assert.deepEqual(
+      (await service.listAll()).map((branch) => branch.name),
+      ['Praha', 'Brno'],
+    );
+    assert.deepEqual(
+      (await service.listActive()).map((branch) => branch.name),
+      ['Praha'],
+    );
+  });
+
   function setup(branch: Branch | null, failOnSave = false) {
     const manager = {};
     const calls: string[] = [];
     const repository = {
-      findByNameForUpdate: async (_manager: object, name: string) => {
-        assert.equal(_manager, manager);
+      findByNameForUpdate: async (name: string) => {
+        assert.equal(TransactionHost.getInstance().tx, manager);
         calls.push('lock:' + name);
         return branch;
       },
-      save: async (value: Branch, tx: object) => {
-        assert.equal(tx, manager);
+      save: async (value: Branch) => {
+        assert.equal(TransactionHost.getInstance().tx, manager);
         calls.push('save');
         if (failOnSave) {
           throw new QueryFailedError(
@@ -75,7 +108,7 @@ describe('BranchesService', () => {
       providers: [
         BranchesService,
         { provide: BranchesRepository, useValue: mocks.repository },
-        { provide: DataSource, useValue: mocks.dataSource },
+        { provide: TransactionHost, useValue: createTestTransactionHost(mocks.dataSource) },
       ],
     }).compile();
 
@@ -99,7 +132,7 @@ describe('BranchesService', () => {
       providers: [
         BranchesService,
         { provide: BranchesRepository, useValue: mocks.repository },
-        { provide: DataSource, useValue: mocks.dataSource },
+        { provide: TransactionHost, useValue: createTestTransactionHost(mocks.dataSource) },
       ],
     }).compile();
 
@@ -129,10 +162,10 @@ describe('BranchesService', () => {
         BranchesService,
         { provide: BranchesRepository, useValue: repository },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (action: (manager: object) => Promise<unknown>) => action({}),
-          },
+          }),
         },
       ],
     }).compile();
@@ -149,7 +182,7 @@ describe('BranchesService', () => {
       providers: [
         BranchesService,
         { provide: BranchesRepository, useValue: mocks.repository },
-        { provide: DataSource, useValue: mocks.dataSource },
+        { provide: TransactionHost, useValue: createTestTransactionHost(mocks.dataSource) },
       ],
     }).compile();
 

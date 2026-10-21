@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 
 import type { FleetVehicle } from '../../../shared/api/types';
+import { createFleetTooltip } from './fleet-tooltip';
 
 interface FleetMapProps {
   readonly vehicles: readonly FleetVehicle[];
@@ -56,9 +57,7 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
         weight: isSelected ? 4 : 2,
         fillOpacity: 0.85,
       });
-      marker.bindTooltip(
-        `${vehicle.make} ${vehicle.model}<br>${vehicle.odometerKm.toLocaleString('cs-CZ')} km · ${vehicle.status}`,
-      );
+      marker.bindTooltip(createFleetTooltip(vehicle));
       marker.on('click', () => onSelect(vehicle.id));
       marker.addTo(layer);
     }

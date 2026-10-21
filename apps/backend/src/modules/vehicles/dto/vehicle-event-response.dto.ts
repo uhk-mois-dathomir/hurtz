@@ -10,22 +10,22 @@ export class VehicleEventResponseDto {
   @ApiProperty({ enum: VehicleEventType })
   eventType!: VehicleEventType;
 
-  @ApiProperty({ nullable: true, format: 'uuid' })
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
   actorUserId!: string | null;
 
   @ApiProperty({ enum: VehicleStatus, nullable: true })
   status!: VehicleStatus | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   odometerKm!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: String, nullable: true })
   branchName!: string | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   latitude!: number | null;
 
-  @ApiProperty({ nullable: true })
+  @ApiProperty({ type: Number, nullable: true })
   longitude!: number | null;
 
   @ApiProperty()

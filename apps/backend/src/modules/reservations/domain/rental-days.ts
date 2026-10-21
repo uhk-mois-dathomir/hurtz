@@ -18,13 +18,18 @@ export function getRentalDays(startAt: Date, endAt: Date, timeZone: string): num
       formatter.formatToParts(value).map(({ type, value: part }) => [type, part]),
     );
     return Date.UTC(
-      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-      Number(parts.hour), Number(parts.minute), Number(parts.second),
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour),
+      Number(parts.minute),
+      Number(parts.second),
       value.getUTCMilliseconds(),
     );
   }
 
-  return Math.max(1, Math.ceil(
-    (asLocalTimestamp(endAt) - asLocalTimestamp(startAt)) / MILLISECONDS_PER_DAY,
-  ));
+  return Math.max(
+    1,
+    Math.ceil((asLocalTimestamp(endAt) - asLocalTimestamp(startAt)) / MILLISECONDS_PER_DAY),
+  );
 }

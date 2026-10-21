@@ -1,11 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { getCurrentUser, login, logout, register } from '../api/auth.api';
+import {
+  splitServerFieldErrors,
+  summarizeServerError,
+} from '../../../shared/api/server-field-errors';
+import { getCurrentUser, login, logout, logoutAllSessions, register } from '../api/auth.api';
+import { announceSessionChange } from '../../../shared/auth/session-sync';
+import { ChangePasswordForm } from '../components/ChangePasswordForm';
+import { ConnectedAppsPanel } from '../components/ConnectedAppsPanel';
+
+const CREDENTIAL_FIELDS = ['fullName', 'email', 'password'] as const;
 
 export function AccountPage() {
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const redirect = params.get('redirect');
@@ -23,38 +31,69 @@ export function AccountPage() {
   const signInMutation = useMutation({
     mutationFn: () =>
       mode === 'login' ? login(email, password) : register(fullName, email, password),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['auth-user'] });
+    onSuccess: () => {
+      announceSessionChange();
       void navigate(destination);
     },
   });
-  const signOutMutation = useMutation({
-    mutationFn: logout,
-    onSuccess: () => {
-      queryClient.clear();
-      void navigate('/');
-    },
+  // Every sign-out path ends the session the cached data was fetched with, so the
+  // other tabs have to drop it too.
+  const endSession = (): void => {
+    announceSessionChange();
+    void navigate('/');
+  };
+
+  const signOutMutation = useMutation({ mutationFn: logout, onSuccess: endSession });
+  const signOutEverywhereMutation = useMutation({
+    mutationFn: logoutAllSessions,
+    onSuccess: endSession,
   });
+
+  // Derived during render: no effect needed to mirror the latest failure.
+  const serverErrors = splitServerFieldErrors(signInMutation.error, CREDENTIAL_FIELDS);
+  const summary = summarizeServerError(signInMutation.error, serverErrors);
+  const messageFor = (field: (typeof CREDENTIAL_FIELDS)[number]): string | undefined =>
+    serverErrors.fields.find((candidate) => candidate.name === field)?.message;
 
   if (userQuery.data !== undefined) {
     return (
-      <section className="form-card stack-md">
-        <h1>Account</h1>
-        <p>
-          Signed in as <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
-        </p>
-        <p>Role: {userQuery.data.role}</p>
-        {signOutMutation.isError && (
-          <div className="error-panel">{signOutMutation.error.message}</div>
-        )}
-        <button
-          className="button button-secondary"
-          disabled={signOutMutation.isPending}
-          onClick={() => signOutMutation.mutate()}
-        >
-          Sign out
-        </button>
-      </section>
+      <div className="stack-lg">
+        <section className="form-card stack-md">
+          <h1>Account</h1>
+          <p>
+            Signed in as <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
+          </p>
+          <p>Role: {userQuery.data.role}</p>
+          {signOutMutation.isError && (
+            <div className="error-panel">{signOutMutation.error.message}</div>
+          )}
+          {signOutEverywhereMutation.isError && (
+            <div className="error-panel">{signOutEverywhereMutation.error.message}</div>
+          )}
+          <div className="card-actions">
+            <button
+              className="button button-secondary"
+              disabled={signOutMutation.isPending}
+              onClick={() => signOutMutation.mutate()}
+            >
+              Sign out
+            </button>
+            <button
+              className="button button-secondary"
+              disabled={signOutEverywhereMutation.isPending}
+              onClick={() => signOutEverywhereMutation.mutate()}
+            >
+              Sign out everywhere
+            </button>
+          </div>
+        </section>
+
+        <section className="form-card">
+          <ChangePasswordForm onChanged={endSession} />
+        </section>
+
+        <ConnectedAppsPanel />
+      </div>
     );
   }
 
@@ -80,6 +119,7 @@ export function AccountPage() {
               autoComplete="name"
               onChange={(event) => setFullName(event.target.value)}
             />
+            <span className="field-error">{messageFor('fullName')}</span>
           </label>
         )}
         <label>
@@ -91,6 +131,7 @@ export function AccountPage() {
             autoComplete="email"
             onChange={(event) => setEmail(event.target.value)}
           />
+          <span className="field-error">{messageFor('email')}</span>
         </label>
         <label>
           Password
@@ -103,10 +144,9 @@ export function AccountPage() {
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             onChange={(event) => setPassword(event.target.value)}
           />
+          <span className="field-error">{messageFor('password')}</span>
         </label>
-        {signInMutation.isError && (
-          <div className="error-panel">{signInMutation.error.message}</div>
-        )}
+        {summary !== null && <div className="error-panel">{summary}</div>}
         <button type="submit" className="button button-primary" disabled={signInMutation.isPending}>
           {mode === 'login' ? 'Sign in' : 'Register'}
         </button>

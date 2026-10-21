@@ -4,16 +4,6 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import type { ReservationQuote } from '../domain/reservation-quote';
 
 export class ReservationQuoteResponseDto {
-  @ApiProperty({
-    type: Number,
-    nullable: true,
-    description: 'Total included kilometres; null means unlimited',
-  })
-  includedKmSnapshot!: number | null;
-  @ApiProperty({ minimum: 0 }) extraKmRateSnapshot!: number;
-  @ApiProperty({ minimum: 0, description: 'Charge per started hour of late return' })
-  lateReturnHourlyRateSnapshot!: number;
-  @ApiProperty({ minimum: 0 }) depositAmount!: number;
   @ApiProperty() pickupBranchId!: string;
   @ApiProperty() returnBranchId!: string;
   @ApiProperty() pickupBranchName!: string;
@@ -48,9 +38,6 @@ export class ReservationQuoteResponseDto {
 
   static fromQuote(quote: ReservationQuote): ReservationQuoteResponseDto {
     return {
-      includedKmSnapshot: quote.includedKmSnapshot,
-      extraKmRateSnapshot: quote.extraKmRateSnapshot,
-      lateReturnHourlyRateSnapshot: quote.lateReturnHourlyRateSnapshot,
       vehicle: quote.vehicleSnapshot,
       pickupBranchId: quote.pickupBranchId,
       returnBranchId: quote.returnBranchId,
@@ -63,7 +50,6 @@ export class ReservationQuoteResponseDto {
       rentalDays: quote.rentalDays,
       currency: quote.currency,
       totalPrice: quote.totalPrice,
-      depositAmount: quote.depositAmount,
       fingerprint: quote.fingerprint,
     };
   }

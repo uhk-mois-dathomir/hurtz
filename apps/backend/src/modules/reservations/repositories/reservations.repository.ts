@@ -1,15 +1,14 @@
-import { ReservationAmendment } from '../entities/reservation-amendment.entity';
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { findSearchAnchor } from '../../../common/database/search-anchor';
 import { ConflictException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
+import type { Repository, SelectQueryBuilder } from 'typeorm';
 
 import {
   Reservation,
   ReservationStatus,
   type ReservationVehicleSnapshot,
 } from '../entities/reservation.entity';
-import { ReservationCharge } from '../entities/reservation-charge.entity';
-import type { ReturnCharge } from '../domain/return-charges';
 import { ReservationIdempotency } from '../entities/reservation-idempotency.entity';
 
 interface ReservationInsert {
@@ -27,20 +26,19 @@ interface ReservationInsert {
   readonly dailyRateSnapshot: number;
   readonly rentalDays: number;
   readonly currency: string;
-  readonly includedKmSnapshot: number | null;
-  readonly extraKmRateSnapshot: number;
-  readonly lateReturnHourlyRateSnapshot: number;
   readonly totalPrice: number;
-  readonly depositAmountSnapshot: number;
 }
 
 export interface AdminReservationsFilter {
+  readonly includeTotal?: boolean;
   readonly page: number;
   readonly limit: number;
   readonly status?: ReservationStatus;
   readonly query?: string;
   readonly startFrom?: Date;
   readonly startTo?: Date;
+  /** Newest first by default; ascending serves the "next pick-ups" view. */
+  readonly order?: 'ASC' | 'DESC';
 }
 
 export interface RevenueByCurrency {
@@ -61,13 +59,14 @@ const ACTIVE_STATUSES = [ReservationStatus.CONFIRMED] as const;
 
 @Injectable()
 export class ReservationsRepository {
-  constructor(
-    @InjectRepository(Reservation)
-    private readonly repository: Repository<Reservation>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<Reservation> {
+    return this.txHost.tx.getRepository(Reservation);
+  }
 
   async deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {
-    const expiredIds = this.repository.manager
+    const expiredIds = this.txHost.tx
       .getRepository(ReservationIdempotency)
       .createQueryBuilder('request')
       .select('request.id')
@@ -77,7 +76,7 @@ export class ReservationsRepository {
       .addOrderBy('request.id', 'ASC')
       .limit(limit);
 
-    const deleted = await this.repository.manager
+    const deleted = await this.txHost.tx
       .getRepository(ReservationIdempotency)
       .createQueryBuilder()
       .delete()
@@ -88,12 +87,11 @@ export class ReservationsRepository {
   }
 
   async claimIdempotencyKey(
-    manager: EntityManager,
     userId: string,
     key: string,
     requestHash: string,
   ): Promise<string | null> {
-    const repository = manager.getRepository(ReservationIdempotency);
+    const repository = this.txHost.tx.getRepository(ReservationIdempotency);
     // PostgreSQL waits for a concurrent insertion of the same unique key.
     // Both claim and booking complete in a single transaction.
     await repository
@@ -117,13 +115,10 @@ export class ReservationsRepository {
     return null;
   }
 
-  async completeIdempotencyKey(
-    manager: EntityManager,
-    userId: string,
-    key: string,
-    reservationId: string,
-  ): Promise<void> {
-    await manager.getRepository(ReservationIdempotency).update({ userId, key }, { reservationId });
+  async completeIdempotencyKey(userId: string, key: string, reservationId: string): Promise<void> {
+    await this.txHost.tx
+      .getRepository(ReservationIdempotency)
+      .update({ userId, key }, { reservationId });
   }
 
   async findOverlappingVehicleIds(
@@ -149,12 +144,11 @@ export class ReservationsRepository {
   }
 
   async findPreviousReturnBranch(
-    manager: EntityManager,
     vehicleId: string,
     startAt: Date,
     excludedId?: string,
   ): Promise<string | null> {
-    const query = manager
+    const query = this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .select(['reservation.id', 'reservation.returnBranchId'])
@@ -169,13 +163,12 @@ export class ReservationsRepository {
   }
 
   async hasFollowingBranchConflict(
-    manager: EntityManager,
     vehicleId: string,
     endAt: Date,
     branchId: string,
     excludedId: string,
   ): Promise<boolean> {
-    const next = await manager
+    const next = await this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .select(['reservation.id', 'reservation.pickupBranchId'])
@@ -194,7 +187,6 @@ export class ReservationsRepository {
   }
 
   async hasBranchConflict(
-    manager: EntityManager,
     vehicleId: string,
     startAt: Date,
     endAt: Date,
@@ -202,7 +194,7 @@ export class ReservationsRepository {
     returnBranchId: string,
     excludedId?: string,
   ): Promise<boolean> {
-    const repository = manager.getRepository(Reservation);
+    const repository = this.txHost.tx.getRepository(Reservation);
     const queries = [
       repository
         .createQueryBuilder('reservation')
@@ -236,13 +228,12 @@ export class ReservationsRepository {
   }
 
   async hasOverlap(
-    manager: EntityManager,
     vehicleId: string,
     startAt: Date,
     endAt: Date,
     excludedId?: string,
   ): Promise<boolean> {
-    const query = manager
+    const query = this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
@@ -253,8 +244,8 @@ export class ReservationsRepository {
     return query.getExists();
   }
 
-  hasOverdueOpenRental(manager: EntityManager, vehicleId: string, now: Date): Promise<boolean> {
-    return manager
+  hasOverdueOpenRental(vehicleId: string, now: Date): Promise<boolean> {
+    return this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
@@ -264,8 +255,8 @@ export class ReservationsRepository {
       .getExists();
   }
 
-  async create(manager: EntityManager, input: ReservationInsert): Promise<Reservation> {
-    const repository = manager.getRepository(Reservation);
+  async create(input: ReservationInsert): Promise<Reservation> {
+    const repository = this.txHost.tx.getRepository(Reservation);
     const reservation = repository.create({
       ...input,
       status: ReservationStatus.CONFIRMED,
@@ -277,15 +268,15 @@ export class ReservationsRepository {
     return repository.save(reservation);
   }
 
-  async findById(id: string, manager?: EntityManager): Promise<Reservation | null> {
-    return (manager?.getRepository(Reservation) ?? this.repository).findOne({
+  async findById(id: string): Promise<Reservation | null> {
+    return this.repository.findOne({
       where: { id },
       relations: { vehicle: true },
     });
   }
 
-  async findByIdForUpdate(manager: EntityManager, id: string): Promise<Reservation | null> {
-    return manager
+  async findByIdForUpdate(id: string): Promise<Reservation | null> {
+    return this.txHost.tx
       .getRepository(Reservation)
       .createQueryBuilder('reservation')
       .setLock('pessimistic_write')
@@ -311,22 +302,19 @@ export class ReservationsRepository {
     customerUserId: string,
     page = 1,
     limit = 100,
+    includeTotal = true,
   ): Promise<Reservation[]> {
     return this.repository.find({
       where: { customerUserId },
       relations: { vehicle: true },
       order: { startAt: 'DESC', id: 'DESC' },
       skip: (page - 1) * limit,
-      take: limit,
+      take: limit + (includeTotal ? 0 : 1),
     });
   }
 
-  async hasFutureConfirmedReservation(
-    vehicleId: string,
-    now: Date,
-    manager?: EntityManager,
-  ): Promise<boolean> {
-    return (manager?.getRepository(Reservation) ?? this.repository)
+  async hasFutureConfirmedReservation(vehicleId: string, now: Date): Promise<boolean> {
+    return this.repository
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
       .andWhere('reservation.status = :status', {
@@ -366,6 +354,20 @@ export class ReservationsRepository {
         "concat_ws(' ', reservation.customerName, reservation.customerEmail, vehicle.make, vehicle.model) ILIKE :searchText",
         { searchText: `%${searchText}%` },
       );
+      const anchor = findSearchAnchor(searchText);
+      if (anchor !== undefined) {
+        query.andWhere(
+          `reservation.id IN (
+          SELECT customer_match.id FROM reservations customer_match
+          WHERE (customer_match."customerName" || ' ' || customer_match."customerEmail") ILIKE :searchAnchor
+          UNION
+          SELECT vehicle_booking.id FROM vehicles vehicle_match
+          JOIN reservations vehicle_booking ON vehicle_booking."vehicleId" = vehicle_match.id
+          WHERE (vehicle_match.make || ' ' || vehicle_match.model) ILIKE :searchAnchor
+        )`,
+          { searchAnchor: `%${anchor}%` },
+        );
+      }
     }
     if (filter.startFrom !== undefined) {
       query.andWhere('reservation.startAt >= :startFrom', { startFrom: filter.startFrom });
@@ -381,11 +383,12 @@ export class ReservationsRepository {
   }
 
   findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
+    const order = filter.order ?? 'DESC';
     return this.buildAdminQuery(filter)
-      .orderBy('reservation.startAt', 'DESC')
-      .addOrderBy('reservation.id', 'DESC')
+      .orderBy('reservation.startAt', order)
+      .addOrderBy('reservation.id', order)
       .skip((filter.page - 1) * filter.limit)
-      .take(filter.limit)
+      .take(filter.limit + (filter.includeTotal === false ? 1 : 0))
       .getMany();
   }
 
@@ -450,47 +453,7 @@ export class ReservationsRepository {
     };
   }
 
-  async findChargesTotal(manager: EntityManager, reservationId: string): Promise<number> {
-    const row = await manager
-      .getRepository(ReservationCharge)
-      .createQueryBuilder('charge')
-      .select('COALESCE(SUM(charge.amount), 0)', 'total')
-      .where('charge.reservationId = :reservationId AND charge.voidedAt IS NULL', { reservationId })
-      .getRawOne<{ total: string }>();
-    return Number(row?.total ?? 0);
-  }
-
-  async insertReturnCharges(
-    manager: EntityManager,
-    reservationId: string,
-    currency: string,
-    actorUserId: string,
-    charges: ReturnCharge[],
-  ): Promise<void> {
-    await manager.getRepository(ReservationCharge).insert(
-      charges.map((charge) => ({
-        ...charge,
-        reservationId,
-        currency,
-        recordedBy: actorUserId,
-        voidedAt: null,
-        voidedBy: null,
-      })),
-    );
-  }
-
   async save(reservation: Reservation): Promise<Reservation> {
     return this.repository.save(reservation);
-  }
-
-  async recordAmendment(
-    manager: EntityManager,
-    input: Omit<ReservationAmendment, 'id' | 'transactionId' | 'createdAt'>,
-  ): Promise<void> {
-    await manager.getRepository(ReservationAmendment).insert(input);
-  }
-
-  async saveWithManager(manager: EntityManager, reservation: Reservation): Promise<Reservation> {
-    return manager.getRepository(Reservation).save(reservation);
   }
 }

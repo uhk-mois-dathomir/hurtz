@@ -1,0 +1,154 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+
+import { QueryPanel } from '../../../shared/components/QueryPanel';
+import type { Branch } from '../../../shared/api/types';
+import { createBranch, getAllBranches, updateBranch } from '../api/branches.api';
+import { BranchForm, WEEKDAYS, type BranchFormOutput } from '../components/BranchForm';
+
+function describeHours(branch: Branch): string {
+  if (branch.openingHours === null) return 'Unrestricted';
+  if (branch.openingHours.length === 0) return 'Closed all week';
+  return branch.openingHours
+    .map((period) => {
+      const day = WEEKDAYS.find(([value]) => value === period.dayOfWeek);
+      return `${day?.[1] ?? period.dayOfWeek} ${period.opensAt}–${period.closesAt}`;
+    })
+    .join(', ');
+}
+
+function describeCoordinates(branch: Branch): string {
+  if (branch.latitude === null || branch.longitude === null) return '—';
+  return `${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`;
+}
+
+export function BranchesPage() {
+  const queryClient = useQueryClient();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [selectedBranchName, setSelectedBranchName] = useState<string>();
+
+  // The administration list includes deactivated branches; the public endpoint
+  // hides them, which would make a deactivated branch impossible to restore.
+  const branchesQuery = useQuery({ queryKey: ['admin-branches'], queryFn: getAllBranches });
+  const selectedBranch = branchesQuery.data?.find((branch) => branch.name === selectedBranchName);
+
+  const refresh = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin-branches'] }),
+      queryClient.invalidateQueries({ queryKey: ['branches'] }),
+      queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
+    ]);
+  };
+
+  const toggleMutation = useMutation({
+    mutationFn: (branch: Branch) => updateBranch(branch.name, { isActive: !branch.isActive }),
+    onSuccess: refresh,
+    onError: (error: Error) => setActionError(error.message),
+  });
+
+  const saveBranch = async (input: BranchFormOutput): Promise<void> => {
+    setActionError(null);
+    if (selectedBranch === undefined) return;
+    const saved = await updateBranch(selectedBranch.name, input);
+    // A rename changes the identifier used by the endpoint, so follow it.
+    setSelectedBranchName(saved.name);
+    await refresh();
+  };
+
+  const addBranch = async (input: BranchFormOutput): Promise<void> => {
+    setActionError(null);
+    await createBranch(input);
+    await refresh();
+  };
+
+  return (
+    <div className="stack-lg">
+      <section className="admin-heading">
+        <div>
+          <p className="eyebrow">Admin · Branches</p>
+          <h1>Branches</h1>
+          <p className="muted">
+            Opening hours gate both quoting and hand-over. A booking outside them is rejected.
+            Coordinates feed the weather forecast shown with a vehicle.
+          </p>
+        </div>
+      </section>
+
+      {actionError !== null && <div className="error-panel">{actionError}</div>}
+
+      <QueryPanel
+        isPending={branchesQuery.isPending}
+        error={branchesQuery.error}
+        loadingLabel="Loading branches…"
+      >
+        <section className="table-card">
+          <table className="fleet-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Address</th>
+                <th>Coordinates</th>
+                <th>Time zone</th>
+                <th>Opening hours</th>
+                <th>Active</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {branchesQuery.data?.map((branch) => (
+                <tr
+                  key={branch.id}
+                  className={branch.name === selectedBranchName ? 'is-selected' : undefined}
+                >
+                  <td>{branch.name}</td>
+                  <td>{branch.address ?? '—'}</td>
+                  <td>{describeCoordinates(branch)}</td>
+                  <td>{branch.timeZone}</td>
+                  <td>{describeHours(branch)}</td>
+                  <td>{branch.isActive ? 'Yes' : 'No'}</td>
+                  <td>
+                    <div className="card-actions">
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        onClick={() => {
+                          setActionError(null);
+                          setSelectedBranchName(branch.name);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={toggleMutation.isPending}
+                        onClick={() => {
+                          setActionError(null);
+                          toggleMutation.mutate(branch);
+                        }}
+                      >
+                        {branch.isActive ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </QueryPanel>
+
+      {selectedBranch !== undefined && (
+        <BranchForm
+          key={selectedBranch.id}
+          title={`Edit ${selectedBranch.name}`}
+          submitLabel="Save branch"
+          branch={selectedBranch}
+          onSubmit={saveBranch}
+        />
+      )}
+
+      <BranchForm title="Add a branch" submitLabel="Create branch" onSubmit={addBranch} />
+    </div>
+  );
+}

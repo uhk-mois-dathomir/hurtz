@@ -1,17 +1,22 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, type EntityManager, type Repository } from 'typeorm';
+import { type Repository } from 'typeorm';
 
 import { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
 
 @Injectable()
 export class OAuthRepository {
-  constructor(
-    @InjectRepository(OAuthClient) private readonly clients: Repository<OAuthClient>,
-    @InjectRepository(OAuthGrant) private readonly grants: Repository<OAuthGrant>,
-    private readonly dataSource: DataSource,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get clients(): Repository<OAuthClient> {
+    return this.txHost.tx.getRepository(OAuthClient);
+  }
+
+  private get grants(): Repository<OAuthGrant> {
+    return this.txHost.tx.getRepository(OAuthGrant);
+  }
 
   findClient(clientId: string): Promise<OAuthClient | null> {
     return this.clients.findOneBy({ clientId });
@@ -21,31 +26,23 @@ export class OAuthRepository {
     return this.clients.save(client);
   }
 
-  saveGrant(grant: OAuthGrant, manager?: EntityManager): Promise<OAuthGrant> {
-    return (manager?.getRepository(OAuthGrant) ?? this.grants).save(grant);
+  saveGrant(grant: OAuthGrant): Promise<OAuthGrant> {
+    return this.grants.save(grant);
   }
 
   findGrant(type: OAuthGrantType, tokenHash: string): Promise<OAuthGrant | null> {
     return this.grants.findOneBy({ type, tokenHash });
   }
 
-  findGrantForUpdate(
-    type: OAuthGrantType,
-    tokenHash: string,
-    manager: EntityManager,
-  ): Promise<OAuthGrant | null> {
-    return manager.getRepository(OAuthGrant).findOne({
+  findGrantForUpdate(type: OAuthGrantType, tokenHash: string): Promise<OAuthGrant | null> {
+    return this.txHost.tx.getRepository(OAuthGrant).findOne({
       where: { type, tokenHash },
       lock: { mode: 'pessimistic_write' },
     });
   }
 
-  async consumeGrant(
-    type: OAuthGrantType,
-    tokenHash: string,
-    manager: EntityManager,
-  ): Promise<OAuthGrant | null> {
-    const repository = manager.getRepository(OAuthGrant);
+  async consumeGrant(type: OAuthGrantType, tokenHash: string): Promise<OAuthGrant | null> {
+    const repository = this.txHost.tx.getRepository(OAuthGrant);
     const grant = await repository.findOne({
       where: { type, tokenHash },
       lock: { mode: 'pessimistic_write' },
@@ -74,29 +71,16 @@ export class OAuthRepository {
       .getMany();
   }
 
-  async revokeClientForUser(
-    userId: string,
-    clientId: string,
-    manager?: EntityManager,
-  ): Promise<void> {
-    await (manager?.getRepository(OAuthGrant) ?? this.grants).delete({ userId, clientId });
+  async revokeClientForUser(userId: string, clientId: string): Promise<void> {
+    await this.grants.delete({ userId, clientId });
   }
 
-  async revokeFamily(
-    manager: EntityManager,
-    familyId: string,
-    userId: string,
-    clientId: string,
-  ): Promise<void> {
-    await manager.getRepository(OAuthGrant).delete({ familyId, userId, clientId });
+  async revokeFamily(familyId: string, userId: string, clientId: string): Promise<void> {
+    await this.txHost.tx.getRepository(OAuthGrant).delete({ familyId, userId, clientId });
   }
 
-  async deleteGrant(
-    type: OAuthGrantType,
-    tokenHash: string,
-    manager?: EntityManager,
-  ): Promise<void> {
-    await (manager?.getRepository(OAuthGrant) ?? this.grants).delete({ type, tokenHash });
+  async deleteGrant(type: OAuthGrantType, tokenHash: string): Promise<void> {
+    await this.grants.delete({ type, tokenHash });
   }
 
   async deleteExpired(now: Date): Promise<number> {
@@ -109,7 +93,7 @@ export class OAuthRepository {
   }
 
   async deleteOrphanedClients(cutoff: Date, limit: number): Promise<number> {
-    const rows: unknown = await this.dataSource.query(
+    const rows: unknown = await this.txHost.tx.query(
       `
       WITH candidates AS (
         SELECT client."clientId"
@@ -143,9 +127,5 @@ export class OAuthRepository {
       throw new Error('Unexpected OAuth cleanup count');
     }
     return result.count;
-  }
-
-  transaction<T>(operation: (manager: EntityManager) => Promise<T>): Promise<T> {
-    return this.dataSource.transaction(operation);
   }
 }

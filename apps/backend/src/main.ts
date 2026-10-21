@@ -1,6 +1,8 @@
+import { NestRateLimiter } from './common/security/nestjs-rate-limiter';
 import { randomUUID } from 'node:crypto';
 
 import { ConflictException, Logger, UnauthorizedException, ValidationPipe } from '@nestjs/common';
+import type { ValidationError } from 'class-validator';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { z } from 'zod';
@@ -13,10 +15,12 @@ import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { seedDemoFleet } from './database/seeds/seed-demo-fleet';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
+import { ValidationProblemException } from './common/validation/validation-problem';
 import {
   createOriginProtectionMiddleware,
   parseAllowedOrigins,
 } from './common/security/origin-policy';
+import { createRateLimitMiddleware, PUBLIC_RATE_LIMIT_RULES } from './common/security/rate-limit';
 import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
 import { AuthService } from './modules/auth/services/auth.service';
 import type { AuthenticatedUser } from './modules/auth/types/authenticated-user';
@@ -94,6 +98,9 @@ export async function bootstrap(
     response.setHeader('referrer-policy', 'no-referrer');
     response.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('cross-origin-opener-policy', 'same-origin');
+    // Covers private data, authentication failures, OAuth redirects and MCP streams.
+    // Public REST responses also stay out of intermediary caches by default.
+    response.setHeader('cache-control', 'no-store');
 
     response.on('finish', () => {
       logger.log(
@@ -117,6 +124,13 @@ export async function bootstrap(
   const protectedOrigins = new Set(allowedOrigins);
   if (publicMcpOrigin !== undefined) protectedOrigins.add(new URL(publicMcpOrigin).origin);
   app.use(createOriginProtectionMiddleware(protectedOrigins));
+  // Direct Express OAuth/MCP endpoints are not routed through Nest guards.
+  app.use(
+    createRateLimitMiddleware(
+      PUBLIC_RATE_LIMIT_RULES.filter((rule) => !rule.path.startsWith('/api/')),
+      app.get(NestRateLimiter),
+    ),
+  );
   app.enableCors({
     origin: [...allowedOrigins],
     credentials: true,
@@ -126,12 +140,20 @@ export async function bootstrap(
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      // Preserves the offending property paths so clients can mark form fields.
+      exceptionFactory: (errors: ValidationError[]) => new ValidationProblemException(errors),
     }),
   );
   app.useGlobalFilters(new ProblemDetailsFilter());
 
   const expressApp = app.getHttpAdapter().getInstance();
-  if (config.getOrThrow<boolean>('TRUST_PROXY')) {
+  const proxyAddresses = config.get<string>('TRUST_PROXY_ADDRESSES');
+  if (proxyAddresses !== undefined) {
+    expressApp.set(
+      'trust proxy',
+      proxyAddresses.split(',').map((value) => value.trim()),
+    );
+  } else if (config.getOrThrow<boolean>('TRUST_PROXY')) {
     expressApp.set('trust proxy', 1);
   }
   if (config.getOrThrow<boolean>('AUTH_COOKIE_SECURE')) {

@@ -1,11 +1,15 @@
+import { WriteRateLimitException } from '../security/user-write-rate-limiter';
 import {
   ArgumentsHost,
   Catch,
   HttpException,
   HttpStatus,
+  Logger,
   type ExceptionFilter,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+
+import { ValidationProblemException } from '../validation/validation-problem';
 
 interface ProblemDetails {
   readonly type: string;
@@ -14,10 +18,14 @@ interface ProblemDetails {
   readonly detail: string;
   readonly instance: string;
   readonly requestId?: string;
+  /** Present for request validation failures, keyed by property path. */
+  readonly errors?: Readonly<Record<string, readonly string[]>>;
 }
 
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ProblemDetailsFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const response = http.getResponse<Response>();
@@ -36,8 +44,26 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       detail,
       instance: request.originalUrl,
       requestId: request.requestId,
+      ...(exception instanceof ValidationProblemException ? { errors: exception.fieldErrors } : {}),
     };
 
+    // This filter replaces Nest's default handler, which would otherwise log the
+    // stack trace. Unexpected failures must stay diagnosable from the logs alone.
+    if (status >= internalServerError) {
+      this.logger.error(
+        JSON.stringify({
+          requestId: request.requestId,
+          method: request.method,
+          path: request.path,
+          status,
+        }),
+        exception instanceof Error ? exception.stack : String(exception),
+      );
+    }
+
+    if (exception instanceof WriteRateLimitException) {
+      response.setHeader('retry-after', exception.retryAfterSeconds);
+    }
     response.status(status).type('application/problem+json').json(body);
   }
 

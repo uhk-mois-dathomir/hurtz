@@ -1,0 +1,9 @@
+# Generated from the backend's OpenAPI contract; regenerate with `pnpm api:client`.
+apps/frontend/src/shared/api/generated/
+openapi.json
+
+# Build output and dependencies
+dist/
+apps/*/dist/
+node_modules/
+pnpm-lock.yaml

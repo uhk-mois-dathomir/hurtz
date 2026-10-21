@@ -1,7 +1,4 @@
-import { ReservationAmendment } from '../modules/reservations/entities/reservation-amendment.entity';
 import { VehicleImage } from '../modules/vehicles/entities/vehicle-image.entity';
-import { DepositApplication } from '../modules/payments/entities/deposit-application.entity';
-import { ReservationCharge } from '../modules/reservations/entities/reservation-charge.entity';
 import { VehicleServiceRecord } from '../modules/fleet/entities/vehicle-service-record.entity';
 import { resolve } from 'node:path';
 
@@ -37,13 +34,12 @@ const dataSource = new DataSource({
   password: environment.DB_PASSWORD,
   database: environment.DB_NAME,
   synchronize: false,
+  // CLI migrations deliberately have no request SQL timeouts.
+  extra: { options: `-c hurtz.business_time_zone=${environment.BUSINESS_TIME_ZONE}` },
   entities: [
-    ReservationAmendment,
-    ReservationCharge,
     VehicleServiceRecord,
     CustomerProfile,
     Payment,
-    DepositApplication,
     Vehicle,
     VehicleImage,
     Reservation,

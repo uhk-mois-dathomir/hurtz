@@ -23,12 +23,14 @@ export function parseAllowedOrigins(value: string): ReadonlySet<string> {
 function isValidOrigin(value: string): boolean {
   try {
     const url = new URL(value);
-    return (url.protocol === 'https:' || url.protocol === 'http:') &&
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
       url.origin === value &&
       url.username === '' &&
       url.password === '' &&
       url.search === '' &&
-      url.hash === '';
+      url.hash === ''
+    );
   } catch {
     return false;
   }
@@ -37,9 +39,7 @@ function isValidOrigin(value: string): boolean {
 function refererOrigin(referer: string): string | null {
   try {
     const url = new URL(referer);
-    return url.protocol === 'https:' || url.protocol === 'http:'
-      ? url.origin
-      : null;
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
   } catch {
     return null;
   }
@@ -74,14 +74,17 @@ export function createOriginProtectionMiddleware(
   allowedOrigins: ReadonlySet<string>,
 ): (request: Request, response: Response, next: NextFunction) => void {
   return (request, response, next) => {
-    const allowed = isAllowedRequestOrigin({
-      method: request.method,
-      path: request.path,
-      origin: request.header('origin') ?? undefined,
-      referer: request.header('referer') ?? undefined,
-      fetchSite: request.header('sec-fetch-site') ?? undefined,
-      hasCookies: request.headers.cookie !== undefined && request.headers.cookie !== '',
-    }, allowedOrigins);
+    const allowed = isAllowedRequestOrigin(
+      {
+        method: request.method,
+        path: request.path,
+        origin: request.header('origin') ?? undefined,
+        referer: request.header('referer') ?? undefined,
+        fetchSite: request.header('sec-fetch-site') ?? undefined,
+        hasCookies: request.headers.cookie !== undefined && request.headers.cookie !== '',
+      },
+      allowedOrigins,
+    );
 
     if (!allowed) {
       response.status(403).type('application/problem+json').json({

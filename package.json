@@ -24,7 +24,11 @@
     "db:test:prepare": "pnpm --filter @hurtz/backend db:test:prepare",
     "format:files": "prettier --write",
     "format:files:check": "prettier --check",
-    "db:seed": "pnpm --filter @hurtz/backend db:seed"
+    "db:seed": "pnpm --filter @hurtz/backend db:seed",
+    "api:spec": "pnpm --filter @hurtz/backend openapi:export",
+    "api:client": "pnpm api:spec && pnpm --filter @hurtz/frontend api:generate",
+    "api:check": "pnpm api:client && node scripts/check-api-contract.mjs",
+    "db:benchmark:search": "pnpm --filter @hurtz/backend benchmark:search"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
