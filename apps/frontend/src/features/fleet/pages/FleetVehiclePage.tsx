@@ -143,32 +143,10 @@ export function FleetVehiclePage() {
         loadingLabel="Loading vehicle…"
       >
         {vehicle !== undefined && (
-          <div className="stack-lg">
-            <EditFleetVehicleForm
-              vehicle={vehicle}
-              onSave={(input) => saveVehicleMutation.mutateAsync(input)}
-            />
-            <section className="detail-card stack-md">
-              <h2>Rental terms</h2>
-              <dl className="spec-grid">
-                <div>
-                  <dt className="muted">Deposit</dt>
-                  <dd>{formatMoney(vehicle.depositAmount, vehicle.currency)}</dd>
-                </div>
-                <div>
-                  <dt className="muted">Included km / day</dt>
-                  <dd>{vehicle.includedKmPerDay ?? 'Unlimited'}</dd>
-                </div>
-                <div>
-                  <dt className="muted">Extra km / late hour</dt>
-                  <dd>
-                    {formatMoney(vehicle.extraKmRate, vehicle.currency)} ·{' '}
-                    {formatMoney(vehicle.lateReturnHourlyRate, vehicle.currency)}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-          </div>
+          <EditFleetVehicleForm
+            vehicle={vehicle}
+            onSave={(input) => saveVehicleMutation.mutateAsync(input)}
+          />
         )}
       </QueryPanel>
 
@@ -401,6 +379,7 @@ export function FleetVehiclePage() {
               page={serviceQuery.data.page}
               limit={serviceQuery.data.limit}
               total={serviceQuery.data.total}
+              hasMore={serviceQuery.data.hasMore}
               onPageChange={setServicePage}
             />
           )}
@@ -459,6 +438,7 @@ export function FleetVehiclePage() {
               page={historyQuery.data.page}
               limit={historyQuery.data.limit}
               total={historyQuery.data.total}
+              hasMore={historyQuery.data.hasMore}
               onPageChange={setHistoryPage}
             />
           )}

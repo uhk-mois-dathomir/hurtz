@@ -77,6 +77,7 @@ export function MyReservationsPage() {
           page={reservationsPage.page}
           limit={reservationsPage.limit}
           total={reservationsPage.total}
+          hasMore={reservationsPage.hasMore}
           onPageChange={setPage}
         />
       )}

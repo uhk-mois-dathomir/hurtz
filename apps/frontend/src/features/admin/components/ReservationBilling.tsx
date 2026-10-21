@@ -1,3 +1,4 @@
+import { Pagination } from '../../../shared/components/Pagination';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,7 +19,7 @@ import {
 const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'SIMULATED'] as const;
 
 const paymentSchema = z.object({
-  kind: z.enum(['RENTAL', 'DEPOSIT']),
+  kind: z.literal('RENTAL'),
   method: z.enum(PAYMENT_METHODS),
   amount: z
     .string()
@@ -37,6 +38,7 @@ interface ReservationBillingProps {
 
 export function ReservationBilling({ reservationId, currency }: ReservationBillingProps) {
   const queryClient = useQueryClient();
+  const [paymentPage, setPaymentPage] = useState(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const statementQuery = useQuery({
@@ -44,8 +46,8 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
     queryFn: () => getReservationStatement(reservationId),
   });
   const paymentsQuery = useQuery({
-    queryKey: ['reservation-payments', reservationId],
-    queryFn: () => getReservationPayments(reservationId),
+    queryKey: ['reservation-payments', reservationId, paymentPage],
+    queryFn: () => getReservationPayments(reservationId, paymentPage),
   });
 
   const refresh = async (): Promise<void> => {
@@ -111,14 +113,6 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
               <dt className="muted">Rent remaining</dt>
               <dd>{formatMoney(statement.rentalRemaining, statement.currency)}</dd>
             </div>
-            <div>
-              <dt className="muted">Deposit held</dt>
-              <dd>{formatMoney(statement.depositHeld, statement.currency)}</dd>
-            </div>
-            <div>
-              <dt className="muted">Deposit applied</dt>
-              <dd>{formatMoney(statement.depositApplied, statement.currency)}</dd>
-            </div>
           </dl>
         )}
       </QueryPanel>
@@ -128,7 +122,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
         error={paymentsQuery.error}
         loadingLabel="Loading payments…"
       >
-        {paymentsQuery.data?.length === 0 ? (
+        {paymentsQuery.data?.items.length === 0 ? (
           <p className="muted">No payments recorded.</p>
         ) : (
           <table className="fleet-table">
@@ -142,7 +136,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
               </tr>
             </thead>
             <tbody>
-              {paymentsQuery.data?.map((payment) => (
+              {paymentsQuery.data?.items.map((payment) => (
                 <tr key={payment.id}>
                   <td>{payment.kind}</td>
                   <td>{payment.method}</td>
@@ -199,6 +193,16 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
         )}
       </QueryPanel>
 
+      {paymentsQuery.data !== undefined && (
+        <Pagination
+          page={paymentsQuery.data.page}
+          limit={paymentsQuery.data.limit}
+          total={paymentsQuery.data.total}
+          hasMore={paymentsQuery.data.hasMore}
+          onPageChange={setPaymentPage}
+        />
+      )}
+
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
 
       <form
@@ -213,7 +217,6 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
             Kind
             <select {...form.register('kind')}>
               <option value="RENTAL">Rental</option>
-              <option value="DEPOSIT">Deposit</option>
             </select>
           </label>
           <label>

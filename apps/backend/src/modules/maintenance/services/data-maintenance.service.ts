@@ -7,6 +7,7 @@ import { OAuthService } from '../../oauth/services/oauth.service';
 
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 const IDEMPOTENCY_BATCH_SIZE = 500;
+const MAX_CLEANUP_BATCHES = 20;
 const DAY_MS = 86_400_000;
 
 @Injectable()
@@ -41,10 +42,15 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     const cutoff = new Date(now.getTime() - retentionDays * DAY_MS);
     await this.authService.cleanupExpiredSessions();
     await this.oauth.cleanupExpired(now);
-    const removedIdempotency = await this.reservations.deleteExpiredIdempotencyKeys(
-      cutoff,
-      IDEMPOTENCY_BATCH_SIZE,
-    );
+    let removedIdempotency = 0;
+    for (let batch = 0; batch < MAX_CLEANUP_BATCHES; batch += 1) {
+      const removed = await this.reservations.deleteExpiredIdempotencyKeys(
+        cutoff,
+        IDEMPOTENCY_BATCH_SIZE,
+      );
+      removedIdempotency += removed;
+      if (removed < IDEMPOTENCY_BATCH_SIZE) break;
+    }
     this.logger.log(`Old reservation idempotency keys removed: ${removedIdempotency}`);
     const removedClients = await this.oauth.cleanupOrphanedClients(cutoff, IDEMPOTENCY_BATCH_SIZE);
     this.logger.log(`Unused OAuth clients removed: ${removedClients}`);

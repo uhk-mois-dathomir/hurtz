@@ -34,7 +34,7 @@ export class VehicleServiceRecordsController {
     @Param('vehicleId', ParseUUIDPipe) id: string,
     @Query() query: FleetVehiclesQueryDto,
   ): Promise<PaginatedResponseDto<VehicleServiceRecordResponseDto>> {
-    return this.records.list(id, query.page, query.limit);
+    return this.records.list(id, query.page, query.limit, query.includeTotal);
   }
   @Post()
   @ApiCreatedResponse({ type: VehicleServiceRecordResponseDto })

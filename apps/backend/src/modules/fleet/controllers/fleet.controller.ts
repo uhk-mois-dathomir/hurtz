@@ -1,3 +1,4 @@
+import { MAX_PAGE } from '../../../common/dto/pagination';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
@@ -61,6 +62,7 @@ export class FleetController {
     if (
       !Number.isInteger(page) ||
       page < 1 ||
+      page > MAX_PAGE ||
       !Number.isInteger(limit) ||
       limit < 1 ||
       limit > 100

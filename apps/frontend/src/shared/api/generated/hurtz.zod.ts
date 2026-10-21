@@ -13,9 +13,7 @@ export const CustomersControllerGetMineResponse = zod.object({
   "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])),
   "userId": zod.uuid(),
   "phone": zod.string().nullable(),
-  "driverLicenseNumber": zod.string().nullable(),
-  "driverLicenseVerifiedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "driverLicenseVerifiedBy": zod.uuid().nullable()
+  "driverLicenseNumber": zod.string().nullable()
 })
 
 
@@ -33,9 +31,7 @@ export const CustomersControllerUpdateMineResponse = zod.object({
   "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])),
   "userId": zod.uuid(),
   "phone": zod.string().nullable(),
-  "driverLicenseNumber": zod.string().nullable(),
-  "driverLicenseVerifiedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "driverLicenseVerifiedBy": zod.uuid().nullable()
+  "driverLicenseNumber": zod.string().nullable()
 })
 
 
@@ -45,25 +41,7 @@ export const CustomersControllerGetProfileResponse = zod.object({
   "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])),
   "userId": zod.uuid(),
   "phone": zod.string().nullable(),
-  "driverLicenseNumber": zod.string().nullable(),
-  "driverLicenseVerifiedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "driverLicenseVerifiedBy": zod.uuid().nullable()
-})
-
-
-export const CustomersControllerVerifyBody = zod.object({
-  "verified": zod.boolean()
-})
-
-export const CustomersControllerVerifyResponse = zod.object({
-  "dateOfBirth": zod.iso.date().nullable(),
-  "driverLicenseValidUntil": zod.iso.date().nullable(),
-  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])),
-  "userId": zod.uuid(),
-  "phone": zod.string().nullable(),
-  "driverLicenseNumber": zod.string().nullable(),
-  "driverLicenseVerifiedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "driverLicenseVerifiedBy": zod.uuid().nullable()
+  "driverLicenseNumber": zod.string().nullable()
 })
 
 
@@ -153,14 +131,22 @@ export const AuditControllerListResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(auditControllerListResponseTotalMin)
+  "total": zod.int().min(auditControllerListResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
 
-export const PaymentsControllerListResponseItem = zod.object({
+
+
+export const paymentsControllerListResponseTotalMin = 0;
+
+
+
+export const PaymentsControllerListResponse = zod.object({
+  "items": zod.array(zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),
@@ -168,69 +154,21 @@ export const PaymentsControllerListResponseItem = zod.object({
   "originalPaymentId": zod.uuid().nullable(),
   "paidAt": zod.iso.datetime({"offset":true}).nullable(),
   "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "page": zod.int().min(1),
+  "limit": zod.int().min(1),
+  "total": zod.int().min(paymentsControllerListResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
-export const PaymentsControllerListResponse = zod.array(PaymentsControllerListResponseItem)
 
 
 export const PaymentsControllerStatementResponse = zod.object({
   "reservationId": zod.uuid(),
   "currency": zod.string(),
   "baseRent": zod.number(),
-  "chargesTotal": zod.number(),
   "totalDue": zod.number(),
   "rentalPaid": zod.number(),
-  "rentalRemaining": zod.number(),
-  "depositAmount": zod.number(),
-  "depositApplied": zod.number(),
-  "depositHeld": zod.number(),
-  "depositRemaining": zod.number()
-})
-
-
-export const PaymentsControllerListDepositApplicationsResponseItem = zod.object({
-  "id": zod.uuid(),
-  "paymentId": zod.uuid(),
-  "reservationId": zod.uuid(),
-  "chargeId": zod.uuid(),
-  "amount": zod.number(),
-  "currency": zod.string(),
-  "createdAt": zod.iso.datetime({"offset":true}),
-  "voidedAt": zod.iso.datetime({"offset":true}).nullable()
-})
-export const PaymentsControllerListDepositApplicationsResponse = zod.array(PaymentsControllerListDepositApplicationsResponseItem)
-
-
-export const paymentsControllerApplyDepositBodyAmountMin = 0.01;
-export const paymentsControllerApplyDepositBodyAmountMax = 99999999.99;
-
-
-
-export const PaymentsControllerApplyDepositBody = zod.object({
-  "amount": zod.number().min(paymentsControllerApplyDepositBodyAmountMin).max(paymentsControllerApplyDepositBodyAmountMax),
-  "chargeId": zod.uuid()
-})
-
-export const PaymentsControllerApplyDepositResponse = zod.object({
-  "id": zod.uuid(),
-  "paymentId": zod.uuid(),
-  "reservationId": zod.uuid(),
-  "chargeId": zod.uuid(),
-  "amount": zod.number(),
-  "currency": zod.string(),
-  "createdAt": zod.iso.datetime({"offset":true}),
-  "voidedAt": zod.iso.datetime({"offset":true}).nullable()
-})
-
-
-export const PaymentsControllerVoidDepositApplicationResponse = zod.object({
-  "id": zod.uuid(),
-  "paymentId": zod.uuid(),
-  "reservationId": zod.uuid(),
-  "chargeId": zod.uuid(),
-  "amount": zod.number(),
-  "currency": zod.string(),
-  "createdAt": zod.iso.datetime({"offset":true}),
-  "voidedAt": zod.iso.datetime({"offset":true}).nullable()
+  "rentalRemaining": zod.number()
 })
 
 
@@ -241,7 +179,7 @@ export const paymentsControllerCreateBodyAmountMax = 99999999.99;
 
 export const PaymentsControllerCreateBody = zod.object({
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT']),
+  "kind": zod.enum(['RENTAL']),
   "amount": zod.number().min(paymentsControllerCreateBodyAmountMin).max(paymentsControllerCreateBodyAmountMax),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED'])
 })
@@ -249,7 +187,7 @@ export const PaymentsControllerCreateBody = zod.object({
 export const PaymentsControllerCreateResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),
@@ -267,7 +205,7 @@ export const PaymentsControllerSetStatusBody = zod.object({
 export const PaymentsControllerSetStatusResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),
@@ -290,7 +228,7 @@ export const PaymentsControllerRefundBody = zod.object({
 export const PaymentsControllerRefundResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL', 'DEPOSIT', 'REFUND']),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
   "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
   "amount": zod.number(),
@@ -322,15 +260,10 @@ export const ReservationsControllerFindAvailableResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(reservationsControllerFindAvailableResponseTotalMin)
+  "total": zod.int().min(reservationsControllerFindAvailableResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
-
-export const reservationsControllerFindForAdminResponseItemsItemExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerFindForAdminResponseItemsItemLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerFindForAdminResponseItemsItemDepositAmountSnapshotMin = 0;
 
 
 
@@ -341,10 +274,6 @@ export const reservationsControllerFindForAdminResponseTotalMin = 0;
 export const ReservationsControllerFindForAdminResponse = zod.object({
   "items": zod.array(zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerFindForAdminResponseItemsItemExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerFindForAdminResponseItemsItemLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerFindForAdminResponseItemsItemDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -384,7 +313,8 @@ export const ReservationsControllerFindForAdminResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(reservationsControllerFindForAdminResponseTotalMin)
+  "total": zod.int().min(reservationsControllerFindForAdminResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
 
@@ -394,18 +324,10 @@ export const ReservationsControllerGetDriverVerificationResponse = zod.object({
   "driverLicenseNumber": zod.string(),
   "driverLicenseValidUntil": zod.iso.date(),
   "driverLicenseCategories": zod.array(zod.string()),
-  "verifiedAt": zod.iso.datetime({"offset":true}),
-  "verifiedBy": zod.uuid(),
   "capturedAt": zod.iso.datetime({"offset":true})
 }).nullable().describe('Immutable verification captured at pickup; null before pickup or for legacy rentals')
 })
 
-
-export const reservationsControllerFindOverdueRentalsForAdminResponseItemsItemExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerFindOverdueRentalsForAdminResponseItemsItemLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerFindOverdueRentalsForAdminResponseItemsItemDepositAmountSnapshotMin = 0;
 
 
 
@@ -416,10 +338,6 @@ export const reservationsControllerFindOverdueRentalsForAdminResponseTotalMin = 
 export const ReservationsControllerFindOverdueRentalsForAdminResponse = zod.object({
   "items": zod.array(zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerFindOverdueRentalsForAdminResponseItemsItemExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerFindOverdueRentalsForAdminResponseItemsItemLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerFindOverdueRentalsForAdminResponseItemsItemDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -459,24 +377,13 @@ export const ReservationsControllerFindOverdueRentalsForAdminResponse = zod.obje
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(reservationsControllerFindOverdueRentalsForAdminResponseTotalMin)
+  "total": zod.int().min(reservationsControllerFindOverdueRentalsForAdminResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
-
-
-export const reservationsControllerGetForAdminResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerGetForAdminResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerGetForAdminResponseDepositAmountSnapshotMin = 0;
-
 
 
 export const ReservationsControllerGetForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerGetForAdminResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerGetForAdminResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerGetForAdminResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -551,12 +458,6 @@ export const ReservationsControllerCreateMaintenanceResponse = zod.object({
 export const ReservationsControllerDeleteMaintenanceResponse = zod.void()
 
 
-export const reservationsControllerFindByCustomerResponseItemsItemExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerFindByCustomerResponseItemsItemLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerFindByCustomerResponseItemsItemDepositAmountSnapshotMin = 0;
-
 
 
 export const reservationsControllerFindByCustomerResponseTotalMin = 0;
@@ -566,10 +467,6 @@ export const reservationsControllerFindByCustomerResponseTotalMin = 0;
 export const ReservationsControllerFindByCustomerResponse = zod.object({
   "items": zod.array(zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerFindByCustomerResponseItemsItemExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerFindByCustomerResponseItemsItemLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerFindByCustomerResponseItemsItemDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -609,7 +506,8 @@ export const ReservationsControllerFindByCustomerResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(reservationsControllerFindByCustomerResponseTotalMin)
+  "total": zod.int().min(reservationsControllerFindByCustomerResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
 
@@ -622,20 +520,8 @@ export const ReservationsControllerCreateBody = zod.object({
   "quoteFingerprint": zod.string().describe('Fingerprint received from POST /reservations/quote.')
 })
 
-export const reservationsControllerCreateResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerCreateResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerCreateResponseDepositAmountSnapshotMin = 0;
-
-
-
 export const ReservationsControllerCreateResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerCreateResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerCreateResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerCreateResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -675,20 +561,8 @@ export const ReservationsControllerCreateResponse = zod.object({
 })
 
 
-export const reservationsControllerGetMineResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerGetMineResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerGetMineResponseDepositAmountSnapshotMin = 0;
-
-
-
 export const ReservationsControllerGetMineResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerGetMineResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerGetMineResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerGetMineResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -736,19 +610,7 @@ export const ReservationsControllerQuoteBody = zod.object({
   "endAt": zod.iso.datetime({"offset":true})
 })
 
-export const reservationsControllerQuoteResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerQuoteResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerQuoteResponseDepositAmountMin = 0;
-
-
-
 export const ReservationsControllerQuoteResponse = zod.object({
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerQuoteResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerQuoteResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmount": zod.number().min(reservationsControllerQuoteResponseDepositAmountMin),
   "pickupBranchId": zod.string(),
   "returnBranchId": zod.string(),
   "pickupBranchName": zod.string(),
@@ -780,19 +642,7 @@ export const ReservationsControllerQuoteChangeBody = zod.object({
   "endAt": zod.iso.datetime({"offset":true})
 })
 
-export const reservationsControllerQuoteChangeResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerQuoteChangeResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerQuoteChangeResponseDepositAmountMin = 0;
-
-
-
 export const ReservationsControllerQuoteChangeResponse = zod.object({
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerQuoteChangeResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerQuoteChangeResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmount": zod.number().min(reservationsControllerQuoteChangeResponseDepositAmountMin),
   "pickupBranchId": zod.string(),
   "returnBranchId": zod.string(),
   "pickupBranchName": zod.string(),
@@ -837,20 +687,8 @@ export const ReservationsControllerChangeBody = zod.object({
   "quotedCurrency": zod.string()
 })
 
-export const reservationsControllerChangeResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerChangeResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerChangeResponseDepositAmountSnapshotMin = 0;
-
-
-
 export const ReservationsControllerChangeResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerChangeResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerChangeResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerChangeResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -905,20 +743,8 @@ export const ReservationsControllerPickupForAdminBody = zod.object({
   "odometerKm": zod.number().min(reservationsControllerPickupForAdminBodyOdometerKmMin)
 })
 
-export const reservationsControllerPickupForAdminResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerPickupForAdminResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerPickupForAdminResponseDepositAmountSnapshotMin = 0;
-
-
-
 export const ReservationsControllerPickupForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerPickupForAdminResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerPickupForAdminResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerPickupForAdminResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -973,20 +799,8 @@ export const ReservationsControllerReturnForAdminBody = zod.object({
   "odometerKm": zod.number().min(reservationsControllerReturnForAdminBodyOdometerKmMin)
 })
 
-export const reservationsControllerReturnForAdminResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerReturnForAdminResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerReturnForAdminResponseDepositAmountSnapshotMin = 0;
-
-
-
 export const ReservationsControllerReturnForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerReturnForAdminResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerReturnForAdminResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerReturnForAdminResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -1026,20 +840,8 @@ export const ReservationsControllerReturnForAdminResponse = zod.object({
 })
 
 
-export const reservationsControllerMarkNoShowForAdminResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerMarkNoShowForAdminResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerMarkNoShowForAdminResponseDepositAmountSnapshotMin = 0;
-
-
-
 export const ReservationsControllerMarkNoShowForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerMarkNoShowForAdminResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerMarkNoShowForAdminResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerMarkNoShowForAdminResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -1087,20 +889,8 @@ export const ReservationsControllerCancelBody = zod.object({
   "reason": zod.string().max(reservationsControllerCancelBodyReasonMax).optional()
 })
 
-export const reservationsControllerCancelResponseExtraKmRateSnapshotMin = 0;
-
-export const reservationsControllerCancelResponseLateReturnHourlyRateSnapshotMin = 0;
-
-export const reservationsControllerCancelResponseDepositAmountSnapshotMin = 0;
-
-
-
 export const ReservationsControllerCancelResponse = zod.object({
   "reservationNumber": zod.string(),
-  "includedKmSnapshot": zod.number().nullable().describe('Total included kilometres; null means unlimited'),
-  "extraKmRateSnapshot": zod.number().min(reservationsControllerCancelResponseExtraKmRateSnapshotMin),
-  "lateReturnHourlyRateSnapshot": zod.number().min(reservationsControllerCancelResponseLateReturnHourlyRateSnapshotMin).describe('Charge per started hour of late return'),
-  "depositAmountSnapshot": zod.number().min(reservationsControllerCancelResponseDepositAmountSnapshotMin),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -1137,59 +927,6 @@ export const ReservationsControllerCancelResponse = zod.object({
   "returnFuelPercent": zod.number().nullable(),
   "pickupConditionNotes": zod.string().nullable(),
   "returnConditionNotes": zod.string().nullable()
-})
-
-
-export const ReservationChargesControllerListResponseItem = zod.object({
-  "id": zod.uuid(),
-  "reservationId": zod.uuid(),
-  "kind": zod.enum(['MILEAGE', 'LATE_RETURN', 'FUEL', 'DAMAGE', 'ACCESSORY', 'OTHER']),
-  "source": zod.string().nullable(),
-  "description": zod.string(),
-  "amount": zod.number(),
-  "currency": zod.string(),
-  "createdAt": zod.iso.datetime({"offset":true}),
-  "voidedAt": zod.iso.datetime({"offset":true}).nullable()
-})
-export const ReservationChargesControllerListResponse = zod.array(ReservationChargesControllerListResponseItem)
-
-
-export const reservationChargesControllerCreateBodyDescriptionMax = 500;
-
-export const reservationChargesControllerCreateBodyAmountMin = 0.01;
-export const reservationChargesControllerCreateBodyAmountMax = 99999999.99;
-
-
-
-export const ReservationChargesControllerCreateBody = zod.object({
-  "kind": zod.enum(['MILEAGE', 'LATE_RETURN', 'FUEL', 'DAMAGE', 'ACCESSORY', 'OTHER']),
-  "description": zod.string().max(reservationChargesControllerCreateBodyDescriptionMax),
-  "amount": zod.number().min(reservationChargesControllerCreateBodyAmountMin).max(reservationChargesControllerCreateBodyAmountMax)
-})
-
-export const ReservationChargesControllerCreateResponse = zod.object({
-  "id": zod.uuid(),
-  "reservationId": zod.uuid(),
-  "kind": zod.enum(['MILEAGE', 'LATE_RETURN', 'FUEL', 'DAMAGE', 'ACCESSORY', 'OTHER']),
-  "source": zod.string().nullable(),
-  "description": zod.string(),
-  "amount": zod.number(),
-  "currency": zod.string(),
-  "createdAt": zod.iso.datetime({"offset":true}),
-  "voidedAt": zod.iso.datetime({"offset":true}).nullable()
-})
-
-
-export const ReservationChargesControllerVoidResponse = zod.object({
-  "id": zod.uuid(),
-  "reservationId": zod.uuid(),
-  "kind": zod.enum(['MILEAGE', 'LATE_RETURN', 'FUEL', 'DAMAGE', 'ACCESSORY', 'OTHER']),
-  "source": zod.string().nullable(),
-  "description": zod.string(),
-  "amount": zod.number(),
-  "currency": zod.string(),
-  "createdAt": zod.iso.datetime({"offset":true}),
-  "voidedAt": zod.iso.datetime({"offset":true}).nullable()
 })
 
 
@@ -1351,7 +1088,8 @@ export const VehiclesControllerSearchResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(vehiclesControllerSearchResponseTotalMin)
+  "total": zod.int().min(vehiclesControllerSearchResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
 
@@ -1447,12 +1185,6 @@ export const HealthControllerCheckResponse = zod.object({
 })
 
 
-export const fleetControllerListResponseItemsItemExtraKmRateMin = 0;
-
-export const fleetControllerListResponseItemsItemLateReturnHourlyRateMin = 0;
-
-export const fleetControllerListResponseItemsItemDepositAmountMin = 0;
-
 
 
 export const fleetControllerListResponseTotalMin = 0;
@@ -1471,10 +1203,6 @@ export const FleetControllerListResponse = zod.object({
   "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
   "seats": zod.number(),
   "dailyRate": zod.number(),
-  "includedKmPerDay": zod.number().nullable(),
-  "extraKmRate": zod.number().min(fleetControllerListResponseItemsItemExtraKmRateMin),
-  "lateReturnHourlyRate": zod.number().min(fleetControllerListResponseItemsItemLateReturnHourlyRateMin),
-  "depositAmount": zod.number().min(fleetControllerListResponseItemsItemDepositAmountMin),
   "currency": zod.string(),
   "status": zod.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
   "isActive": zod.boolean(),
@@ -1485,21 +1213,10 @@ export const FleetControllerListResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(fleetControllerListResponseTotalMin)
+  "total": zod.int().min(fleetControllerListResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
-
-export const fleetControllerCreateBodyIncludedKmPerDayMin = 0;
-export const fleetControllerCreateBodyIncludedKmPerDayMax = 1000000;
-
-export const fleetControllerCreateBodyExtraKmRateMin = 0;
-export const fleetControllerCreateBodyExtraKmRateMax = 99999999.99;
-
-export const fleetControllerCreateBodyLateReturnHourlyRateMin = 0;
-export const fleetControllerCreateBodyLateReturnHourlyRateMax = 99999999.99;
-
-export const fleetControllerCreateBodyDepositAmountMin = 0;
-export const fleetControllerCreateBodyDepositAmountMax = 99999999.99;
 
 export const fleetControllerCreateBodyMakeMax = 80;
 
@@ -1533,10 +1250,6 @@ export const fleetControllerCreateBodyLongitudeMax = 180;
 
 
 export const FleetControllerCreateBody = zod.object({
-  "includedKmPerDay": zod.number().min(fleetControllerCreateBodyIncludedKmPerDayMin).max(fleetControllerCreateBodyIncludedKmPerDayMax).nullish().describe('Kilometres included per rental day; null means unlimited'),
-  "extraKmRate": zod.number().min(fleetControllerCreateBodyExtraKmRateMin).max(fleetControllerCreateBodyExtraKmRateMax).optional().describe('Price per excess kilometre in vehicle currency'),
-  "lateReturnHourlyRate": zod.number().min(fleetControllerCreateBodyLateReturnHourlyRateMin).max(fleetControllerCreateBodyLateReturnHourlyRateMax).optional().describe('Price per started hour after scheduled return; zero disables the charge'),
-  "depositAmount": zod.number().min(fleetControllerCreateBodyDepositAmountMin).max(fleetControllerCreateBodyDepositAmountMax).optional().describe('Agreed security deposit in vehicle currency'),
   "make": zod.string().min(1).max(fleetControllerCreateBodyMakeMax),
   "model": zod.string().min(1).max(fleetControllerCreateBodyModelMax),
   "registrationPlate": zod.string().min(fleetControllerCreateBodyRegistrationPlateMin).max(fleetControllerCreateBodyRegistrationPlateMax),
@@ -1554,14 +1267,6 @@ export const FleetControllerCreateBody = zod.object({
   "longitude": zod.number().min(fleetControllerCreateBodyLongitudeMin).max(fleetControllerCreateBodyLongitudeMax).optional()
 })
 
-export const fleetControllerCreateResponseExtraKmRateMin = 0;
-
-export const fleetControllerCreateResponseLateReturnHourlyRateMin = 0;
-
-export const fleetControllerCreateResponseDepositAmountMin = 0;
-
-
-
 export const FleetControllerCreateResponse = zod.object({
   "id": zod.string(),
   "make": zod.string(),
@@ -1573,10 +1278,6 @@ export const FleetControllerCreateResponse = zod.object({
   "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
   "seats": zod.number(),
   "dailyRate": zod.number(),
-  "includedKmPerDay": zod.number().nullable(),
-  "extraKmRate": zod.number().min(fleetControllerCreateResponseExtraKmRateMin),
-  "lateReturnHourlyRate": zod.number().min(fleetControllerCreateResponseLateReturnHourlyRateMin),
-  "depositAmount": zod.number().min(fleetControllerCreateResponseDepositAmountMin),
   "currency": zod.string(),
   "status": zod.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
   "isActive": zod.boolean(),
@@ -1585,14 +1286,6 @@ export const FleetControllerCreateResponse = zod.object({
   "latitude": zod.number().nullable(),
   "longitude": zod.number().nullable()
 })
-
-
-export const fleetControllerGetByIdResponseExtraKmRateMin = 0;
-
-export const fleetControllerGetByIdResponseLateReturnHourlyRateMin = 0;
-
-export const fleetControllerGetByIdResponseDepositAmountMin = 0;
-
 
 
 export const FleetControllerGetByIdResponse = zod.object({
@@ -1606,10 +1299,6 @@ export const FleetControllerGetByIdResponse = zod.object({
   "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
   "seats": zod.number(),
   "dailyRate": zod.number(),
-  "includedKmPerDay": zod.number().nullable(),
-  "extraKmRate": zod.number().min(fleetControllerGetByIdResponseExtraKmRateMin),
-  "lateReturnHourlyRate": zod.number().min(fleetControllerGetByIdResponseLateReturnHourlyRateMin),
-  "depositAmount": zod.number().min(fleetControllerGetByIdResponseDepositAmountMin),
   "currency": zod.string(),
   "status": zod.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
   "isActive": zod.boolean(),
@@ -1619,18 +1308,6 @@ export const FleetControllerGetByIdResponse = zod.object({
   "longitude": zod.number().nullable()
 })
 
-
-export const fleetControllerUpdateBodyIncludedKmPerDayMin = 0;
-export const fleetControllerUpdateBodyIncludedKmPerDayMax = 1000000;
-
-export const fleetControllerUpdateBodyExtraKmRateMin = 0;
-export const fleetControllerUpdateBodyExtraKmRateMax = 99999999.99;
-
-export const fleetControllerUpdateBodyLateReturnHourlyRateMin = 0;
-export const fleetControllerUpdateBodyLateReturnHourlyRateMax = 99999999.99;
-
-export const fleetControllerUpdateBodyDepositAmountMin = 0;
-export const fleetControllerUpdateBodyDepositAmountMax = 99999999.99;
 
 export const fleetControllerUpdateBodyMakeMax = 80;
 
@@ -1661,10 +1338,6 @@ export const fleetControllerUpdateBodyLongitudeMax = 180;
 
 
 export const FleetControllerUpdateBody = zod.object({
-  "includedKmPerDay": zod.number().min(fleetControllerUpdateBodyIncludedKmPerDayMin).max(fleetControllerUpdateBodyIncludedKmPerDayMax).nullish().describe('Kilometres included per rental day; null means unlimited'),
-  "extraKmRate": zod.number().min(fleetControllerUpdateBodyExtraKmRateMin).max(fleetControllerUpdateBodyExtraKmRateMax).optional().describe('Price per excess kilometre in vehicle currency'),
-  "lateReturnHourlyRate": zod.number().min(fleetControllerUpdateBodyLateReturnHourlyRateMin).max(fleetControllerUpdateBodyLateReturnHourlyRateMax).optional().describe('Price per started hour after scheduled return; zero disables the charge'),
-  "depositAmount": zod.number().min(fleetControllerUpdateBodyDepositAmountMin).max(fleetControllerUpdateBodyDepositAmountMax).optional().describe('Agreed security deposit in vehicle currency'),
   "make": zod.string().min(1).max(fleetControllerUpdateBodyMakeMax).optional(),
   "model": zod.string().min(1).max(fleetControllerUpdateBodyModelMax).optional(),
   "registrationPlate": zod.string().min(fleetControllerUpdateBodyRegistrationPlateMin).max(fleetControllerUpdateBodyRegistrationPlateMax).optional(),
@@ -1681,14 +1354,6 @@ export const FleetControllerUpdateBody = zod.object({
   "longitude": zod.number().min(fleetControllerUpdateBodyLongitudeMin).max(fleetControllerUpdateBodyLongitudeMax).optional()
 })
 
-export const fleetControllerUpdateResponseExtraKmRateMin = 0;
-
-export const fleetControllerUpdateResponseLateReturnHourlyRateMin = 0;
-
-export const fleetControllerUpdateResponseDepositAmountMin = 0;
-
-
-
 export const FleetControllerUpdateResponse = zod.object({
   "id": zod.string(),
   "make": zod.string(),
@@ -1700,10 +1365,6 @@ export const FleetControllerUpdateResponse = zod.object({
   "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
   "seats": zod.number(),
   "dailyRate": zod.number(),
-  "includedKmPerDay": zod.number().nullable(),
-  "extraKmRate": zod.number().min(fleetControllerUpdateResponseExtraKmRateMin),
-  "lateReturnHourlyRate": zod.number().min(fleetControllerUpdateResponseLateReturnHourlyRateMin),
-  "depositAmount": zod.number().min(fleetControllerUpdateResponseDepositAmountMin),
   "currency": zod.string(),
   "status": zod.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
   "isActive": zod.boolean(),
@@ -1734,7 +1395,8 @@ export const FleetControllerHistoryResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(fleetControllerHistoryResponseTotalMin)
+  "total": zod.int().min(fleetControllerHistoryResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
 
@@ -1759,7 +1421,8 @@ export const VehicleServiceRecordsControllerListResponse = zod.object({
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
-  "total": zod.int().min(vehicleServiceRecordsControllerListResponseTotalMin)
+  "total": zod.int().min(vehicleServiceRecordsControllerListResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
 })
 
 

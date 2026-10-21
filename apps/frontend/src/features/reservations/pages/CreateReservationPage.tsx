@@ -123,12 +123,7 @@ export function CreateReservationPage() {
         <p className="price-large">
           {formatMoney(reservation.totalPrice, reservation.currency)} total
         </p>
-        {reservation.depositAmountSnapshot > 0 && (
-          <p className="muted">
-            Refundable deposit:{' '}
-            {formatMoney(reservation.depositAmountSnapshot, reservation.currency)}
-          </p>
-        )}
+
         <Link className="button button-primary" to="/reservations">
           View my reservations
         </Link>
@@ -166,29 +161,7 @@ export function CreateReservationPage() {
                 {quote.pickupBranchName} → {quote.returnBranchName}
               </dd>
             </div>
-            <div>
-              <dt className="muted">Mileage included</dt>
-              <dd>
-                {quote.includedKmSnapshot === null
-                  ? 'Unlimited'
-                  : `${quote.includedKmSnapshot.toLocaleString('cs-CZ')} km, then ${formatMoney(
-                      quote.extraKmRateSnapshot,
-                      quote.currency,
-                    )} / km`}
-              </dd>
-            </div>
-            <div>
-              <dt className="muted">Late return</dt>
-              <dd>
-                {quote.lateReturnHourlyRateSnapshot === 0
-                  ? 'No late fee'
-                  : `${formatMoney(quote.lateReturnHourlyRateSnapshot, quote.currency)} per started hour`}
-              </dd>
-            </div>
-            <div>
-              <dt className="muted">Refundable deposit</dt>
-              <dd>{formatMoney(quote.depositAmount, quote.currency)}</dd>
-            </div>
+
             <div>
               <dt className="muted">Total</dt>
               <dd className="price-large">{formatMoney(quote.totalPrice, quote.currency)}</dd>

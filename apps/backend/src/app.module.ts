@@ -1,8 +1,13 @@
+import { ClsModule } from 'nestjs-cls';
+import { ClsPluginTransactional } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { RateLimitsModule } from './modules/rate-limits/rate-limits.module';
+import { SlowQueryLogger } from './common/database/slow-query.logger';
 import { resolve } from 'node:path';
 
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { getDataSourceToken, TypeOrmModule } from '@nestjs/typeorm';
 
 import { CustomersModule } from './modules/customers/customers.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -46,16 +51,31 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
         synchronize: false,
         migrations: [resolve(__dirname, 'database/migrations/*.{ts,js}')],
         logging: false,
-        // Sized per replica: DB_POOL_MAX * replicas must stay below the
-        // PostgreSQL max_connections budget. Requests queue instead of
+        logger: new SlowQueryLogger(),
+        maxQueryExecutionTime: config.getOrThrow<number>('DB_SLOW_QUERY_MS'),
+        // Pool size applies to the main application data source. Requests queue instead of
         // opening unbounded connections, and dead sockets are reclaimed.
         extra: {
           max: config.getOrThrow<number>('DB_POOL_MAX'),
+          lock_timeout: config.getOrThrow<number>('DB_LOCK_TIMEOUT_MS'),
+          statement_timeout: config.getOrThrow<number>('DB_STATEMENT_TIMEOUT_MS'),
+          options: `-c hurtz.business_time_zone=${config.getOrThrow<string>('BUSINESS_TIME_ZONE')}`,
+
           connectionTimeoutMillis: config.getOrThrow<number>('DB_POOL_CONNECTION_TIMEOUT_MS'),
           idleTimeoutMillis: config.getOrThrow<number>('DB_POOL_IDLE_TIMEOUT_MS'),
         },
       }),
     }),
+    ClsModule.forRoot({
+      global: true,
+      plugins: [
+        new ClsPluginTransactional({
+          imports: [TypeOrmModule],
+          adapter: new TransactionalAdapterTypeOrm({ dataSourceToken: getDataSourceToken() }),
+        }),
+      ],
+    }),
+    RateLimitsModule,
     CustomersModule,
     PaymentsModule,
     HealthModule,

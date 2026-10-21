@@ -4,13 +4,13 @@ import { apiFetch } from '../../../shared/api/http';
 import {
   PaymentsControllerCreateBody,
   PaymentsControllerListResponse,
-  PaymentsControllerListResponseItem,
   PaymentsControllerRefundBody,
   PaymentsControllerSetStatusBody,
   PaymentsControllerStatementResponse,
 } from '../../../shared/api/generated/hurtz.zod';
 
-export const paymentSchema = PaymentsControllerListResponseItem;
+export const paymentSchema = PaymentsControllerListResponse.shape.items.element;
+export type PaymentPage = z.infer<typeof PaymentsControllerListResponse>;
 export const paymentStatementSchema = PaymentsControllerStatementResponse;
 
 export type Payment = z.infer<typeof paymentSchema>;
@@ -22,8 +22,11 @@ export type RefundInput = z.infer<typeof PaymentsControllerRefundBody>;
 const reservationPath = (reservationId: string): string =>
   '/api/payments/reservations/' + encodeURIComponent(reservationId);
 
-export function getReservationPayments(reservationId: string): Promise<Payment[]> {
-  return apiFetch(reservationPath(reservationId), PaymentsControllerListResponse);
+export function getReservationPayments(reservationId: string, page = 1): Promise<PaymentPage> {
+  return apiFetch(
+    `${reservationPath(reservationId)}?page=${page}&limit=50&includeTotal=false`,
+    PaymentsControllerListResponse,
+  );
 }
 
 export function getReservationStatement(reservationId: string): Promise<PaymentStatement> {

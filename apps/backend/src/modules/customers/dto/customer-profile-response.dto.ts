@@ -12,10 +12,6 @@ export class CustomerProfileResponseDto {
   @ApiProperty({ format: 'uuid' }) userId!: string;
   @ApiProperty({ type: String, nullable: true }) phone!: string | null;
   @ApiProperty({ type: String, nullable: true }) driverLicenseNumber!: string | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
-  driverLicenseVerifiedAt!: Date | null;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true }) driverLicenseVerifiedBy!:
-    string | null;
   static fromProfile(userId: string, profile: CustomerProfile | null): CustomerProfileResponseDto {
     return {
       userId,
@@ -24,8 +20,6 @@ export class CustomerProfileResponseDto {
       driverLicenseCategories: profile?.driverLicenseCategories ?? [],
       phone: profile?.phone ?? null,
       driverLicenseNumber: profile?.driverLicenseNumber ?? null,
-      driverLicenseVerifiedAt: profile?.driverLicenseVerifiedAt ?? null,
-      driverLicenseVerifiedBy: profile?.driverLicenseVerifiedBy ?? null,
     };
   }
 }

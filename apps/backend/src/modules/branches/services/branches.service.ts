@@ -1,4 +1,5 @@
-import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
+import { QueryFailedError } from 'typeorm';
 
 import {
   BadRequestException,
@@ -24,7 +25,6 @@ import { BranchesRepository } from '../repositories/branches.repository';
 export class BranchesService {
   constructor(
     private readonly branchesRepository: BranchesRepository,
-    private readonly dataSource: DataSource,
     @Optional() private readonly auditService?: AuditService,
   ) {}
 
@@ -37,13 +37,14 @@ export class BranchesService {
     return branches.map(BranchResponseDto.fromEntity);
   }
 
+  /** Administration must also see deactivated branches so they can be restored. */
   async listAll(): Promise<BranchResponseDto[]> {
     const branches = await this.branchesRepository.findAll();
     return branches.map(BranchResponseDto.fromEntity);
   }
 
-  async assertActive(name: string, manager?: EntityManager): Promise<void> {
-    const branch = await this.branchesRepository.findByName(name.trim(), manager);
+  async assertActive(name: string): Promise<void> {
+    const branch = await this.branchesRepository.findByName(name.trim());
     if (branch === null || !branch.isActive) {
       throw new ConflictException('Branch does not exist or is inactive');
     }
@@ -55,8 +56,8 @@ export class BranchesService {
     return BranchResponseDto.fromEntity(branch);
   }
 
-  async getActiveById(id: string, manager?: EntityManager): Promise<BranchResponseDto> {
-    const branch = await this.branchesRepository.findById(id, manager);
+  async getActiveById(id: string): Promise<BranchResponseDto> {
+    const branch = await this.branchesRepository.findById(id);
     if (branch === null || !branch.isActive)
       throw new ConflictException('Branch does not exist or is inactive');
     return BranchResponseDto.fromEntity(branch);
@@ -81,23 +82,7 @@ export class BranchesService {
     assertCoordinates(branch.latitude, branch.longitude);
 
     try {
-      return await this.dataSource.transaction(async (manager) => {
-        const saved = await this.branchesRepository.save(branch, manager);
-        if (actorUserId !== undefined && this.auditService !== undefined) {
-          await this.auditService.record(
-            {
-              actorUserId,
-              source: AuditSource.REST,
-              action: 'create_branch',
-              entityType: 'branch',
-              entityId: saved.id,
-              metadata: { name: saved.name, isActive: saved.isActive },
-            },
-            manager,
-          );
-        }
-        return BranchResponseDto.fromEntity(saved);
-      });
+      return await this.saveNewBranch(branch, actorUserId);
     } catch (error: unknown) {
       if (
         isUniqueConstraintViolation(error, 'branches_pkey') ||
@@ -115,44 +100,7 @@ export class BranchesService {
     actorUserId?: string,
   ): Promise<BranchResponseDto> {
     try {
-      return await this.dataSource.transaction(async (manager) => {
-        const branch = await this.branchesRepository.findByNameForUpdate(manager, name);
-        if (branch === null) {
-          throw new NotFoundException('Branch not found');
-        }
-
-        if (dto.name !== undefined) {
-          branch.name = dto.name.trim();
-          if (!branch.name) throw new BadRequestException('Branch name cannot be blank');
-        }
-        if (dto.openingHours !== undefined) {
-          validateOpeningHours(dto.openingHours);
-          branch.openingHours = dto.openingHours;
-        }
-        if (dto.timeZone !== undefined) branch.timeZone = dto.timeZone;
-        if (dto.address !== undefined) branch.address = dto.address.trim();
-        if (dto.latitude !== undefined) branch.latitude = dto.latitude;
-        if (dto.longitude !== undefined) branch.longitude = dto.longitude;
-        if (dto.isActive !== undefined) branch.isActive = dto.isActive;
-        assertCoordinates(branch.latitude ?? null, branch.longitude ?? null);
-        branch.updatedAt = new Date();
-
-        const saved = await this.branchesRepository.save(branch, manager);
-        if (actorUserId !== undefined && this.auditService !== undefined) {
-          await this.auditService.record(
-            {
-              actorUserId,
-              source: AuditSource.REST,
-              action: 'update_branch',
-              entityType: 'branch',
-              entityId: saved.id,
-              metadata: { changes: Object.keys(dto), isActive: saved.isActive },
-            },
-            manager,
-          );
-        }
-        return BranchResponseDto.fromEntity(saved);
-      });
+      return await this.updateBranch(name, dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'uq_branches_name'))
         throw new ConflictException('Branch already exists');
@@ -171,5 +119,65 @@ export class BranchesService {
       }
       throw error;
     }
+  }
+
+  @Transactional()
+  private async updateBranch(
+    name: string,
+    dto: UpdateBranchDto,
+    actorUserId?: string,
+  ): Promise<BranchResponseDto> {
+    const branch = await this.branchesRepository.findByNameForUpdate(name);
+    if (branch === null) {
+      throw new NotFoundException('Branch not found');
+    }
+
+    if (dto.name !== undefined) {
+      branch.name = dto.name.trim();
+      if (!branch.name) throw new BadRequestException('Branch name cannot be blank');
+    }
+    if (dto.openingHours !== undefined) {
+      validateOpeningHours(dto.openingHours);
+      branch.openingHours = dto.openingHours;
+    }
+    if (dto.timeZone !== undefined) branch.timeZone = dto.timeZone;
+    if (dto.address !== undefined) branch.address = dto.address.trim();
+    if (dto.latitude !== undefined) branch.latitude = dto.latitude;
+    if (dto.longitude !== undefined) branch.longitude = dto.longitude;
+    if (dto.isActive !== undefined) branch.isActive = dto.isActive;
+    assertCoordinates(branch.latitude ?? null, branch.longitude ?? null);
+    branch.updatedAt = new Date();
+
+    const saved = await this.branchesRepository.save(branch);
+    if (actorUserId !== undefined && this.auditService !== undefined) {
+      await this.auditService.record({
+        actorUserId,
+        source: AuditSource.REST,
+        action: 'update_branch',
+        entityType: 'branch',
+        entityId: saved.id,
+        metadata: { changes: Object.keys(dto), isActive: saved.isActive },
+      });
+    }
+    return BranchResponseDto.fromEntity(saved);
+  }
+
+  @Transactional()
+  private async saveNewBranch(
+    branch: ReturnType<BranchesRepository['create']>,
+    actorUserId?: string,
+  ): Promise<BranchResponseDto> {
+    const saved = await this.branchesRepository.save(branch);
+    if (actorUserId !== undefined && this.auditService !== undefined) {
+      await this.auditService.record({
+        actorUserId,
+        source: AuditSource.REST,
+        action: 'create_branch',
+        entityType: 'branch',
+        entityId: saved.id,
+        metadata: { name: saved.name, isActive: saved.isActive },
+      });
+    }
+    return BranchResponseDto.fromEntity(saved);
   }
 }

@@ -37,9 +37,22 @@ describe('availabilityPageSchema', () => {
       page: 1,
       limit: 20,
       total: 30,
+      hasMore: true,
     });
 
     expect(result.success).toBe(true);
+  });
+
+  it('accepts navigation without an exact total', () => {
+    expect(
+      availabilityPageSchema.safeParse({
+        items: [vehicle],
+        page: 1,
+        limit: 1,
+        total: null,
+        hasMore: true,
+      }).success,
+    ).toBe(true);
   });
 
   it('rejects a bare array so a list endpoint cannot be read as one', () => {
@@ -94,10 +107,6 @@ describe('reservationQuoteSchema', () => {
     rentalDays: 3,
     currency: 'CZK',
     totalPrice: 2970,
-    depositAmount: 5000,
-    includedKmSnapshot: 600,
-    extraKmRateSnapshot: 4.5,
-    lateReturnHourlyRateSnapshot: 200,
     pickupBranchId: '22222222-2222-4222-8222-222222222222',
     returnBranchId: '22222222-2222-4222-8222-222222222222',
     pickupBranchName: 'Hurtz – Kukleny',
@@ -107,12 +116,6 @@ describe('reservationQuoteSchema', () => {
 
   it('accepts a quote carrying the fingerprint required to confirm a booking', () => {
     expect(reservationQuoteSchema.safeParse(quote).success).toBe(true);
-  });
-
-  it('accepts unlimited mileage expressed as null', () => {
-    expect(reservationQuoteSchema.safeParse({ ...quote, includedKmSnapshot: null }).success).toBe(
-      true,
-    );
   });
 
   it('rejects a quote whose fingerprint is missing', () => {

@@ -1,7 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  ValidateIf,
   IsEnum,
   IsIn,
   IsInt,
@@ -24,52 +23,6 @@ import {
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 
 export class CreateFleetVehicleDto {
-  @ApiPropertyOptional({
-    type: Number,
-    nullable: true,
-    minimum: 0,
-    maximum: 1000000,
-    description: 'Kilometres included per rental day; null means unlimited',
-  })
-  @ValidateIf((_object, value: unknown) => value !== undefined && value !== null)
-  @IsInt()
-  @Min(0)
-  @Max(1000000)
-  includedKmPerDay?: number | null;
-
-  @ApiPropertyOptional({
-    minimum: 0,
-    maximum: 99999999.99,
-    description: 'Price per excess kilometre in vehicle currency',
-  })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(99999999.99)
-  extraKmRate?: number;
-
-  @ApiPropertyOptional({
-    minimum: 0,
-    maximum: 99999999.99,
-    description: 'Price per started hour after scheduled return; zero disables the charge',
-  })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(99999999.99)
-  lateReturnHourlyRate?: number;
-
-  @ApiPropertyOptional({
-    minimum: 0,
-    maximum: 99999999.99,
-    description: 'Agreed security deposit in vehicle currency',
-  })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(99999999.99)
-  depositAmount?: number;
-
   @ApiProperty({ minLength: 1, maxLength: 80, example: 'Skoda' })
   @IsString()
   @MinLength(1)

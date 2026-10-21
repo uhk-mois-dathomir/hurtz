@@ -27,7 +27,8 @@
     "db:seed": "pnpm --filter @hurtz/backend db:seed",
     "api:spec": "pnpm --filter @hurtz/backend openapi:export",
     "api:client": "pnpm api:spec && pnpm --filter @hurtz/frontend api:generate",
-    "api:check": "pnpm api:client && node scripts/check-api-contract.mjs"
+    "api:check": "pnpm api:client && node scripts/check-api-contract.mjs",
+    "db:benchmark:search": "pnpm --filter @hurtz/backend benchmark:search"
   },
   "devDependencies": {
     "prettier": "^3.6.2",

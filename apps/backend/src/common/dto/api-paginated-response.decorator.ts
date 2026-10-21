@@ -19,9 +19,10 @@ export function ApiPaginatedResponse(itemType: Type<unknown>): MethodDecorator {
           },
           page: { type: 'integer', minimum: 1 },
           limit: { type: 'integer', minimum: 1 },
-          total: { type: 'integer', minimum: 0 },
+          total: { type: 'integer', minimum: 0, nullable: true },
+          hasMore: { type: 'boolean' },
         },
-        required: ['items', 'page', 'limit', 'total'],
+        required: ['items', 'page', 'limit', 'total', 'hasMore'],
       },
     }),
   );

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { type DataSource, type QueryRunner } from 'typeorm';
 import dataSource from '../data-source';
 
@@ -41,9 +42,18 @@ export async function findSchemaDifferences(source: DataSource): Promise<string[
   try {
     for (const metadata of source.entityMetadatas) {
       const table = `${quoteIdentifier(metadata.schema ?? 'public')}.${quoteIdentifier(metadata.tableName)}`;
-      const actualTable = await runner.getTable(metadata.tablePath);
+      const indexRows: unknown = await runner.query(
+        'SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND tablename = $2',
+        [metadata.schema ?? 'public', metadata.tableName],
+      );
+      const indexNames = new Set(
+        z
+          .array(z.object({ indexname: z.string() }))
+          .parse(indexRows)
+          .map((row) => row.indexname),
+      );
       for (const index of metadata.indices) {
-        if (!actualTable?.indices.some((value) => value.name === index.name)) {
+        if (!indexNames.has(index.name)) {
           differences.push(`${metadata.tableName}.${index.name}: index missing from database`);
         }
       }

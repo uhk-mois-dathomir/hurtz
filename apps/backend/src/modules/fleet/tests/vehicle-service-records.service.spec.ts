@@ -1,3 +1,5 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException } from '@nestjs/common';
@@ -18,10 +20,10 @@ async function fixture(status = VehicleStatus.AVAILABLE): Promise<VehicleService
     providers: [
       VehicleServiceRecordsService,
       {
-        provide: DataSource,
-        useValue: {
+        provide: TransactionHost,
+        useValue: createTestTransactionHost({
           transaction: (run: (manager: EntityManager) => Promise<unknown>) => run(manager),
-        },
+        }),
       },
       {
         provide: VehiclesService,
@@ -41,10 +43,7 @@ async function fixture(status = VehicleStatus.AVAILABLE): Promise<VehicleService
       {
         provide: VehicleServiceRecordsRepository,
         useValue: {
-          insert: async (
-            _manager: EntityManager,
-            input: Omit<VehicleServiceRecord, 'id' | 'createdAt'>,
-          ) =>
+          insert: async (input: Omit<VehicleServiceRecord, 'id' | 'createdAt'>) =>
             Object.assign(new VehicleServiceRecord(), input, {
               id: 'record',
               createdAt: new Date(),

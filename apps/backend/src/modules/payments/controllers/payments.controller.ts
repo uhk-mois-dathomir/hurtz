@@ -1,5 +1,6 @@
-import { ApplyDepositDto } from '../dto/apply-deposit.dto';
-import { DepositApplicationResponseDto } from '../dto/deposit-application-response.dto';
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { PaymentsQueryDto } from '../dto/payments-query.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
   Body,
@@ -9,6 +10,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
@@ -30,12 +32,13 @@ import { PaymentResponseDto } from '../dto/payment-response.dto';
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
   @Get('reservations/:reservationId')
-  @ApiOkResponse({ type: PaymentResponseDto, isArray: true })
+  @ApiPaginatedResponse(PaymentResponseDto)
   list(
     @Param('reservationId', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<PaymentResponseDto[]> {
-    return this.payments.list(id, user);
+    @Query() query: PaymentsQueryDto,
+  ): Promise<PaginatedResponseDto<PaymentResponseDto>> {
+    return this.payments.list(id, user, query.page, query.limit, query.includeTotal);
   }
   @Get('reservations/:reservationId/statement')
   @ApiOkResponse({ type: PaymentStatementDto })
@@ -44,34 +47,6 @@ export class PaymentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaymentStatementDto> {
     return this.payments.statement(id, user);
-  }
-
-  @Get('reservations/:reservationId/deposit-applications')
-  @ApiOkResponse({ type: DepositApplicationResponseDto, isArray: true })
-  listDepositApplications(
-    @Param('reservationId', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<DepositApplicationResponseDto[]> {
-    return this.payments.listDepositApplications(id, user);
-  }
-  @Post(':id/deposit-applications')
-  @Roles(UserRole.ADMIN)
-  @ApiCreatedResponse({ type: DepositApplicationResponseDto })
-  applyDeposit(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() input: ApplyDepositDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<DepositApplicationResponseDto> {
-    return this.payments.applyDeposit(id, input, user.id);
-  }
-  @Patch('deposit-applications/:id/void')
-  @Roles(UserRole.ADMIN)
-  @ApiOkResponse({ type: DepositApplicationResponseDto })
-  voidDepositApplication(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<DepositApplicationResponseDto> {
-    return this.payments.voidDepositApplication(id, user.id);
   }
 
   @Post()

@@ -40,6 +40,7 @@ export function getAdminDashboard(): Promise<AdminDashboard> {
 
 export function getAdminReservations(filters: AdminReservationFilters): Promise<Page<Reservation>> {
   const params = new URLSearchParams();
+  params.set('includeTotal', 'false');
 
   if (filters.status !== undefined) params.set('status', filters.status);
   if (filters.query !== undefined && filters.query !== '') {

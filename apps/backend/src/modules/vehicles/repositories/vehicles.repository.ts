@@ -1,6 +1,7 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { EntityManager, Repository, SelectQueryBuilder } from 'typeorm';
+import type { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
@@ -17,10 +18,6 @@ const VEHICLE_SELECT = [
   'vehicle.fuelType',
   'vehicle.seats',
   'vehicle.dailyRate',
-  'vehicle.depositAmount',
-  'vehicle.includedKmPerDay',
-  'vehicle.extraKmRate',
-  'vehicle.lateReturnHourlyRate',
   'vehicle.currency',
   'vehicle.status',
   'vehicle.isActive',
@@ -43,10 +40,11 @@ export interface FleetStats {
 
 @Injectable()
 export class VehiclesRepository {
-  constructor(
-    @InjectRepository(Vehicle)
-    private readonly repository: Repository<Vehicle>,
-  ) {}
+  constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
+
+  private get repository(): Repository<Vehicle> {
+    return this.txHost.tx.getRepository(Vehicle);
+  }
 
   private buildPublicSearchQuery(
     query: SearchVehiclesQueryDto,
@@ -108,7 +106,7 @@ export class VehiclesRepository {
 
     const searchText = query.query?.trim();
     if (searchText) {
-      qb.andWhere("concat_ws(' ', vehicle.make, vehicle.model) ILIKE :searchText", {
+      qb.andWhere("(vehicle.make || ' ' || vehicle.model) ILIKE :searchText", {
         searchText: `%${searchText}%`,
       });
     }
@@ -147,7 +145,7 @@ export class VehiclesRepository {
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
-      .take(query.limit)
+      .take(query.limit + (query.includeTotal === false ? 1 : 0))
       .getMany();
   }
 
@@ -164,7 +162,7 @@ export class VehiclesRepository {
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)
-      .take(query.limit)
+      .take(query.limit + (query.includeTotal === false ? 1 : 0))
       .getRawAndEntities<{
         vehicle_id: string;
         planned_branch_id: string;
@@ -199,8 +197,8 @@ export class VehiclesRepository {
     return this.repository.findOne({ where: { id } });
   }
 
-  async findByIdForUpdate(manager: EntityManager, id: string): Promise<Vehicle | null> {
-    return manager
+  async findByIdForUpdate(id: string): Promise<Vehicle | null> {
+    return this.txHost.tx
       .getRepository(Vehicle)
       .createQueryBuilder('vehicle')
       .setLock('pessimistic_write')
@@ -208,7 +206,7 @@ export class VehiclesRepository {
       .getOne();
   }
 
-  async findFleet(page: number, limit: number): Promise<Vehicle[]> {
+  async findFleet(page: number, limit: number, includeTotal = true): Promise<Vehicle[]> {
     return this.repository
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
@@ -217,7 +215,7 @@ export class VehiclesRepository {
       .addOrderBy('vehicle.model', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((page - 1) * limit)
-      .take(limit)
+      .take(limit + (includeTotal ? 0 : 1))
       .getMany();
   }
 
@@ -295,9 +293,5 @@ export class VehiclesRepository {
 
   async save(vehicle: Vehicle): Promise<Vehicle> {
     return this.repository.save(vehicle);
-  }
-
-  async saveWithManager(manager: EntityManager, vehicle: Vehicle): Promise<Vehicle> {
-    return manager.getRepository(Vehicle).save(vehicle);
   }
 }

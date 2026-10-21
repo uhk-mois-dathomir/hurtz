@@ -1,9 +1,12 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import {
@@ -29,7 +32,6 @@ const vehicle = {
   transmission: Transmission.AUTOMATIC,
   fuelType: FuelType.DIESEL,
   seats: 5,
-  depositAmount: 0,
   dailyRate: 1290,
   currency: 'CZK',
   status: VehicleStatus.AVAILABLE,
@@ -63,8 +65,9 @@ async function createService(findById: () => Promise<unknown>): Promise<Reservat
   const moduleRef = await Test.createTestingModule({
     providers: [
       ReservationsService,
+      { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       { provide: CustomersService, useValue: {} },
-      { provide: DataSource, useValue: {} },
+      { provide: TransactionHost, useValue: createTestTransactionHost({}) },
       { provide: ReservationsRepository, useValue: { findById } },
       { provide: VehiclesService, useValue: {} },
       { provide: BranchesService, useValue: {} },

@@ -1,8 +1,10 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { QueryFailedError } from 'typeorm';
 
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -27,10 +29,10 @@ describe('FleetService unique registration plate errors', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -58,10 +60,10 @@ describe('FleetService unique registration plate errors', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -92,10 +94,10 @@ describe('FleetService unique registration plate errors', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -130,10 +132,10 @@ describe('FleetService unique registration plate errors', () => {
       providers: [
         FleetService,
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,

@@ -1,9 +1,12 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 import { BranchesService } from '../../branches/services/branches.service';
 
 import {
@@ -66,6 +69,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -77,15 +81,15 @@ describe('ReservationsService rental lifecycle', () => {
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,
           useValue: {
-            checkOutForRental: async (_manager: object, _vehicleId: string, odometerKm: number) => {
+            checkOutForRental: async (_vehicleId: string, odometerKm: number) => {
               checkoutOdometer = odometerKm;
               reservation.vehicle.status = VehicleStatus.RENTED;
               reservation.vehicle.odometerKm = odometerKm;
@@ -98,7 +102,7 @@ describe('ReservationsService rental lifecycle', () => {
             findByIdForUpdate: async () => reservation,
             findPreviousReturnBranch: async () => null,
             hasFollowingBranchConflict: async () => false,
-            saveWithManager: async () => reservation,
+            save: async () => reservation,
             findById: async () => reservation,
           },
         },
@@ -123,6 +127,7 @@ describe('ReservationsService rental lifecycle', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -134,10 +139,10 @@ describe('ReservationsService rental lifecycle', () => {
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
-          },
+          }),
         },
         { provide: VehiclesService, useValue: {} },
         {

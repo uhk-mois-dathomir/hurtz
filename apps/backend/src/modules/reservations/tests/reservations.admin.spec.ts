@@ -1,9 +1,12 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
 import { BranchesService } from '../../branches/services/branches.service';
 import { AuditService } from '../../audit/services/audit.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
@@ -67,6 +70,7 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -78,10 +82,10 @@ describe('ReservationsService admin operations', () => {
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -96,7 +100,7 @@ describe('ReservationsService admin operations', () => {
             findPreviousReturnBranch: async () => null,
             hasFollowingBranchConflict: async () => false,
             findById: async () => reservation,
-            saveWithManager: async () => reservation,
+            save: async () => reservation,
           },
         },
       ],
@@ -114,6 +118,7 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -125,10 +130,10 @@ describe('ReservationsService admin operations', () => {
         },
         { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -169,19 +174,20 @@ describe('ReservationsService admin audit', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (fn: (manager: object) => Promise<unknown>) => {
               events.push('begin');
               const result = await fn(manager);
               events.push('commit');
               return result;
             },
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -196,7 +202,7 @@ describe('ReservationsService admin audit', () => {
             findPreviousReturnBranch: async () => null,
             hasFollowingBranchConflict: async () => false,
             findById: async () => reservation,
-            saveWithManager: async () => {
+            save: async () => {
               events.push('save');
               return reservation;
             },
@@ -205,11 +211,13 @@ describe('ReservationsService admin audit', () => {
         {
           provide: AuditService,
           useValue: {
-            record: async (
-              input: { source: AuditSource; action: string; actorUserId: string; entityId: string },
-              receivedManager: object,
-            ) => {
-              assert.equal(receivedManager, manager);
+            record: async (input: {
+              source: AuditSource;
+              action: string;
+              actorUserId: string;
+              entityId: string;
+            }) => {
+              assert.equal(TransactionHost.getInstance().tx, manager);
               auditEntries.push(input);
               events.push('audit');
             },
@@ -246,12 +254,13 @@ describe('ReservationsService admin audit', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
         {
-          provide: DataSource,
-          useValue: {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
             transaction: async (fn: (manager: object) => Promise<void>) => {
               const previousStatus = reservation.status;
               try {
@@ -261,7 +270,7 @@ describe('ReservationsService admin audit', () => {
                 throw error;
               }
             },
-          },
+          }),
         },
         {
           provide: VehiclesService,
@@ -275,7 +284,7 @@ describe('ReservationsService admin audit', () => {
             findByIdForUpdate: async () => reservation,
             findPreviousReturnBranch: async () => null,
             hasFollowingBranchConflict: async () => false,
-            saveWithManager: async () => reservation,
+            save: async () => reservation,
           },
         },
         {

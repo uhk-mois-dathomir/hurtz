@@ -5,19 +5,16 @@ import { Link, useParams } from 'react-router-dom';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
-import { getCustomerProfile, setDriverLicenseVerified } from '../../customers/api/customers.api';
+import { getCustomerProfile } from '../../customers/api/customers.api';
 import {
   getAdminReservation,
   getDriverVerification,
-  getReservationCharges,
   markNoShow,
   pickupReservation,
   returnReservation,
-  voidReservationCharge,
 } from '../../reservations/api/reservation-admin.api';
 import { HandoverForm } from '../components/HandoverForm';
 import { ReservationBilling } from '../components/ReservationBilling';
-import { ReservationChargeForm } from '../components/ReservationChargeForm';
 
 export function AdminReservationDetailPage() {
   const { reservationId = '' } = useParams();
@@ -27,11 +24,6 @@ export function AdminReservationDetailPage() {
   const reservationQuery = useQuery({
     queryKey: ['admin-reservation', reservationId],
     queryFn: () => getAdminReservation(reservationId),
-    enabled: reservationId !== '',
-  });
-  const chargesQuery = useQuery({
-    queryKey: ['reservation-charges', reservationId],
-    queryFn: () => getReservationCharges(reservationId),
     enabled: reservationId !== '',
   });
   const verificationQuery = useQuery({
@@ -54,7 +46,6 @@ export function AdminReservationDetailPage() {
   const refresh = async (): Promise<void> => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['admin-reservation', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['reservation-charges', reservationId] }),
       queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
       queryClient.invalidateQueries({ queryKey: ['admin-reservations'] }),
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
@@ -64,20 +55,6 @@ export function AdminReservationDetailPage() {
 
   const noShowMutation = useMutation({
     mutationFn: () => markNoShow(reservationId),
-    onSuccess: refresh,
-    onError: (error: Error) => setActionError(error.message),
-  });
-
-  const verifyMutation = useMutation({
-    mutationFn: (verified: boolean) => setDriverLicenseVerified(customerUserId ?? '', verified),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['customer-profile', customerUserId] });
-    },
-    onError: (error: Error) => setActionError(error.message),
-  });
-
-  const voidChargeMutation = useMutation({
-    mutationFn: (chargeId: string) => voidReservationCharge(reservationId, chargeId),
     onSuccess: refresh,
     onError: (error: Error) => setActionError(error.message),
   });
@@ -266,91 +243,9 @@ export function AdminReservationDetailPage() {
                     </dl>
                   )}
                 </QueryPanel>
-
-                {profileQuery.data !== undefined && (
-                  <div className="card-actions">
-                    <span className="muted">
-                      {profileQuery.data.driverLicenseVerifiedAt === null
-                        ? 'Licence not verified'
-                        : `Verified ${formatDateTime(profileQuery.data.driverLicenseVerifiedAt)}`}
-                    </span>
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      disabled={verifyMutation.isPending}
-                      onClick={() => {
-                        setActionError(null);
-                        verifyMutation.mutate(profileQuery.data.driverLicenseVerifiedAt === null);
-                      }}
-                    >
-                      {profileQuery.data.driverLicenseVerifiedAt === null
-                        ? 'Mark verified'
-                        : 'Withdraw verification'}
-                    </button>
-                  </div>
-                )}
               </section>
 
               <ReservationBilling reservationId={reservationId} currency={reservation.currency} />
-
-              <section className="detail-card stack-md">
-                <h2>Extra charges</h2>
-                <QueryPanel
-                  isPending={chargesQuery.isPending}
-                  error={chargesQuery.error}
-                  loadingLabel="Loading charges…"
-                >
-                  {chargesQuery.data?.length === 0 ? (
-                    <p className="muted">No charges recorded.</p>
-                  ) : (
-                    <table className="fleet-table">
-                      <thead>
-                        <tr>
-                          <th>Kind</th>
-                          <th>Description</th>
-                          <th>Amount</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {chargesQuery.data?.map((charge) => (
-                          <tr key={charge.id}>
-                            <td>{charge.kind}</td>
-                            <td>
-                              {charge.description}
-                              {charge.source !== null && (
-                                <>
-                                  {' '}
-                                  <span className="pill">{charge.source}</span>
-                                </>
-                              )}
-                            </td>
-                            <td>{formatMoney(charge.amount, charge.currency)}</td>
-                            <td>
-                              {charge.voidedAt === null ? (
-                                <button
-                                  className="button button-secondary"
-                                  type="button"
-                                  disabled={voidChargeMutation.isPending}
-                                  onClick={() => {
-                                    setActionError(null);
-                                    voidChargeMutation.mutate(charge.id);
-                                  }}
-                                >
-                                  Void
-                                </button>
-                              ) : (
-                                <span className="muted">voided</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </QueryPanel>
-                <ReservationChargeForm reservationId={reservationId} onSaved={refresh} />
-              </section>
             </div>
           </div>
         )}

@@ -178,6 +178,7 @@ export function AdminReservationsPage() {
               page={page.page}
               limit={page.limit}
               total={page.total}
+              hasMore={page.hasMore}
               onPageChange={(next) => setFilters((current) => ({ ...current, page: next }))}
             />
           )}

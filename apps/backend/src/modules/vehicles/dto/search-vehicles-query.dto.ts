@@ -1,5 +1,7 @@
-import { Type } from 'class-transformer';
+import { OptionalTotalQueryDto } from '../../../common/dto/optional-total-query.dto';
+import { MAX_PAGE } from '../../../common/dto/pagination';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
@@ -13,15 +15,16 @@ import {
 
 import { FuelType, Transmission, VehicleCategory } from '../entities/vehicle.entity';
 
-export class SearchVehiclesQueryDto {
-  @ApiPropertyOptional({ type: Number, minimum: 1, default: 1 })
+export class SearchVehiclesQueryDto extends OptionalTotalQueryDto {
+  @ApiPropertyOptional({ default: 1, minimum: 1, maximum: MAX_PAGE })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(MAX_PAGE)
   page: number = 1;
 
-  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100, default: 20 })
+  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -29,7 +32,7 @@ export class SearchVehiclesQueryDto {
   @Max(100)
   limit: number = 20;
 
-  @ApiPropertyOptional({ maxLength: 100, description: 'Free-text match on make and model' })
+  @ApiPropertyOptional({ maxLength: 100 })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -50,7 +53,7 @@ export class SearchVehiclesQueryDto {
   @IsEnum(FuelType)
   fuelType?: FuelType;
 
-  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 20 })
+  @ApiPropertyOptional({ minimum: 1, maximum: 20 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -58,14 +61,14 @@ export class SearchVehiclesQueryDto {
   @Max(20)
   seats?: number;
 
-  @ApiPropertyOptional({ type: Number, minimum: 0, description: 'Upper bound on the daily rate' })
+  @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   maxDailyRate?: number;
 
-  @ApiPropertyOptional({ maxLength: 120, description: 'Branch name the vehicle is stationed at' })
+  @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
   @IsString()
   @MaxLength(120)

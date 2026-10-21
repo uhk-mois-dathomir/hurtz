@@ -294,6 +294,7 @@ export function FleetPage() {
                 page={fleetPage.page}
                 limit={fleetPage.limit}
                 total={fleetPage.total}
+                hasMore={fleetPage.hasMore}
                 onPageChange={setPage}
               />
             )}

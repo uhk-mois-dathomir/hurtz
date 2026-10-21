@@ -95,6 +95,7 @@ export function AdminOverdueRentalsPage() {
               page={overduePage.page}
               limit={overduePage.limit}
               total={overduePage.total}
+              hasMore={overduePage.hasMore}
               onPageChange={setPage}
             />
           )}

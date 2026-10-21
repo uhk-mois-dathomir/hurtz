@@ -9,7 +9,6 @@ import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
-import { formatDateTime } from '../../../shared/utils/date';
 import { getMyProfile, updateMyProfile } from '../api/customers.api';
 
 const LICENSE_CATEGORIES = [
@@ -129,9 +128,8 @@ export function ProfilePage() {
   });
 
   const profile = profileQuery.data;
-  // An absent profile is not a verified one, so the check must not read `undefined`
-  // as "not null".
-  const isVerified = profile !== undefined && profile.driverLicenseVerifiedAt !== null;
+  // Eligibility is decided by the server at hand-over; this only tells the
+  // customer whether anything is still missing from the profile.
   const hasLicenceDetails =
     profile !== undefined &&
     profile.driverLicenseNumber !== null &&
@@ -144,8 +142,8 @@ export function ProfilePage() {
         <p className="eyebrow">Customer area</p>
         <h1>Driver profile</h1>
         <p className="muted">
-          A current, verified category B licence is required before a car can be handed over. An
-          administrator confirms the licence at the branch.
+          A current category B licence is required before a car can be handed over. Show your
+          licence at the branch when you collect the car.
         </p>
       </section>
 
@@ -156,22 +154,17 @@ export function ProfilePage() {
       >
         {profile !== undefined && (
           <>
-            <section className={isVerified ? 'success-card stack-md' : 'panel stack-md'}>
-              <p className="eyebrow">Licence status</p>
-              {isVerified ? (
+            <section className="panel stack-md">
+              <p className="eyebrow">Licence details</p>
+              {hasLicenceDetails ? (
                 <p>
-                  Verified on {formatDateTime(profile.driverLicenseVerifiedAt ?? '')}. You are ready
-                  to pick up a car.
-                </p>
-              ) : hasLicenceDetails ? (
-                <p>
-                  Your licence details are filled in but not verified yet. Bring the licence to the
-                  branch; an administrator confirms it when you collect the car.
+                  Your licence details are complete. Show the licence when you collect the car; the
+                  branch checks it at hand-over.
                 </p>
               ) : (
                 <p>
-                  Not verified yet. Fill in your licence details here, then show the licence when
-                  you collect the car.
+                  Some licence details are still missing. Fill them in below, then show your licence
+                  when you collect the car.
                 </p>
               )}
             </section>

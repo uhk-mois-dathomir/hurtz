@@ -6,8 +6,6 @@ class DriverVerificationSnapshotDto implements DriverVerificationSnapshot {
   @ApiProperty() driverLicenseNumber!: string;
   @ApiProperty({ format: 'date' }) driverLicenseValidUntil!: string;
   @ApiProperty({ type: [String] }) driverLicenseCategories!: string[];
-  @ApiProperty({ format: 'date-time' }) verifiedAt!: string;
-  @ApiProperty({ format: 'uuid' }) verifiedBy!: string;
   @ApiProperty({ format: 'date-time' }) capturedAt!: string;
 }
 export class DriverVerificationResponseDto {

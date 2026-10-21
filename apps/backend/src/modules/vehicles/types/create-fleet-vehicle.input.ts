@@ -15,10 +15,6 @@ export interface CreateFleetVehicleInput {
   readonly fuelType: FuelType;
   readonly seats: number;
   readonly dailyRate: number;
-  readonly includedKmPerDay?: number | null;
-  readonly extraKmRate?: number;
-  readonly lateReturnHourlyRate?: number;
-  readonly depositAmount?: number;
   readonly currency: string;
   readonly status: VehicleStatus;
   readonly odometerKm: number;

@@ -123,7 +123,7 @@ Nástroje MCP (všechny přes `src/modules/mcp/`):
 - `cancel_reservation`: storno vlastní rezervace
 - `get_my_profile`: vlastní kontaktní údaje, řidičský průkaz a stav jeho ověření
 - `update_my_profile`: změna telefonu, data narození a údajů řidičského průkazu; změna průkazu ruší ověření
-- `get_reservation_statement`: vlastní vyúčtování, doplatky, držená/použitá kauce a její použití
+- `get_reservation_statement`: vlastní vyúčtování, doplatky, zaplacené nájemné a zbývající doplatek
 - `list_reservation_payments`: vlastní platby a refundace včetně stavu
 - `get_rental_instructions`: termíny, adresy, otevírací doba a podmínky vlastní výpůjčky
 - `quote_reservation_change`: nabídka změny termínu nebo prodloužení s novou celkovou cenou
@@ -245,15 +245,14 @@ Názvy poboček uložené u rezervace zůstávají historickým snímkem.
 Nové funkce jsou dostupné přes backend API a Swagger na `http://localhost:3000/api/docs`.
 Po přihlášení Swagger používá session cookie pro aktuální účet.
 
-| Funkce                                              | Endpoint                                                   | Přístup                               |
-| --------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------- |
-| Zobrazit/upravit telefon a číslo řidičského průkazu | `GET/PATCH /api/customers/me`                              | Zákazník                              |
-| Zobrazit zákaznický profil                          | `GET /api/customers/:userId`                               | Administrátor                         |
-| Potvrdit/zrušit ověření průkazu                     | `PATCH /api/customers/:userId/driver-license-verification` | Administrátor                         |
-| Zobrazit platby rezervace                           | `GET /api/payments/reservations/:reservationId`            | Vlastník rezervace nebo administrátor |
-| Založit platbu nebo kauci                           | `POST /api/payments`                                       | Administrátor                         |
-| Potvrdit/neúspěšně uzavřít platbu                   | `PATCH /api/payments/:id/status`                           | Administrátor                         |
-| Zaznamenat částečné nebo úplné vrácení peněz        | `POST /api/payments/:id/refunds`                           | Administrátor                         |
+| Funkce                                              | Endpoint                                        | Přístup                               |
+| --------------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
+| Zobrazit/upravit telefon a číslo řidičského průkazu | `GET/PATCH /api/customers/me`                   | Zákazník                              |
+| Zobrazit zákaznický profil                          | `GET /api/customers/:userId`                    | Administrátor                         |
+| Zobrazit platby rezervace                           | `GET /api/payments/reservations/:reservationId` | Vlastník rezervace nebo administrátor |
+| Založit platbu za pronájem                          | `POST /api/payments`                            | Administrátor                         |
+| Potvrdit/neúspěšně uzavřít platbu                   | `PATCH /api/payments/:id/status`                | Administrátor                         |
+| Zaznamenat částečné nebo úplné vrácení peněz        | `POST /api/payments/:id/refunds`                | Administrátor                         |
 
 Profil přijímá telefon, číslo průkazu, datum platnosti a skupiny oprávnění; úplný příklad je v části „Platnost a skupiny řidičského průkazu“ níže.
 Ověření přijímá `{ "verified": true }` a vyžaduje kompletní, platné údaje průkazu. Změna těchto údajů automaticky zruší předchozí
@@ -262,7 +261,7 @@ aby zůstal funkční stávající registrační a rezervační formulář.
 
 Platbu založte například s tělem
 `{ "reservationId": "UUID rezervace", "kind": "RENTAL", "method": "SIMULATED", "amount": 1000 }`.
-Pro kauci použijte `kind: "DEPOSIT"`; její dohodnutou výši nejprve nastavte u auta podle části níže. Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`.
+Metody jsou `SIMULATED`, `CASH` a `BANK_TRANSFER`; evidují se jen platby nájemného a jejich vratky.
 Nová platba má stav `PENDING`; přes endpoint pro stav ji označte `{ "status": "PAID" }`
 nebo `{ "status": "FAILED" }`. Vrácení peněz přijímá `{ "amount": 200 }` a vytvoří
 samostatný záznam navázaný na původní platbu. Měna se přebírá z rezervace.
@@ -283,45 +282,15 @@ Administrátorské endpointy pro vyzvednutí a vrácení auta navíc přijímaj�
 Databáze kontroluje vazbu předání na stav rezervace, dvojici GPS souřadnic
 a kolize rezervací se servisními blokacemi i při přímém SQL zápisu.
 
-### Dohodnutá kauce a položky vyúčtování
+### Jednoduché vyúčtování
 
-Administrátor nastavuje `depositAmount` při vytvoření nebo úpravě auta přes
-`POST /api/fleet` nebo `PATCH /api/fleet/:id`. Částka je ve stejné měně jako cena
-nájmu a výchozí hodnota je 0. Nabídka rezervace obsahuje `depositAmount`;
-rezervace si uloží neměnný `depositAmountSnapshot`. Změna kauce u auta proto
-nezmění existující rezervace, ale zneplatní starou nepotvrzenou nabídku.
-Migrace u starých rezervací převezme aktuálně drženou kauci z plateb, případně 0;
-tuto historickou výchozí hodnotu nelze považovat za doklad původního souhlasu.
+Cena rezervace je součinem sjednané denní sazby a počtu účtovaných dnů.
+Dodatečné platební položky a sazby za kilometry a pozdní vrácení byly
+odstraněny. `GET /api/payments/reservations/:id/statement` vrací cenu
+pronájmu, uhrazené nájemné a zbývající částku. Nadále je možné evidovat
+platbu za pronájem (`kind: "RENTAL"`) a provést refundaci.
 
-Dodatečné položky vyúčtování vytváří administrátor:
-
-- `POST /api/reservations/admin/:id/charges` s tělem například
-  `{ "kind": "FUEL", "description": "Doplnění paliva", "amount": 300 }`.
-- Druhy položek jsou `LATE_RETURN`, `FUEL`, `DAMAGE`, `ACCESSORY` a `OTHER`.
-- `GET /api/reservations/:id/charges` zobrazí položky vlastníkovi rezervace nebo administrátorovi.
-- `PATCH /api/reservations/admin/:id/charges/:chargeId/void` položku stornuje.
-  Pokud by po stornu vybrané nájemné převyšovalo nový účet, nejprve vraťte příslušnou
-  část platby přes endpoint pro refundace. Stornovaná položka zůstává v historii.
-- `GET /api/payments/reservations/:id/statement` vrátí původní cenu nájmu,
-  součet platných příplatků, celkový účet, zaplacené nájemné, dohodnutou a drženou
-  kauci i zbývající částky. Přístup má vlastník rezervace nebo administrátor.
-
-Nájemné lze vybírat do výše ceny nájmu včetně platných příplatků. Kauce se vede
-samostatně a její aktuálně držený součet nesmí přesáhnout odsouhlasenou částku.
-Refundace snižují příslušný zůstatek. Příplatky se zadávají ručně; backend je
-automaticky nevypočítává z pozdního vrácení nebo stavu paliva. Po vrácení auta lze kauci výslovně započíst na aktivní příplatek přes
-`POST /api/payments/:depositPaymentId/deposit-applications` s tělem
-`{ "chargeId": "UUID položky", "amount": 1000 }`. Operace vyžaduje administrátora,
-zaplacenou kauci a dokončenou rezervaci. Započtení snižuje drženou kauci a zvyšuje
-uhrazenou část účtu; nemění původní platbu ani cenu rezervace. Částku nelze zároveň
-refundovat nebo použít znovu. `depositApplied` ve výpisu ukazuje součet aktivních
-započtení. Zbývající kauce se vrací stávajícím endpointem pro refundace.
-
-Historii zobrazí `GET /api/payments/reservations/:reservationId/deposit-applications`
-vlastníkovi rezervace nebo administrátorovi. Administrátor může chybné započtení
-stornovat přes `PATCH /api/payments/deposit-applications/:id/void`; částka se tím
-vrátí do zůstatku kauce a opět vznikne dluh na účtu. Před stornem příplatku je nutné
-stornovat jeho započtení. Historie započtení se nemaže.
+Platby obsahují pouze nájemné (`RENTAL`) a vratky (`REFUND`). Historické platby předchozího typu jsou odstraněny datovou migrací.
 
 ### Platnost a skupiny řidičského průkazu
 
@@ -336,14 +305,12 @@ ve formátu `YYYY-MM-DD` a `driverLicenseCategories`, například:
 }
 ```
 
-Změna čísla, data platnosti nebo skupin zruší dosavadní ověření. Administrátor může
-ověřit pouze průkaz s uvedeným číslem, alespoň jednou skupinou a datem platnosti,
-které ještě neuplynulo. Podporované skupiny jsou `AM`, `A1`, `A2`, `A`, `B1`, `B`,
+Podporované skupiny jsou `AM`, `A1`, `A2`, `A`, `B1`, `B`,
 `BE`, `C1`, `C1E`, `C`, `CE`, `D1`, `D1E`, `D`, `DE` a `T`.
-Při migraci se stará ověření zruší, protože dosud neobsahovala platnost a skupiny;
-po doplnění údajů je administrátor ověří znovu. Předání auta vyžaduje zákaznický účet a ověřený průkaz obsahující skupinu B,
-platný v den skutečného předání podle `BUSINESS_TIME_ZONE`. Neúspěšná kontrola
-vrátí HTTP 409 a nezmění stav auta ani rezervace.
+Předání auta vyžaduje zákaznický účet, číslo průkazu, platnost v den
+předání a skupinu B. Samostatné administrátorské ověření průkazu bylo
+odstraněno. Neúspěšná kontrola vrátí HTTP 409 a nezmění stav auta ani
+rezervace.
 
 ### Historie dokončeného servisu
 
@@ -396,7 +363,7 @@ z auditu, pokud existuje; jinak použije čas vytvoření jako přibližnou hodn
 Storno i označení `NO_SHOW` vrátí HTTP 409, pokud by další rezervace očekávala auto
 na pobočce, kam se po odstranění jízdy nedostane. Nejdříve je nutné vyřešit
 navazující rezervaci. Tento postup chrání i databázový trigger.
-Storno nevrací platby automaticky; administrátor vypořádá zaplacené nájemné a kauci
+Storno nevrací platby automaticky; administrátor vypořádá zaplacené nájemné
 přes stávající refundace. Platby i historie storen zůstávají dohledatelné.
 
 Entity obsahují názvy databázových cizích klíčů, kontrol a výjimek proti překryvu.
@@ -410,6 +377,153 @@ Všech 15 nástrojů je určeno výhradně přihlášenému zákazníkovi. Ident
 
 Před převzetím lze změnit termín budoucí rezervace se stejným autem a pobočkami. Převzatou výpůjčku lze pouze prodloužit, dokud její původní konec neuplynul. Nejprve se volá `quote_reservation_change`; klient ukáže původní i nové termíny, novou celkovou cenu, rozdíl ceny a zachované podmínky. Po výslovném souhlasu zákazníka volá `change_reservation` s přesným otiskem a cenou. Backend pod zámky znovu kontroluje stav, dostupnost, servis, návaznost poboček a otevírací dobu. Nabídka auto neblokuje.
 
-Zůstává sjednaná denní sazba, měna, kauce, sazby doplatků i původní celkový limit kilometrů; prodloužení samo nepřidává kilometry. Změna ceny neinkasuje platbu ani automaticky nevrací přeplatek. Po ztracené odpovědi klient nejprve načte detail rezervace; opakované použití staré nabídky se odmítá.
+Zůstává sjednaná denní sazba a měna. Změna ceny neinkasuje platbu ani automaticky nevrací přeplatek. Po ztracené odpovědi klient nejprve načte detail rezervace; opakované použití staré nabídky se odmítá.
 
-Nová migrace `AddReservationAmendments` přidává neměnnou historii potvrzených dodatků. Změna ceny vyžaduje odpovídající dodatek v téže databázové transakci; ostatní sjednané podmínky dál chrání databázové triggery. Migraci aplikujte z kořene pomocí `pnpm db:migrate` (vývojový start ji také spouští).
+Migrace `1791680401000-RemoveLegacyRentalFees` odstraní tabulku
+`reservation_amendments`; změny termínů se dál zaznamenávají v auditu.
+Zároveň ruší tabulky `reservation_charges` a `deposit_applications` a
+související sloupce vozidel, rezervací a zákaznických profilů.
+Jde o nevratnou ztrátu části historických dat; před použitím na
+existující databázi je nutná záloha. Migraci aplikujte pomocí
+`pnpm db:migrate` (vývojový start ji také spouští).
+
+## Omezení požadavků a bezpečnost relací
+
+Rate limiting vybraných REST endpointů, přihlašování, OAuth, MCP a rezervačních
+zápisů používá společné paměťové úložiště `@nestjs/throttler` v rámci jedné
+instance backendu. Nevytváří databázové tabulky ani vlastní PostgreSQL spojení.
+Limity se po restartu resetují a mezi více instancemi nejsou sdíleny; nasazení
+s jednou instancí proto nepotřebuje Redis. Klíče jsou SHA-256 otisky.
+Standardní úložiště NestJS nemá vlastní hranici 20000 klíčů (tu používá jen
+testovací `FixedWindowRateLimiter`). Po překročení limitu se požadavky blokují
+po dobu příslušného okna; odmítnutí blokaci neprodlužují. Při selhání úložiště
+se požadavek zamítne, REST vrací HTTP 503. Globální guard uplatňuje jen pravidla
+výslovně vyjmenovaná v `PUBLIC_RATE_LIMIT_RULES`, nikoli plošný limit na každou
+REST cestu.
+
+Veřejné REST endpointy mají samostatné limity na IP:
+
+| Endpoint                             | Požadavky za minutu |
+| ------------------------------------ | ------------------: |
+| `/api/weather/*`                     |                  30 |
+| `POST /api/reservations/quote`       |                  30 |
+| `GET /api/reservations/availability` |                  60 |
+| `GET /api/vehicles` a jeho podcesty  |       120 dohromady |
+| `GET /api/branches` a jeho podcesty  |       120 dohromady |
+
+GET a odpovídající HEAD čerpají stejný rozpočet. Velikost písmen, koncové lomítko
+ani změny query parametrů nevytvářejí nový rozpočet. HTTP omezení vrací 429 a
+`Retry-After`.
+
+Přihlášení a OAuth consent zachovávají limit 20 požadavků za 5 minut na IP pro
+každý endpoint. Navíc sdílejí rozpočet 40 pokusů za 5 minut na normalizovaný e-mail
+napříč IP adresami i oběma endpointy. Do paměti se ukládá SHA-256 otisk e-mailu.
+Odmítnuté pokusy neprodlužují konec okna; nevzniká trvalé uzamčení účtu.
+
+MCP volá doménové služby přímo, takže nečerpá limity veřejného REST API.
+Každý zákaznický účet má společný limit 240 spuštění nástrojů za minutu napříč
+AI klienty a OAuth tokeny. Z toho nejvýše 30 může být zápisových; zápisy sdílejí
+jeden rozpočet napříč nástroji. Běžné paralelní dávky jsou povolené. Handshake a
+výpis nástrojů tento rozpočet nečerpají. Chybový výsledek nástroje obsahuje
+`isError: true`, `code: RATE_LIMITED` a `retryAfterSeconds`, který má AI respektovat.
+Transport `/mcp` má navíc vysoký limit 1200 HTTP požadavků za minutu na IP a metodu
+POST/GET/DELETE; HEAD sdílí limit s GET. Zohledňuje sdílené výstupní IP AI hostů.
+
+API, OAuth a MCP odpovědi včetně chyb dostávají `Cache-Control: no-store`.
+Frontend po přihlášení nebo odhlášení synchronizuje karty přes `BroadcastChannel`
+(s náhradou přes událost `storage`), zruší staré dotazy a vymaže uživatelská data
+z cache. Při návratu do okna ověří identitu znovu na serveru. Mezi kartami se
+neposílají přihlašovací údaje. Tooltip mapy vkládá hodnoty vozidla přes `textContent`.
+
+Pro produkční proxy nastavte `TRUST_PROXY_ADDRESSES` na skutečné IP/CIDR důvěryhodných
+proxy (seznam oddělený čárkami). Má přednost před starším `TRUST_PROXY=true`, které
+důvěřuje jednomu hopu. Výchozí `false` je vhodné pro přímé spojení. Při nasazení
+ověřte, že dva klienti za proxy mají odlišné `request.ip` a že přímý klient nemůže
+podvrhnout adresu hlavičkou `X-Forwarded-For`. Konkrétní adresy určuje síť nasazení.
+
+## Transakce v aplikačním kódu
+
+Transakce spravuje `@nestjs-cls/transactional` s TypeORM adaptérem. `@Transactional()`
+vyznačuje atomickou servisní operaci; vnořená volání standardně sdílejí jednu transakci
+(`REQUIRED`). Repozitáře získávají aktuální repozitář přes injektovaný
+`TransactionHost<TransactionalAdapterTypeOrm>` a jeho `tx.getRepository(Entity)`.
+`EntityManager` se neposílá v parametrech mezi službami ani repozitáři. Repozitář
+se vyhodnocuje při přístupu, nikoli jednou v konstruktoru, aby respektoval aktuální kontext.
+
+Běžná čtení (vyhledávání, seznamy, detaily) žádnou explicitní transakci neotevírají:
+`TransactionHost.tx` mimo transakci vrací standardní manager hlavního `DataSource`.
+Operace vyžadující konzistentní snapshot nebo zámky mají vlastní hranici; patří sem
+cenová nabídka a platební souhrn stejně jako před tímto refaktorem. Pro část metody,
+kde je potřeba zachovat přesný okamžik commitu nebo následného zpracování chyby,
+se používá `TransactionHost.withTransaction(() => ...)` bez manageru v callbacku.
+
+REST i MCP volají stejnou doménovou operaci. Ta uloží změnu i audit ve společné
+transakci a dostane pouze zdroj auditu (`REST` / `MCP`). Ověření hesla při přihlášení
+zůstává před transakcí. Rate limiting používá paměťové úložiště NestJS mimo
+transakční kontext; pokusy se proto započítávají i při neúspěšné operaci.
+
+## Databázové limity a odolnost
+
+Přihlášení ověřuje heslo před otevřením transakce. Pod zámkem uživatele následně
+porovná hash i `authVersion`, aby souběžná změna hesla nebo odhlášení všech sessions
+zabránily vydání session ze starých údajů. Úklid expirovaných sessions běží pouze
+v plánované údržbě, nikoli během registrace či přihlášení.
+
+Cenová nabídka čte konzistentní snapshot (`REPEATABLE READ`) bez zámku vozidla.
+Závazná rezervace nadále zamyká vozidlo a znovu kontroluje cenu i dostupnost.
+Vytvoření, změna a zrušení rezervace sdílejí limit 30 pokusů za minutu na účet
+napříč REST a MCP. Započítávají se i neúspěšné pokusy; REST vrací 429 a `Retry-After`,
+MCP vrací `RATE_LIMITED` a prodlevu. Počítadla se sdílejí pouze uvnitř jedné instance backendu.
+
+`DB_LOCK_TIMEOUT_MS` (3000 ms) omezuje čekání na SQL zámky a musí být kratší než
+`DB_STATEMENT_TIMEOUT_MS` (15000 ms). Platí pro všechna aplikační pool spojení,
+včetně údržby. Dotazy přes `DB_SLOW_QUERY_MS` (1000 ms) zapisují událost `slow_query`
+s délkou běhu; SQL ani parametry se nelogují kvůli přihlašovacím a osobním údajům.
+Pomalé administrativní operace podléhají stejnému limitu; hodnoty upravte podle
+měření. Startup i CLI migrace mají request timeouty vypnuté. Startup používá
+jediné spojení pro advisory lock i migrace a poté obnoví aplikační timeouty.
+
+Trigger kontroly průkazu čte `hurtz.business_time_zone`, které aplikační i CLI
+spojení nastavují z `BUSINESS_TIME_ZONE`. Pro ruční SQL spojení bez tohoto nastavení
+zůstává výchozí `Europe/Prague`. Nová migrace nemění historické snapshoty.
+
+Stránkované vstupy REST i MCP přijímají nejvýše stránku 10000. Historie plateb
+`GET /api/payments/reservations/:reservationId` nyní vrací obálku
+`{ items, page, limit, total, hasMore }`, výchozí velikost 50, maximum 100. Totéž stránkování
+podporuje MCP nástroj `list_reservation_payments`. Administrace obsahuje navigaci
+stránkami; finanční souhrn počítá databáze nad celou historií včetně vratek nájemného.
+OAuth bez explicitního scope žádá pouze `mcp:read`; zápis musí klient vyžádat.
+Hodinová údržba zpracuje nejvýše 20 dávek po 500 expirovaných idempotency klíčích.
+
+Vyhledávání vozidel a rezervací má GIN trigramové indexy (`pg_trgm`) přidané novou
+migrací. Výrazy indexů odpovídají dotazům. Administrativní vyhledávání rezervací
+nejprve zúží kandidáty přes index zákaznických údajů a index vozidel, potom uplatní
+původní úplnou podmínku. Zachovává tak i fráze přes hranici zákazníka a auta,
+živé názvy vozidel a původní význam ILIKE wildcardů. Krátké vzory bez tří doslovných
+znaků používají původní filtr; zrychlení všech možných vzorů není zaručeno.
+
+U stránkovaného hledání, rezervací, flotily, auditu, plateb a servisních záznamů lze
+poslat `includeTotal=false`. Odpověď má `total: null` a přesné `hasMore` z jednoho
+řádku navíc; `items` stále obsahuje nejvýše `limit` záznamů. Výchozí `true` zachovává
+přesný počet, ale neúplná ne-prázdná stránka a první prázdná stránka jej odvodí bez
+COUNT. Prázdná stránka za koncem seznamu se nepovažuje za důkaz celkového počtu.
+Administrativní seznam rezervací, audit a historie plateb počty nevyžadují.
+MCP tuto volbu podporuje pro seznam vlastních rezervací a historii plateb.
+Historie událostí flotily a přehled opožděných vratek také vynechají COUNT,
+když lze počet odvodit z načtené stránky. OFFSET zůstává omezen stránkou 10000;
+kurzory nejsou potřebné pro splnění původního požadavku na horní hranici stránky.
+
+Opakovatelné měření na dočasných syntetických tabulkách (50000 vozidel a 200000
+rezervací; nejde o produkční zátěžový test) spustíte z kořene:
+
+```sh
+DB_NAME=hurtz_test HURTZ_E2E_ALLOW_DESTRUCTIVE_TESTS=true pnpm db:benchmark:search
+```
+
+Skript porovnává `EXPLAIN (ANALYZE, BUFFERS)` před indexací a po ní a ověřuje
+shodu výsledků. Volitelný argument je cesta k JSON souboru s úplnými plány.
+V lokálním měření selektivních vzorů vyšly časy: vozidla 12,213 → 0,391 ms,
+rezervace podle auta 117,480 → 0,827 ms a podle zákazníka 116,359 → 2,000 ms.
+Tyto výsledky dokládají přínos na uvedeném datasetu, nikoli garantovanou latenci
+produkce. Integrační testy ověřují také hledání přes hranice polí, změnu názvu
+vozidla, stránkování bez počtů a atomický limit přes dvě nezávislá připojení.

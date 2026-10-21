@@ -8,7 +8,6 @@ import { UserRole } from '../../auth/entities/user.entity';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { CustomerProfileResponseDto } from '../dto/customer-profile-response.dto';
 import { UpdateCustomerProfileDto } from '../dto/update-customer-profile.dto';
-import { VerifyDriverLicenseDto } from '../dto/verify-driver-license.dto';
 import { CustomersService } from '../services/customers.service';
 
 @ApiTags('customers')
@@ -37,15 +36,5 @@ export class CustomersController {
   @ApiOkResponse({ type: CustomerProfileResponseDto })
   getProfile(@Param('userId', ParseUUIDPipe) userId: string): Promise<CustomerProfileResponseDto> {
     return this.customers.getProfile(userId);
-  }
-  @Patch(':userId/driver-license-verification')
-  @Roles(UserRole.ADMIN)
-  @ApiOkResponse({ type: CustomerProfileResponseDto })
-  verify(
-    @Param('userId', ParseUUIDPipe) userId: string,
-    @Body() input: VerifyDriverLicenseDto,
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<CustomerProfileResponseDto> {
-    return this.customers.verifyDriverLicense(userId, input.verified, user.id);
   }
 }
