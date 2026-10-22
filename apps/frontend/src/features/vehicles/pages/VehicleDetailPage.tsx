@@ -1,3 +1,7 @@
+import { useT } from '../../../shared/i18n/translate';
+import { currentLanguage } from '../../../shared/i18n/language-store';
+import { ApiError } from '../../../shared/api/http';
+import { formatMoney } from '../../../shared/utils/money';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -16,6 +20,7 @@ function weatherLabel(code: number): string {
 }
 
 export function VehicleDetailPage() {
+  const tr = useT();
   const { vehicleId } = useParams();
   const vehicleQuery = useQuery({
     queryKey: ['vehicle', vehicleId],
@@ -55,19 +60,25 @@ export function VehicleDetailPage() {
   });
 
   if (vehicleQuery.isLoading) {
-    return <div className="panel">Loading vehicle…</div>;
+    return <div className="panel">{tr('Loading vehicle…')}</div>;
   }
   if (vehicleQuery.isError) {
-    return <div className="error-panel">{vehicleQuery.error.message}</div>;
+    return (
+      <div className="error-panel">
+        {vehicleQuery.error instanceof ApiError
+          ? vehicleQuery.error.getLocalizedMessage()
+          : vehicleQuery.error.message}
+      </div>
+    );
   }
   if (vehicle === undefined) {
-    return <div className="panel">Vehicle not found.</div>;
+    return <div className="panel">{tr('Vehicle not found.')}</div>;
   }
 
   return (
     <section className="detail-layout">
       <div className="vehicle-visual" aria-hidden="true">
-        <span>{vehicle.category}</span>
+        <span>{tr(vehicle.category)}</span>
         <strong>
           {vehicle.make}
           <br />
@@ -83,45 +94,49 @@ export function VehicleDetailPage() {
         </div>
         <dl className="spec-grid">
           <div>
-            <dt>Transmission</dt>
-            <dd>{vehicle.transmission}</dd>
+            <dt>{tr('Transmission')}</dt>
+            <dd>{tr(vehicle.transmission)}</dd>
           </div>
           <div>
-            <dt>Fuel</dt>
-            <dd>{vehicle.fuelType}</dd>
+            <dt>{tr('Fuel')}</dt>
+            <dd>{tr(vehicle.fuelType)}</dd>
           </div>
           <div>
-            <dt>Seats</dt>
+            <dt>{tr('Seats')}</dt>
             <dd>{vehicle.seats}</dd>
           </div>
           <div>
-            <dt>Daily rate</dt>
-            <dd>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</dd>
+            <dt>{tr('Daily rate')}</dt>
+            <dd>{formatMoney(vehicle.dailyRate, vehicle.currency)}</dd>
           </div>
         </dl>
 
         <div className="weather-card">
           <div>
-            <p className="eyebrow">External service · Open-Meteo</p>
-            <h2>Weather near the car</h2>
+            <p className="eyebrow">{tr('External service · Open-Meteo')}</p>
+            <h2>{tr('Weather near the car')}</h2>
           </div>
           {!hasLocation && (
             <p className="muted">
-              Add location coordinates to the pick-up branch to enable the forecast.
+              {tr('Add location coordinates to the pick-up branch to enable the forecast.')}
             </p>
           )}
-          {weatherQuery.isLoading && <p className="muted">Loading forecast…</p>}
+          {weatherQuery.isLoading && <p className="muted">{tr('Loading forecast…')}</p>}
           {weatherQuery.isError && weatherQuery.data === undefined && (
-            <p className="muted">Forecast is temporarily unavailable.</p>
+            <p className="muted">{tr('Forecast is temporarily unavailable.')}</p>
           )}
           {weatherQuery.data !== undefined &&
             (weatherQuery.data.isStale || weatherQuery.isError) && (
               <p className="muted" role="status">
-                Showing an older forecast because the weather provider is unavailable.
+                {tr('Showing an older forecast because the weather provider is unavailable.')}
                 {weatherQuery.data.fetchedAt !== undefined && (
                   <>
                     {' '}
-                    Last updated: {new Date(weatherQuery.data.fetchedAt).toLocaleString('cs-CZ')}.
+                    {tr('Last updated:')}{' '}
+                    {new Date(weatherQuery.data.fetchedAt).toLocaleString(
+                      currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB',
+                    )}
+                    .
                   </>
                 )}
               </p>
@@ -131,15 +146,20 @@ export function VehicleDetailPage() {
               {weatherQuery.data.days.slice(0, 4).map((day) => (
                 <div key={day.date}>
                   <strong>
-                    {new Date(`${day.date}T12:00:00`).toLocaleDateString('cs-CZ', {
-                      weekday: 'short',
-                    })}
+                    {new Date(`${day.date}T12:00:00`).toLocaleDateString(
+                      currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB',
+                      {
+                        weekday: 'short',
+                      },
+                    )}
                   </strong>
-                  <span>{weatherLabel(day.weatherCode)}</span>
+                  <span>{tr(weatherLabel(day.weatherCode))}</span>
                   <span>
                     {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
                   </span>
-                  <small>rain {day.precipitationProbabilityMax ?? '—'}%</small>
+                  <small>
+                    {tr('rain')} {day.precipitationProbabilityMax ?? '—'}%
+                  </small>
                 </div>
               ))}
             </div>
@@ -147,7 +167,7 @@ export function VehicleDetailPage() {
         </div>
 
         <Link className="button button-primary" to={`/reserve/${vehicle.id}`}>
-          Choose dates and reserve
+          {tr('Choose dates and reserve')}
         </Link>
       </div>
     </section>

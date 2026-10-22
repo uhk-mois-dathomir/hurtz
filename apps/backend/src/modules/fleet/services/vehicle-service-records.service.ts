@@ -44,7 +44,10 @@ export class VehicleServiceRecordsService {
   ): Promise<VehicleServiceRecordResponseDto> {
     moneyToCents(input.cost, true);
     if (!Number.isFinite(input.completedAt.getTime()) || input.completedAt.getTime() > Date.now()) {
-      throw new BadRequestException('Completed service must have a valid past completion time');
+      throw new BadRequestException({
+        message: 'Service completion time must be valid and cannot be in the future.',
+        code: 'SERVICE_COMPLETION_TIME_INVALID',
+      });
     }
     try {
       return await this.recordCompletedService(vehicleId, input, actorUserId);
@@ -62,9 +65,10 @@ export class VehicleServiceRecordsService {
             'service_vehicle_state',
           ].includes(String(cause.constraint))
         ) {
-          throw new ConflictException(
-            'Service record conflicts with the vehicle history or planned service',
-          );
+          throw new ConflictException({
+            message: 'Service record conflicts with the vehicle history or planned service',
+            code: 'SERVICE_HISTORY_CONFLICT',
+          });
         }
       }
       throw error;
@@ -79,14 +83,20 @@ export class VehicleServiceRecordsService {
   ): Promise<VehicleServiceRecordResponseDto> {
     const vehicle = await this.vehicles.getReservationVehicleForUpdate(vehicleId);
     if (vehicle.status === VehicleStatus.RENTED)
-      throw new ConflictException('Cannot record completed service while the vehicle is rented');
+      throw new ConflictException({
+        message: 'A completed service cannot be recorded while the vehicle is rented.',
+        code: 'SERVICE_VEHICLE_RENTED',
+      });
     if (input.vehicleBlockId !== undefined) {
       const block = await this.reservations.getVehicleBlockForServiceRecord(
         vehicleId,
         input.vehicleBlockId,
       );
       if (input.completedAt < block.startAt)
-        throw new BadRequestException('Completion cannot precede the planned service start');
+        throw new BadRequestException({
+          message: 'Service completion time cannot precede the planned start.',
+          code: 'SERVICE_COMPLETION_BEFORE_START',
+        });
     }
     if (input.odometerKm > vehicle.odometerKm) {
       await this.vehicles.updateFleetVehicle(

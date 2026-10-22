@@ -1,3 +1,5 @@
+import { moneyInput } from '../../../shared/schemas/money-input';
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -15,12 +17,7 @@ const serviceSchema = z.object({
   completedAt: z.string().min(1, 'Completion time is required'),
   result: z.string().trim().min(1, 'Describe the result').max(2000),
   provider: z.string().max(120),
-  cost: z
-    .string()
-    .refine(
-      (value) => Number(value) >= 0 && Number(value) <= 99_999_999.99,
-      'Cost must be between 0 and 99,999,999.99',
-    ),
+  cost: moneyInput(0, 'Cost must be between 0 and 99,999,999.99'),
   odometerKm: z
     .string()
     .refine(
@@ -48,6 +45,7 @@ interface ServiceRecordFormProps {
 }
 
 export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordFormProps) {
+  const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const form = useForm<ServiceFormValues>({
     resolver: zodResolver(serviceSchema),
@@ -90,33 +88,35 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
         void submit(event);
       }}
     >
-      <h3>Record a service</h3>
+      <h3>{tr('Record a service')}</h3>
       <div className="form-grid">
         <label>
-          Completed at
+          {tr('Completed at')}
           <input type="datetime-local" {...form.register('completedAt')} />
-          <span className="field-error">{form.formState.errors.completedAt?.message}</span>
+          <span className="field-error">
+            {tr(form.formState.errors.completedAt?.message ?? '')}
+          </span>
         </label>
         <label>
-          Odometer (km)
+          {tr('Odometer (km)')}
           <input inputMode="numeric" {...form.register('odometerKm')} />
-          <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
         <label>
-          Cost
+          {tr('Cost')}
           <input inputMode="decimal" {...form.register('cost')} />
-          <span className="field-error">{form.formState.errors.cost?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.cost?.message ?? '')}</span>
         </label>
         <label>
-          Provider
-          <input maxLength={120} placeholder="optional" {...form.register('provider')} />
-          <span className="field-error">{form.formState.errors.provider?.message}</span>
+          {tr('Provider')}
+          <input maxLength={120} placeholder={tr('optional')} {...form.register('provider')} />
+          <span className="field-error">{tr(form.formState.errors.provider?.message ?? '')}</span>
         </label>
       </div>
       <label>
-        Linked maintenance block
+        {tr('Linked maintenance block')}
         <select {...form.register('vehicleBlockId')}>
-          <option value="">None</option>
+          <option value="">{tr('None')}</option>
           {blocks.map((block) => (
             <option key={block.id} value={block.id}>
               {formatDateTime(block.startAt)} — {block.reason}
@@ -125,9 +125,9 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
         </select>
       </label>
       <label>
-        Result
+        {tr('Result')}
         <input maxLength={2000} {...form.register('result')} />
-        <span className="field-error">{form.formState.errors.result?.message}</span>
+        <span className="field-error">{tr(form.formState.errors.result?.message ?? '')}</span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button
@@ -135,7 +135,7 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
         type="submit"
         disabled={form.formState.isSubmitting}
       >
-        {form.formState.isSubmitting ? 'Saving…' : 'Save service record'}
+        {tr(form.formState.isSubmitting ? 'Saving…' : 'Save service record')}
       </button>
     </form>
   );

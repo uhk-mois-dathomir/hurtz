@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -39,6 +40,7 @@ export function ChangeReservationDatesForm({
   reservation,
   onChanged,
 }: ChangeReservationDatesFormProps) {
+  const tr = useT();
   // After pick-up only the return may move, so the start field is fixed.
   const isOnRental = reservation.pickupAt !== null;
 
@@ -98,27 +100,39 @@ export function ChangeReservationDatesForm({
         void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
       }}
     >
-      <h3>Change dates</h3>
+      <h3>{tr('Change dates')}</h3>
       <p className="muted">
-        {isOnRental
-          ? 'The car is already out, so only the return time can be extended.'
-          : 'Pick a new rental window; the vehicle and both branches stay the same.'}
+        {tr(
+          isOnRental
+            ? 'The car is already out, so only the return time can be extended.'
+            : 'Pick a new rental window; the vehicle and both branches stay the same.',
+        )}
       </p>
       <div className="form-grid">
         <label>
-          Pick-up
+          {tr('Pick-up')}
           <input type="datetime-local" disabled={isOnRental} {...dateField('startAt')} />
         </label>
         <label>
-          Return
+          {tr('Return')}
           <input type="datetime-local" {...dateField('endAt')} />
-          <span className="field-error">{form.formState.errors.endAt?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
         </label>
       </div>
 
-      {quoteMutation.isError && <div className="error-panel">{quoteMutation.error.message}</div>}
+      {quoteMutation.isError && (
+        <div className="error-panel">
+          {quoteMutation.error instanceof ApiError
+            ? quoteMutation.error.getLocalizedMessage()
+            : quoteMutation.error.message}
+        </div>
+      )}
       {confirmMutation.isError && (
-        <div className="error-panel">{confirmMutation.error.message}</div>
+        <div className="error-panel">
+          {confirmMutation.error instanceof ApiError
+            ? confirmMutation.error.getLocalizedMessage()
+            : confirmMutation.error.message}
+        </div>
       )}
 
       {quote === undefined ? (
@@ -127,33 +141,35 @@ export function ChangeReservationDatesForm({
           type="submit"
           disabled={quoteMutation.isPending}
         >
-          {quoteMutation.isPending ? 'Checking price…' : 'Show new price'}
+          {tr(quoteMutation.isPending ? 'Checking price…' : 'Show new price')}
         </button>
       ) : (
         <>
           <dl className="spec-grid">
             <div>
-              <dt className="muted">New period</dt>
+              <dt className="muted">{tr('New period')}</dt>
               <dd>
                 {formatDateTime(quote.startAt)} → {formatDateTime(quote.endAt)} · {quote.rentalDays}{' '}
-                {quote.rentalDays === 1 ? 'day' : 'days'}
+                {tr(quote.rentalDays === 1 ? 'day' : 'days')}
               </dd>
             </div>
             <div>
-              <dt className="muted">Previous total</dt>
+              <dt className="muted">{tr('Previous total')}</dt>
               <dd>{formatMoney(quote.previousTotalPrice, quote.currency)}</dd>
             </div>
             <div>
-              <dt className="muted">New total</dt>
+              <dt className="muted">{tr('New total')}</dt>
               <dd className="price-large">{formatMoney(quote.totalPrice, quote.currency)}</dd>
             </div>
             <div>
-              <dt className="muted">Difference</dt>
+              <dt className="muted">{tr('Difference')}</dt>
               <dd>{formatMoney(quote.priceDifference, quote.currency)}</dd>
             </div>
           </dl>
           <p className="muted">
-            A lower total is not refunded automatically; the branch settles the difference.
+            {tr(
+              'A lower total is not refunded automatically; the branch settles the difference.',
+            )}{' '}
           </p>
           <div className="card-actions">
             <button
@@ -162,7 +178,7 @@ export function ChangeReservationDatesForm({
               disabled={confirmMutation.isPending}
               onClick={() => confirmMutation.mutate(quote)}
             >
-              {confirmMutation.isPending ? 'Applying…' : 'Confirm new dates'}
+              {tr(confirmMutation.isPending ? 'Applying…' : 'Confirm new dates')}
             </button>
             <button
               className="button button-secondary"
@@ -172,7 +188,7 @@ export function ChangeReservationDatesForm({
                 confirmMutation.reset();
               }}
             >
-              Discard
+              {tr('Discard')}
             </button>
           </div>
         </>

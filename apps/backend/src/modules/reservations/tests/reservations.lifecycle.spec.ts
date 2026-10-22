@@ -5,7 +5,7 @@ import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { BranchesService } from '../../branches/services/branches.service';
 
@@ -48,6 +48,7 @@ function createReservation() {
     customerEmail: 'dominik@example.com',
     startAt: new Date(Date.now() - 60_000),
     endAt: new Date(Date.now() + 86_400_000),
+    pickupBranchId: 'branch',
     dailyRateSnapshot: 1290,
     rentalDays: 2,
     currency: 'CZK',
@@ -119,6 +120,75 @@ describe('ReservationsService rental lifecycle', () => {
     assert.ok(result.pickupAt instanceof Date);
   });
 
+  it('allows a 3-hour early pickup but rejects excessive lead time and blocked intervals', async () => {
+    const cases = [
+      { hours: 3, overlap: false, maintenance: false, allowed: true },
+      { hours: 13, overlap: false, maintenance: false, allowed: false },
+      { hours: 3, overlap: true, maintenance: false, allowed: false },
+      { hours: 3, overlap: false, maintenance: true, allowed: false },
+    ];
+    for (const scenario of cases) {
+      const reservation = createReservation();
+      reservation.startAt = new Date(Date.now() + scenario.hours * 60 * 60 * 1000);
+      let locked = false;
+      let checkedOut = false;
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          ReservationsService,
+          { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+          { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
+          {
+            provide: BranchesService,
+            useValue: {
+              assertOpenAt: () => undefined,
+              getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
+            },
+          },
+          {
+            provide: VehicleBlocksRepository,
+            useValue: { hasOverlap: async () => scenario.maintenance },
+          },
+          {
+            provide: TransactionHost,
+            useValue: createTestTransactionHost({
+              transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
+            }),
+          },
+          {
+            provide: VehiclesService,
+            useValue: {
+              getReservationVehicleForUpdate: async () => {
+                locked = true;
+              },
+              checkOutForRental: async () => {
+                assert.equal(locked, true);
+                checkedOut = true;
+              },
+            },
+          },
+          {
+            provide: ReservationsRepository,
+            useValue: {
+              findByIdForUpdate: async () => reservation,
+              hasOverlap: async () => scenario.overlap,
+              save: async () => reservation,
+              findById: async () => reservation,
+            },
+          },
+        ],
+      }).compile();
+      const pending = moduleRef
+        .get(ReservationsService)
+        .pickupForAdmin(reservation.id, { odometerKm: 10_100 });
+      if (scenario.allowed) {
+        assert.ok((await pending).pickupAt instanceof Date);
+        assert.equal(checkedOut, true);
+      } else {
+        await assert.rejects(pending, ConflictException);
+        assert.equal(checkedOut, false);
+      }
+    }
+  });
   it('rejects a return odometer below the pickup odometer', async () => {
     const reservation = createReservation();
     reservation.pickupAt = new Date(Date.now() - 30_000);

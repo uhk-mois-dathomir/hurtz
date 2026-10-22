@@ -1,4 +1,5 @@
 import { ApiError } from './http';
+import { translateValidationMessage } from '../i18n/validation';
 
 export interface ServerFieldErrors<TName extends string> {
   /** Messages for fields the form actually owns, ready for `setError`. */
@@ -36,7 +37,10 @@ export function splitServerFieldErrors<TName extends string>(
   }
 
   return {
-    fields: [...byName].map(([name, messages]) => ({ name, message: messages.join('; ') })),
+    fields: [...byName].map(([name, messages]) => ({
+      name,
+      message: messages.map(translateValidationMessage).join('; '),
+    })),
     unassigned,
   };
 }
@@ -50,7 +54,12 @@ export function summarizeServerError<TName extends string>(
   assigned: ServerFieldErrors<TName>,
 ): string | null {
   if (error === null || error === undefined) return null;
-  if (assigned.unassigned.length > 0) return assigned.unassigned.join('; ');
+  if (assigned.unassigned.length > 0)
+    return assigned.unassigned.map(translateValidationMessage).join('; ');
   if (assigned.fields.length > 0) return null;
-  return error instanceof Error ? error.message : 'Request failed';
+  return error instanceof ApiError
+    ? error.getLocalizedMessage()
+    : error instanceof Error
+      ? error.message
+      : 'Request failed';
 }

@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -58,6 +59,7 @@ export function HandoverForm({
   minimumOdometerKm,
   onSubmit,
 }: HandoverFormProps) {
+  const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const form = useForm<HandoverFormValues>({
     resolver: zodResolver(handoverSchema),
@@ -99,20 +101,28 @@ export function HandoverForm({
       <h3>{title}</h3>
       <div className="form-grid">
         <label>
-          Odometer (km)
+          {tr('Odometer (km)')}
           <input inputMode="numeric" {...form.register('odometerKm')} />
-          <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
         <label>
-          Fuel level (%)
-          <input inputMode="numeric" placeholder="optional" {...form.register('fuelPercent')} />
-          <span className="field-error">{form.formState.errors.fuelPercent?.message}</span>
+          {tr('Fuel level (%)')}
+          <input
+            inputMode="numeric"
+            placeholder={tr('optional')}
+            {...form.register('fuelPercent')}
+          />
+          <span className="field-error">
+            {tr(form.formState.errors.fuelPercent?.message ?? '')}
+          </span>
         </label>
       </div>
       <label>
-        Condition notes
-        <input maxLength={2000} placeholder="optional" {...form.register('conditionNotes')} />
-        <span className="field-error">{form.formState.errors.conditionNotes?.message}</span>
+        {tr('Condition notes')}
+        <input maxLength={2000} placeholder={tr('optional')} {...form.register('conditionNotes')} />
+        <span className="field-error">
+          {tr(form.formState.errors.conditionNotes?.message ?? '')}
+        </span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button
@@ -120,7 +130,7 @@ export function HandoverForm({
         type="submit"
         disabled={form.formState.isSubmitting}
       >
-        {form.formState.isSubmitting ? 'Saving…' : submitLabel}
+        {form.formState.isSubmitting ? tr('Saving…') : submitLabel}
       </button>
     </form>
   );

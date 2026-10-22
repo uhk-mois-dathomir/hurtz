@@ -53,6 +53,8 @@ export const problemDetailsSchema = z.object({
   title: z.string(),
   status: z.number().int(),
   detail: z.string(),
+  code: z.string().optional(),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   instance: z.string(),
   requestId: z.string().optional(),
   /** Validation messages keyed by property path, e.g. `openingHours.0.opensAt`. */

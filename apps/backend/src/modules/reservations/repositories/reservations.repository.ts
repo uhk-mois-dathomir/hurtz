@@ -136,7 +136,7 @@ export class ReservationsRepository {
       .distinct(true)
       .where('reservation.vehicleId IN (:...vehicleIds)', { vehicleIds })
       .andWhere('reservation.status IN (:...statuses)', { statuses: ACTIVE_STATUSES })
-      .andWhere('reservation.startAt < :endAt', { endAt })
+      .andWhere('LEAST(reservation.startAt, reservation.pickupAt) < :endAt', { endAt })
       .andWhere('reservation.endAt > :startAt', { startAt })
       .getRawMany<{ vehicleId: string }>();
 
@@ -238,7 +238,7 @@ export class ReservationsRepository {
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
       .andWhere('reservation.status IN (:...statuses)', { statuses: ACTIVE_STATUSES })
-      .andWhere('reservation.startAt < :endAt', { endAt })
+      .andWhere('LEAST(reservation.startAt, reservation.pickupAt) < :endAt', { endAt })
       .andWhere('reservation.endAt > :startAt', { startAt });
     if (excludedId !== undefined) query.andWhere('reservation.id <> :excludedId', { excludedId });
     return query.getExists();

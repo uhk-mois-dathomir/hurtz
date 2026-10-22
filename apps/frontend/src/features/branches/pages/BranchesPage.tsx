@@ -1,3 +1,5 @@
+import { useT } from '../../../shared/i18n/translate';
+import { ApiError } from '../../../shared/api/http';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -6,13 +8,13 @@ import type { Branch } from '../../../shared/api/types';
 import { createBranch, getAllBranches, updateBranch } from '../api/branches.api';
 import { BranchForm, WEEKDAYS, type BranchFormOutput } from '../components/BranchForm';
 
-function describeHours(branch: Branch): string {
-  if (branch.openingHours === null) return 'Unrestricted';
-  if (branch.openingHours.length === 0) return 'Closed all week';
+function describeHours(branch: Branch, tr: (value: string) => string): string {
+  if (branch.openingHours === null) return tr('Unrestricted');
+  if (branch.openingHours.length === 0) return tr('Closed all week');
   return branch.openingHours
     .map((period) => {
       const day = WEEKDAYS.find(([value]) => value === period.dayOfWeek);
-      return `${day?.[1] ?? period.dayOfWeek} ${period.opensAt}–${period.closesAt}`;
+      return `${day === undefined ? period.dayOfWeek : tr(day[1])} ${period.opensAt}–${period.closesAt}`;
     })
     .join(', ');
 }
@@ -23,6 +25,7 @@ function describeCoordinates(branch: Branch): string {
 }
 
 export function BranchesPage() {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const [selectedBranchName, setSelectedBranchName] = useState<string>();
@@ -43,7 +46,8 @@ export function BranchesPage() {
   const toggleMutation = useMutation({
     mutationFn: (branch: Branch) => updateBranch(branch.name, { isActive: !branch.isActive }),
     onSuccess: refresh,
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const saveBranch = async (input: BranchFormOutput): Promise<void> => {
@@ -65,11 +69,12 @@ export function BranchesPage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Branches</p>
-          <h1>Branches</h1>
+          <p className="eyebrow">{tr('Admin · Branches')}</p>
+          <h1>{tr('Branches')}</h1>
           <p className="muted">
-            Opening hours gate both quoting and hand-over. A booking outside them is rejected.
-            Coordinates feed the weather forecast shown with a vehicle.
+            {tr(
+              'Opening hours gate both quoting and hand-over. A booking outside them is rejected. Coordinates feed the weather forecast shown with a vehicle.',
+            )}
           </p>
         </div>
       </section>
@@ -79,19 +84,19 @@ export function BranchesPage() {
       <QueryPanel
         isPending={branchesQuery.isPending}
         error={branchesQuery.error}
-        loadingLabel="Loading branches…"
+        loadingLabel={tr('Loading branches…')}
       >
         <section className="table-card">
           <table className="fleet-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Address</th>
-                <th>Coordinates</th>
-                <th>Time zone</th>
-                <th>Opening hours</th>
-                <th>Active</th>
-                <th aria-label="Actions" />
+                <th>{tr('Name')}</th>
+                <th>{tr('Address')}</th>
+                <th>{tr('Coordinates')}</th>
+                <th>{tr('Time zone')}</th>
+                <th>{tr('Opening hours')}</th>
+                <th>{tr('Active')}</th>
+                <th aria-label={tr('Actions')} />
               </tr>
             </thead>
             <tbody>
@@ -104,8 +109,8 @@ export function BranchesPage() {
                   <td>{branch.address ?? '—'}</td>
                   <td>{describeCoordinates(branch)}</td>
                   <td>{branch.timeZone}</td>
-                  <td>{describeHours(branch)}</td>
-                  <td>{branch.isActive ? 'Yes' : 'No'}</td>
+                  <td>{describeHours(branch, tr)}</td>
+                  <td>{tr(branch.isActive ? 'Yes' : 'No')}</td>
                   <td>
                     <div className="card-actions">
                       <button
@@ -116,7 +121,7 @@ export function BranchesPage() {
                           setSelectedBranchName(branch.name);
                         }}
                       >
-                        Edit
+                        {tr('Edit')}
                       </button>
                       <button
                         className="button button-secondary"
@@ -127,7 +132,7 @@ export function BranchesPage() {
                           toggleMutation.mutate(branch);
                         }}
                       >
-                        {branch.isActive ? 'Deactivate' : 'Activate'}
+                        {tr(branch.isActive ? 'Deactivate' : 'Activate')}
                       </button>
                     </div>
                   </td>
@@ -141,14 +146,18 @@ export function BranchesPage() {
       {selectedBranch !== undefined && (
         <BranchForm
           key={selectedBranch.id}
-          title={`Edit ${selectedBranch.name}`}
-          submitLabel="Save branch"
+          title={`${tr('Edit')} ${selectedBranch.name}`}
+          submitLabel={tr('Save branch')}
           branch={selectedBranch}
           onSubmit={saveBranch}
         />
       )}
 
-      <BranchForm title="Add a branch" submitLabel="Create branch" onSubmit={addBranch} />
+      <BranchForm
+        title={tr('Add a branch')}
+        submitLabel={tr('Create branch')}
+        onSubmit={addBranch}
+      />
     </div>
   );
 }

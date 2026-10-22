@@ -1,3 +1,5 @@
+import { ApiError } from '../../../shared/api/http';
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -14,6 +16,7 @@ import { ConnectedAppsPanel } from '../components/ConnectedAppsPanel';
 const CREDENTIAL_FIELDS = ['fullName', 'email', 'password'] as const;
 
 export function AccountPage() {
+  const tr = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const redirect = params.get('redirect');
@@ -59,16 +62,26 @@ export function AccountPage() {
     return (
       <div className="stack-lg">
         <section className="form-card stack-md">
-          <h1>Account</h1>
+          <h1>{tr('Account')}</h1>
           <p>
-            Signed in as <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
+            {tr('Signed in as')} <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
           </p>
-          <p>Role: {userQuery.data.role}</p>
+          <p>
+            {tr('Role:')} {tr(userQuery.data.role)}
+          </p>
           {signOutMutation.isError && (
-            <div className="error-panel">{signOutMutation.error.message}</div>
+            <div className="error-panel">
+              {signOutMutation.error instanceof ApiError
+                ? signOutMutation.error.getLocalizedMessage()
+                : signOutMutation.error.message}
+            </div>
           )}
           {signOutEverywhereMutation.isError && (
-            <div className="error-panel">{signOutEverywhereMutation.error.message}</div>
+            <div className="error-panel">
+              {signOutEverywhereMutation.error instanceof ApiError
+                ? signOutEverywhereMutation.error.getLocalizedMessage()
+                : signOutEverywhereMutation.error.message}
+            </div>
           )}
           <div className="card-actions">
             <button
@@ -76,14 +89,14 @@ export function AccountPage() {
               disabled={signOutMutation.isPending}
               onClick={() => signOutMutation.mutate()}
             >
-              Sign out
+              {tr('Sign out')}
             </button>
             <button
               className="button button-secondary"
               disabled={signOutEverywhereMutation.isPending}
               onClick={() => signOutEverywhereMutation.mutate()}
             >
-              Sign out everywhere
+              {tr('Sign out everywhere')}
             </button>
           </div>
         </section>
@@ -99,8 +112,10 @@ export function AccountPage() {
 
   return (
     <section className="form-card stack-md">
-      <h1>{mode === 'login' ? 'Sign in' : 'Create an account'}</h1>
-      <p className="muted">An account is required to book a car and manage your reservations.</p>
+      <h1>{tr(mode === 'login' ? 'Sign in' : 'Create an account')}</h1>
+      <p className="muted">
+        {tr('An account is required to book a car and manage your reservations.')}
+      </p>
       <form
         className="stack-md"
         onSubmit={(event) => {
@@ -110,7 +125,7 @@ export function AccountPage() {
       >
         {mode === 'register' && (
           <label>
-            Full name
+            {tr('Full name')}
             <input
               value={fullName}
               minLength={2}
@@ -119,7 +134,7 @@ export function AccountPage() {
               autoComplete="name"
               onChange={(event) => setFullName(event.target.value)}
             />
-            <span className="field-error">{messageFor('fullName')}</span>
+            <span className="field-error">{tr(messageFor('fullName') ?? '')}</span>
           </label>
         )}
         <label>
@@ -131,10 +146,10 @@ export function AccountPage() {
             autoComplete="email"
             onChange={(event) => setEmail(event.target.value)}
           />
-          <span className="field-error">{messageFor('email')}</span>
+          <span className="field-error">{tr(messageFor('email') ?? '')}</span>
         </label>
         <label>
-          Password
+          {tr('Password')}
           <input
             type="password"
             value={password}
@@ -144,11 +159,11 @@ export function AccountPage() {
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <span className="field-error">{messageFor('password')}</span>
+          <span className="field-error">{tr(messageFor('password') ?? '')}</span>
         </label>
         {summary !== null && <div className="error-panel">{summary}</div>}
         <button type="submit" className="button button-primary" disabled={signInMutation.isPending}>
-          {mode === 'login' ? 'Sign in' : 'Register'}
+          {tr(mode === 'login' ? 'Sign in' : 'Register')}
         </button>
       </form>
       <button
@@ -159,7 +174,7 @@ export function AccountPage() {
           signInMutation.reset();
         }}
       >
-        {mode === 'login' ? 'Create new account' : 'Already have an account? Sign in'}
+        {tr(mode === 'login' ? 'Create new account' : 'Already have an account? Sign in')}
       </button>
     </section>
   );

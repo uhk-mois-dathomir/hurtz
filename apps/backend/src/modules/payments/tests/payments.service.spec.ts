@@ -40,7 +40,11 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
       {
         provide: ReservationsService,
         useValue: {
-          getPaymentContext: async () => ({ currency: 'CZK', canCollectPayment: true }),
+          getPaymentContext: async () => ({
+            currency: 'CZK',
+            totalPrice: 1,
+            canCollectPayment: true,
+          }),
           getByCustomerId: async () => {
             throw new NotFoundException('Reservation not found');
           },
@@ -53,6 +57,7 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
           findForUpdate: async () => payment,
           save: async (value: Payment) => value,
           refundedAmount: async () => 0.1,
+          rentalPaidCents: async () => 10,
           insert: async (value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>) =>
             Object.assign(new Payment(), value, {
               id: 'refund',
@@ -80,6 +85,45 @@ describe('PaymentsService', () => {
     payment.status = PaymentStatus.PAID;
     payment.kind = PaymentKind.REFUND;
     await assert.rejects(service.refund('original', 0.1, 'admin'), ConflictException);
+  });
+  it('explains the remaining balance when a new payment is too high', async () => {
+    const { service } = await fixture();
+    await assert.rejects(
+      service.create(
+        {
+          reservationId: 'booking',
+          kind: PaymentKind.RENTAL,
+          method: PaymentMethod.CASH,
+          amount: 0.91,
+        },
+        'admin',
+      ),
+      (error: unknown) => error instanceof ConflictException && error.message.includes('0.90 CZK'),
+    );
+    assert.equal(
+      (
+        await service.create(
+          {
+            reservationId: 'booking',
+            kind: PaymentKind.RENTAL,
+            method: PaymentMethod.CASH,
+            amount: 0.9,
+          },
+          'admin',
+        )
+      ).amount,
+      0.9,
+    );
+  });
+  it('rechecks the remaining balance when confirming a pending payment', async () => {
+    const { service, payment } = await fixture();
+    payment.status = PaymentStatus.PENDING;
+    payment.amount = 0.91;
+    await assert.rejects(
+      service.setStatus('original', PaymentStatus.PAID, 'admin'),
+      (error: unknown) => error instanceof ConflictException && error.message.includes('0.90 CZK'),
+    );
+    assert.equal(payment.status, PaymentStatus.PENDING);
   });
   it('checks reservation ownership before reading its payment ledger', async () => {
     const { service } = await fixture();

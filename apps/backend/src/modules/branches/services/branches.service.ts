@@ -46,30 +46,43 @@ export class BranchesService {
   async assertActive(name: string): Promise<void> {
     const branch = await this.branchesRepository.findByName(name.trim());
     if (branch === null || !branch.isActive) {
-      throw new ConflictException('Branch does not exist or is inactive');
+      throw new ConflictException({
+        message: 'Branch does not exist or is inactive.',
+        code: 'BRANCH_NOT_ACTIVE',
+      });
     }
   }
 
   async getPublicById(id: string): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findById(id);
-    if (branch === null) throw new NotFoundException('Branch not found');
+    if (branch === null)
+      throw new NotFoundException({ message: 'Branch not found', code: 'BRANCH_NOT_FOUND' });
     return BranchResponseDto.fromEntity(branch);
   }
 
   async getActiveById(id: string): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findById(id);
     if (branch === null || !branch.isActive)
-      throw new ConflictException('Branch does not exist or is inactive');
+      throw new ConflictException({
+        message: 'Branch does not exist or is inactive.',
+        code: 'BRANCH_NOT_ACTIVE',
+      });
     return BranchResponseDto.fromEntity(branch);
   }
 
   async create(dto: CreateBranchDto, actorUserId?: string): Promise<BranchResponseDto> {
     const name = dto.name.trim();
     if (name === '') {
-      throw new BadRequestException('Branch name cannot be blank');
+      throw new BadRequestException({
+        message: 'Branch name cannot be blank',
+        code: 'BRANCH_NAME_REQUIRED',
+      });
     }
     if ((await this.branchesRepository.findByName(name)) !== null) {
-      throw new ConflictException('Branch already exists');
+      throw new ConflictException({
+        message: 'A branch with this name already exists.',
+        code: 'BRANCH_NAME_EXISTS',
+      });
     }
 
     const branch = this.branchesRepository.create(name);
@@ -88,7 +101,10 @@ export class BranchesService {
         isUniqueConstraintViolation(error, 'branches_pkey') ||
         isUniqueConstraintViolation(error, 'uq_branches_name')
       ) {
-        throw new ConflictException('Branch already exists');
+        throw new ConflictException({
+          message: 'A branch with this name already exists.',
+          code: 'BRANCH_NAME_EXISTS',
+        });
       }
       throw error;
     }
@@ -103,7 +119,10 @@ export class BranchesService {
       return await this.updateBranch(name, dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'uq_branches_name'))
-        throw new ConflictException('Branch already exists');
+        throw new ConflictException({
+          message: 'A branch with this name already exists.',
+          code: 'BRANCH_NAME_EXISTS',
+        });
       if (error instanceof QueryFailedError) {
         const cause: unknown = error.driverError;
         if (
@@ -112,9 +131,10 @@ export class BranchesService {
           'constraint' in cause &&
           cause.constraint === 'branch_active_rentals'
         ) {
-          throw new ConflictException(
-            'Branch cannot be deactivated while rentals or future reservations exist',
-          );
+          throw new ConflictException({
+            message: 'Branch cannot be deactivated while rentals or future reservations exist',
+            code: 'BRANCH_HAS_RESERVATIONS',
+          });
         }
       }
       throw error;
@@ -129,12 +149,16 @@ export class BranchesService {
   ): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findByNameForUpdate(name);
     if (branch === null) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException({ message: 'Branch not found', code: 'BRANCH_NOT_FOUND' });
     }
 
     if (dto.name !== undefined) {
       branch.name = dto.name.trim();
-      if (!branch.name) throw new BadRequestException('Branch name cannot be blank');
+      if (!branch.name)
+        throw new BadRequestException({
+          message: 'Branch name cannot be blank',
+          code: 'BRANCH_NAME_REQUIRED',
+        });
     }
     if (dto.openingHours !== undefined) {
       validateOpeningHours(dto.openingHours);

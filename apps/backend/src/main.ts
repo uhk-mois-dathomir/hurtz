@@ -27,13 +27,27 @@ import type { AuthenticatedUser } from './modules/auth/types/authenticated-user'
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
 import { McpService } from './modules/mcp/services/mcp.service';
 import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service';
+import {
+  OAUTH_HTML_CSP,
+  renderOAuthConsentPage,
+  renderOAuthRegistrationConflict,
+  renderOAuthRegistrationPage,
+  resolveOAuthLanguage,
+} from './modules/oauth/views/oauth-pages';
 
-function sendProblem(response: Response, request: Request, status: number, detail: string): void {
+function sendProblem(
+  response: Response,
+  request: Request,
+  status: number,
+  detail: string,
+  code: string,
+): void {
   response.status(status).type('application/problem+json').json({
     type: 'about:blank',
     title: 'Request failed',
     status,
     detail,
+    code,
     instance: request.originalUrl,
     requestId: request.requestId,
   });
@@ -205,7 +219,7 @@ export async function bootstrap(
 
     const handleOAuthError = (error: unknown, response: Response): void => {
       if (error instanceof OAuthError) {
-        response.status(error.status).json({ error: error.code });
+        response.status(error.status).json({ error: error.code }); // Standard OAuth error identifiers must remain unchanged.
       } else if (error instanceof UnauthorizedException) {
         response.status(401).json({ error: 'invalid_credentials' });
       } else {
@@ -213,14 +227,26 @@ export async function bootstrap(
         response.status(500).json({ error: 'server_error' });
       }
     };
-    const escapeHtml = (value: string): string =>
-      value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-
+    // OAuth pages use the same visual language as the React frontend, while
+    // remaining script-free and independent of Vite assets.
+    const getOAuthLanguage = (request: Request) => {
+      const query = request.query.lang;
+      const body: unknown = request.body;
+      const posted =
+        typeof body === 'object' && body !== null && 'lang' in body ? body.lang : undefined;
+      return resolveOAuthLanguage({
+        query,
+        posted,
+        cookieHeader: request.headers.cookie,
+        acceptLanguage: request.header('accept-language'),
+      });
+    };
+    const setOAuthHtmlHeaders = (response: Response) => {
+      response.setHeader('cache-control', 'no-store');
+      response.setHeader('content-security-policy', OAUTH_HTML_CSP);
+      response.setHeader('referrer-policy', 'no-referrer');
+      response.type('html');
+    };
     const findSessionUser = async (request: Request): Promise<AuthenticatedUser | null> => {
       const token = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
       if (token === null) return null;
@@ -229,32 +255,6 @@ export async function bootstrap(
       } catch {
         return null;
       }
-    };
-    const renderConsentOptions = (ticket: string, account: AuthenticatedUser | null): string => {
-      const hiddenTicket = '<input type="hidden" name="ticket" value="' + escapeHtml(ticket) + '">';
-      const existingAccount =
-        account === null
-          ? ''
-          : '<p>Aktuálně přihlášený účet: <strong>' +
-            escapeHtml(account.email) +
-            '</strong></p>' +
-            '<form method="post" action="/oauth/consent">' +
-            hiddenTicket +
-            '<button type="submit" name="approved" value="yes">Povolit tomuto účtu</button></form>';
-      const loginForm =
-        '<form method="post" action="/oauth/consent">' +
-        hiddenTicket +
-        '<h2>' +
-        (account === null ? 'Přihlášení' : 'Použít jiný účet') +
-        '</h2>' +
-        '<label>E-mail Hurtz <input type="email" name="email" required autocomplete="username"></label>' +
-        '<label>Heslo Hurtz <input type="password" name="password" required autocomplete="current-password"></label>' +
-        '<button type="submit" name="approved" value="yes">Povolit zadanému účtu</button></form>';
-      const denyForm =
-        '<form method="post" action="/oauth/consent">' +
-        hiddenTicket +
-        '<button type="submit" name="approved" value="no">Zamítnout</button></form>';
-      return existingAccount + loginForm + denyForm;
     };
 
     expressApp.post('/oauth/register', async (request: Request, response: Response) => {
@@ -268,19 +268,17 @@ export async function bootstrap(
     expressApp.get('/oauth/authorize', async (request: Request, response: Response) => {
       try {
         const details = await oauth.authorize(request.query);
-        response.setHeader('cache-control', 'no-store');
-        response.setHeader(
-          'content-security-policy',
-          "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        setOAuthHtmlHeaders(response);
+        response.send(
+          renderOAuthConsentPage({
+            language: getOAuthLanguage(request),
+            pageUrl: request.originalUrl,
+            ticket: details.ticket,
+            clientName: details.clientName,
+            scope: details.scope,
+            accountEmail: (await findSessionUser(request))?.email ?? null,
+          }),
         );
-        response.type('html')
-          .send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz MCP – souhlas</title></head>
-<body><main><h1>Propojit Hurtz s externím asistentem?</h1>
-<p>Aplikace <strong>${escapeHtml(details.clientName)}</strong> žádá o přístup v rozsahu: ${escapeHtml(details.scope)}.</p>
-<p>Povolením přístupu umožníte asistentovi pracovat s vaším účtem podle udělených oprávnění.
-Zápisové operace může provádět jen s oprávněním mcp:write.</p>
-<p>Nemáte účet? <a href="/oauth/register?ticket=${encodeURIComponent(details.ticket)}">Vytvořit účet Hurtz</a></p>
-${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></body></html>`);
       } catch (error: unknown) {
         handleOAuthError(error, response);
       }
@@ -290,23 +288,15 @@ ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></
         const ticket = request.query.ticket;
         if (typeof ticket !== 'string') throw new OAuthError('invalid_request');
         const authorization = await oauth.getPendingAuthorization(ticket);
-        response.setHeader('cache-control', 'no-store');
-        response.setHeader(
-          'content-security-policy',
-          "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        setOAuthHtmlHeaders(response);
+        response.send(
+          renderOAuthRegistrationPage({
+            language: getOAuthLanguage(request),
+            ticket,
+            clientName: authorization.clientName,
+            scope: authorization.scope,
+          }),
         );
-        response.type('html')
-          .send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – registrace</title></head>
-<body><main><h1>Vytvořit účet Hurtz</h1>
-<p>Registrace umožní pokračovat v propojení s <strong>${escapeHtml(authorization.clientName)}</strong>
-(${escapeHtml(authorization.scope)}). Registrace sama o sobě přístup neuděluje.</p>
-<form method="post" action="/oauth/register-account">
-<input type="hidden" name="ticket" value="${escapeHtml(ticket)}">
-<label>Jméno <input type="text" name="fullName" required minlength="2" maxlength="120"></label>
-<label>E-mail <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
-<label>Heslo <input type="password" name="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
-<button type="submit">Založit účet a pokračovat</button>
-</form></main></body></html>`);
       } catch (error: unknown) {
         handleOAuthError(error, response);
       }
@@ -335,13 +325,30 @@ ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></
           expires: login.expiresAt,
         });
         response.setHeader('cache-control', 'no-store');
-        response.redirect(303, '/oauth/continue?ticket=' + encodeURIComponent(input.data.ticket));
+        response.redirect(
+          303,
+          '/oauth/continue?ticket=' +
+            encodeURIComponent(input.data.ticket) +
+            '&lang=' +
+            getOAuthLanguage(request),
+        );
       } catch (error: unknown) {
         if (error instanceof ConflictException) {
-          response
-            .status(409)
-            .type('text/plain')
-            .send('Tento e-mail už existuje. Vraťte se a použijte přihlášení.');
+          setOAuthHtmlHeaders(response);
+          const body: unknown = request.body;
+          const ticket =
+            typeof body === 'object' &&
+            body !== null &&
+            'ticket' in body &&
+            typeof body.ticket === 'string'
+              ? body.ticket
+              : '';
+          response.status(409).send(
+            renderOAuthRegistrationConflict({
+              language: getOAuthLanguage(request),
+              ticket: /^[A-Za-z0-9_-]{43}$/.test(ticket) ? ticket : '',
+            }),
+          );
         } else {
           handleOAuthError(error, response);
         }
@@ -356,17 +363,18 @@ ${renderConsentOptions(details.ticket, await findSessionUser(request))}</main></
         const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
         if (session === null) throw new UnauthorizedException('Authentication required');
         const user = await authService.authenticate(session);
-        response.setHeader('cache-control', 'no-store');
-        response.setHeader(
-          'content-security-policy',
-          "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        setOAuthHtmlHeaders(response);
+        response.send(
+          renderOAuthConsentPage({
+            language: getOAuthLanguage(request),
+            pageUrl: request.originalUrl,
+            ticket,
+            clientName: authorization.clientName,
+            scope: authorization.scope,
+            accountEmail: user.email,
+            continuing: true,
+          }),
         );
-        response.type('html')
-          .send(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Hurtz – souhlas</title></head>
-<body><main><h1>Propojit Hurtz?</h1>
-<p>Klient: <strong>${escapeHtml(authorization.clientName)}</strong></p>
-<p>Oprávnění: <strong>${escapeHtml(authorization.scope)}</strong></p>
-${renderConsentOptions(ticket, user)}</main></body></html>`);
       } catch (error: unknown) {
         handleOAuthError(error, response);
       }
@@ -459,7 +467,7 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
           `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
         );
       }
-      sendProblem(response, request, 401, 'Authentication is required');
+      sendProblem(response, request, 401, 'Authentication is required', 'AUTH_REQUIRED');
       return;
     }
 
@@ -475,7 +483,7 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
     } catch (error: unknown) {
       logger.error('MCP request failed', error instanceof Error ? error.stack : undefined);
       if (!response.headersSent) {
-        sendProblem(response, request, 500, 'MCP request failed');
+        sendProblem(response, request, 500, 'MCP request failed', 'MCP_REQUEST_FAILED');
       } else if (!response.writableEnded) {
         response.end();
       }

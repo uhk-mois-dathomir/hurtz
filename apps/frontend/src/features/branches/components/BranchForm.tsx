@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
@@ -128,6 +129,7 @@ interface BranchFormProps {
 }
 
 export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormProps) {
+  const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
 
@@ -165,49 +167,51 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
       <h2>{title}</h2>
       <div className="form-grid">
         <label>
-          Name
+          {tr('Name')}
           <input maxLength={120} {...form.register('name')} />
-          <span className="field-error">{form.formState.errors.name?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.name?.message ?? '')}</span>
         </label>
         <label>
-          Address
-          <input maxLength={240} placeholder="optional" {...form.register('address')} />
-          <span className="field-error">{form.formState.errors.address?.message}</span>
+          {tr('Address')}
+          <input maxLength={240} placeholder={tr('optional')} {...form.register('address')} />
+          <span className="field-error">{tr(form.formState.errors.address?.message ?? '')}</span>
         </label>
         <label>
-          Time zone
+          {tr('Time zone')}
           <input placeholder="Europe/Prague" {...form.register('timeZone')} />
-          <span className="field-error">{form.formState.errors.timeZone?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.timeZone?.message ?? '')}</span>
         </label>
         <label>
-          Latitude
+          {tr('Latitude')}
           <input inputMode="decimal" {...form.register('latitude')} />
-          <span className="field-error">{form.formState.errors.latitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
         </label>
         <label>
-          Longitude
+          {tr('Longitude')}
           <input inputMode="decimal" {...form.register('longitude')} />
-          <span className="field-error">{form.formState.errors.longitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.longitude?.message ?? '')}</span>
         </label>
       </div>
 
       <fieldset className="stack-md">
-        <legend className="eyebrow">Opening hours</legend>
+        <legend className="eyebrow">{tr('Opening hours')}</legend>
         <label>
-          <input type="checkbox" {...form.register('isUnrestricted')} /> Open around the clock (no
-          restriction)
+          <input type="checkbox" {...form.register('isUnrestricted')} />
+          {tr('Open around the clock (no restriction)')}
         </label>
         {!isUnrestricted && (
           <>
             {periods.fields.length === 0 && (
               <p className="muted">
-                No period defined — the branch counts as closed all week and cannot be booked.
+                {tr(
+                  'No period defined — the branch counts as closed all week and cannot be booked.',
+                )}
               </p>
             )}
             {periods.fields.map((field, index) => (
               <div className="form-grid" key={field.id}>
                 <label>
-                  Day
+                  {tr('Day')}
                   <select {...form.register(`openingHours.${index}.dayOfWeek`)}>
                     {WEEKDAYS.map(([value, label]) => (
                       <option key={value} value={String(value)}>
@@ -217,17 +221,17 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
                   </select>
                 </label>
                 <label>
-                  Opens
+                  {tr('Opens')}{' '}
                   <input placeholder="08:00" {...form.register(`openingHours.${index}.opensAt`)} />
                   <span className="field-error">
-                    {form.formState.errors.openingHours?.[index]?.opensAt?.message}
+                    {tr(form.formState.errors.openingHours?.[index]?.opensAt?.message ?? '')}
                   </span>
                 </label>
                 <label>
-                  Closes
+                  {tr('Closes')}
                   <input placeholder="18:00" {...form.register(`openingHours.${index}.closesAt`)} />
                   <span className="field-error">
-                    {form.formState.errors.openingHours?.[index]?.closesAt?.message}
+                    {tr(form.formState.errors.openingHours?.[index]?.closesAt?.message ?? '')}
                   </span>
                 </label>
                 <button
@@ -235,7 +239,7 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
                   type="button"
                   onClick={() => periods.remove(index)}
                 >
-                  Remove period
+                  {tr('Remove period')}
                 </button>
               </div>
             ))}
@@ -247,14 +251,14 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
                 periods.append({ dayOfWeek: '1', opensAt: '08:00', closesAt: '18:00' })
               }
             >
-              Add period
+              {tr('Add period')}
             </button>
           </>
         )}
       </fieldset>
 
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
-      {isSaved && <div className="success-inline">Branch saved.</div>}
+      {isSaved && <div className="success-inline">{tr('Branch saved.')}</div>}
       <button
         className="button button-primary"
         type="submit"

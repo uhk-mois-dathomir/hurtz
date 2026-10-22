@@ -1,3 +1,6 @@
+import { ApiError } from '../../../shared/api/http';
+import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -17,6 +20,8 @@ import { HandoverForm } from '../components/HandoverForm';
 import { ReservationBilling } from '../components/ReservationBilling';
 
 export function AdminReservationDetailPage() {
+  const tr = useT();
+  const { language } = useLanguage();
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -46,6 +51,12 @@ export function AdminReservationDetailPage() {
   const refresh = async (): Promise<void> => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['admin-reservation', reservationId] }),
+      queryClient.invalidateQueries({ queryKey: ['driver-verification', reservationId] }),
+      queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', reservation?.vehicle.id] }),
+      queryClient.invalidateQueries({
+        queryKey: ['fleet-vehicle-history', reservation?.vehicle.id],
+      }),
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
       queryClient.invalidateQueries({ queryKey: ['admin-reservations'] }),
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
@@ -56,7 +67,8 @@ export function AdminReservationDetailPage() {
   const noShowMutation = useMutation({
     mutationFn: () => markNoShow(reservationId),
     onSuccess: refresh,
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const isAwaitingPickup = reservation?.status === 'CONFIRMED' && reservation.pickupAt === null;
@@ -69,9 +81,9 @@ export function AdminReservationDetailPage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Reservation</p>
+          <p className="eyebrow">{tr('Admin · Reservation')}</p>
           <h1>{reservation?.reservationNumber ?? 'Reservation'}</h1>
-          <Link to="/admin/reservations">← Back to reservations</Link>
+          <Link to="/admin/reservations">{tr('← Back to reservations')}</Link>
         </div>
       </section>
 
@@ -80,7 +92,7 @@ export function AdminReservationDetailPage() {
       <QueryPanel
         isPending={reservationQuery.isPending}
         error={reservationQuery.error}
-        loadingLabel="Loading reservation…"
+        loadingLabel={tr('Loading reservation…')}
       >
         {reservation !== undefined && (
           <div className="detail-layout">
@@ -90,12 +102,12 @@ export function AdminReservationDetailPage() {
                   {reservation.vehicle.make} {reservation.vehicle.model}
                 </h2>
                 <span className={`status status-${reservation.status.toLowerCase()}`}>
-                  {reservation.status}
+                  {tr(reservation.status)}
                 </span>
               </div>
               <dl className="spec-grid">
                 <div>
-                  <dt className="muted">Customer</dt>
+                  <dt className="muted">{tr('Customer')}</dt>
                   <dd>
                     {reservation.customerName}
                     <br />
@@ -103,35 +115,41 @@ export function AdminReservationDetailPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="muted">Rental</dt>
+                  <dt className="muted">{tr('Rental')}</dt>
                   <dd>
                     {formatDateTime(reservation.startAt)} → {formatDateTime(reservation.endAt)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="muted">Branches</dt>
+                  <dt className="muted">{tr('Branches')}</dt>
                   <dd>
                     {reservation.pickupBranchNameSnapshot} → {reservation.returnBranchNameSnapshot}
                   </dd>
                 </div>
                 <div>
-                  <dt className="muted">Base price</dt>
+                  <dt className="muted">{tr('Base price')}</dt>
                   <dd>{formatMoney(reservation.totalPrice, reservation.currency)}</dd>
                 </div>
               </dl>
 
               {reservation.pickupAt !== null && (
                 <p className="muted">
-                  Picked up {formatDateTime(reservation.pickupAt)} ·{' '}
-                  {reservation.pickupOdometerKm?.toLocaleString('cs-CZ')} km
+                  {tr('Picked up')} {formatDateTime(reservation.pickupAt)} ·{' '}
+                  {reservation.pickupOdometerKm?.toLocaleString(
+                    language === 'cs' ? 'cs-CZ' : 'en-GB',
+                  )}{' '}
+                  km
                   {reservation.pickupConditionNotes !== null &&
                     ` · ${reservation.pickupConditionNotes}`}
                 </p>
               )}
               {reservation.returnAt !== null && (
                 <p className="muted">
-                  Returned {formatDateTime(reservation.returnAt)} ·{' '}
-                  {reservation.returnOdometerKm?.toLocaleString('cs-CZ')} km
+                  {tr('Returned')} {formatDateTime(reservation.returnAt)} ·{' '}
+                  {reservation.returnOdometerKm?.toLocaleString(
+                    language === 'cs' ? 'cs-CZ' : 'en-GB',
+                  )}{' '}
+                  km
                   {reservation.returnConditionNotes !== null &&
                     ` · ${reservation.returnConditionNotes}`}
                 </p>
@@ -140,8 +158,8 @@ export function AdminReservationDetailPage() {
               {isAwaitingPickup && (
                 <>
                   <HandoverForm
-                    title="Hand over the car"
-                    submitLabel="Confirm pick-up"
+                    title={tr('Hand over the car')}
+                    submitLabel={tr('Confirm pick-up')}
                     odometerHint={0}
                     onSubmit={async (values) => {
                       setActionError(null);
@@ -158,19 +176,20 @@ export function AdminReservationDetailPage() {
                       noShowMutation.mutate();
                     }}
                   >
-                    {noShowMutation.isPending ? 'Saving…' : 'Mark as no-show'}
+                    {tr(noShowMutation.isPending ? 'Saving…' : 'Mark as no-show')}
                   </button>
                   <p className="muted">
-                    Pick-up is only possible between the rental start and end, inside the branch
-                    opening hours, and with a verified category B licence.
+                    {tr(
+                      'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',
+                    )}
                   </p>
                 </>
               )}
 
               {isOnRental && (
                 <HandoverForm
-                  title="Take the car back"
-                  submitLabel="Confirm return"
+                  title={tr('Take the car back')}
+                  submitLabel={tr('Confirm return')}
                   odometerHint={reservation.pickupOdometerKm ?? 0}
                   minimumOdometerKm={reservation.pickupOdometerKm ?? 0}
                   onSubmit={async (values) => {
@@ -184,31 +203,31 @@ export function AdminReservationDetailPage() {
 
             <div className="stack-lg">
               <section className="detail-card stack-md">
-                <h2>Driver licence</h2>
+                <h2>{tr('Driver licence')}</h2>
                 <QueryPanel
                   isPending={verificationQuery.isPending}
                   error={verificationQuery.error}
-                  loadingLabel="Loading licence…"
+                  loadingLabel={tr('Loading licence…')}
                 >
                   {verificationQuery.data?.snapshot === null ? (
                     <>
                       <p className="muted">
-                        No licence snapshot yet — it is captured when the car is handed over. The
-                        details below come from the customer's profile and are not proof of
-                        eligibility.
+                        {tr(
+                          "No licence snapshot yet — it is captured when the car is handed over. The details below come from the customer's profile and are not proof of eligibility.",
+                        )}{' '}
                       </p>
                       {profileQuery.data !== undefined && (
                         <dl className="spec-grid">
                           <div>
-                            <dt className="muted">Number</dt>
+                            <dt className="muted">{tr('Number')}</dt>
                             <dd>{profileQuery.data.driverLicenseNumber ?? '—'}</dd>
                           </div>
                           <div>
-                            <dt className="muted">Valid until</dt>
+                            <dt className="muted">{tr('Valid until')}</dt>
                             <dd>{profileQuery.data.driverLicenseValidUntil ?? '—'}</dd>
                           </div>
                           <div>
-                            <dt className="muted">Categories</dt>
+                            <dt className="muted">{tr('Categories')}</dt>
                             <dd>
                               {profileQuery.data.driverLicenseCategories.length === 0
                                 ? '—'
@@ -221,21 +240,21 @@ export function AdminReservationDetailPage() {
                   ) : (
                     <dl className="spec-grid">
                       <div>
-                        <dt className="muted">Number</dt>
+                        <dt className="muted">{tr('Number')}</dt>
                         <dd>{verificationQuery.data?.snapshot?.driverLicenseNumber}</dd>
                       </div>
                       <div>
-                        <dt className="muted">Valid until</dt>
+                        <dt className="muted">{tr('Valid until')}</dt>
                         <dd>{verificationQuery.data?.snapshot?.driverLicenseValidUntil}</dd>
                       </div>
                       <div>
-                        <dt className="muted">Categories</dt>
+                        <dt className="muted">{tr('Categories')}</dt>
                         <dd>
                           {verificationQuery.data?.snapshot?.driverLicenseCategories.join(', ')}
                         </dd>
                       </div>
                       <div>
-                        <dt className="muted">Captured</dt>
+                        <dt className="muted">{tr('Captured')}</dt>
                         <dd>
                           {formatDateTime(verificationQuery.data?.snapshot?.capturedAt ?? '')}
                         </dd>

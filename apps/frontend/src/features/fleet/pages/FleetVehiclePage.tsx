@@ -1,3 +1,5 @@
+import { ApiError } from '../../../shared/api/http';
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -5,7 +7,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Pagination } from '../../../shared/components/Pagination';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
-import { formatMoney } from '../../../shared/utils/money';
+import { formatMoney, formatNumber } from '../../../shared/utils/money';
 import {
   createVehicleBlock,
   deleteVehicleBlock,
@@ -27,6 +29,7 @@ const MAX_IMAGES = 20;
 const HISTORY_PAGE_SIZE = 20;
 
 export function FleetVehiclePage() {
+  const tr = useT();
   const { vehicleId = '' } = useParams();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -70,6 +73,9 @@ export function FleetVehiclePage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-history', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['fleet'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
@@ -85,7 +91,8 @@ export function FleetVehiclePage() {
       setImageDescription('');
       await queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-images', vehicleId] });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const blockMutation = useMutation({
@@ -101,10 +108,14 @@ export function FleetVehiclePage() {
       setBlockReason('');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-blocks', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const removeBlockMutation = useMutation({
@@ -112,10 +123,14 @@ export function FleetVehiclePage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-blocks', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const images = imagesQuery.data ?? [];
@@ -125,13 +140,13 @@ export function FleetVehiclePage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Fleet</p>
+          <p className="eyebrow">{tr('Admin · Fleet')}</p>
           <h1>
             {vehicle === undefined
               ? 'Vehicle'
               : `${vehicle.make} ${vehicle.model} · ${vehicle.registrationPlate}`}
           </h1>
-          <Link to="/admin/fleet">← Back to fleet</Link>
+          <Link to="/admin/fleet">{tr('← Back to fleet')}</Link>
         </div>
       </section>
 
@@ -140,7 +155,7 @@ export function FleetVehiclePage() {
       <QueryPanel
         isPending={vehicleQuery.isPending}
         error={vehicleQuery.error}
-        loadingLabel="Loading vehicle…"
+        loadingLabel={tr('Loading vehicle…')}
       >
         {vehicle !== undefined && (
           <EditFleetVehicleForm
@@ -151,25 +166,26 @@ export function FleetVehiclePage() {
       </QueryPanel>
 
       <section className="detail-card stack-md">
-        <h2>Maintenance blocks</h2>
+        <h2>{tr('Maintenance blocks')}</h2>
         <p className="muted">
-          A block makes the car unavailable for the whole interval. Overlapping blocks are rejected
-          by the database.
+          {tr(
+            'A block makes the car unavailable for the whole interval. Overlapping blocks are rejected by the database.',
+          )}{' '}
         </p>
         <QueryPanel
           isPending={blocksQuery.isPending}
           error={blocksQuery.error}
-          loadingLabel="Loading blocks…"
+          loadingLabel={tr('Loading blocks…')}
         >
           {blocksQuery.data?.length === 0 ? (
-            <p className="muted">No maintenance planned.</p>
+            <p className="muted">{tr('No maintenance planned.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>From</th>
-                  <th>To</th>
-                  <th>Reason</th>
+                  <th>{tr('From')}</th>
+                  <th>{tr('To')}</th>
+                  <th>{tr('Reason')}</th>
                   <th />
                 </tr>
               </thead>
@@ -189,7 +205,7 @@ export function FleetVehiclePage() {
                           removeBlockMutation.mutate(block.id);
                         }}
                       >
-                        Remove
+                        {tr('Remove')}
                       </button>
                     </td>
                   </tr>
@@ -200,10 +216,10 @@ export function FleetVehiclePage() {
         </QueryPanel>
 
         <div className="fleet-editor stack-md">
-          <h3>Plan maintenance</h3>
+          <h3>{tr('Plan maintenance')}</h3>
           <div className="form-grid">
             <label>
-              From
+              {tr('From')}{' '}
               <input
                 type="datetime-local"
                 value={blockStart}
@@ -211,7 +227,7 @@ export function FleetVehiclePage() {
               />
             </label>
             <label>
-              To
+              {tr('To')}
               <input
                 type="datetime-local"
                 value={blockEnd}
@@ -220,7 +236,7 @@ export function FleetVehiclePage() {
             </label>
           </div>
           <label>
-            Reason
+            {tr('Reason')}{' '}
             <input
               maxLength={240}
               value={blockReason}
@@ -241,27 +257,27 @@ export function FleetVehiclePage() {
               blockMutation.mutate();
             }}
           >
-            {blockMutation.isPending ? 'Saving…' : 'Add block'}
+            {tr(blockMutation.isPending ? 'Saving…' : 'Add block')}
           </button>
         </div>
       </section>
 
       <section className="detail-card stack-md">
-        <h2>Photos</h2>
+        <h2>{tr('Photos')}</h2>
         <QueryPanel
           isPending={imagesQuery.isPending}
           error={imagesQuery.error}
-          loadingLabel="Loading photos…"
+          loadingLabel={tr('Loading photos…')}
         >
           {images.length === 0 ? (
-            <p className="muted">No photos yet.</p>
+            <p className="muted">{tr('No photos yet.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>URL</th>
-                  <th>Description</th>
+                  <th>{tr('URL')}</th>
+                  <th>{tr('Description')}</th>
                   <th />
                 </tr>
               </thead>
@@ -285,7 +301,7 @@ export function FleetVehiclePage() {
                           );
                         }}
                       >
-                        Remove
+                        {tr('Remove')}
                       </button>
                     </td>
                   </tr>
@@ -296,10 +312,10 @@ export function FleetVehiclePage() {
         </QueryPanel>
 
         <div className="fleet-editor stack-md">
-          <h3>Add a photo</h3>
+          <h3>{tr('Add a photo')}</h3>
           <div className="form-grid">
             <label>
-              Image URL
+              {tr('Image URL')}
               <input
                 maxLength={2048}
                 placeholder="https://…"
@@ -308,7 +324,7 @@ export function FleetVehiclePage() {
               />
             </label>
             <label>
-              Description
+              {tr('Description')}
               <input
                 maxLength={240}
                 value={imageDescription}
@@ -333,32 +349,34 @@ export function FleetVehiclePage() {
               ]);
             }}
           >
-            {imagesMutation.isPending ? 'Saving…' : 'Add photo'}
+            {tr(imagesMutation.isPending ? 'Saving…' : 'Add photo')}
           </button>
           {images.length >= MAX_IMAGES && (
-            <p className="muted">The gallery is limited to {MAX_IMAGES} photos.</p>
+            <p className="muted">
+              {tr('The gallery is limited to')} {MAX_IMAGES} {tr('photos.')}
+            </p>
           )}
         </div>
       </section>
 
       <section className="detail-card stack-md">
-        <h2>Service history</h2>
+        <h2>{tr('Service history')}</h2>
         <QueryPanel
           isPending={serviceQuery.isPending}
           error={serviceQuery.error}
-          loadingLabel="Loading service records…"
+          loadingLabel={tr('Loading service records…')}
         >
           {serviceQuery.data?.items.length === 0 ? (
-            <p className="muted">No service records.</p>
+            <p className="muted">{tr('No service records.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>Completed</th>
-                  <th>Result</th>
-                  <th>Provider</th>
-                  <th>Odometer</th>
-                  <th>Cost</th>
+                  <th>{tr('Completed')}</th>
+                  <th>{tr('Result')}</th>
+                  <th>{tr('Provider')}</th>
+                  <th>{tr('Odometer')}</th>
+                  <th>{tr('Cost')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -367,7 +385,7 @@ export function FleetVehiclePage() {
                     <td>{formatDateTime(record.completedAt)}</td>
                     <td>{record.result}</td>
                     <td>{record.provider ?? '—'}</td>
-                    <td>{record.odometerKm.toLocaleString('cs-CZ')} km</td>
+                    <td>{formatNumber(record.odometerKm)} km</td>
                     <td>{formatMoney(record.cost, record.currency)}</td>
                   </tr>
                 ))}
@@ -390,42 +408,44 @@ export function FleetVehiclePage() {
           onSaved={async () => {
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: ['fleet-service-records', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['fleet'] }),
               queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['vehicle', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-history', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
             ]);
           }}
         />
       </section>
 
       <section className="detail-card stack-md">
-        <h2>Event log</h2>
+        <h2>{tr('Event log')}</h2>
         <QueryPanel
           isPending={historyQuery.isPending}
           error={historyQuery.error}
-          loadingLabel="Loading history…"
+          loadingLabel={tr('Loading history…')}
         >
           {historyQuery.data?.items.length === 0 ? (
-            <p className="muted">No events recorded.</p>
+            <p className="muted">{tr('No events recorded.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>When</th>
-                  <th>Event</th>
-                  <th>Status</th>
-                  <th>Odometer</th>
-                  <th>Branch</th>
+                  <th>{tr('When')}</th>
+                  <th>{tr('Event')}</th>
+                  <th>{tr('Status')}</th>
+                  <th>{tr('Odometer')}</th>
+                  <th>{tr('Branch')}</th>
                 </tr>
               </thead>
               <tbody>
                 {historyQuery.data?.items.map((event) => (
                   <tr key={event.id}>
                     <td>{formatDateTime(event.createdAt)}</td>
-                    <td>{event.eventType}</td>
-                    <td>{event.status ?? '—'}</td>
+                    <td>{tr(event.eventType)}</td>
+                    <td>{event.status === null ? '—' : tr(event.status)}</td>
                     <td>
-                      {event.odometerKm === null
-                        ? '—'
-                        : `${event.odometerKm.toLocaleString('cs-CZ')} km`}
+                      {event.odometerKm === null ? '—' : `${formatNumber(event.odometerKm)} km`}
                     </td>
                     <td>{event.branchName ?? '—'}</td>
                   </tr>

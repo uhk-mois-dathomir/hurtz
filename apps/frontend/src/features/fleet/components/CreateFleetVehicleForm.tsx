@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -67,6 +68,7 @@ interface CreateFleetVehicleFormProps {
 }
 
 export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehicleFormProps) {
+  const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const form = useForm<CreateVehicleFormValues>({
     resolver: zodResolver(createVehicleSchema),
@@ -126,14 +128,16 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
       }}
     >
       <div>
-        <p className="eyebrow">Fleet administration</p>
-        <h2>Add vehicle</h2>
+        <p className="eyebrow">{tr('Fleet administration')}</p>
+        <h2>{tr('Add vehicle')}</h2>
       </div>
       <div className="form-grid">
         <label>
-          Registration plate
+          {tr('Registration plate')}
           <input {...form.register('registrationPlate')} />
-          <span className="field-error">{form.formState.errors.registrationPlate?.message}</span>
+          <span className="field-error">
+            {tr(form.formState.errors.registrationPlate?.message ?? '')}
+          </span>
         </label>
         <label>
           VIN
@@ -143,92 +147,92 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
             autoComplete="off"
             {...form.register('vin')}
           />
-          <span className="field-error">{form.formState.errors.vin?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.vin?.message ?? '')}</span>
         </label>
         <label>
-          Make
+          {tr('Make')}
           <input {...form.register('make')} />
-          <span className="field-error">{form.formState.errors.make?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.make?.message ?? '')}</span>
         </label>
         <label>
-          Model
+          {tr('Model')}
           <input {...form.register('model')} />
-          <span className="field-error">{form.formState.errors.model?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.model?.message ?? '')}</span>
         </label>
         <label>
-          Category
+          {tr('Category')}
           <select {...form.register('category')}>
             {CATEGORY_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {tr(label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Transmission
+          {tr('Transmission')}
           <select {...form.register('transmission')}>
             {TRANSMISSION_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {tr(label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Fuel
+          {tr('Fuel')}
           <select {...form.register('fuelType')}>
             {FUEL_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {tr(label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Seats
+          {tr('Seats')}
           <input inputMode="numeric" {...form.register('seats')} />
-          <span className="field-error">{form.formState.errors.seats?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
         </label>
         <label>
-          Daily rate (CZK)
+          {tr('Daily rate (CZK)')}
           <input inputMode="decimal" {...form.register('dailyRate')} />
-          <span className="field-error">{form.formState.errors.dailyRate?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.dailyRate?.message ?? '')}</span>
         </label>
         <label>
-          Odometer (km)
+          {tr('Odometer (km)')}
           <input inputMode="numeric" {...form.register('odometerKm')} />
-          <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
         <label>
-          Branch
+          {tr('Branch')}
           <input {...form.register('branchName')} />
-          <span className="field-error">{form.formState.errors.branchName?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.branchName?.message ?? '')}</span>
         </label>
         <label>
-          Status
+          {tr('Status')}
           <select {...form.register('status')}>
             {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {tr(label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Latitude
+          {tr('Latitude')}
           <input inputMode="decimal" {...form.register('latitude')} />
-          <span className="field-error">{form.formState.errors.latitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
         </label>
         <label>
-          Longitude
+          {tr('Longitude')}
           <input inputMode="decimal" {...form.register('longitude')} />
-          <span className="field-error">{form.formState.errors.longitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.longitude?.message ?? '')}</span>
         </label>
       </div>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button className="button button-primary" type="submit" disabled={isPending}>
-        {isPending ? 'Adding vehicle…' : 'Add vehicle'}
+        {tr(isPending ? 'Adding vehicle…' : 'Add vehicle')}
       </button>
     </form>
   );

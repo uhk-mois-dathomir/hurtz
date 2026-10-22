@@ -1,4 +1,7 @@
+import { moneyInput } from '../../../shared/schemas/money-input';
+import { useT } from '../../../shared/i18n/translate';
 import { Pagination } from '../../../shared/components/Pagination';
+import { ApiError } from '../../../shared/api/http';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -21,12 +24,7 @@ const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'SIMULATED'] as const;
 const paymentSchema = z.object({
   kind: z.literal('RENTAL'),
   method: z.enum(PAYMENT_METHODS),
-  amount: z
-    .string()
-    .refine(
-      (value) => Number(value) >= 0.01 && Number(value) <= 99_999_999.99,
-      'Amount must be between 0.01 and 99,999,999.99',
-    ),
+  amount: moneyInput(0.01, 'Amount must be between 0.01 and 99,999,999.99'),
 });
 
 type PaymentFormValues = z.infer<typeof paymentSchema>;
@@ -37,6 +35,7 @@ interface ReservationBillingProps {
 }
 
 export function ReservationBilling({ reservationId, currency }: ReservationBillingProps) {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [paymentPage, setPaymentPage] = useState(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -66,14 +65,16 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
     mutationFn: (input: { id: string; status: 'PAID' | 'FAILED' }) =>
       setPaymentStatus(input.id, { status: input.status }),
     onSuccess: refresh,
-    onError: (error: Error) => setErrorMessage(error.message),
+    onError: (error: Error) =>
+      setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const refundMutation = useMutation({
     mutationFn: (input: { id: string; amount: number }) =>
       refundPayment(input.id, { amount: input.amount }),
     onSuccess: refresh,
-    onError: (error: Error) => setErrorMessage(error.message),
+    onError: (error: Error) =>
+      setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const submit = form.handleSubmit(async (values) => {
@@ -88,7 +89,13 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
       form.reset({ kind: values.kind, method: values.method, amount: '' });
       await refresh();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : 'Could not record the payment');
+      setErrorMessage(
+        error instanceof ApiError
+          ? error.getLocalizedMessage()
+          : error instanceof Error
+            ? error.message
+            : 'Could not record the payment',
+      );
     }
   });
 
@@ -96,21 +103,21 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
 
   return (
     <section className="detail-card stack-md">
-      <h2>Payments</h2>
+      <h2>{tr('Payments')}</h2>
 
       <QueryPanel
         isPending={statementQuery.isPending}
         error={statementQuery.error}
-        loadingLabel="Loading statement…"
+        loadingLabel={tr('Loading statement…')}
       >
         {statement !== undefined && (
           <dl className="spec-grid">
             <div>
-              <dt className="muted">Total due</dt>
+              <dt className="muted">{tr('Total due')}</dt>
               <dd className="price-large">{formatMoney(statement.totalDue, statement.currency)}</dd>
             </div>
             <div>
-              <dt className="muted">Rent remaining</dt>
+              <dt className="muted">{tr('Rent remaining')}</dt>
               <dd>{formatMoney(statement.rentalRemaining, statement.currency)}</dd>
             </div>
           </dl>
@@ -120,29 +127,29 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
       <QueryPanel
         isPending={paymentsQuery.isPending}
         error={paymentsQuery.error}
-        loadingLabel="Loading payments…"
+        loadingLabel={tr('Loading payments…')}
       >
         {paymentsQuery.data?.items.length === 0 ? (
-          <p className="muted">No payments recorded.</p>
+          <p className="muted">{tr('No payments recorded.')}</p>
         ) : (
           <table className="fleet-table">
             <thead>
               <tr>
-                <th>Kind</th>
-                <th>Method</th>
-                <th>Amount</th>
-                <th>Status</th>
+                <th>{tr('Kind')}</th>
+                <th>{tr('Method')}</th>
+                <th>{tr('Amount')}</th>
+                <th>{tr('Status')}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {paymentsQuery.data?.items.map((payment) => (
                 <tr key={payment.id}>
-                  <td>{payment.kind}</td>
-                  <td>{payment.method}</td>
+                  <td>{tr(payment.kind)}</td>
+                  <td>{tr(payment.method)}</td>
                   <td>{formatMoney(payment.amount, payment.currency)}</td>
                   <td>
-                    {payment.status}
+                    {tr(payment.status)}
                     {payment.paidAt !== null && (
                       <>
                         <br />
@@ -159,7 +166,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                           disabled={statusMutation.isPending}
                           onClick={() => statusMutation.mutate({ id: payment.id, status: 'PAID' })}
                         >
-                          Mark paid
+                          {tr('Mark paid')}
                         </button>
                         <button
                           className="button button-secondary"
@@ -169,7 +176,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                             statusMutation.mutate({ id: payment.id, status: 'FAILED' })
                           }
                         >
-                          Failed
+                          {tr('Failed')}
                         </button>
                       </div>
                     )}
@@ -182,7 +189,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                           refundMutation.mutate({ id: payment.id, amount: payment.amount })
                         }
                       >
-                        Refund in full
+                        {tr('Refund in full')}{' '}
                       </button>
                     )}
                   </td>
@@ -211,28 +218,30 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
           void submit(event);
         }}
       >
-        <h3>Record a payment ({currency})</h3>
+        <h3>
+          {tr('Record a payment')} ({currency})
+        </h3>
         <div className="form-grid">
           <label>
-            Kind
+            {tr('Kind')}
             <select {...form.register('kind')}>
-              <option value="RENTAL">Rental</option>
+              <option value="RENTAL">{tr('Rental')}</option>
             </select>
           </label>
           <label>
-            Method
+            {tr('Method')}
             <select {...form.register('method')}>
               {PAYMENT_METHODS.map((method) => (
                 <option key={method} value={method}>
-                  {method}
+                  {tr(method)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Amount
+            {tr('Amount')}
             <input inputMode="decimal" {...form.register('amount')} />
-            <span className="field-error">{form.formState.errors.amount?.message}</span>
+            <span className="field-error">{tr(form.formState.errors.amount?.message ?? '')}</span>
           </label>
         </div>
         <button
@@ -240,7 +249,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
           type="submit"
           disabled={form.formState.isSubmitting}
         >
-          {form.formState.isSubmitting ? 'Saving…' : 'Record payment'}
+          {tr(form.formState.isSubmitting ? 'Saving…' : 'Record a payment')}
         </button>
       </form>
     </section>

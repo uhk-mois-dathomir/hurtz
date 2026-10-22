@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -66,6 +67,7 @@ const SERVER_FIELDS = [
 ] as const satisfies readonly (keyof ProfileForm)[];
 
 export function ProfilePage() {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
@@ -139,32 +141,35 @@ export function ProfilePage() {
   return (
     <div className="stack-lg">
       <section>
-        <p className="eyebrow">Customer area</p>
-        <h1>Driver profile</h1>
+        <p className="eyebrow">{tr('Customer area')}</p>
+        <h1>{tr('Driver profile')}</h1>
         <p className="muted">
-          A current category B licence is required before a car can be handed over. Show your
-          licence at the branch when you collect the car.
+          {tr(
+            'A current category B licence is required before a car can be handed over. Show your licence at the branch when you collect the car.',
+          )}{' '}
         </p>
       </section>
 
       <QueryPanel
         isPending={profileQuery.isPending}
         error={profileQuery.error}
-        loadingLabel="Loading profile…"
+        loadingLabel={tr('Loading profile…')}
       >
         {profile !== undefined && (
           <>
             <section className="panel stack-md">
-              <p className="eyebrow">Licence details</p>
+              <p className="eyebrow">{tr('Licence details')}</p>
               {hasLicenceDetails ? (
                 <p>
-                  Your licence details are complete. Show the licence when you collect the car; the
-                  branch checks it at hand-over.
+                  {tr(
+                    'Your licence details are complete. Show the licence when you collect the car; the branch checks it at hand-over.',
+                  )}
                 </p>
               ) : (
                 <p>
-                  Some licence details are still missing. Fill them in below, then show your licence
-                  when you collect the car.
+                  {tr(
+                    'Some licence details are still missing. Fill them in below, then show your licence when you collect the car.',
+                  )}
                 </p>
               )}
             </section>
@@ -177,33 +182,37 @@ export function ProfilePage() {
             >
               <div className="form-grid">
                 <label>
-                  Phone
+                  {tr('Phone')}
                   <input placeholder="+420 123 456 789" {...form.register('phone')} />
-                  <span className="field-error">{form.formState.errors.phone?.message}</span>
-                </label>
-                <label>
-                  Date of birth
-                  <input type="date" {...form.register('dateOfBirth')} />
-                  <span className="field-error">{form.formState.errors.dateOfBirth?.message}</span>
-                </label>
-                <label>
-                  Licence number
-                  <input {...form.register('driverLicenseNumber')} />
                   <span className="field-error">
-                    {form.formState.errors.driverLicenseNumber?.message}
+                    {tr(form.formState.errors.phone?.message ?? '')}
                   </span>
                 </label>
                 <label>
-                  Licence valid until
+                  {tr('Date of birth')}
+                  <input type="date" {...form.register('dateOfBirth')} />
+                  <span className="field-error">
+                    {tr(form.formState.errors.dateOfBirth?.message ?? '')}
+                  </span>
+                </label>
+                <label>
+                  {tr('Licence number')}
+                  <input {...form.register('driverLicenseNumber')} />
+                  <span className="field-error">
+                    {tr(form.formState.errors.driverLicenseNumber?.message ?? '')}
+                  </span>
+                </label>
+                <label>
+                  {tr('Licence valid until')}
                   <input type="date" {...form.register('driverLicenseValidUntil')} />
                   <span className="field-error">
-                    {form.formState.errors.driverLicenseValidUntil?.message}
+                    {tr(form.formState.errors.driverLicenseValidUntil?.message ?? '')}
                   </span>
                 </label>
               </div>
 
               <fieldset className="checkbox-grid">
-                <legend className="eyebrow">Licence categories</legend>
+                <legend className="eyebrow">{tr('Licence categories')}</legend>
                 {LICENSE_CATEGORIES.map((category) => (
                   <label key={category}>
                     <input
@@ -216,18 +225,18 @@ export function ProfilePage() {
                 ))}
               </fieldset>
               <span className="field-error">
-                {form.formState.errors.driverLicenseCategories?.message}
+                {tr(form.formState.errors.driverLicenseCategories?.message ?? '')}
               </span>
 
               {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
-              {isSaved && <div className="success-inline">Profile saved.</div>}
+              {isSaved && <div className="success-inline">{tr('Profile saved.')}</div>}
 
               <button
                 className="button button-primary"
                 type="submit"
                 disabled={saveMutation.isPending}
               >
-                {saveMutation.isPending ? 'Saving…' : 'Save profile'}
+                {tr(saveMutation.isPending ? 'Saving…' : 'Save profile')}
               </button>
             </form>
           </>

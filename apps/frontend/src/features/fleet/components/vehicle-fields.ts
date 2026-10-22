@@ -1,3 +1,4 @@
+import { moneyInput } from '../../../shared/schemas/money-input';
 import { z } from 'zod';
 
 /** Mirrors the backend VIN rule: 17 uppercase characters, excluding I, O and Q. */
@@ -49,13 +50,7 @@ export const integerField = (min: number, max: number, message: string) =>
       message,
     );
 
-export const decimalField = (min: number, message: string) =>
-  z
-    .string()
-    .refine(
-      (value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= min,
-      message,
-    );
+export const decimalField = moneyInput;
 
 export const optionalCoordinateField = (bound: number, message: string) =>
   z

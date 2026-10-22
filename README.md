@@ -4,7 +4,7 @@
 
 ### Požadavky
 
-- Node.js 22.14+ (řada 22 LTS), Corepack
+- Node.js 24.14+ (řada 24 LTS), Corepack; Docker používá `node:24-alpine`
 - pnpm 11.25.0 (verze je připnutá v `package.json`)
 - Docker Desktop s Docker Compose, spuštěný před inicializací databáze
 

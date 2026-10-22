@@ -1,3 +1,4 @@
+import { useT } from '../i18n/translate';
 const MAX_PAGE = 10_000;
 
 interface PaginationProps {
@@ -10,6 +11,7 @@ interface PaginationProps {
 
 /** Offset pagination, matching the `{ items, page, limit, total }` envelope. */
 export function Pagination({ page, limit, total, hasMore, onPageChange }: PaginationProps) {
+  const tr = useT();
   const lastPage = Math.max(1, Math.ceil((total ?? 0) / limit));
   if (total === 0 || (total === null && page === 1 && !hasMore)) return null;
 
@@ -24,10 +26,12 @@ export function Pagination({ page, limit, total, hasMore, onPageChange }: Pagina
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
-        Previous
+        {tr('Previous')}
       </button>
       <span className="muted">
-        {total === null ? `Page ${page}` : `${firstShown}–${lastShown} of ${total}`}
+        {total === null
+          ? `${tr('Page')} ${page}`
+          : `${firstShown}–${lastShown} ${tr('of')} ${total}`}
       </span>
       <button
         className="button button-secondary"
@@ -35,7 +39,7 @@ export function Pagination({ page, limit, total, hasMore, onPageChange }: Pagina
         disabled={!hasMore || page >= MAX_PAGE || (total !== null && page >= lastPage)}
         onClick={() => onPageChange(page + 1)}
       >
-        Next
+        {tr('Next')}
       </button>
     </div>
   );

@@ -28,9 +28,10 @@ export class CustomersService {
   ) {}
   async assertCanDrive(userId: string | null, at: Date): Promise<void> {
     if (userId === null)
-      throw new ConflictException(
-        'A customer account with valid driver-license details is required',
-      );
+      throw new ConflictException({
+        message: 'A customer account with valid driver-license details is required',
+        code: 'CUSTOMER_ACCOUNT_REQUIRED_FOR_PICKUP',
+      });
     await this.requireCustomer(userId);
     const profile = await this.profiles.lock(userId);
     const localDate = getLocalDate(
@@ -43,13 +44,16 @@ export class CustomersService {
       profile.driverLicenseValidUntil < localDate ||
       !profile.driverLicenseCategories.includes(DriverLicenseCategory.B)
     ) {
-      throw new ConflictException('Pick-up requires a current category B driver license');
+      throw new ConflictException({
+        message: 'Pickup requires a valid category B driving licence.',
+        code: 'CUSTOMER_LICENCE_REQUIRED',
+      });
     }
   }
   private async requireCustomer(userId: string): Promise<void> {
     const user = await this.auth.findActiveUser(userId);
     if (user === null || user.role !== UserRole.CUSTOMER)
-      throw new NotFoundException('Customer not found');
+      throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
   }
   async getProfile(userId: string): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);
@@ -73,7 +77,10 @@ export class CustomersService {
     const profile = await this.profiles.lock(userId);
     if (input.dateOfBirth !== undefined) {
       if (input.dateOfBirth !== null && input.dateOfBirth > getLocalDate(new Date(), 'UTC')) {
-        throw new BadRequestException('Date of birth cannot be in the future');
+        throw new BadRequestException({
+          message: 'Date of birth cannot be in the future.',
+          code: 'CUSTOMER_BIRTH_DATE_FUTURE',
+        });
       }
       profile.dateOfBirth = input.dateOfBirth;
     }
@@ -94,7 +101,10 @@ export class CustomersService {
       profile.driverLicenseNumber === null &&
       (profile.driverLicenseValidUntil !== null || profile.driverLicenseCategories.length > 0)
     ) {
-      throw new BadRequestException('License number is required for expiry and categories');
+      throw new BadRequestException({
+        message: 'Enter a licence number before adding expiry or categories.',
+        code: 'CUSTOMER_LICENCE_NUMBER_REQUIRED',
+      });
     }
     profile.updatedAt = new Date();
     const saved = await this.profiles.save(profile);
