@@ -110,6 +110,7 @@ export function localizedError(problem: LocalizableProblem): string {
  VALIDATION_FAILED: 'Zkontrolujte zadané údaje.', AUTH_REQUIRED: 'Pro pokračování se přihlaste.',
  FORBIDDEN: 'K této operaci nemáte oprávnění.', NOT_FOUND: 'Záznam nebyl nalezen.',
  RATE_LIMITED: 'Příliš mnoho požadavků. Zkuste to později.',
+ MCP_REQUEST_FAILED: 'Nepodařilo se dokončit požadavek asistenta. Zkuste akci znovu.',
  INTERNAL_ERROR: 'Došlo k neočekávané chybě serveru.'
  };
  if (problem.code === 'INTERNAL_ERROR') return cs ? translations.INTERNAL_ERROR : 'An unexpected server error occurred.';
