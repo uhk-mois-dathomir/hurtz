@@ -1,4 +1,5 @@
 import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -82,6 +83,7 @@ function toFilters(form: SearchForm): AvailabilityFilters {
 
 export function VehicleSearchPage() {
   const tr = useT();
+  const { language } = useLanguage();
   const [filters, setFilters] = useState<AvailabilityFilters>(() => toFilters(defaultValues));
   const form = useForm<SearchForm>({
     resolver: zodResolver(searchSchema),
@@ -182,7 +184,7 @@ export function VehicleSearchPage() {
         {vehicles?.map((vehicle) => (
           <article className="vehicle-card" key={vehicle.id}>
             <div className="vehicle-card-topline">
-              <span className="pill">{vehicle.category}</span>
+              <span className="pill">{tr(vehicle.category)}</span>
               <span>{vehicle.branchName}</span>
             </div>
             <div>
@@ -195,7 +197,7 @@ export function VehicleSearchPage() {
               </p>
             </div>
             <div className="vehicle-price">
-              <strong>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</strong>
+              <strong>{vehicle.dailyRate.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} Kč</strong>
               <span>{tr('/ day')}</span>
             </div>
             <div className="card-actions">

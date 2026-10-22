@@ -141,11 +141,11 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
             <tbody>
               {paymentsQuery.data?.items.map((payment) => (
                 <tr key={payment.id}>
-                  <td>{payment.kind}</td>
-                  <td>{payment.method}</td>
+                  <td>{tr(payment.kind)}</td>
+                  <td>{tr(payment.method)}</td>
                   <td>{formatMoney(payment.amount, payment.currency)}</td>
                   <td>
-                    {payment.status}
+                    {tr(payment.status)}
                     {payment.paidAt !== null && (
                       <>
                         <br />

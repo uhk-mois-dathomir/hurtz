@@ -1,4 +1,5 @@
 import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -19,6 +20,7 @@ import { ReservationBilling } from '../components/ReservationBilling';
 
 export function AdminReservationDetailPage() {
   const tr = useT();
+  const { language } = useLanguage();
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function AdminReservationDetailPage() {
                   {reservation.vehicle.make} {reservation.vehicle.model}
                 </h2>
                 <span className={`status status-${reservation.status.toLowerCase()}`}>
-                  {reservation.status}
+                  {tr(reservation.status)}
                 </span>
               </div>
               <dl className="spec-grid">
@@ -125,7 +127,7 @@ export function AdminReservationDetailPage() {
               {reservation.pickupAt !== null && (
                 <p className="muted">
                   Picked up {formatDateTime(reservation.pickupAt)} ·{' '}
-                  {reservation.pickupOdometerKm?.toLocaleString('cs-CZ')} km
+                  {reservation.pickupOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
                   {reservation.pickupConditionNotes !== null &&
                     ` · ${reservation.pickupConditionNotes}`}
                 </p>
@@ -133,7 +135,7 @@ export function AdminReservationDetailPage() {
               {reservation.returnAt !== null && (
                 <p className="muted">
                   Returned {formatDateTime(reservation.returnAt)} ·{' '}
-                  {reservation.returnOdometerKm?.toLocaleString('cs-CZ')} km
+                  {reservation.returnOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
                   {reservation.returnConditionNotes !== null &&
                     ` · ${reservation.returnConditionNotes}`}
                 </p>

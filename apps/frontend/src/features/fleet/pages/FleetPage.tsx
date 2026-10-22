@@ -1,4 +1,5 @@
 import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -47,6 +48,7 @@ const UPDATE_SERVER_FIELDS = [
 
 export function FleetPage() {
   const tr = useT();
+  const { language } = useLanguage();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>();
@@ -260,16 +262,16 @@ export function FleetPage() {
                       <strong>
                         {vehicle.make} {vehicle.model}
                       </strong>
-                      <span>{vehicle.category}</span>
+                      <span>{tr(vehicle.category)}</span>
                     </td>
                     <td>{vehicle.branchName}</td>
                     <td>
                       <span className={`status status-${vehicle.status.toLowerCase()}`}>
-                        {vehicle.status}
+                        {tr(vehicle.status)}
                       </span>
                     </td>
-                    <td>{vehicle.odometerKm.toLocaleString('cs-CZ')} km</td>
-                    <td>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč/day</td>
+                    <td>{vehicle.odometerKm.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km</td>
+                    <td>{vehicle.dailyRate.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} Kč/day</td>
                     <td>
                       <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>{tr('Open')}</Link>
                     </td>

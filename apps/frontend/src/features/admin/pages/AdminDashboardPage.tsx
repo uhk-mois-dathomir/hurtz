@@ -1,4 +1,5 @@
 import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
@@ -15,6 +16,7 @@ function roundToMinute(timestamp: number): number {
 
 export function AdminDashboardPage() {
   const tr = useT();
+  const { language } = useLanguage();
   const dashboardQuery = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: getAdminDashboard,
@@ -76,7 +78,7 @@ export function AdminDashboardPage() {
         </article>
         <article className="metric-card">
           <span>{tr('Booked revenue')}</span>
-          <strong>{dashboard.bookedRevenue.toLocaleString('cs-CZ')} Kč</strong>
+          <strong>{dashboard.bookedRevenue.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} Kč</strong>
           <small>{dashboard.totalReservations} reservations total</small>
         </article>
       </section>

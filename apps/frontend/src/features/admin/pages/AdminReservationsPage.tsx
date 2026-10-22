@@ -136,7 +136,7 @@ export function AdminReservationsPage() {
                   </td>
                   <td>
                     <span className={`status status-${reservation.status.toLowerCase()}`}>
-                      {reservation.status}
+                      {tr(reservation.status)}
                     </span>
                     {reservation.pickupAt !== null && reservation.returnAt === null && (
                       <>

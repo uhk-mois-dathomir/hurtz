@@ -1,4 +1,5 @@
 import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { formatMoney } from '../../../shared/utils/money';
 
 export function ReservationDetailPage() {
   const tr = useT();
+  const { language } = useLanguage();
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
@@ -78,7 +80,7 @@ export function ReservationDetailPage() {
                       {reservation.vehicle.make} {reservation.vehicle.model}
                     </h2>
                     <span className={`status status-${reservation.status.toLowerCase()}`}>
-                      {reservation.status}
+                      {tr(reservation.status)}
                     </span>
                   </div>
 
@@ -109,7 +111,7 @@ export function ReservationDetailPage() {
                   {reservation.pickupAt !== null && (
                     <p className="muted">
                       Picked up {formatDateTime(reservation.pickupAt)} at{' '}
-                      {reservation.pickupOdometerKm?.toLocaleString('cs-CZ')} km
+                      {reservation.pickupOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
                       {reservation.pickupFuelPercent !== null &&
                         `, fuel ${reservation.pickupFuelPercent}%`}
                     </p>
@@ -117,7 +119,7 @@ export function ReservationDetailPage() {
                   {reservation.returnAt !== null && (
                     <p className="muted">
                       Returned {formatDateTime(reservation.returnAt)} at{' '}
-                      {reservation.returnOdometerKm?.toLocaleString('cs-CZ')} km
+                      {reservation.returnOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
                       {reservation.returnFuelPercent !== null &&
                         `, fuel ${reservation.returnFuelPercent}%`}
                     </p>

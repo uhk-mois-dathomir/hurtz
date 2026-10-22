@@ -64,7 +64,7 @@ export function AccountPage() {
           <h1>Account</h1>
           <p>{tr('Signed in as')}<strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
           </p>
-          <p>Role: {userQuery.data.role}</p>
+          <p>Role: {tr(userQuery.data.role)}</p>
           {signOutMutation.isError && (
             <div className="error-panel">{signOutMutation.error.message}</div>
           )}
