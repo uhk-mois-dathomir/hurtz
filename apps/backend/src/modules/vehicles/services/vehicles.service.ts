@@ -281,7 +281,7 @@ export class VehiclesService {
       update.status !== vehicle.status &&
       (update.status === VehicleStatus.RENTED || vehicle.status === VehicleStatus.RENTED)
     ) {
-      throw new ConflictException('RENTED status is managed by reservation pick-up and return');
+      throw new ConflictException({ message: 'Rental status is managed through vehicle pickup and return; it cannot be changed manually.', code: 'VEHICLE_RENTAL_STATUS_LOCKED' });
     }
 
     if (update.make !== undefined) vehicle.make = requireNonBlank(update.make, 'Make');
@@ -302,7 +302,7 @@ export class VehiclesService {
     }
     if (update.odometerKm !== undefined) {
       if (update.odometerKm < vehicle.odometerKm) {
-        throw new BadRequestException('Odometer cannot decrease');
+        throw new BadRequestException({ message: 'The odometer reading cannot be lower than the previously recorded value.', code: 'VEHICLE_ODOMETER_DECREASE' });
       }
       vehicle.odometerKm = update.odometerKm;
     }

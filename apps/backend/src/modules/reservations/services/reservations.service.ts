@@ -323,7 +323,7 @@ export class ReservationsService {
     }
     if (!isPickedUp) {
       if (await this.reservationsRepository.hasOverdueOpenRental(vehicle.id, now)) {
-        throw new ConflictException('Vehicle has an overdue rental awaiting return');
+        throw new ConflictException({ message: 'This vehicle has an overdue rental that must be returned first.', code: 'RESERVATION_PREVIOUS_RENTAL_OVERDUE' });
       }
       if (input.startAt.getTime() !== reservation.startAt.getTime()) {
         await this.assertCanRemoveFromItinerary(reservation);
@@ -806,7 +806,7 @@ export class ReservationsService {
       ? await this.vehiclesService.getReservationVehicleForUpdate(vehicleId)
       : await this.vehiclesService.getReservationVehicle(vehicleId);
     if (startAt.getTime() <= Date.now()) {
-      throw new BadRequestException('Reservation start must be in the future');
+      throw new BadRequestException({ message: 'A new reservation must start in the future.', code: 'RESERVATION_START_IN_PAST' });
     }
     await this.branchesService.assertActive(vehicle.branchName);
     if (
@@ -817,7 +817,7 @@ export class ReservationsService {
       throw new ConflictException('Vehicle is unavailable for the selected rental period.');
     }
     if (await this.reservationsRepository.hasOverdueOpenRental(vehicle.id, new Date())) {
-      throw new ConflictException('Vehicle has an overdue rental awaiting return');
+      throw new ConflictException({ message: 'This vehicle has an overdue rental that must be returned first.', code: 'RESERVATION_PREVIOUS_RENTAL_OVERDUE' });
     }
     if (await this.reservationsRepository.hasOverlap(vehicle.id, startAt, endAt)) {
       throw new ConflictException('Vehicle is already reserved for the selected period. Choose different dates.');
@@ -830,7 +830,7 @@ export class ReservationsService {
       (await this.reservationsRepository.findPreviousReturnBranch(vehicle.id, startAt)) ??
       vehicle.branchId;
     if (pickupBranchId !== undefined && pickupBranchId !== expectedPickupBranchId) {
-      throw new ConflictException('Pick-up branch must match the planned vehicle location');
+      throw new ConflictException({ message: 'The selected pickup branch does not match the vehicle location.', code: 'RESERVATION_PICKUP_BRANCH_MISMATCH' });
     }
     const pickupBranch = await this.branchesService.getActiveById(expectedPickupBranchId);
     const returnBranch =
@@ -928,7 +928,7 @@ export class ReservationsService {
       throw new BadRequestException('Reservation dates must be valid');
     }
     if (endAt.getTime() <= startAt.getTime()) {
-      throw new BadRequestException('Reservation end must be after reservation start');
+      throw new BadRequestException({ message: 'The rental end must be later than the start.', code: 'RESERVATION_INVALID_DATE_RANGE' });
     }
   }
 

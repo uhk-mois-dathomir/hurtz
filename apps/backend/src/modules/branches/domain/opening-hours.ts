@@ -8,7 +8,7 @@ export interface BranchOpeningHours {
 
 export function validateOpeningHours(hours: readonly BranchOpeningHours[] | null): void {
   if (hours === null) return;
-  if (hours.length > 42) throw new BadRequestException('Too many opening periods');
+  if (hours.length > 42) throw new BadRequestException({ message: 'Opening hours cannot contain more than 42 periods.', code: 'BRANCH_TOO_MANY_OPENING_PERIODS' });
   for (const period of hours) {
     if (
       !Number.isInteger(period.dayOfWeek) ||
@@ -18,7 +18,7 @@ export function validateOpeningHours(hours: readonly BranchOpeningHours[] | null
       !/^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/.test(period.closesAt) ||
       period.opensAt >= period.closesAt
     ) {
-      throw new BadRequestException('Invalid opening period');
+      throw new BadRequestException({ message: 'Enter a valid weekday and opening and closing times.', code: 'BRANCH_INVALID_OPENING_PERIOD' });
     }
   }
   const sorted = [...hours].sort(
@@ -28,7 +28,7 @@ export function validateOpeningHours(hours: readonly BranchOpeningHours[] | null
     const previous = sorted[index - 1]!;
     const current = sorted[index]!;
     if (previous.dayOfWeek === current.dayOfWeek && previous.closesAt > current.opensAt) {
-      throw new BadRequestException('Opening periods must not overlap');
+      throw new BadRequestException({ message: 'Opening hours contain overlapping periods.', code: 'BRANCH_OPENING_PERIODS_OVERLAP' });
     }
   }
 }
@@ -59,6 +59,6 @@ export function assertBranchOpen(
         period.dayOfWeek === dayOfWeek && period.opensAt <= time && time < period.closesAt,
     )
   ) {
-    throw new ConflictException('Branch is closed at the selected handover time');
+    throw new ConflictException({ message: 'The branch is closed at the selected pickup or return time.', code: 'BRANCH_CLOSED_AT_HANDOVER' });
   }
 }
