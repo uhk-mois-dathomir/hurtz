@@ -95,7 +95,7 @@ export enum ReservationStatus {
 )
 @Exclusion(
   'reservations_no_overlap',
-  'USING gist ("vehicleId" WITH =, tstzrange("startAt", "endAt", \'[)\'::text) WITH &&) WHERE (((status)::text = \'CONFIRMED\'::text))',
+  'USING gist ("vehicleId" WITH =, tstzrange(LEAST("startAt", "pickupAt"), "endAt", \'[)\'::text) WITH &&) WHERE (((status)::text = \'CONFIRMED\'::text))',
 )
 @Index('idx_reservations_open_rental', { synchronize: false })
 @Index('idx_reservations_pickup_branch', { synchronize: false })

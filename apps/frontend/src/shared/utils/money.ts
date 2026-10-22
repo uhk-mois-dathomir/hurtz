@@ -1,4 +1,4 @@
-import { currentLanguage } from '../i18n/language';
+import { currentLanguage } from '../i18n/language-store';
 
 export function formatNumber(value: number): string {
   return value.toLocaleString(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB');

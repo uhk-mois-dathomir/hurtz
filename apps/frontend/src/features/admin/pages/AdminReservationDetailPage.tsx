@@ -61,7 +61,8 @@ export function AdminReservationDetailPage() {
   const noShowMutation = useMutation({
     mutationFn: () => markNoShow(reservationId),
     onSuccess: refresh,
-    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const isAwaitingPickup = reservation?.status === 'CONFIRMED' && reservation.pickupAt === null;
@@ -128,7 +129,10 @@ export function AdminReservationDetailPage() {
               {reservation.pickupAt !== null && (
                 <p className="muted">
                   {tr('Picked up')} {formatDateTime(reservation.pickupAt)} ·{' '}
-                  {reservation.pickupOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
+                  {reservation.pickupOdometerKm?.toLocaleString(
+                    language === 'cs' ? 'cs-CZ' : 'en-GB',
+                  )}{' '}
+                  km
                   {reservation.pickupConditionNotes !== null &&
                     ` · ${reservation.pickupConditionNotes}`}
                 </p>
@@ -136,7 +140,10 @@ export function AdminReservationDetailPage() {
               {reservation.returnAt !== null && (
                 <p className="muted">
                   {tr('Returned')} {formatDateTime(reservation.returnAt)} ·{' '}
-                  {reservation.returnOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
+                  {reservation.returnOdometerKm?.toLocaleString(
+                    language === 'cs' ? 'cs-CZ' : 'en-GB',
+                  )}{' '}
+                  km
                   {reservation.returnConditionNotes !== null &&
                     ` · ${reservation.returnConditionNotes}`}
                 </p>
@@ -163,9 +170,13 @@ export function AdminReservationDetailPage() {
                       noShowMutation.mutate();
                     }}
                   >
-                    {noShowMutation.isPending ? 'Saving…' : 'Mark as no-show'}
+                    {tr(noShowMutation.isPending ? 'Saving…' : 'Mark as no-show')}
                   </button>
-                  <p className="muted">{tr('Pick-up is only possible between the rental start and end, inside the branch opening hours, and with a verified category B licence.')}</p>
+                  <p className="muted">
+                    {tr(
+                      'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',
+                    )}
+                  </p>
                 </>
               )}
 
@@ -195,9 +206,9 @@ export function AdminReservationDetailPage() {
                   {verificationQuery.data?.snapshot === null ? (
                     <>
                       <p className="muted">
-                        No licence snapshot yet — it is captured when the car is handed over. The
-                        details below come from the customer's profile and are not proof of
-                        eligibility.
+                        {tr(
+                          "No licence snapshot yet — it is captured when the car is handed over. The details below come from the customer's profile and are not proof of eligibility.",
+                        )}{' '}
                       </p>
                       {profileQuery.data !== undefined && (
                         <dl className="spec-grid">
@@ -206,7 +217,7 @@ export function AdminReservationDetailPage() {
                             <dd>{profileQuery.data.driverLicenseNumber ?? '—'}</dd>
                           </div>
                           <div>
-                            <dt className="muted">Valid until</dt>
+                            <dt className="muted">{tr('Valid until')}</dt>
                             <dd>{profileQuery.data.driverLicenseValidUntil ?? '—'}</dd>
                           </div>
                           <div>
@@ -227,7 +238,7 @@ export function AdminReservationDetailPage() {
                         <dd>{verificationQuery.data?.snapshot?.driverLicenseNumber}</dd>
                       </div>
                       <div>
-                        <dt className="muted">Valid until</dt>
+                        <dt className="muted">{tr('Valid until')}</dt>
                         <dd>{verificationQuery.data?.snapshot?.driverLicenseValidUntil}</dd>
                       </div>
                       <div>
@@ -237,7 +248,7 @@ export function AdminReservationDetailPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt className="muted">Captured</dt>
+                        <dt className="muted">{tr('Captured')}</dt>
                         <dd>
                           {formatDateTime(verificationQuery.data?.snapshot?.capturedAt ?? '')}
                         </dd>

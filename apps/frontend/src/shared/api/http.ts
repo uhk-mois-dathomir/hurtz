@@ -3,17 +3,40 @@ import { z } from 'zod';
 import { problemDetailsSchema } from './types';
 import { localizedError } from './localized-error';
 
+const STATUS_CODES: Readonly<Record<number, string>> = {
+  400: 'BAD_REQUEST',
+  401: 'AUTH_REQUIRED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  429: 'RATE_LIMITED',
+  502: 'SERVICE_UNAVAILABLE',
+  503: 'SERVICE_UNAVAILABLE',
+  504: 'SERVICE_UNAVAILABLE',
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
     /** Server-side validation messages keyed by property path, when provided. */
     readonly fieldErrors: Readonly<Record<string, readonly string[]>> = {},
-    readonly problem?: { code?: string; detail: string; params?: Readonly<Record<string, string | number | boolean>> },
+    readonly problem?: {
+      code?: string;
+      detail: string;
+      params?: Readonly<Record<string, string | number | boolean>>;
+    },
   ) {
     super(message);
   }
-  getLocalizedMessage() { return this.problem ? localizedError(this.problem) : this.message; }
+  getLocalizedMessage() {
+    return localizedError(
+      this.problem ?? {
+        code: STATUS_CODES[this.status] ?? (this.status >= 500 ? 'INTERNAL_ERROR' : 'HTTP_ERROR'),
+        detail: this.message,
+      },
+    );
+  }
 }
 
 export async function apiFetch<T>(

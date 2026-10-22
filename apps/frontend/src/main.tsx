@@ -4,9 +4,11 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
 import { App } from './app/App';
-import { LanguageProvider } from './shared/i18n/language';
 import { synchronizeSessionTabs } from './shared/auth/session-sync';
+import { currentLanguage, persistLanguage } from './shared/i18n/language-store';
 import './styles.css';
+
+persistLanguage(currentLanguage());
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,10 +29,10 @@ if (import.meta.hot) import.meta.hot.dispose(stopSessionSync);
 
 createRoot(root).render(
   <StrictMode>
-    <LanguageProvider><QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <App />
       </BrowserRouter>
-    </QueryClientProvider></LanguageProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );

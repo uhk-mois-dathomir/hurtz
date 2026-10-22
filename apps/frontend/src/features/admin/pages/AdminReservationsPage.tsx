@@ -72,7 +72,9 @@ export function AdminReservationsPage() {
       <section>
         <p className="eyebrow">{tr('Admin · Reservations')}</p>
         <h1>{tr('Reservation management')}</h1>
-        <p className="muted">{tr('Search bookings, narrow the operational queue and close finished rentals.')}</p>
+        <p className="muted">
+          {tr('Search bookings, narrow the operational queue and close finished rentals.')}
+        </p>
       </section>
 
       <form
@@ -81,22 +83,32 @@ export function AdminReservationsPage() {
           void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
         }}
       >
-        <label>{tr('Search')}<input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
+        <label>
+          {tr('Search')}
+          <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
         </label>
-        <label>{tr('Status')}<select {...form.register('status')}>
+        <label>
+          {tr('Status')}
+          <select {...form.register('status')}>
             <option value="">{tr('All')}</option>
             <option value="CONFIRMED">{tr('Confirmed')}</option>
             <option value="COMPLETED">{tr('Completed')}</option>
-            <option value="CANCELLED">Cancelled</option>
-            <option value="NO_SHOW">No-show</option>
+            <option value="CANCELLED">{tr('Cancelled')}</option>
+            <option value="NO_SHOW">{tr('No-show')}</option>
           </select>
         </label>
-        <label>{tr('Pick-up from')}<input type="datetime-local" {...form.register('startFrom')} />
+        <label>
+          {tr('Pick-up from')}
+          <input type="datetime-local" {...form.register('startFrom')} />
         </label>
-        <label>{tr('Pick-up to')}<input type="datetime-local" {...form.register('startTo')} />
+        <label>
+          {tr('Pick-up to')}
+          <input type="datetime-local" {...form.register('startTo')} />
           <span className="field-error">{tr(form.formState.errors.startTo?.message ?? '')}</span>
         </label>
-        <button className="button button-primary" type="submit">{tr('Apply filters')}</button>
+        <button className="button button-primary" type="submit">
+          {tr('Apply filters')}
+        </button>
       </form>
 
       <QueryPanel
@@ -132,7 +144,9 @@ export function AdminReservationsPage() {
                   <td>
                     {formatDateTime(reservation.startAt)}
                     <br />
-                    <span>to {formatDateTime(reservation.endAt)}</span>
+                    <span>
+                      {tr('to')} {formatDateTime(reservation.endAt)}
+                    </span>
                   </td>
                   <td>
                     <span className={`status status-${reservation.status.toLowerCase()}`}>
@@ -141,7 +155,7 @@ export function AdminReservationsPage() {
                     {reservation.pickupAt !== null && reservation.returnAt === null && (
                       <>
                         <br />
-                        <span className="muted">on rental</span>
+                        <span className="muted">{tr('on rental')}</span>
                       </>
                     )}
                   </td>
@@ -152,7 +166,9 @@ export function AdminReservationsPage() {
                     <Link
                       className="button button-secondary"
                       to={`/admin/reservations/${reservation.id}`}
-                    >{tr('Open')}</Link>
+                    >
+                      {tr('Open')}
+                    </Link>
                   </td>
                 </tr>
               ))}

@@ -29,7 +29,9 @@ export function Pagination({ page, limit, total, hasMore, onPageChange }: Pagina
         {tr('Previous')}
       </button>
       <span className="muted">
-        {total === null ? `Page ${page}` : `${firstShown}–${lastShown} of ${total}`}
+        {total === null
+          ? `${tr('Page')} ${page}`
+          : `${firstShown}–${lastShown} ${tr('of')} ${total}`}
       </span>
       <button
         className="button button-secondary"

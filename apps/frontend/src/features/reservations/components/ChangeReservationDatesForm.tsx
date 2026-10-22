@@ -102,21 +102,37 @@ export function ChangeReservationDatesForm({
     >
       <h3>{tr('Change dates')}</h3>
       <p className="muted">
-        {isOnRental
-          ? 'The car is already out, so only the return time can be extended.'
-          : 'Pick a new rental window; the vehicle and both branches stay the same.'}
+        {tr(
+          isOnRental
+            ? 'The car is already out, so only the return time can be extended.'
+            : 'Pick a new rental window; the vehicle and both branches stay the same.',
+        )}
       </p>
       <div className="form-grid">
-        <label>{tr('Pick-up')}<input type="datetime-local" disabled={isOnRental} {...dateField('startAt')} />
+        <label>
+          {tr('Pick-up')}
+          <input type="datetime-local" disabled={isOnRental} {...dateField('startAt')} />
         </label>
-        <label>{tr('Return')}<input type="datetime-local" {...dateField('endAt')} />
+        <label>
+          {tr('Return')}
+          <input type="datetime-local" {...dateField('endAt')} />
           <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
         </label>
       </div>
 
-      {quoteMutation.isError && <div className="error-panel">{quoteMutation.error instanceof ApiError ? quoteMutation.error.getLocalizedMessage() : quoteMutation.error.message}</div>}
+      {quoteMutation.isError && (
+        <div className="error-panel">
+          {quoteMutation.error instanceof ApiError
+            ? quoteMutation.error.getLocalizedMessage()
+            : quoteMutation.error.message}
+        </div>
+      )}
       {confirmMutation.isError && (
-        <div className="error-panel">{confirmMutation.error instanceof ApiError ? confirmMutation.error.getLocalizedMessage() : confirmMutation.error.message}</div>
+        <div className="error-panel">
+          {confirmMutation.error instanceof ApiError
+            ? confirmMutation.error.getLocalizedMessage()
+            : confirmMutation.error.message}
+        </div>
       )}
 
       {quote === undefined ? (
@@ -125,7 +141,7 @@ export function ChangeReservationDatesForm({
           type="submit"
           disabled={quoteMutation.isPending}
         >
-          {quoteMutation.isPending ? 'Checking price…' : 'Show new price'}
+          {tr(quoteMutation.isPending ? 'Checking price…' : 'Show new price')}
         </button>
       ) : (
         <>
@@ -134,7 +150,7 @@ export function ChangeReservationDatesForm({
               <dt className="muted">{tr('New period')}</dt>
               <dd>
                 {formatDateTime(quote.startAt)} → {formatDateTime(quote.endAt)} · {quote.rentalDays}{' '}
-                {quote.rentalDays === 1 ? 'day' : 'days'}
+                {tr(quote.rentalDays === 1 ? 'day' : 'days')}
               </dd>
             </div>
             <div>
@@ -151,7 +167,9 @@ export function ChangeReservationDatesForm({
             </div>
           </dl>
           <p className="muted">
-            A lower total is not refunded automatically; the branch settles the difference.
+            {tr(
+              'A lower total is not refunded automatically; the branch settles the difference.',
+            )}{' '}
           </p>
           <div className="card-actions">
             <button
@@ -160,7 +178,7 @@ export function ChangeReservationDatesForm({
               disabled={confirmMutation.isPending}
               onClick={() => confirmMutation.mutate(quote)}
             >
-              {confirmMutation.isPending ? 'Applying…' : 'Confirm new dates'}
+              {tr(confirmMutation.isPending ? 'Applying…' : 'Confirm new dates')}
             </button>
             <button
               className="button button-secondary"
@@ -169,7 +187,9 @@ export function ChangeReservationDatesForm({
                 quoteMutation.reset();
                 confirmMutation.reset();
               }}
-            >{tr('Discard')}</button>
+            >
+              {tr('Discard')}
+            </button>
           </div>
         </>
       )}

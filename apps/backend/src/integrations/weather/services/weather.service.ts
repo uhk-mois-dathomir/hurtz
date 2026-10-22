@@ -88,7 +88,10 @@ export class WeatherService {
     if (cached !== undefined && cached.staleUntil > Date.now()) {
       return { ...cached.value, isStale: true };
     }
-    throw new ServiceUnavailableException({ message: 'Weather forecast is temporarily unavailable', code: 'WEATHER_FORECAST_UNAVAILABLE' });
+    throw new ServiceUnavailableException({
+      message: 'Weather forecast is temporarily unavailable',
+      code: 'WEATHER_FORECAST_UNAVAILABLE',
+    });
   }
 
   private cleanupExpired(now: number): void {

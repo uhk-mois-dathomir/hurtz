@@ -144,8 +144,9 @@ export function ProfilePage() {
         <p className="eyebrow">{tr('Customer area')}</p>
         <h1>{tr('Driver profile')}</h1>
         <p className="muted">
-          A current category B licence is required before a car can be handed over. Show your
-          licence at the branch when you collect the car.
+          {tr(
+            'A current category B licence is required before a car can be handed over. Show your licence at the branch when you collect the car.',
+          )}{' '}
         </p>
       </section>
 
@@ -159,9 +160,17 @@ export function ProfilePage() {
             <section className="panel stack-md">
               <p className="eyebrow">{tr('Licence details')}</p>
               {hasLicenceDetails ? (
-                <p>{tr('Your licence details are complete. Show the licence when you collect the car; the branch checks it at hand-over.')}</p>
+                <p>
+                  {tr(
+                    'Your licence details are complete. Show the licence when you collect the car; the branch checks it at hand-over.',
+                  )}
+                </p>
               ) : (
-                <p>{tr('Some licence details are still missing. Fill them in below, then show your licence when you collect the car.')}</p>
+                <p>
+                  {tr(
+                    'Some licence details are still missing. Fill them in below, then show your licence when you collect the car.',
+                  )}
+                </p>
               )}
             </section>
 
@@ -172,18 +181,30 @@ export function ProfilePage() {
               }}
             >
               <div className="form-grid">
-                <label>{tr('Phone')}<input placeholder="+420 123 456 789" {...form.register('phone')} />
-                  <span className="field-error">{tr(form.formState.errors.phone?.message ?? '')}</span>
+                <label>
+                  {tr('Phone')}
+                  <input placeholder="+420 123 456 789" {...form.register('phone')} />
+                  <span className="field-error">
+                    {tr(form.formState.errors.phone?.message ?? '')}
+                  </span>
                 </label>
-                <label>{tr('Date of birth')}<input type="date" {...form.register('dateOfBirth')} />
-                  <span className="field-error">{tr(form.formState.errors.dateOfBirth?.message ?? '')}</span>
+                <label>
+                  {tr('Date of birth')}
+                  <input type="date" {...form.register('dateOfBirth')} />
+                  <span className="field-error">
+                    {tr(form.formState.errors.dateOfBirth?.message ?? '')}
+                  </span>
                 </label>
-                <label>{tr('Licence number')}<input {...form.register('driverLicenseNumber')} />
+                <label>
+                  {tr('Licence number')}
+                  <input {...form.register('driverLicenseNumber')} />
                   <span className="field-error">
                     {tr(form.formState.errors.driverLicenseNumber?.message ?? '')}
                   </span>
                 </label>
-                <label>{tr('Licence valid until')}<input type="date" {...form.register('driverLicenseValidUntil')} />
+                <label>
+                  {tr('Licence valid until')}
+                  <input type="date" {...form.register('driverLicenseValidUntil')} />
                   <span className="field-error">
                     {tr(form.formState.errors.driverLicenseValidUntil?.message ?? '')}
                   </span>
@@ -215,7 +236,7 @@ export function ProfilePage() {
                 type="submit"
                 disabled={saveMutation.isPending}
               >
-                {saveMutation.isPending ? 'Saving…' : 'Save profile'}
+                {tr(saveMutation.isPending ? 'Saving…' : 'Save profile')}
               </button>
             </form>
           </>

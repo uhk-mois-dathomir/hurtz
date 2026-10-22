@@ -46,7 +46,8 @@ export function BranchesPage() {
   const toggleMutation = useMutation({
     mutationFn: (branch: Branch) => updateBranch(branch.name, { isActive: !branch.isActive }),
     onSuccess: refresh,
-    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const saveBranch = async (input: BranchFormOutput): Promise<void> => {
@@ -71,7 +72,9 @@ export function BranchesPage() {
           <p className="eyebrow">{tr('Admin · Branches')}</p>
           <h1>{tr('Branches')}</h1>
           <p className="muted">
-            {tr('Opening hours gate both quoting and hand-over. A booking outside them is rejected. Coordinates feed the weather forecast shown with a vehicle.')}
+            {tr(
+              'Opening hours gate both quoting and hand-over. A booking outside them is rejected. Coordinates feed the weather forecast shown with a vehicle.',
+            )}
           </p>
         </div>
       </section>
@@ -117,7 +120,9 @@ export function BranchesPage() {
                           setActionError(null);
                           setSelectedBranchName(branch.name);
                         }}
-                      >{tr('Edit')}</button>
+                      >
+                        {tr('Edit')}
+                      </button>
                       <button
                         className="button button-secondary"
                         type="button"
@@ -148,7 +153,11 @@ export function BranchesPage() {
         />
       )}
 
-      <BranchForm title={tr('Add a branch')} submitLabel={tr('Create branch')} onSubmit={addBranch} />
+      <BranchForm
+        title={tr('Add a branch')}
+        submitLabel={tr('Create branch')}
+        onSubmit={addBranch}
+      />
     </div>
   );
 }

@@ -34,7 +34,11 @@ export function AdminOverdueRentalsPage() {
         <div>
           <p className="eyebrow">{tr('Admin · Operations')}</p>
           <h1>{tr('Overdue rentals')}</h1>
-          <p className="muted">{tr('Cars that were picked up and should already have been returned. Close a rental from its reservation detail.')}</p>
+          <p className="muted">
+            {tr(
+              'Cars that were picked up and should already have been returned. Close a rental from its reservation detail.',
+            )}
+          </p>
         </div>
       </section>
 
@@ -54,7 +58,7 @@ export function AdminOverdueRentalsPage() {
                   <th>{tr('Vehicle')}</th>
                   <th>{tr('Due back')}</th>
                   <th>{tr('Overdue by')}</th>
-                  <th>Picked up</th>
+                  <th>{tr('Picked up')}</th>
                   <th aria-label="Actions" />
                 </tr>
               </thead>
@@ -80,7 +84,9 @@ export function AdminOverdueRentalsPage() {
                       <Link
                         className="button button-secondary"
                         to={`/admin/reservations/${reservation.id}`}
-                      >{tr('Open')}</Link>
+                      >
+                        {tr('Open')}
+                      </Link>
                     </td>
                   </tr>
                 ))}

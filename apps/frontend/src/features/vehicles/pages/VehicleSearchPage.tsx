@@ -113,7 +113,11 @@ export function VehicleSearchPage() {
         <div>
           <p className="eyebrow">{tr('Car rental, without the friction')}</p>
           <h1>{tr('Find the right car for the trip.')}</h1>
-          <p className="hero-copy">{tr('Search by dates, vehicle, category, fuel, transmission, seats and price. The same availability logic is exposed to the AI through MCP.')}</p>
+          <p className="hero-copy">
+            {tr(
+              'Search by dates, vehicle, category, fuel, transmission, seats and price. The same availability logic is exposed to the AI through MCP.',
+            )}
+          </p>
         </div>
         <div className="hero-stat">
           <strong>{vehiclesQuery.data?.total ?? '—'}</strong>
@@ -127,57 +131,91 @@ export function VehicleSearchPage() {
           void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
         }}
       >
-        <label>{tr('Pick-up')}<input type="datetime-local" {...form.register('startAt')} />
+        <label>
+          {tr('Pick-up')}
+          <input type="datetime-local" {...form.register('startAt')} />
           <span className="field-error">{tr(form.formState.errors.startAt?.message ?? '')}</span>
         </label>
-        <label>{tr('Return')}<input type="datetime-local" {...form.register('endAt')} />
+        <label>
+          {tr('Return')}
+          <input type="datetime-local" {...form.register('endAt')} />
           <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
         </label>
-        <label>{tr('Vehicle')}<input placeholder="Skoda Octavia" {...form.register('query')} />
+        <label>
+          {tr('Vehicle')}
+          <input placeholder="Skoda Octavia" {...form.register('query')} />
         </label>
-        <label>{tr('Category')}<select {...form.register('category')}>
-            <option value="">Any</option>
-            <option value="ECONOMY">Economy</option>
+        <label>
+          {tr('Category')}
+          <select {...form.register('category')}>
+            <option value="">{tr('Any')}</option>
+            <option value="ECONOMY">{tr('Economy')}</option>
             <option value="COMPACT">{tr('Compact')}</option>
             <option value="SUV">SUV</option>
-            <option value="VAN">Van</option>
+            <option value="VAN">{tr('Van')}</option>
             <option value="PREMIUM">Premium</option>
           </select>
         </label>
-        <label>{tr('Transmission')}<select {...form.register('transmission')}>
-            <option value="">Any</option>
+        <label>
+          {tr('Transmission')}
+          <select {...form.register('transmission')}>
+            <option value="">{tr('Any')}</option>
             <option value="AUTOMATIC">{tr('Automatic')}</option>
             <option value="MANUAL">{tr('Manual')}</option>
           </select>
         </label>
-        <label>{tr('Fuel')}<select {...form.register('fuelType')}>
-            <option value="">Any</option>
+        <label>
+          {tr('Fuel')}
+          <select {...form.register('fuelType')}>
+            <option value="">{tr('Any')}</option>
             <option value="PETROL">{tr('Petrol')}</option>
             <option value="DIESEL">Diesel</option>
             <option value="HYBRID">{tr('Hybrid')}</option>
             <option value="ELECTRIC">{tr('Electric')}</option>
           </select>
         </label>
-        <label>{tr('Minimum seats')}<input inputMode="numeric" placeholder="e.g. 5" {...form.register('seats')} />
+        <label>
+          {tr('Minimum seats')}
+          <input inputMode="numeric" placeholder={tr('e.g. 5')} {...form.register('seats')} />
           <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
         </label>
-        <label>{tr('Max daily price')}<input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
-          <span className="field-error">{tr(form.formState.errors.maxDailyRate?.message ?? '')}</span>
+        <label>
+          {tr('Max daily price')}
+          <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
+          <span className="field-error">
+            {tr(form.formState.errors.maxDailyRate?.message ?? '')}
+          </span>
         </label>
-        <label className="filter-branch">{tr('Branch')}<input list="vehicle-branches" placeholder="Any branch" {...form.register('branch')} />
+        <label className="filter-branch">
+          {tr('Branch')}
+          <input
+            list="vehicle-branches"
+            placeholder={tr('Any branch')}
+            {...form.register('branch')}
+          />
           <datalist id="vehicle-branches">
             {branchesQuery.data?.map((branch) => (
               <option key={branch} value={branch} />
             ))}
           </datalist>
         </label>
-        <button className="button button-primary" type="submit">{tr('Search cars')}</button>
+        <button className="button button-primary" type="submit">
+          {tr('Search cars')}
+        </button>
       </form>
 
       {vehiclesQuery.isLoading && <div className="panel">{tr('Loading available cars…')}</div>}
-      {vehiclesQuery.isError && <div className="error-panel">{vehiclesQuery.error instanceof ApiError ? vehiclesQuery.error.getLocalizedMessage() : vehiclesQuery.error.message}</div>}
+      {vehiclesQuery.isError && (
+        <div className="error-panel">
+          {vehiclesQuery.error instanceof ApiError
+            ? vehiclesQuery.error.getLocalizedMessage()
+            : vehiclesQuery.error.message}
+        </div>
+      )}
       {vehicles?.length === 0 && (
-        <div className="panel">{tr('No car matches these filters and dates. Try widening the search.')}</div>
+        <div className="panel">
+          {tr('No car matches these filters and dates. Try widening the search.')}
+        </div>
       )}
 
       <section className="vehicle-grid" aria-label={tr('Available vehicles')}>
@@ -192,8 +230,9 @@ export function VehicleSearchPage() {
                 {vehicle.make} {vehicle.model}
               </h2>
               <p className="muted">
-                {vehicle.transmission.toLowerCase()} · {vehicle.fuelType.toLowerCase()} ·{' '}
-                {vehicle.seats} seats
+                {tr(vehicle.transmission).toLowerCase()} · {tr(vehicle.fuelType).toLowerCase()} ·{' '}
+                {vehicle.seats}
+                {tr('seats')}{' '}
               </p>
             </div>
             <div className="vehicle-price">
@@ -201,11 +240,15 @@ export function VehicleSearchPage() {
               <span>{tr('/ day')}</span>
             </div>
             <div className="card-actions">
-              <Link className="button button-secondary" to={`/vehicles/${vehicle.id}`}>{tr('Details')}</Link>
+              <Link className="button button-secondary" to={`/vehicles/${vehicle.id}`}>
+                {tr('Details')}
+              </Link>
               <Link
                 className="button button-primary"
                 to={`/reserve/${vehicle.id}?${reserveSearch}`}
-              >{tr('Reserve')}</Link>
+              >
+                {tr('Reserve')}
+              </Link>
             </div>
           </article>
         ))}

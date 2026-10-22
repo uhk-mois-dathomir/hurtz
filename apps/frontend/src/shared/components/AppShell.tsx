@@ -39,7 +39,17 @@ export function AppShell() {
           )}
           <NavLink to="/account">{user === undefined ? t('signIn') : t('account')}</NavLink>
         </nav>
-        <label className="language-switch">🌐 <select aria-label="Language / Jazyk" value={language} onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'cs')}><option value="cs">Čeština</option><option value="en">English</option></select></label>
+        <label className="language-switch">
+          🌐{' '}
+          <select
+            aria-label="Language / Jazyk"
+            value={language}
+            onChange={(event) => setLanguage(event.target.value === 'en' ? 'en' : 'cs')}
+          >
+            <option value="cs">Čeština</option>
+            <option value="en">English</option>
+          </select>
+        </label>
         <div className="ai-badge" title="MCP tools are exposed by the backend at /mcp">
           MCP ready
         </div>

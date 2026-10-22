@@ -1,5 +1,5 @@
 import { useT } from '../../../shared/i18n/translate';
-import { currentLanguage } from '../../../shared/i18n/language';
+import { currentLanguage } from '../../../shared/i18n/language-store';
 import { ApiError } from '../../../shared/api/http';
 import { formatMoney } from '../../../shared/utils/money';
 import { useQuery } from '@tanstack/react-query';
@@ -63,7 +63,13 @@ export function VehicleDetailPage() {
     return <div className="panel">{tr('Loading vehicle…')}</div>;
   }
   if (vehicleQuery.isError) {
-    return <div className="error-panel">{vehicleQuery.error instanceof ApiError ? vehicleQuery.error.getLocalizedMessage() : vehicleQuery.error.message}</div>;
+    return (
+      <div className="error-panel">
+        {vehicleQuery.error instanceof ApiError
+          ? vehicleQuery.error.getLocalizedMessage()
+          : vehicleQuery.error.message}
+      </div>
+    );
   }
   if (vehicle === undefined) {
     return <div className="panel">{tr('Vehicle not found.')}</div>;
@@ -126,7 +132,11 @@ export function VehicleDetailPage() {
                 {weatherQuery.data.fetchedAt !== undefined && (
                   <>
                     {' '}
-                    {tr('Last updated:')} {new Date(weatherQuery.data.fetchedAt).toLocaleString(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB')}.
+                    {tr('Last updated:')}{' '}
+                    {new Date(weatherQuery.data.fetchedAt).toLocaleString(
+                      currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB',
+                    )}
+                    .
                   </>
                 )}
               </p>
@@ -136,22 +146,29 @@ export function VehicleDetailPage() {
               {weatherQuery.data.days.slice(0, 4).map((day) => (
                 <div key={day.date}>
                   <strong>
-                    {new Date(`${day.date}T12:00:00`).toLocaleDateString(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB', {
-                      weekday: 'short',
-                    })}
+                    {new Date(`${day.date}T12:00:00`).toLocaleDateString(
+                      currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB',
+                      {
+                        weekday: 'short',
+                      },
+                    )}
                   </strong>
                   <span>{tr(weatherLabel(day.weatherCode))}</span>
                   <span>
                     {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
                   </span>
-                  <small>{tr('rain')} {day.precipitationProbabilityMax ?? '—'}%</small>
+                  <small>
+                    {tr('rain')} {day.precipitationProbabilityMax ?? '—'}%
+                  </small>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <Link className="button button-primary" to={`/reserve/${vehicle.id}`}>{tr('Choose dates and reserve')}</Link>
+        <Link className="button button-primary" to={`/reserve/${vehicle.id}`}>
+          {tr('Choose dates and reserve')}
+        </Link>
       </div>
     </section>
   );

@@ -26,7 +26,9 @@ export function MyReservationsPage() {
       <section className="panel stack-md">
         <h1>{tr('My reservations')}</h1>
         <p>{tr('Sign in to see the reservations belonging to your account.')}</p>
-        <Link className="button button-primary" to="/account">{tr('Sign in')}</Link>
+        <Link className="button button-primary" to="/account">
+          {tr('Sign in')}
+        </Link>
       </section>
     );
   }
@@ -36,11 +38,17 @@ export function MyReservationsPage() {
       <section>
         <p className="eyebrow">{tr('Customer area')}</p>
         <h1>{tr('My reservations')}</h1>
-        <p className="muted">{tr('Only reservations belonging to your signed-in account are shown.')}</p>
+        <p className="muted">
+          {tr('Only reservations belonging to your signed-in account are shown.')}
+        </p>
       </section>
       {reservationsQuery.isLoading && <div className="panel">{tr('Loading reservations…')}</div>}
       {reservationsQuery.isError && (
-        <div className="error-panel">{reservationsQuery.error instanceof ApiError ? reservationsQuery.error.getLocalizedMessage() : reservationsQuery.error.message}</div>
+        <div className="error-panel">
+          {reservationsQuery.error instanceof ApiError
+            ? reservationsQuery.error.getLocalizedMessage()
+            : reservationsQuery.error.message}
+        </div>
       )}
       {reservations?.length === 0 && <div className="panel">{tr('No reservations found.')}</div>}
 
@@ -65,7 +73,9 @@ export function MyReservationsPage() {
               <strong className="price-large">
                 {formatMoney(reservation.totalPrice, reservation.currency)}
               </strong>
-              <Link className="button button-secondary" to={`/reservations/${reservation.id}`}>{tr('Detail and billing')}</Link>
+              <Link className="button button-secondary" to={`/reservations/${reservation.id}`}>
+                {tr('Detail and billing')}
+              </Link>
             </div>
           </article>
         ))}

@@ -111,23 +111,29 @@ export function ReservationDetailPage() {
 
                   {reservation.pickupAt !== null && (
                     <p className="muted">
-                      Picked up {formatDateTime(reservation.pickupAt)} at{' '}
-                      {reservation.pickupOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
+                      {tr('Picked up')} {formatDateTime(reservation.pickupAt)} {tr('at')}{' '}
+                      {reservation.pickupOdometerKm?.toLocaleString(
+                        language === 'cs' ? 'cs-CZ' : 'en-GB',
+                      )}{' '}
+                      km
                       {reservation.pickupFuelPercent !== null &&
-                        `, fuel ${reservation.pickupFuelPercent}%`}
+                        `, ${tr('Fuel')} ${reservation.pickupFuelPercent}%`}
                     </p>
                   )}
                   {reservation.returnAt !== null && (
                     <p className="muted">
-                      Returned {formatDateTime(reservation.returnAt)} at{' '}
-                      {reservation.returnOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
+                      {tr('Returned')} {formatDateTime(reservation.returnAt)} {tr('at')}{' '}
+                      {reservation.returnOdometerKm?.toLocaleString(
+                        language === 'cs' ? 'cs-CZ' : 'en-GB',
+                      )}{' '}
+                      km
                       {reservation.returnFuelPercent !== null &&
-                        `, fuel ${reservation.returnFuelPercent}%`}
+                        `, ${tr('Fuel')} ${reservation.returnFuelPercent}%`}
                     </p>
                   )}
                   {reservation.cancelledAt !== null && (
                     <p className="muted">
-                      Cancelled {formatDateTime(reservation.cancelledAt)}
+                      {tr('Cancelled')} {formatDateTime(reservation.cancelledAt)}
                       {reservation.cancellationReason !== null &&
                         ` — ${reservation.cancellationReason}`}
                     </p>
@@ -135,14 +141,20 @@ export function ReservationDetailPage() {
 
                   {canCancel && (
                     <div className="stack-md">
-                      <label>{tr('Cancellation reason (optional)')}<input
+                      <label>
+                        {tr('Cancellation reason (optional)')}
+                        <input
                           maxLength={500}
                           value={reason}
                           onChange={(event) => setReason(event.target.value)}
                         />
                       </label>
                       {cancelMutation.isError && (
-                        <div className="error-panel">{cancelMutation.error instanceof ApiError ? cancelMutation.error.getLocalizedMessage() : cancelMutation.error.message}</div>
+                        <div className="error-panel">
+                          {cancelMutation.error instanceof ApiError
+                            ? cancelMutation.error.getLocalizedMessage()
+                            : cancelMutation.error.message}
+                        </div>
                       )}
                       <button
                         className="button button-secondary"
@@ -150,7 +162,7 @@ export function ReservationDetailPage() {
                         disabled={cancelMutation.isPending}
                         onClick={() => cancelMutation.mutate()}
                       >
-                        {cancelMutation.isPending ? 'Cancelling…' : 'Cancel reservation'}
+                        {tr(cancelMutation.isPending ? 'Cancelling…' : 'Cancel reservation')}
                       </button>
                     </div>
                   )}
@@ -189,7 +201,7 @@ export function ReservationDetailPage() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="muted">Paid</dt>
+                          <dt className="muted">{tr('Paid')}</dt>
                           <dd>
                             {formatMoney(
                               statementQuery.data.rentalPaid,
@@ -198,7 +210,7 @@ export function ReservationDetailPage() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="muted">Remaining</dt>
+                          <dt className="muted">{tr('Remaining')}</dt>
                           <dd>
                             {formatMoney(
                               statementQuery.data.rentalRemaining,

@@ -13,11 +13,18 @@ const ticket = 'a'.repeat(43);
 describe('Hurtz OAuth pages', () => {
   it('uses the same accessible brand style on both authorization and registration', () => {
     const consent = renderOAuthConsentPage({
-      language: 'cs', pageUrl: '/oauth/continue?ticket=' + ticket,
-      ticket, clientName: 'Assistant', scope: 'mcp:read mcp:write', accountEmail: null,
+      language: 'cs',
+      pageUrl: '/oauth/continue?ticket=' + ticket,
+      ticket,
+      clientName: 'Assistant',
+      scope: 'mcp:read mcp:write',
+      accountEmail: null,
     });
     const registration = renderOAuthRegistrationPage({
-      language: 'en', ticket, clientName: 'Assistant', scope: 'mcp:read',
+      language: 'en',
+      ticket,
+      clientName: 'Assistant',
+      scope: 'mcp:read',
     });
     for (const html of [consent, registration]) {
       assert.match(html, /class="topbar"/);
@@ -37,10 +44,12 @@ describe('Hurtz OAuth pages', () => {
 
   it('HTML-escapes the client name, account email, scope and ticket', () => {
     const html = renderOAuthConsentPage({
-      language: 'en', pageUrl: '/oauth/authorize?state=s',
+      language: 'en',
+      pageUrl: '/oauth/authorize?state=s',
       ticket: '"><script>alert(1)</script>',
       clientName: '<img src=x onerror=alert(1)>',
-      scope: '<b>write</b>', accountEmail: '<admin@example.com>',
+      scope: '<b>write</b>',
+      accountEmail: '<admin@example.com>',
     });
     assert.doesNotMatch(html, /<script|<img|<b>write/);
     assert.match(html, /&lt;img/);
@@ -49,7 +58,12 @@ describe('Hurtz OAuth pages', () => {
   });
 
   it('preserves the registration ticket and switches the language without losing context', () => {
-    const html = renderOAuthRegistrationPage({ language: 'cs', ticket, clientName: 'Client', scope: 'mcp:read' });
+    const html = renderOAuthRegistrationPage({
+      language: 'cs',
+      ticket,
+      clientName: 'Client',
+      scope: 'mcp:read',
+    });
     assert.match(html, new RegExp('href="/oauth/register\\?ticket=' + ticket + '&amp;lang=en"'));
     assert.match(html, /action="\/oauth\/register-account"/);
     assert.match(html, /name="lang" value="cs"/);
@@ -63,7 +77,10 @@ describe('Hurtz OAuth pages', () => {
   });
 
   it('resolves explicit, form, cookie and browser languages in priority order', () => {
-    assert.equal(resolveOAuthLanguage({ query: 'en', posted: 'cs', cookieHeader: 'hurtz-language=cs' }), 'en');
+    assert.equal(
+      resolveOAuthLanguage({ query: 'en', posted: 'cs', cookieHeader: 'hurtz-language=cs' }),
+      'en',
+    );
     assert.equal(resolveOAuthLanguage({ posted: 'en', cookieHeader: 'hurtz-language=cs' }), 'en');
     assert.equal(resolveOAuthLanguage({ cookieHeader: 'other=a; hurtz-language=en' }), 'en');
     assert.equal(resolveOAuthLanguage({ acceptLanguage: 'en-US,en;q=0.8' }), 'en');

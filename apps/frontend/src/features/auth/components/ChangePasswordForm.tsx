@@ -79,21 +79,31 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
       }}
     >
       <h2>{tr('Change password')}</h2>
-      <p className="muted">{tr('Changing the password signs you out of every device, including this one.')}</p>
+      <p className="muted">
+        {tr('Changing the password signs you out of every device, including this one.')}
+      </p>
       <label>
-        Current password
+        {tr('Current password')}{' '}
         <input
           type="password"
           autoComplete="current-password"
           {...form.register('currentPassword')}
         />
-        <span className="field-error">{tr(form.formState.errors.currentPassword?.message ?? '')}</span>
+        <span className="field-error">
+          {tr(form.formState.errors.currentPassword?.message ?? '')}
+        </span>
       </label>
-      <label>{tr('New password')}<input type="password" autoComplete="new-password" {...form.register('newPassword')} />
+      <label>
+        {tr('New password')}
+        <input type="password" autoComplete="new-password" {...form.register('newPassword')} />
         <span className="field-error">{tr(form.formState.errors.newPassword?.message ?? '')}</span>
       </label>
-      <label>{tr('Repeat new password')}<input type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
-        <span className="field-error">{tr(form.formState.errors.confirmPassword?.message ?? '')}</span>
+      <label>
+        {tr('Repeat new password')}
+        <input type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
+        <span className="field-error">
+          {tr(form.formState.errors.confirmPassword?.message ?? '')}
+        </span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button
@@ -101,7 +111,7 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
         type="submit"
         disabled={form.formState.isSubmitting}
       >
-        {form.formState.isSubmitting ? 'Saving…' : 'Change password'}
+        {tr(form.formState.isSubmitting ? 'Saving…' : 'Change password')}
       </button>
     </form>
   );

@@ -66,10 +66,16 @@ export class FleetService {
       return await this.createVehicle(dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
-        throw new ConflictException({ message: 'A vehicle with this registration plate already exists.', code: 'VEHICLE_PLATE_EXISTS' });
+        throw new ConflictException({
+          message: 'A vehicle with this registration plate already exists.',
+          code: 'VEHICLE_PLATE_EXISTS',
+        });
       }
       if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
-        throw new ConflictException({ message: 'A vehicle with this VIN already exists.', code: 'VEHICLE_VIN_EXISTS' });
+        throw new ConflictException({
+          message: 'A vehicle with this VIN already exists.',
+          code: 'VEHICLE_VIN_EXISTS',
+        });
       }
       throw error;
     }
@@ -105,10 +111,16 @@ export class FleetService {
       return await this.updateVehicle(id, dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
-        throw new ConflictException({ message: 'A vehicle with this registration plate already exists.', code: 'VEHICLE_PLATE_EXISTS' });
+        throw new ConflictException({
+          message: 'A vehicle with this registration plate already exists.',
+          code: 'VEHICLE_PLATE_EXISTS',
+        });
       }
       if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
-        throw new ConflictException({ message: 'A vehicle with this VIN already exists.', code: 'VEHICLE_VIN_EXISTS' });
+        throw new ConflictException({
+          message: 'A vehicle with this VIN already exists.',
+          code: 'VEHICLE_VIN_EXISTS',
+        });
       }
       throw error;
     }
@@ -152,7 +164,10 @@ export class FleetService {
     // Lock first so the availability check and state update cannot race.
     const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(id);
     if (dto.odometerKm !== undefined && vehicle.status === VehicleStatus.RENTED) {
-      throw new ConflictException({ message: 'Update the odometer when returning the currently rented vehicle.', code: 'VEHICLE_ODOMETER_LOCKED' });
+      throw new ConflictException({
+        message: 'Update the odometer when returning the currently rented vehicle.',
+        code: 'VEHICLE_ODOMETER_LOCKED',
+      });
     }
     const registrationPlateChanged =
       dto.registrationPlate !== undefined &&
@@ -163,7 +178,11 @@ export class FleetService {
       (vehicle.status === VehicleStatus.RENTED ||
         (await this.reservationsService.hasFutureConfirmedReservation(id)))
     ) {
-      throw new ConflictException({ message: 'VIN and registration plate cannot change while the vehicle has active or upcoming rentals', code: 'FLEET_IDENTIFIERS_LOCKED' });
+      throw new ConflictException({
+        message:
+          'VIN and registration plate cannot change while the vehicle has active or upcoming rentals',
+        code: 'FLEET_IDENTIFIERS_LOCKED',
+      });
     }
 
     const characteristicsChanged =
@@ -179,7 +198,10 @@ export class FleetService {
       (vehicle.status === VehicleStatus.RENTED ||
         (await this.reservationsService.hasFutureConfirmedReservation(id)))
     ) {
-      throw new ConflictException({ message: 'Vehicle specifications cannot change during active or future bookings', code: 'FLEET_SPECIFICATIONS_LOCKED' });
+      throw new ConflictException({
+        message: 'Vehicle specifications cannot change during active or future bookings',
+        code: 'FLEET_SPECIFICATIONS_LOCKED',
+      });
     }
 
     if (dto.branchName !== undefined && dto.branchName.trim() !== vehicle.branchName) {
@@ -188,14 +210,20 @@ export class FleetService {
         vehicle.status === VehicleStatus.RENTED ||
         (await this.reservationsService.hasFutureConfirmedReservation(id))
       ) {
-        throw new ConflictException({ message: 'Vehicle with active or future bookings cannot change branches', code: 'FLEET_BRANCH_LOCKED' });
+        throw new ConflictException({
+          message: 'Vehicle with active or future bookings cannot change branches',
+          code: 'FLEET_BRANCH_LOCKED',
+        });
       }
     }
 
     if (dto.status === VehicleStatus.MAINTENANCE || dto.status === VehicleStatus.INACTIVE) {
       const hasFutureReservation = await this.reservationsService.hasFutureConfirmedReservation(id);
       if (hasFutureReservation) {
-        throw new ConflictException({ message: 'Vehicle has an active or future confirmed reservation', code: 'FLEET_HAS_ACTIVE_RESERVATIONS' });
+        throw new ConflictException({
+          message: 'Vehicle has an active or future confirmed reservation',
+          code: 'FLEET_HAS_ACTIVE_RESERVATIONS',
+        });
       }
     }
 

@@ -26,10 +26,11 @@ export function AuditPage() {
       <section className="admin-heading">
         <div>
           <p className="eyebrow">{tr('Admin · Audit')}</p>
-          <h1>Audit trail</h1>
+          <h1>{tr('Audit trail')}</h1>
           <p className="muted">
-            Every write records its actor and source. `MCP` entries come from an external AI
-            assistant, `REST` from this application.
+            {tr(
+              'Every write records its actor and source. `MCP` entries come from an external AI assistant, `REST` from this application.',
+            )}{' '}
           </p>
         </div>
       </section>
@@ -48,7 +49,7 @@ export function AuditPage() {
         }}
       >
         <label>
-          Action
+          {tr('Action')}{' '}
           <input
             maxLength={80}
             placeholder="create_reservation"
@@ -57,7 +58,7 @@ export function AuditPage() {
           />
         </label>
         <label>
-          Entity type
+          {tr('Entity type')}{' '}
           <input
             maxLength={80}
             placeholder="reservation"
@@ -66,14 +67,16 @@ export function AuditPage() {
           />
         </label>
         <label>
-          Source
+          {tr('Source')}{' '}
           <select value={source} onChange={(event) => setSource(event.target.value)}>
             <option value="">{tr('All')}</option>
             <option value="REST">REST</option>
             <option value="MCP">MCP</option>
           </select>
         </label>
-        <button className="button button-primary" type="submit">{tr('Apply filters')}</button>
+        <button className="button button-primary" type="submit">
+          {tr('Apply filters')}
+        </button>
       </form>
 
       <QueryPanel
@@ -89,10 +92,10 @@ export function AuditPage() {
               <thead>
                 <tr>
                   <th>{tr('When')}</th>
-                  <th>Source</th>
-                  <th>Action</th>
-                  <th>Entity</th>
-                  <th>Actor</th>
+                  <th>{tr('Source')}</th>
+                  <th>{tr('Action')}</th>
+                  <th>{tr('Entity')}</th>
+                  <th>{tr('Actor')}</th>
                 </tr>
               </thead>
               <tbody>

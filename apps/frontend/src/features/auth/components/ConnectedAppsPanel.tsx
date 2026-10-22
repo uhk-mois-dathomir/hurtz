@@ -25,7 +25,11 @@ export function ConnectedAppsPanel() {
   return (
     <section className="form-card stack-md">
       <h2>{tr('Connected applications')}</h2>
-      <p className="muted">{tr('Applications such as ChatGPT that may read your bookings and make reservations on your behalf. Removing access revokes their tokens immediately.')}</p>
+      <p className="muted">
+        {tr(
+          'Applications such as ChatGPT that may read your bookings and make reservations on your behalf. Removing access revokes their tokens immediately.',
+        )}
+      </p>
       {actionError !== null && <div className="error-panel">{actionError}</div>}
       <QueryPanel
         isPending={appsQuery.isPending}
@@ -55,7 +59,9 @@ export function ConnectedAppsPanel() {
                         setActionError(null);
                         revokeMutation.mutate(app.clientId);
                       }}
-                    >{tr('Remove access')}</button>
+                    >
+                      {tr('Remove access')}
+                    </button>
                   </td>
                 </tr>
               ))}

@@ -10,41 +10,79 @@ export const OAUTH_HTML_CSP =
 
 const copy = {
   cs: {
-    home: 'Zpět na Hurtz', language: 'Jazyk', badge: 'Bezpečné propojení',
-    eyebrow: 'HURTZ / PROPOJENÍ', authorizeTitle: 'Propojit účet s asistentem',
+    home: 'Zpět na Hurtz',
+    language: 'Jazyk',
+    badge: 'Bezpečné propojení',
+    eyebrow: 'HURTZ / PROPOJENÍ',
+    authorizeTitle: 'Propojit účet s asistentem',
     authorizeLead: 'Rozhodněte, zda může externí aplikace přistupovat k vašim údajům v Hurtz.',
-    continueTitle: 'Dokončení propojení', continueLead: 'Potvrďte, který účet chcete propojit.',
-    registerTitle: 'Vytvoření účtu', registerLead: 'Zaregistrujte se a poté samostatně potvrďte přístup asistenta.',
-    errorTitle: 'Účet již existuje', errorLead: 'S tímto e-mailem už účet máte. Použijte přihlášení v původní žádosti o propojení.',
-    client: 'Aplikace', permissions: 'Požadovaná oprávnění', important: 'Než přístup povolíte',
-    notice: 'Přístup povolujte pouze aplikacím, kterým důvěřujete. Práva k zápisu umožňují měnit rezervace.',
-    account: 'Přihlášený účet', useAccount: 'Povolit tomuto účtu',
-    login: 'Přihlášení jiným účtem', loginFirst: 'Přihlášení',
-    email: 'E-mail Hurtz', password: 'Heslo Hurtz', approveLogin: 'Přihlásit a povolit přístup',
-    deny: 'Zamítnout přístup', createAccount: 'Nemáte účet?', register: 'Vytvořit účet Hurtz',
-    registrationNote: 'Samotná registrace nepovoluje aplikaci přístup. O souhlas budete požádáni později.',
-    fullName: 'Jméno a příjmení', newPassword: 'Heslo (minimálně 10 znaků)',
-    registerSubmit: 'Založit účet a pokračovat', returnToRegistration: 'Zkusit registraci znovu',
+    continueTitle: 'Dokončení propojení',
+    continueLead: 'Potvrďte, který účet chcete propojit.',
+    registerTitle: 'Vytvoření účtu',
+    registerLead: 'Zaregistrujte se a poté samostatně potvrďte přístup asistenta.',
+    errorTitle: 'Účet již existuje',
+    errorLead: 'S tímto e-mailem už účet máte. Použijte přihlášení v původní žádosti o propojení.',
+    client: 'Aplikace',
+    permissions: 'Požadovaná oprávnění',
+    important: 'Než přístup povolíte',
+    notice:
+      'Přístup povolujte pouze aplikacím, kterým důvěřujete. Práva k zápisu umožňují měnit rezervace.',
+    account: 'Přihlášený účet',
+    useAccount: 'Povolit tomuto účtu',
+    login: 'Přihlášení jiným účtem',
+    loginFirst: 'Přihlášení',
+    email: 'E-mail Hurtz',
+    password: 'Heslo Hurtz',
+    approveLogin: 'Přihlásit a povolit přístup',
+    deny: 'Zamítnout přístup',
+    createAccount: 'Nemáte účet?',
+    register: 'Vytvořit účet Hurtz',
+    registrationNote:
+      'Samotná registrace nepovoluje aplikaci přístup. O souhlas budete požádáni později.',
+    fullName: 'Jméno a příjmení',
+    newPassword: 'Heslo (minimálně 10 znaků)',
+    registerSubmit: 'Založit účet a pokračovat',
+    returnToRegistration: 'Zkusit registraci znovu',
     accountAdvice: 'Pokud již účet máte, vraťte se do původního okna se žádostí a přihlaste se.',
     independentConsent: 'Registrace a povolení přístupu jsou oddělené kroky.',
   },
   en: {
-    home: 'Back to Hurtz', language: 'Language', badge: 'Secure connection',
-    eyebrow: 'HURTZ / CONNECTION', authorizeTitle: 'Connect your account',
+    home: 'Back to Hurtz',
+    language: 'Language',
+    badge: 'Secure connection',
+    eyebrow: 'HURTZ / CONNECTION',
+    authorizeTitle: 'Connect your account',
     authorizeLead: 'Decide whether an external application can access your Hurtz account.',
-    continueTitle: 'Complete connection', continueLead: 'Confirm which account you want to connect.',
-    registerTitle: 'Create an account', registerLead: 'Sign up, then separately approve access for the assistant.',
-    errorTitle: 'Account already exists', errorLead: 'An account with this email already exists. Sign in from the original authorization request.',
-    client: 'Application', permissions: 'Requested permissions', important: 'Before granting access',
-    notice: 'Only approve applications you trust. Write access lets an assistant change reservations.',
-    account: 'Signed-in account', useAccount: 'Authorize this account',
-    login: 'Use another account', loginFirst: 'Sign in',
-    email: 'Hurtz email', password: 'Hurtz password', approveLogin: 'Sign in and authorize',
-    deny: 'Deny access', createAccount: 'Need an account?', register: 'Create a Hurtz account',
-    registrationNote: 'Creating an account does not authorize the application. You will be asked to consent separately.',
-    fullName: 'Full name', newPassword: 'Password (at least 10 characters)',
-    registerSubmit: 'Create account and continue', returnToRegistration: 'Try registering again',
-    accountAdvice: 'If you already have an account, return to the original authorization page and sign in.',
+    continueTitle: 'Complete connection',
+    continueLead: 'Confirm which account you want to connect.',
+    registerTitle: 'Create an account',
+    registerLead: 'Sign up, then separately approve access for the assistant.',
+    errorTitle: 'Account already exists',
+    errorLead:
+      'An account with this email already exists. Sign in from the original authorization request.',
+    client: 'Application',
+    permissions: 'Requested permissions',
+    important: 'Before granting access',
+    notice:
+      'Only approve applications you trust. Write access lets an assistant change reservations.',
+    account: 'Signed-in account',
+    useAccount: 'Authorize this account',
+    login: 'Use another account',
+    loginFirst: 'Sign in',
+    email: 'Hurtz email',
+    password: 'Hurtz password',
+    approveLogin: 'Sign in and authorize',
+    deny: 'Deny access',
+    createAccount: 'Need an account?',
+    register: 'Create a Hurtz account',
+    registrationNote:
+      'Creating an account does not authorize the application. You will be asked to consent separately.',
+    fullName: 'Full name',
+    newPassword: 'Password (at least 10 characters)',
+    registerSubmit: 'Create account and continue',
+    returnToRegistration: 'Try registering again',
+    accountAdvice:
+      'If you already have an account, return to the original authorization page and sign in.',
     independentConsent: 'Account creation and authorization are separate steps.',
   },
 } as const;
@@ -198,7 +236,10 @@ export function renderOAuthConsentPage(input: {
   const { language, ticket, accountEmail, clientName, scope } = input;
   const hidden = `<input type="hidden" name="ticket" value="${escapeOAuthHtml(ticket)}">
     <input type="hidden" name="lang" value="${language}">`;
-  const account = accountEmail === null ? '' : `
+  const account =
+    accountEmail === null
+      ? ''
+      : `
     <section class="stack">
       <h2>${t(language, 'account')}</h2><p class="muted">${escapeOAuthHtml(accountEmail)}</p>
       <form method="post" action="/oauth/consent">${hidden}
@@ -239,8 +280,10 @@ export function renderOAuthRegistrationPage(input: {
   const { language, ticket, clientName, scope } = input;
   const pageUrl = '/oauth/register?ticket=' + encodeURIComponent(ticket);
   return renderShell({
-    language, pageUrl,
-    title: t(language, 'registerTitle'), lead: t(language, 'registerLead'),
+    language,
+    pageUrl,
+    title: t(language, 'registerTitle'),
+    lead: t(language, 'registerLead'),
     main: `<h2>${t(language, 'register')}</h2>
       <form method="post" action="/oauth/register-account" class="stack">
         <input type="hidden" name="ticket" value="${escapeOAuthHtml(ticket)}">
@@ -256,7 +299,10 @@ export function renderOAuthRegistrationPage(input: {
   });
 }
 
-export function renderOAuthRegistrationConflict(input: { readonly language: OAuthLanguage; readonly ticket: string }): string {
+export function renderOAuthRegistrationConflict(input: {
+  readonly language: OAuthLanguage;
+  readonly ticket: string;
+}): string {
   const { language, ticket } = input;
   return renderShell({
     language,

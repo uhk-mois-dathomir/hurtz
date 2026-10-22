@@ -79,7 +79,7 @@ export class VehiclesRepository {
         SELECT 1 FROM reservations r
         WHERE r."vehicleId" = vehicle.id
           AND r.status = :confirmedStatus
-          AND r."startAt" < :endAt
+          AND LEAST(r."startAt", r."pickupAt") < :endAt
           AND r."endAt" > :startAt
       )`,
         { confirmedStatus: 'CONFIRMED', startAt, endAt },

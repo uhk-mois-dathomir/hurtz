@@ -62,27 +62,42 @@ export function AccountPage() {
     return (
       <div className="stack-lg">
         <section className="form-card stack-md">
-          <h1>Account</h1>
-          <p>{tr('Signed in as')}<strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
+          <h1>{tr('Account')}</h1>
+          <p>
+            {tr('Signed in as')} <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
           </p>
-          <p>Role: {tr(userQuery.data.role)}</p>
+          <p>
+            {tr('Role:')} {tr(userQuery.data.role)}
+          </p>
           {signOutMutation.isError && (
-            <div className="error-panel">{signOutMutation.error instanceof ApiError ? signOutMutation.error.getLocalizedMessage() : signOutMutation.error.message}</div>
+            <div className="error-panel">
+              {signOutMutation.error instanceof ApiError
+                ? signOutMutation.error.getLocalizedMessage()
+                : signOutMutation.error.message}
+            </div>
           )}
           {signOutEverywhereMutation.isError && (
-            <div className="error-panel">{signOutEverywhereMutation.error instanceof ApiError ? signOutEverywhereMutation.error.getLocalizedMessage() : signOutEverywhereMutation.error.message}</div>
+            <div className="error-panel">
+              {signOutEverywhereMutation.error instanceof ApiError
+                ? signOutEverywhereMutation.error.getLocalizedMessage()
+                : signOutEverywhereMutation.error.message}
+            </div>
           )}
           <div className="card-actions">
             <button
               className="button button-secondary"
               disabled={signOutMutation.isPending}
               onClick={() => signOutMutation.mutate()}
-            >{tr('Sign out')}</button>
+            >
+              {tr('Sign out')}
+            </button>
             <button
               className="button button-secondary"
               disabled={signOutEverywhereMutation.isPending}
               onClick={() => signOutEverywhereMutation.mutate()}
-            >{tr('Sign out everywhere')}</button>
+            >
+              {tr('Sign out everywhere')}
+            </button>
           </div>
         </section>
 
@@ -97,8 +112,10 @@ export function AccountPage() {
 
   return (
     <section className="form-card stack-md">
-      <h1>{mode === 'login' ? 'Sign in' : 'Create an account'}</h1>
-      <p className="muted">An account is required to book a car and manage your reservations.</p>
+      <h1>{tr(mode === 'login' ? 'Sign in' : 'Create an account')}</h1>
+      <p className="muted">
+        {tr('An account is required to book a car and manage your reservations.')}
+      </p>
       <form
         className="stack-md"
         onSubmit={(event) => {
@@ -107,7 +124,9 @@ export function AccountPage() {
         }}
       >
         {mode === 'register' && (
-          <label>{tr('Full name')}<input
+          <label>
+            {tr('Full name')}
+            <input
               value={fullName}
               minLength={2}
               maxLength={120}
@@ -129,7 +148,9 @@ export function AccountPage() {
           />
           <span className="field-error">{tr(messageFor('email') ?? '')}</span>
         </label>
-        <label>{tr('Password')}<input
+        <label>
+          {tr('Password')}
+          <input
             type="password"
             value={password}
             minLength={10}
@@ -142,7 +163,7 @@ export function AccountPage() {
         </label>
         {summary !== null && <div className="error-panel">{summary}</div>}
         <button type="submit" className="button button-primary" disabled={signInMutation.isPending}>
-          {mode === 'login' ? 'Sign in' : 'Register'}
+          {tr(mode === 'login' ? 'Sign in' : 'Register')}
         </button>
       </form>
       <button
@@ -153,7 +174,7 @@ export function AccountPage() {
           signInMutation.reset();
         }}
       >
-        {mode === 'login' ? 'Create new account' : 'Already have an account? Sign in'}
+        {tr(mode === 'login' ? 'Create new account' : 'Already have an account? Sign in')}
       </button>
     </section>
   );

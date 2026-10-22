@@ -35,7 +35,13 @@ import {
   resolveOAuthLanguage,
 } from './modules/oauth/views/oauth-pages';
 
-function sendProblem(response: Response, request: Request, status: number, detail: string, code: string): void {
+function sendProblem(
+  response: Response,
+  request: Request,
+  status: number,
+  detail: string,
+  code: string,
+): void {
   response.status(status).type('application/problem+json').json({
     type: 'about:blank',
     title: 'Request failed',
@@ -226,8 +232,8 @@ export async function bootstrap(
     const getOAuthLanguage = (request: Request) => {
       const query = request.query.lang;
       const body: unknown = request.body;
-      const posted = typeof body === 'object' && body !== null && 'lang' in body
-        ? body.lang : undefined;
+      const posted =
+        typeof body === 'object' && body !== null && 'lang' in body ? body.lang : undefined;
       return resolveOAuthLanguage({
         query,
         posted,
@@ -263,14 +269,16 @@ export async function bootstrap(
       try {
         const details = await oauth.authorize(request.query);
         setOAuthHtmlHeaders(response);
-        response.send(renderOAuthConsentPage({
-          language: getOAuthLanguage(request),
-          pageUrl: request.originalUrl,
-          ticket: details.ticket,
-          clientName: details.clientName,
-          scope: details.scope,
-          accountEmail: (await findSessionUser(request))?.email ?? null,
-        }));
+        response.send(
+          renderOAuthConsentPage({
+            language: getOAuthLanguage(request),
+            pageUrl: request.originalUrl,
+            ticket: details.ticket,
+            clientName: details.clientName,
+            scope: details.scope,
+            accountEmail: (await findSessionUser(request))?.email ?? null,
+          }),
+        );
       } catch (error: unknown) {
         handleOAuthError(error, response);
       }
@@ -281,12 +289,14 @@ export async function bootstrap(
         if (typeof ticket !== 'string') throw new OAuthError('invalid_request');
         const authorization = await oauth.getPendingAuthorization(ticket);
         setOAuthHtmlHeaders(response);
-        response.send(renderOAuthRegistrationPage({
-          language: getOAuthLanguage(request),
-          ticket,
-          clientName: authorization.clientName,
-          scope: authorization.scope,
-        }));
+        response.send(
+          renderOAuthRegistrationPage({
+            language: getOAuthLanguage(request),
+            ticket,
+            clientName: authorization.clientName,
+            scope: authorization.scope,
+          }),
+        );
       } catch (error: unknown) {
         handleOAuthError(error, response);
       }
@@ -315,17 +325,30 @@ export async function bootstrap(
           expires: login.expiresAt,
         });
         response.setHeader('cache-control', 'no-store');
-        response.redirect(303, '/oauth/continue?ticket=' + encodeURIComponent(input.data.ticket) + '&lang=' + getOAuthLanguage(request));
+        response.redirect(
+          303,
+          '/oauth/continue?ticket=' +
+            encodeURIComponent(input.data.ticket) +
+            '&lang=' +
+            getOAuthLanguage(request),
+        );
       } catch (error: unknown) {
         if (error instanceof ConflictException) {
           setOAuthHtmlHeaders(response);
           const body: unknown = request.body;
-          const ticket = typeof body === 'object' && body !== null && 'ticket' in body && typeof body.ticket === 'string'
-            ? body.ticket : '';
-          response.status(409).send(renderOAuthRegistrationConflict({
-            language: getOAuthLanguage(request),
-            ticket: /^[A-Za-z0-9_-]{43}$/.test(ticket) ? ticket : '',
-          }));
+          const ticket =
+            typeof body === 'object' &&
+            body !== null &&
+            'ticket' in body &&
+            typeof body.ticket === 'string'
+              ? body.ticket
+              : '';
+          response.status(409).send(
+            renderOAuthRegistrationConflict({
+              language: getOAuthLanguage(request),
+              ticket: /^[A-Za-z0-9_-]{43}$/.test(ticket) ? ticket : '',
+            }),
+          );
         } else {
           handleOAuthError(error, response);
         }
@@ -341,15 +364,17 @@ export async function bootstrap(
         if (session === null) throw new UnauthorizedException('Authentication required');
         const user = await authService.authenticate(session);
         setOAuthHtmlHeaders(response);
-        response.send(renderOAuthConsentPage({
-          language: getOAuthLanguage(request),
-          pageUrl: request.originalUrl,
-          ticket,
-          clientName: authorization.clientName,
-          scope: authorization.scope,
-          accountEmail: user.email,
-          continuing: true,
-        }));
+        response.send(
+          renderOAuthConsentPage({
+            language: getOAuthLanguage(request),
+            pageUrl: request.originalUrl,
+            ticket,
+            clientName: authorization.clientName,
+            scope: authorization.scope,
+            accountEmail: user.email,
+            continuing: true,
+          }),
+        );
       } catch (error: unknown) {
         handleOAuthError(error, response);
       }

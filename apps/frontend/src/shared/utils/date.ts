@@ -1,4 +1,4 @@
-import { currentLanguage } from '../i18n/language';
+import { currentLanguage } from '../i18n/language-store';
 export function toDateTimeLocal(date: Date): string {
   const offsetMs = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);

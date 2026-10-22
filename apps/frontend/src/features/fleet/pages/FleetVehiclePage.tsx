@@ -88,7 +88,8 @@ export function FleetVehiclePage() {
       setImageDescription('');
       await queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-images', vehicleId] });
     },
-    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const blockMutation = useMutation({
@@ -107,7 +108,8 @@ export function FleetVehiclePage() {
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
-    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const removeBlockMutation = useMutation({
@@ -118,7 +120,8 @@ export function FleetVehiclePage() {
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
-    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) =>
+      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const images = imagesQuery.data ?? [];
@@ -156,8 +159,9 @@ export function FleetVehiclePage() {
       <section className="detail-card stack-md">
         <h2>{tr('Maintenance blocks')}</h2>
         <p className="muted">
-          A block makes the car unavailable for the whole interval. Overlapping blocks are rejected
-          by the database.
+          {tr(
+            'A block makes the car unavailable for the whole interval. Overlapping blocks are rejected by the database.',
+          )}{' '}
         </p>
         <QueryPanel
           isPending={blocksQuery.isPending}
@@ -170,9 +174,9 @@ export function FleetVehiclePage() {
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>From</th>
+                  <th>{tr('From')}</th>
                   <th>{tr('To')}</th>
-                  <th>Reason</th>
+                  <th>{tr('Reason')}</th>
                   <th />
                 </tr>
               </thead>
@@ -191,7 +195,9 @@ export function FleetVehiclePage() {
                           setActionError(null);
                           removeBlockMutation.mutate(block.id);
                         }}
-                      >{tr('Remove')}</button>
+                      >
+                        {tr('Remove')}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -204,14 +210,16 @@ export function FleetVehiclePage() {
           <h3>{tr('Plan maintenance')}</h3>
           <div className="form-grid">
             <label>
-              From
+              {tr('From')}{' '}
               <input
                 type="datetime-local"
                 value={blockStart}
                 onChange={(event) => setBlockStart(event.target.value)}
               />
             </label>
-            <label>{tr('To')}<input
+            <label>
+              {tr('To')}
+              <input
                 type="datetime-local"
                 value={blockEnd}
                 onChange={(event) => setBlockEnd(event.target.value)}
@@ -219,7 +227,7 @@ export function FleetVehiclePage() {
             </label>
           </div>
           <label>
-            Reason
+            {tr('Reason')}{' '}
             <input
               maxLength={240}
               value={blockReason}
@@ -240,7 +248,7 @@ export function FleetVehiclePage() {
               blockMutation.mutate();
             }}
           >
-            {blockMutation.isPending ? 'Saving…' : 'Add block'}
+            {tr(blockMutation.isPending ? 'Saving…' : 'Add block')}
           </button>
         </div>
       </section>
@@ -283,7 +291,9 @@ export function FleetVehiclePage() {
                               .map(({ url, description }) => ({ url, description })),
                           );
                         }}
-                      >{tr('Remove')}</button>
+                      >
+                        {tr('Remove')}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -295,14 +305,18 @@ export function FleetVehiclePage() {
         <div className="fleet-editor stack-md">
           <h3>{tr('Add a photo')}</h3>
           <div className="form-grid">
-            <label>{tr('Image URL')}<input
+            <label>
+              {tr('Image URL')}
+              <input
                 maxLength={2048}
                 placeholder="https://…"
                 value={imageUrl}
                 onChange={(event) => setImageUrl(event.target.value)}
               />
             </label>
-            <label>{tr('Description')}<input
+            <label>
+              {tr('Description')}
+              <input
                 maxLength={240}
                 value={imageDescription}
                 onChange={(event) => setImageDescription(event.target.value)}
@@ -326,10 +340,12 @@ export function FleetVehiclePage() {
               ]);
             }}
           >
-            {imagesMutation.isPending ? 'Saving…' : 'Add photo'}
+            {tr(imagesMutation.isPending ? 'Saving…' : 'Add photo')}
           </button>
           {images.length >= MAX_IMAGES && (
-            <p className="muted">The gallery is limited to {MAX_IMAGES} photos.</p>
+            <p className="muted">
+              {tr('The gallery is limited to')} {MAX_IMAGES} {tr('photos.')}
+            </p>
           )}
         </div>
       </section>
@@ -416,9 +432,7 @@ export function FleetVehiclePage() {
                     <td>{tr(event.eventType)}</td>
                     <td>{event.status === null ? '—' : tr(event.status)}</td>
                     <td>
-                      {event.odometerKm === null
-                        ? '—'
-                        : `${formatNumber(event.odometerKm)} km`}
+                      {event.odometerKm === null ? '—' : `${formatNumber(event.odometerKm)} km`}
                     </td>
                     <td>{event.branchName ?? '—'}</td>
                   </tr>

@@ -69,14 +69,16 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
     mutationFn: (input: { id: string; status: 'PAID' | 'FAILED' }) =>
       setPaymentStatus(input.id, { status: input.status }),
     onSuccess: refresh,
-    onError: (error: Error) => setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) =>
+      setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const refundMutation = useMutation({
     mutationFn: (input: { id: string; amount: number }) =>
       refundPayment(input.id, { amount: input.amount }),
     onSuccess: refresh,
-    onError: (error: Error) => setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) =>
+      setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const submit = form.handleSubmit(async (values) => {
@@ -91,7 +93,13 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
       form.reset({ kind: values.kind, method: values.method, amount: '' });
       await refresh();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error instanceof Error ? error.message : 'Could not record the payment');
+      setErrorMessage(
+        error instanceof ApiError
+          ? error.getLocalizedMessage()
+          : error instanceof Error
+            ? error.message
+            : 'Could not record the payment',
+      );
     }
   });
 
@@ -99,7 +107,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
 
   return (
     <section className="detail-card stack-md">
-      <h2>Payments</h2>
+      <h2>{tr('Payments')}</h2>
 
       <QueryPanel
         isPending={statementQuery.isPending}
@@ -161,7 +169,9 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                           type="button"
                           disabled={statusMutation.isPending}
                           onClick={() => statusMutation.mutate({ id: payment.id, status: 'PAID' })}
-                        >{tr('Mark paid')}</button>
+                        >
+                          {tr('Mark paid')}
+                        </button>
                         <button
                           className="button button-secondary"
                           type="button"
@@ -169,7 +179,9 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                           onClick={() =>
                             statusMutation.mutate({ id: payment.id, status: 'FAILED' })
                           }
-                        >{tr('Failed')}</button>
+                        >
+                          {tr('Failed')}
+                        </button>
                       </div>
                     )}
                     {payment.status === 'PAID' && payment.kind !== 'REFUND' && (
@@ -181,7 +193,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                           refundMutation.mutate({ id: payment.id, amount: payment.amount })
                         }
                       >
-                        Refund in full
+                        {tr('Refund in full')}{' '}
                       </button>
                     )}
                   </td>
@@ -210,21 +222,29 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
           void submit(event);
         }}
       >
-        <h3>Record a payment ({currency})</h3>
+        <h3>
+          {tr('Record a payment')} ({currency})
+        </h3>
         <div className="form-grid">
-          <label>{tr('Kind')}<select {...form.register('kind')}>
+          <label>
+            {tr('Kind')}
+            <select {...form.register('kind')}>
               <option value="RENTAL">{tr('Rental')}</option>
             </select>
           </label>
-          <label>{tr('Method')}<select {...form.register('method')}>
+          <label>
+            {tr('Method')}
+            <select {...form.register('method')}>
               {PAYMENT_METHODS.map((method) => (
                 <option key={method} value={method}>
-                  {method}
+                  {tr(method)}
                 </option>
               ))}
             </select>
           </label>
-          <label>{tr('Amount')}<input inputMode="decimal" {...form.register('amount')} />
+          <label>
+            {tr('Amount')}
+            <input inputMode="decimal" {...form.register('amount')} />
             <span className="field-error">{tr(form.formState.errors.amount?.message ?? '')}</span>
           </label>
         </div>

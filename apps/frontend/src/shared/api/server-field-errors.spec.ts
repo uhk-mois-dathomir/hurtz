@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ApiError } from './http';
 import { splitServerFieldErrors, summarizeServerError } from './server-field-errors';
+
+import { setLanguage } from '../i18n/language-store';
+
+beforeEach(() => setLanguage('en'));
+afterEach(() => setLanguage('cs'));
 
 const FIELDS = ['email', 'password', 'openingHours'] as const;
 
@@ -87,4 +92,19 @@ describe('summarizeServerError', () => {
   it('reports nothing when there is no error', () => {
     expect(summarizeServerError(null, { fields: [], unassigned: [] })).toBeNull();
   });
+});
+
+it('translates server field constraints and unmatched summaries in Czech', () => {
+  setLanguage('cs');
+  const error = new ApiError('Validation failed', 400, {
+    email: ['email must be an email'],
+    password: ['password must be longer than or equal to 10 characters'],
+    vehicleId: ['vehicleId must be a UUID'],
+  });
+  const assigned = splitServerFieldErrors(error, FIELDS);
+  expect(assigned.fields).toEqual([
+    { name: 'email', message: 'Zadejte platnou e-mailovou adresu.' },
+    { name: 'password', message: 'Zadejte alespoň 10 znaků.' },
+  ]);
+  expect(summarizeServerError(error, assigned)).toBe('Zadejte platný identifikátor.');
 });

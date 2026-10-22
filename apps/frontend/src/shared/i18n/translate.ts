@@ -1,4 +1,5 @@
-import { useLanguage, type Language } from './language';
+import { useLanguage } from './language';
+import type { Language } from './language-store';
 import { csText } from './texts';
 
 /** Translate a label or validation message when the user changes language. */

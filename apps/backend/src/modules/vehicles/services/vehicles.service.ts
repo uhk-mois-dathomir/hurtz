@@ -104,7 +104,8 @@ export class VehiclesService {
 
   async getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {
     const vehicle = await this.vehiclesRepository.findById(id);
-    if (vehicle === null) throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
+    if (vehicle === null)
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     return vehicle;
   }
 
@@ -144,13 +145,22 @@ export class VehiclesService {
       throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
-      throw new ConflictException({ message: 'Vehicle is not ready for pickup. Check its status.', code: 'VEHICLE_NOT_READY_FOR_PICKUP' });
+      throw new ConflictException({
+        message: 'Vehicle is not ready for pickup. Check its status.',
+        code: 'VEHICLE_NOT_READY_FOR_PICKUP',
+      });
     }
     if (pickupBranchId !== undefined && pickupBranchId !== vehicle.branchId) {
-      throw new ConflictException({ message: 'Vehicle is not at the scheduled pickup branch.', code: 'VEHICLE_WRONG_PICKUP_BRANCH' });
+      throw new ConflictException({
+        message: 'Vehicle is not at the scheduled pickup branch.',
+        code: 'VEHICLE_WRONG_PICKUP_BRANCH',
+      });
     }
     if (odometerKm < vehicle.odometerKm) {
-      throw new BadRequestException({ message: 'Pickup odometer cannot be lower than the last recorded reading.', code: 'VEHICLE_PICKUP_ODOMETER_DECREASE' });
+      throw new BadRequestException({
+        message: 'Pickup odometer cannot be lower than the last recorded reading.',
+        code: 'VEHICLE_PICKUP_ODOMETER_DECREASE',
+      });
     }
 
     vehicle.odometerKm = odometerKm;
@@ -176,10 +186,16 @@ export class VehiclesService {
       throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     if (vehicle.status !== VehicleStatus.RENTED) {
-      throw new ConflictException({ message: 'Vehicle is not currently rented.', code: 'VEHICLE_NOT_RENTED' });
+      throw new ConflictException({
+        message: 'Vehicle is not currently rented.',
+        code: 'VEHICLE_NOT_RENTED',
+      });
     }
     if (odometerKm < vehicle.odometerKm) {
-      throw new BadRequestException({ message: 'Return odometer cannot be lower than the last recorded reading.', code: 'VEHICLE_RETURN_ODOMETER_DECREASE' });
+      throw new BadRequestException({
+        message: 'Return odometer cannot be lower than the last recorded reading.',
+        code: 'VEHICLE_RETURN_ODOMETER_DECREASE',
+      });
     }
 
     if (returnBranch !== undefined && returnBranch.id !== vehicle.branchId) {
@@ -281,7 +297,11 @@ export class VehiclesService {
       update.status !== vehicle.status &&
       (update.status === VehicleStatus.RENTED || vehicle.status === VehicleStatus.RENTED)
     ) {
-      throw new ConflictException({ message: 'Rental status is managed through vehicle pickup and return; it cannot be changed manually.', code: 'VEHICLE_RENTAL_STATUS_LOCKED' });
+      throw new ConflictException({
+        message:
+          'Rental status is managed through vehicle pickup and return; it cannot be changed manually.',
+        code: 'VEHICLE_RENTAL_STATUS_LOCKED',
+      });
     }
 
     if (update.make !== undefined) vehicle.make = requireNonBlank(update.make, 'Make');
@@ -302,7 +322,10 @@ export class VehiclesService {
     }
     if (update.odometerKm !== undefined) {
       if (update.odometerKm < vehicle.odometerKm) {
-        throw new BadRequestException({ message: 'The odometer reading cannot be lower than the previously recorded value.', code: 'VEHICLE_ODOMETER_DECREASE' });
+        throw new BadRequestException({
+          message: 'The odometer reading cannot be lower than the previously recorded value.',
+          code: 'VEHICLE_ODOMETER_DECREASE',
+        });
       }
       vehicle.odometerKm = update.odometerKm;
     }

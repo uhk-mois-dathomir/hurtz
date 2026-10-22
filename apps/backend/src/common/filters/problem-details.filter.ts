@@ -45,7 +45,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       status,
       detail,
       code: this.getCode(exception, status),
-      ...(this.getParameters(exception) !== undefined ? { params: this.getParameters(exception) } : {}),
+      ...(this.getParameters(exception) !== undefined
+        ? { params: this.getParameters(exception) }
+        : {}),
       instance: request.originalUrl,
       requestId: request.requestId,
       ...(exception instanceof ValidationProblemException ? { errors: exception.fieldErrors } : {}),
@@ -72,52 +74,66 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 
   private getTitle(status: number): string {
-    switch (status) {
-      case HttpStatus.BAD_REQUEST:
-        return 'Bad Request';
-      case HttpStatus.UNAUTHORIZED:
-        return 'Unauthorized';
-      case HttpStatus.FORBIDDEN:
-        return 'Forbidden';
-      case HttpStatus.NOT_FOUND:
-        return 'Not Found';
-      case HttpStatus.CONFLICT:
-        return 'Conflict';
-      case HttpStatus.TOO_MANY_REQUESTS:
-        return 'Too Many Requests';
-      default:
-        return status >= HttpStatus.INTERNAL_SERVER_ERROR ? 'Internal Server Error' : 'Request Failed';
-    }
+    const titles: Readonly<Record<number, string>> = {
+      [HttpStatus.BAD_REQUEST]: 'Bad Request',
+      [HttpStatus.UNAUTHORIZED]: 'Unauthorized',
+      [HttpStatus.FORBIDDEN]: 'Forbidden',
+      [HttpStatus.NOT_FOUND]: 'Not Found',
+      [HttpStatus.CONFLICT]: 'Conflict',
+      [HttpStatus.TOO_MANY_REQUESTS]: 'Too Many Requests',
+    };
+    return (
+      titles[status] ??
+      (status >= Number(HttpStatus.INTERNAL_SERVER_ERROR)
+        ? 'Internal Server Error'
+        : 'Request Failed')
+    );
   }
 
   private getCode(exception: unknown, status: number): string {
     if (exception instanceof ValidationProblemException) return 'VALIDATION_FAILED';
     if (exception instanceof HttpException) {
       const body: unknown = exception.getResponse();
-      if (typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(body.code)) {
+      if (
+        typeof body === 'object' &&
+        body !== null &&
+        'code' in body &&
+        typeof body.code === 'string' &&
+        /^[A-Z][A-Z0-9_]*$/.test(body.code)
+      )
         return body.code;
-      }
     }
-    switch (status) {
-      case HttpStatus.BAD_REQUEST: return 'BAD_REQUEST';
-      case HttpStatus.UNAUTHORIZED: return 'AUTH_REQUIRED';
-      case HttpStatus.FORBIDDEN: return 'FORBIDDEN';
-      case HttpStatus.NOT_FOUND: return 'NOT_FOUND';
-      case HttpStatus.CONFLICT: return 'CONFLICT';
-      case HttpStatus.TOO_MANY_REQUESTS: return 'RATE_LIMITED';
-      default: return status >= 500 ? 'INTERNAL_ERROR' : 'HTTP_ERROR';
-    }
+    const codes: Readonly<Record<number, string>> = {
+      [HttpStatus.BAD_REQUEST]: 'BAD_REQUEST',
+      [HttpStatus.UNAUTHORIZED]: 'AUTH_REQUIRED',
+      [HttpStatus.FORBIDDEN]: 'FORBIDDEN',
+      [HttpStatus.NOT_FOUND]: 'NOT_FOUND',
+      [HttpStatus.CONFLICT]: 'CONFLICT',
+      [HttpStatus.TOO_MANY_REQUESTS]: 'RATE_LIMITED',
+    };
+    return (
+      codes[status] ??
+      (status >= Number(HttpStatus.INTERNAL_SERVER_ERROR) ? 'INTERNAL_ERROR' : 'HTTP_ERROR')
+    );
   }
 
-  private getParameters(exception: unknown): Readonly<Record<string, string | number | boolean>> | undefined {
+  private getParameters(
+    exception: unknown,
+  ): Readonly<Record<string, string | number | boolean>> | undefined {
     if (!(exception instanceof HttpException)) return undefined;
     const response: unknown = exception.getResponse();
-    if (typeof response !== 'object' || response === null || !('params' in response)) return undefined;
+    if (typeof response !== 'object' || response === null || !('params' in response))
+      return undefined;
     const value: unknown = response.params;
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
     const params: Record<string, string | number | boolean> = {};
     for (const [key, entry] of Object.entries(value)) {
-      if ((typeof entry === 'string' && entry.length <= 256) || (typeof entry === 'number' && Number.isFinite(entry)) || typeof entry === 'boolean') params[key] = entry;
+      if (
+        (typeof entry === 'string' && entry.length <= 256) ||
+        (typeof entry === 'number' && Number.isFinite(entry)) ||
+        typeof entry === 'boolean'
+      )
+        params[key] = entry;
     }
     return Object.keys(params).length ? params : undefined;
   }

@@ -40,7 +40,11 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
       {
         provide: ReservationsService,
         useValue: {
-          getPaymentContext: async () => ({ currency: 'CZK', totalPrice: 1, canCollectPayment: true }),
+          getPaymentContext: async () => ({
+            currency: 'CZK',
+            totalPrice: 1,
+            canCollectPayment: true,
+          }),
           getByCustomerId: async () => {
             throw new NotFoundException('Reservation not found');
           },
@@ -85,10 +89,31 @@ describe('PaymentsService', () => {
   it('explains the remaining balance when a new payment is too high', async () => {
     const { service } = await fixture();
     await assert.rejects(
-      service.create({ reservationId: 'booking', kind: PaymentKind.RENTAL, method: PaymentMethod.CASH, amount: 0.91 }, 'admin'),
+      service.create(
+        {
+          reservationId: 'booking',
+          kind: PaymentKind.RENTAL,
+          method: PaymentMethod.CASH,
+          amount: 0.91,
+        },
+        'admin',
+      ),
       (error: unknown) => error instanceof ConflictException && error.message.includes('0.90 CZK'),
     );
-    assert.equal((await service.create({ reservationId: 'booking', kind: PaymentKind.RENTAL, method: PaymentMethod.CASH, amount: 0.9 }, 'admin')).amount, 0.9);
+    assert.equal(
+      (
+        await service.create(
+          {
+            reservationId: 'booking',
+            kind: PaymentKind.RENTAL,
+            method: PaymentMethod.CASH,
+            amount: 0.9,
+          },
+          'admin',
+        )
+      ).amount,
+      0.9,
+    );
   });
   it('rechecks the remaining balance when confirming a pending payment', async () => {
     const { service, payment } = await fixture();

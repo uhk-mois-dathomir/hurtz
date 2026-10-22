@@ -878,19 +878,8 @@ describe('authenticated rental lifecycle e2e', () => {
         amount: 1000.01,
       },
     });
-    assert.equal(overpayment.response.status, 201);
-    const excessiveId = getObject(overpayment.body).id;
-    assert.ok(typeof excessiveId === 'string');
-    assert.equal(
-      (
-        await request(`/payments/${excessiveId}/status`, {
-          method: 'PATCH',
-          cookie: fixture.admin,
-          body: { status: 'PAID' },
-        })
-      ).response.status,
-      409,
-    );
+    assert.equal(overpayment.response.status, 409);
+    assert.equal(getObject(overpayment.body).code, 'PAYMENT_EXCEEDS_REMAINING');
     assert.equal(
       (
         await request(`/payments/reservations/${fixture.reservationId}`, {
@@ -906,7 +895,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const pageBody = getObject(page.body);
     assert.equal(pageBody.page, 1);
     assert.equal(pageBody.limit, 1);
-    assert.equal(pageBody.total, 4);
+    assert.equal(pageBody.total, 3);
     assert.ok(Array.isArray(pageBody.items));
     assert.equal(pageBody.items.length, 1);
     const uncounted = await request(
@@ -919,7 +908,7 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.ok(Array.isArray(uncountedBody.items));
     assert.equal(uncountedBody.items.length, 1);
     const uncountedLast = await request(
-      `/payments/reservations/${fixture.reservationId}?page=4&limit=1&includeTotal=false`,
+      `/payments/reservations/${fixture.reservationId}?page=3&limit=1&includeTotal=false`,
       { cookie: fixture.customer },
     );
     assert.equal(getObject(uncountedLast.body).hasMore, false);
@@ -1169,6 +1158,65 @@ describe('authenticated rental lifecycle e2e', () => {
         await runner.release();
       }
     }
+  });
+
+  it('keeps an early pickup unavailable before its planned start through REST and database writes', async () => {
+    const fixture = await createRentalFixture();
+    const plannedStart = new Date(Date.now() + 3 * 3600000);
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      plannedStart,
+      fixture.reservationId,
+    ]);
+    const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 100 },
+    });
+    assert.equal(pickup.response.status, 200);
+    assert.equal(getObject(pickup.body).startAt, plannedStart.toISOString());
+    const startAt = new Date(Date.now() + 30 * 60000);
+    const endAt = new Date(startAt.getTime() + 3600000);
+    const available = await request(
+      `/reservations/availability?startAt=${startAt.toISOString()}&endAt=${endAt.toISOString()}`,
+    );
+    assert.equal(available.response.status, 200);
+    assert.deepEqual(getObject(available.body).items, []);
+    const quote = await request('/reservations/quote', {
+      method: 'POST',
+      body: { vehicleId: fixture.vehicleId, startAt, endAt },
+    });
+    assert.equal(quote.response.status, 409);
+    assert.equal(getObject(quote.body).code, 'RESERVATION_OVERLAP');
+
+    const reservations = dataSource.getRepository(Reservation);
+    const original = await reservations.findOneByOrFail({ id: fixture.reservationId });
+    await assert.rejects(
+      reservations.save(
+        reservations.create({
+          ...original,
+          id: undefined,
+          reservationNumber: undefined,
+          startAt,
+          endAt,
+          pickupAt: null,
+          pickupOdometerKm: null,
+          driverVerificationSnapshot: null,
+        }),
+      ),
+      (error) => hasConstraint(error, 'reservations_no_overlap'),
+    );
+    const blocks = dataSource.getRepository(VehicleBlock);
+    await assert.rejects(
+      blocks.save(
+        blocks.create({
+          vehicleId: fixture.vehicleId,
+          startAt,
+          endAt,
+          reason: 'Early pickup conflict',
+        }),
+      ),
+      (error) => hasConstraint(error, 'rental_calendar_no_overlap'),
+    );
   });
 
   it('blocks pickup without category B and leaves vehicle and reservation untouched', async () => {

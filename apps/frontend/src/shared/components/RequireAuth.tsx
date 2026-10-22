@@ -26,7 +26,11 @@ export function RequireAuth({ role }: RequireAuthProps) {
   if (userQuery.data === undefined) {
     if (!isUnauthenticated(userQuery.error)) {
       return (
-        <div className="error-panel">{userQuery.error instanceof ApiError ? userQuery.error.getLocalizedMessage() : userQuery.error?.message ?? tr('Session check failed')}</div>
+        <div className="error-panel">
+          {userQuery.error instanceof ApiError
+            ? userQuery.error.getLocalizedMessage()
+            : (userQuery.error?.message ?? tr('Session check failed'))}
+        </div>
       );
     }
     const redirect = encodeURIComponent(location.pathname + location.search);

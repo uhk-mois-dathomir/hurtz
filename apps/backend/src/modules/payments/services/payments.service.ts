@@ -57,9 +57,16 @@ export class PaymentsService {
     return this.write(async () => {
       const reservation = await this.reservations.getPaymentContext(input.reservationId);
       if (!reservation.canCollectPayment) {
-        throw new ConflictException({ message: 'Payments cannot be recorded for a cancelled or missed reservation.', code: 'PAYMENT_RESERVATION_CLOSED' });
+        throw new ConflictException({
+          message: 'Payments cannot be recorded for a cancelled or missed reservation.',
+          code: 'PAYMENT_RESERVATION_CLOSED',
+        });
       }
-      await this.assertRentalPaymentFits(input.reservationId, this.toCents(input.amount), reservation);
+      await this.assertRentalPaymentFits(
+        input.reservationId,
+        this.toCents(input.amount),
+        reservation,
+      );
       const payment = await this.payments.insert({
         reservationId: input.reservationId,
         kind: input.kind,
@@ -81,19 +88,31 @@ export class PaymentsService {
     actorUserId: string,
   ): Promise<PaymentResponseDto> {
     const candidate = await this.payments.findById(id);
-    if (candidate === null) throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
+    if (candidate === null)
+      throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
     return this.write(async () => {
       const reservation = await this.reservations.getPaymentContext(candidate.reservationId);
       const payment = await this.payments.findForUpdate(id);
-      if (payment === null) throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
+      if (payment === null)
+        throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
       if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
       if (payment.status !== PaymentStatus.PENDING)
-        throw new ConflictException({ message: 'A processed payment cannot change status.', code: 'PAYMENT_ALREADY_PROCESSED' });
+        throw new ConflictException({
+          message: 'A processed payment cannot change status.',
+          code: 'PAYMENT_ALREADY_PROCESSED',
+        });
       if (status === PaymentStatus.PAID) {
         if (!reservation.canCollectPayment) {
-          throw new ConflictException({ message: 'Payment cannot be collected for a cancelled or missed reservation.', code: 'PAYMENT_RESERVATION_CLOSED' });
+          throw new ConflictException({
+            message: 'Payment cannot be collected for a cancelled or missed reservation.',
+            code: 'PAYMENT_RESERVATION_CLOSED',
+          });
         }
-        await this.assertRentalPaymentFits(payment.reservationId, this.toCents(payment.amount), reservation);
+        await this.assertRentalPaymentFits(
+          payment.reservationId,
+          this.toCents(payment.amount),
+          reservation,
+        );
       }
       payment.status = status;
       payment.paidAt = status === PaymentStatus.PAID ? new Date() : null;
@@ -106,13 +125,18 @@ export class PaymentsService {
   async refund(id: string, amount: number, actorUserId: string): Promise<PaymentResponseDto> {
     const cents = this.toCents(amount);
     const candidate = await this.payments.findById(id);
-    if (candidate === null) throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
+    if (candidate === null)
+      throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
     return this.write(async () => {
       await this.reservations.getPaymentContext(candidate.reservationId);
       const original = await this.payments.findForUpdate(id);
-      if (original === null) throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
+      if (original === null)
+        throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
       if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
-        throw new ConflictException({ message: 'Only a paid rental payment can be refunded.', code: 'PAYMENT_REFUND_SOURCE_INVALID' });
+        throw new ConflictException({
+          message: 'Only a paid rental payment can be refunded.',
+          code: 'PAYMENT_REFUND_SOURCE_INVALID',
+        });
       }
       const refunded = await this.payments.refundedAmount(id);
       const remainingCents = this.toCents(original.amount) - Math.round(refunded * 100);
@@ -166,7 +190,10 @@ export class PaymentsService {
       amount > 99999999.99 ||
       Math.abs(amount * 100 - cents) > 0.000001
     ) {
-      throw new BadRequestException({ message: 'Amount must be positive with at most two decimal places.', code: 'PAYMENT_INVALID_AMOUNT' });
+      throw new BadRequestException({
+        message: 'Amount must be positive with at most two decimal places.',
+        code: 'PAYMENT_INVALID_AMOUNT',
+      });
     }
     return cents;
   }

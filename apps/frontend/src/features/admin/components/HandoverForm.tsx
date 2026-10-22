@@ -100,15 +100,29 @@ export function HandoverForm({
     >
       <h3>{title}</h3>
       <div className="form-grid">
-        <label>{tr('Odometer (km)')}<input inputMode="numeric" {...form.register('odometerKm')} />
+        <label>
+          {tr('Odometer (km)')}
+          <input inputMode="numeric" {...form.register('odometerKm')} />
           <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
-        <label>{tr('Fuel level (%)')}<input inputMode="numeric" placeholder={tr('optional')} {...form.register('fuelPercent')} />
-          <span className="field-error">{tr(form.formState.errors.fuelPercent?.message ?? '')}</span>
+        <label>
+          {tr('Fuel level (%)')}
+          <input
+            inputMode="numeric"
+            placeholder={tr('optional')}
+            {...form.register('fuelPercent')}
+          />
+          <span className="field-error">
+            {tr(form.formState.errors.fuelPercent?.message ?? '')}
+          </span>
         </label>
       </div>
-      <label>{tr('Condition notes')}<input maxLength={2000} placeholder={tr('optional')} {...form.register('conditionNotes')} />
-        <span className="field-error">{tr(form.formState.errors.conditionNotes?.message ?? '')}</span>
+      <label>
+        {tr('Condition notes')}
+        <input maxLength={2000} placeholder={tr('optional')} {...form.register('conditionNotes')} />
+        <span className="field-error">
+          {tr(form.formState.errors.conditionNotes?.message ?? '')}
+        </span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button
@@ -116,7 +130,7 @@ export function HandoverForm({
         type="submit"
         disabled={form.formState.isSubmitting}
       >
-        {form.formState.isSubmitting ? 'Saving…' : submitLabel}
+        {form.formState.isSubmitting ? tr('Saving…') : submitLabel}
       </button>
     </form>
   );

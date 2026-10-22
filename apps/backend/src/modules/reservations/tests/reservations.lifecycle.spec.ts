@@ -137,27 +137,49 @@ describe('ReservationsService rental lifecycle', () => {
           ReservationsService,
           { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
           { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
-          { provide: BranchesService, useValue: {
-            assertOpenAt: () => undefined,
-            getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
-          } },
-          { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => scenario.maintenance } },
-          { provide: TransactionHost, useValue: createTestTransactionHost({
-            transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
-          }) },
-          { provide: VehiclesService, useValue: {
-            getReservationVehicleForUpdate: async () => { locked = true; },
-            checkOutForRental: async () => { assert.equal(locked, true); checkedOut = true; },
-          } },
-          { provide: ReservationsRepository, useValue: {
-            findByIdForUpdate: async () => reservation,
-            hasOverlap: async () => scenario.overlap,
-            save: async () => reservation,
-            findById: async () => reservation,
-          } },
+          {
+            provide: BranchesService,
+            useValue: {
+              assertOpenAt: () => undefined,
+              getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
+            },
+          },
+          {
+            provide: VehicleBlocksRepository,
+            useValue: { hasOverlap: async () => scenario.maintenance },
+          },
+          {
+            provide: TransactionHost,
+            useValue: createTestTransactionHost({
+              transaction: async (callback: (manager: object) => Promise<void>) => callback({}),
+            }),
+          },
+          {
+            provide: VehiclesService,
+            useValue: {
+              getReservationVehicleForUpdate: async () => {
+                locked = true;
+              },
+              checkOutForRental: async () => {
+                assert.equal(locked, true);
+                checkedOut = true;
+              },
+            },
+          },
+          {
+            provide: ReservationsRepository,
+            useValue: {
+              findByIdForUpdate: async () => reservation,
+              hasOverlap: async () => scenario.overlap,
+              save: async () => reservation,
+              findById: async () => reservation,
+            },
+          },
         ],
       }).compile();
-      const pending = moduleRef.get(ReservationsService).pickupForAdmin(reservation.id, { odometerKm: 10_100 });
+      const pending = moduleRef
+        .get(ReservationsService)
+        .pickupForAdmin(reservation.id, { odometerKm: 10_100 });
       if (scenario.allowed) {
         assert.ok((await pending).pickupAt instanceof Date);
         assert.equal(checkedOut, true);
