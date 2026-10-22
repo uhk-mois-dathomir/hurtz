@@ -1,4 +1,7 @@
 import { useT } from '../../../shared/i18n/translate';
+import { currentLanguage } from '../../../shared/i18n/language';
+import { ApiError } from '../../../shared/api/http';
+import { formatMoney } from '../../../shared/utils/money';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -57,10 +60,10 @@ export function VehicleDetailPage() {
   });
 
   if (vehicleQuery.isLoading) {
-    return <div className="panel">Loading vehicle…</div>;
+    return <div className="panel">{tr('Loading vehicle…')}</div>;
   }
   if (vehicleQuery.isError) {
-    return <div className="error-panel">{vehicleQuery.error.message}</div>;
+    return <div className="error-panel">{vehicleQuery.error instanceof ApiError ? vehicleQuery.error.getLocalizedMessage() : vehicleQuery.error.message}</div>;
   }
   if (vehicle === undefined) {
     return <div className="panel">{tr('Vehicle not found.')}</div>;
@@ -69,7 +72,7 @@ export function VehicleDetailPage() {
   return (
     <section className="detail-layout">
       <div className="vehicle-visual" aria-hidden="true">
-        <span>{vehicle.category}</span>
+        <span>{tr(vehicle.category)}</span>
         <strong>
           {vehicle.make}
           <br />
@@ -86,11 +89,11 @@ export function VehicleDetailPage() {
         <dl className="spec-grid">
           <div>
             <dt>{tr('Transmission')}</dt>
-            <dd>{vehicle.transmission}</dd>
+            <dd>{tr(vehicle.transmission)}</dd>
           </div>
           <div>
             <dt>{tr('Fuel')}</dt>
-            <dd>{vehicle.fuelType}</dd>
+            <dd>{tr(vehicle.fuelType)}</dd>
           </div>
           <div>
             <dt>{tr('Seats')}</dt>
@@ -98,7 +101,7 @@ export function VehicleDetailPage() {
           </div>
           <div>
             <dt>{tr('Daily rate')}</dt>
-            <dd>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</dd>
+            <dd>{formatMoney(vehicle.dailyRate, vehicle.currency)}</dd>
           </div>
         </dl>
 
@@ -109,21 +112,21 @@ export function VehicleDetailPage() {
           </div>
           {!hasLocation && (
             <p className="muted">
-              Add location coordinates to the pick-up branch to enable the forecast.
+              {tr('Add location coordinates to the pick-up branch to enable the forecast.')}
             </p>
           )}
           {weatherQuery.isLoading && <p className="muted">{tr('Loading forecast…')}</p>}
           {weatherQuery.isError && weatherQuery.data === undefined && (
-            <p className="muted">Forecast is temporarily unavailable.</p>
+            <p className="muted">{tr('Forecast is temporarily unavailable.')}</p>
           )}
           {weatherQuery.data !== undefined &&
             (weatherQuery.data.isStale || weatherQuery.isError) && (
               <p className="muted" role="status">
-                Showing an older forecast because the weather provider is unavailable.
+                {tr('Showing an older forecast because the weather provider is unavailable.')}
                 {weatherQuery.data.fetchedAt !== undefined && (
                   <>
                     {' '}
-                    Last updated: {new Date(weatherQuery.data.fetchedAt).toLocaleString('cs-CZ')}.
+                    {tr('Last updated:')} {new Date(weatherQuery.data.fetchedAt).toLocaleString(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB')}.
                   </>
                 )}
               </p>
@@ -133,15 +136,15 @@ export function VehicleDetailPage() {
               {weatherQuery.data.days.slice(0, 4).map((day) => (
                 <div key={day.date}>
                   <strong>
-                    {new Date(`${day.date}T12:00:00`).toLocaleDateString('cs-CZ', {
+                    {new Date(`${day.date}T12:00:00`).toLocaleDateString(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB', {
                       weekday: 'short',
                     })}
                   </strong>
-                  <span>{weatherLabel(day.weatherCode)}</span>
+                  <span>{tr(weatherLabel(day.weatherCode))}</span>
                   <span>
                     {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
                   </span>
-                  <small>rain {day.precipitationProbabilityMax ?? '—'}%</small>
+                  <small>{tr('rain')} {day.precipitationProbabilityMax ?? '—'}%</small>
                 </div>
               ))}
             </div>

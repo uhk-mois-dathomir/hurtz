@@ -1,10 +1,10 @@
 import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
-import { useLanguage } from '../../../shared/i18n/language';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
 import { formatDateTime } from '../../../shared/utils/date';
+import { formatMoney } from '../../../shared/utils/money';
 import { getAdminDashboard, getAdminReservations } from '../api/admin.api';
 
 const UPCOMING_PICKUP_COUNT = 5;
@@ -17,7 +17,6 @@ function roundToMinute(timestamp: number): number {
 
 export function AdminDashboardPage() {
   const tr = useT();
-  const { language } = useLanguage();
   const dashboardQuery = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: getAdminDashboard,
@@ -61,26 +60,26 @@ export function AdminDashboardPage() {
         </div>
       </section>
 
-      <section className="dashboard-grid" aria-label="Operational metrics">
+      <section className="dashboard-grid" aria-label={tr('Operational metrics')}>
         <article className="metric-card">
           <span>{tr('Fleet')}</span>
           <strong>{dashboard.totalVehicles}</strong>
-          <small>{dashboard.availableVehicles} available</small>
+          <small>{dashboard.availableVehicles} {tr('available')}</small>
         </article>
         <article className="metric-card">
-          <span>Active bookings</span>
+          <span>{tr('Active bookings')}</span>
           <strong>{dashboard.activeReservations}</strong>
-          <small>{dashboard.todayPickups} pick-ups today</small>
+          <small>{dashboard.todayPickups} {tr('pick-ups today')}</small>
         </article>
         <article className="metric-card">
           <span>{tr('Maintenance')}</span>
           <strong>{dashboard.maintenanceVehicles}</strong>
-          <small>{dashboard.inactiveVehicles} inactive</small>
+          <small>{dashboard.inactiveVehicles} {tr('inactive')}</small>
         </article>
         <article className="metric-card">
           <span>{tr('Booked revenue')}</span>
-          <strong>{dashboard.bookedRevenue.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} Kč</strong>
-          <small>{dashboard.totalReservations} reservations total</small>
+          <strong>{formatMoney(dashboard.bookedRevenue, 'CZK')}</strong>
+          <small>{dashboard.totalReservations} {tr('reservations total')}</small>
         </article>
       </section>
 
@@ -88,7 +87,7 @@ export function AdminDashboardPage() {
         <div className="section-heading">
           <div>
             <p className="eyebrow">{tr('Next up')}</p>
-            <h2>Upcoming pick-ups</h2>
+            <h2>{tr('Upcoming pick-ups')}</h2>
           </div>
           <Link to="/admin/reservations">{tr('View all')}</Link>
         </div>
@@ -98,7 +97,7 @@ export function AdminDashboardPage() {
         )}
 
         {upcomingReservations.length === 0 ? (
-          <div className="panel">No upcoming confirmed reservations.</div>
+          <div className="panel">{tr('No upcoming confirmed reservations.')}</div>
         ) : (
           <table className="fleet-table">
             <thead>

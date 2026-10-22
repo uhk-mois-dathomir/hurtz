@@ -36,11 +36,11 @@ export function MyReservationsPage() {
       <section>
         <p className="eyebrow">{tr('Customer area')}</p>
         <h1>{tr('My reservations')}</h1>
-        <p className="muted">Only reservations belonging to your signed-in account are shown.</p>
+        <p className="muted">{tr('Only reservations belonging to your signed-in account are shown.')}</p>
       </section>
       {reservationsQuery.isLoading && <div className="panel">{tr('Loading reservations…')}</div>}
       {reservationsQuery.isError && (
-        <div className="error-panel">{reservationsQuery.error.message}</div>
+        <div className="error-panel">{reservationsQuery.error instanceof ApiError ? reservationsQuery.error.getLocalizedMessage() : reservationsQuery.error.message}</div>
       )}
       {reservations?.length === 0 && <div className="panel">{tr('No reservations found.')}</div>}
 
@@ -48,7 +48,7 @@ export function MyReservationsPage() {
         {reservations?.map((reservation) => (
           <article className="reservation-card" key={reservation.id}>
             <div>
-              <span className="pill">{reservation.status}</span>
+              <span className="pill">{tr(reservation.status)}</span>
               <h2>
                 {reservation.vehicle.make} {reservation.vehicle.model}
               </h2>
