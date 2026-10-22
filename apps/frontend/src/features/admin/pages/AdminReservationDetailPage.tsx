@@ -127,7 +127,7 @@ export function AdminReservationDetailPage() {
 
               {reservation.pickupAt !== null && (
                 <p className="muted">
-                  Picked up {formatDateTime(reservation.pickupAt)} ·{' '}
+                  {tr('Picked up')} {formatDateTime(reservation.pickupAt)} ·{' '}
                   {reservation.pickupOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
                   {reservation.pickupConditionNotes !== null &&
                     ` · ${reservation.pickupConditionNotes}`}
@@ -135,7 +135,7 @@ export function AdminReservationDetailPage() {
               )}
               {reservation.returnAt !== null && (
                 <p className="muted">
-                  Returned {formatDateTime(reservation.returnAt)} ·{' '}
+                  {tr('Returned')} {formatDateTime(reservation.returnAt)} ·{' '}
                   {reservation.returnOdometerKm?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
                   {reservation.returnConditionNotes !== null &&
                     ` · ${reservation.returnConditionNotes}`}

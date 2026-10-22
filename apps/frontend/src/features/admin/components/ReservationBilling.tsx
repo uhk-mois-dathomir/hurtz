@@ -233,7 +233,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
           type="submit"
           disabled={form.formState.isSubmitting}
         >
-          {form.formState.isSubmitting ? 'Saving…' : 'Record payment'}
+          {tr(form.formState.isSubmitting ? 'Saving…' : 'Record a payment')}
         </button>
       </form>
     </section>

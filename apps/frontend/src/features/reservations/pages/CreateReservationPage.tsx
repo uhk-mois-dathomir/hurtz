@@ -100,7 +100,7 @@ export function CreateReservationPage() {
     };
   };
 
-  if (vehicleQuery.isLoading) return <div className="panel">Loading vehicle…</div>;
+  if (vehicleQuery.isLoading) return <div className="panel">{tr('Loading vehicle…')}</div>;
   if (vehicleQuery.isError) return <div className="error-panel">{vehicleQuery.error instanceof ApiError ? vehicleQuery.error.getLocalizedMessage() : vehicleQuery.error.message}</div>;
   if (vehicleQuery.data === undefined) return <div className="panel">{tr('Vehicle not found.')}</div>;
 
@@ -113,19 +113,19 @@ export function CreateReservationPage() {
   if (reservation !== undefined) {
     return (
       <section className="success-card stack-md">
-        <p className="eyebrow">Reservation {reservation.reservationNumber} confirmed</p>
+        <p className="eyebrow">{tr('Reservation')} {reservation.reservationNumber} · {tr('CONFIRMED')}</p>
         <h1>
-          {vehicle.make} {vehicle.model} is yours.
+          {vehicle.make} {vehicle.model} · {tr('CONFIRMED')}
         </h1>
         <p>
           {formatDateTime(reservation.startAt)} → {formatDateTime(reservation.endAt)}
         </p>
         <p className="muted">
-          Pick-up at {reservation.pickupBranchNameSnapshot}, return at{' '}
+          {tr('Pick-up')}: {reservation.pickupBranchNameSnapshot}, {tr('Return')}: {' '}
           {reservation.returnBranchNameSnapshot}
         </p>
         <p className="price-large">
-          {formatMoney(reservation.totalPrice, reservation.currency)} total
+          {formatMoney(reservation.totalPrice, reservation.currency)} · {tr('Total')}
         </p>
 
         <Link className="button button-primary" to="/reservations">{tr('View my reservations')}</Link>
@@ -154,7 +154,7 @@ export function CreateReservationPage() {
               <dt className="muted">{tr('Rental period')}</dt>
               <dd>
                 {formatDateTime(quote.startAt)} → {formatDateTime(quote.endAt)} · {quote.rentalDays}{' '}
-                {quote.rentalDays === 1 ? 'day' : 'days'}
+                {tr(quote.rentalDays === 1 ? 'day' : 'days')}
               </dd>
             </div>
             <div>
@@ -189,7 +189,7 @@ export function CreateReservationPage() {
             <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
           </label>
           <label>{tr('Pick-up branch')}<select {...quotedField('pickupBranchId')}>
-              <option value="">Where the car is stationed ({vehicle.branchName})</option>
+              <option value="">{tr('Where the car is stationed')} ({vehicle.branchName})</option>
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
@@ -198,7 +198,7 @@ export function CreateReservationPage() {
             </select>
           </label>
           <label>{tr('Return branch')}<select {...quotedField('returnBranchId')}>
-              <option value="">Same as pick-up</option>
+              <option value="">{tr('Same as pick-up')}</option>
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
@@ -213,7 +213,7 @@ export function CreateReservationPage() {
 
         {userQuery.error instanceof ApiError && userQuery.error.status === 401 && (
           <div className="panel">
-            Sign in to complete your booking.{' '}
+            {tr('Sign in to complete your booking.')} {' '}
             <Link
               to={`/account?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
             >{tr('Sign in or register')}</Link>
@@ -231,7 +231,7 @@ export function CreateReservationPage() {
             type="submit"
             disabled={quoteMutation.isPending}
           >
-            {quoteMutation.isPending ? 'Checking price…' : 'Show price'}
+            {tr(quoteMutation.isPending ? 'Checking price…' : 'Show price')}
           </button>
         ) : (
           <>
@@ -246,8 +246,8 @@ export function CreateReservationPage() {
               onClick={() => confirmMutation.mutate(quote)}
             >
               {confirmMutation.isPending
-                ? 'Creating reservation…'
-                : `Confirm for ${formatMoney(quote.totalPrice, quote.currency)}`}
+                ? tr('Creating reservation…')
+                : `${tr('Confirm for')} ${formatMoney(quote.totalPrice, quote.currency)}`}
             </button>
             <button
               className="button button-secondary"
