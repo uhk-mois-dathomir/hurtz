@@ -46,7 +46,7 @@ export class BranchesService {
   async assertActive(name: string): Promise<void> {
     const branch = await this.branchesRepository.findByName(name.trim());
     if (branch === null || !branch.isActive) {
-      throw new ConflictException('Branch does not exist or is inactive');
+      throw new ConflictException({ message: 'Branch does not exist or is inactive.', code: 'BRANCH_NOT_ACTIVE' });
     }
   }
 
@@ -59,7 +59,7 @@ export class BranchesService {
   async getActiveById(id: string): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findById(id);
     if (branch === null || !branch.isActive)
-      throw new ConflictException('Branch does not exist or is inactive');
+      throw new ConflictException({ message: 'Branch does not exist or is inactive.', code: 'BRANCH_NOT_ACTIVE' });
     return BranchResponseDto.fromEntity(branch);
   }
 
@@ -69,7 +69,7 @@ export class BranchesService {
       throw new BadRequestException('Branch name cannot be blank');
     }
     if ((await this.branchesRepository.findByName(name)) !== null) {
-      throw new ConflictException('Branch already exists');
+      throw new ConflictException({ message: 'A branch with this name already exists.', code: 'BRANCH_NAME_EXISTS' });
     }
 
     const branch = this.branchesRepository.create(name);
@@ -88,7 +88,7 @@ export class BranchesService {
         isUniqueConstraintViolation(error, 'branches_pkey') ||
         isUniqueConstraintViolation(error, 'uq_branches_name')
       ) {
-        throw new ConflictException('Branch already exists');
+        throw new ConflictException({ message: 'A branch with this name already exists.', code: 'BRANCH_NAME_EXISTS' });
       }
       throw error;
     }
@@ -103,7 +103,7 @@ export class BranchesService {
       return await this.updateBranch(name, dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'uq_branches_name'))
-        throw new ConflictException('Branch already exists');
+        throw new ConflictException({ message: 'A branch with this name already exists.', code: 'BRANCH_NAME_EXISTS' });
       if (error instanceof QueryFailedError) {
         const cause: unknown = error.driverError;
         if (

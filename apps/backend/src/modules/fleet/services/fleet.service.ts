@@ -66,10 +66,10 @@ export class FleetService {
       return await this.createVehicle(dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
-        throw new ConflictException('Vehicle registration plate already exists');
+        throw new ConflictException({ message: 'A vehicle with this registration plate already exists.', code: 'VEHICLE_PLATE_EXISTS' });
       }
       if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
-        throw new ConflictException('Vehicle VIN already exists');
+        throw new ConflictException({ message: 'A vehicle with this VIN already exists.', code: 'VEHICLE_VIN_EXISTS' });
       }
       throw error;
     }
@@ -105,10 +105,10 @@ export class FleetService {
       return await this.updateVehicle(id, dto, actorUserId);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
-        throw new ConflictException('Vehicle registration plate already exists');
+        throw new ConflictException({ message: 'A vehicle with this registration plate already exists.', code: 'VEHICLE_PLATE_EXISTS' });
       }
       if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
-        throw new ConflictException('Vehicle VIN already exists');
+        throw new ConflictException({ message: 'A vehicle with this VIN already exists.', code: 'VEHICLE_VIN_EXISTS' });
       }
       throw error;
     }
@@ -152,7 +152,7 @@ export class FleetService {
     // Lock first so the availability check and state update cannot race.
     const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(id);
     if (dto.odometerKm !== undefined && vehicle.status === VehicleStatus.RENTED) {
-      throw new ConflictException('A rented vehicle odometer can only be updated upon return');
+      throw new ConflictException({ message: 'Update the odometer when returning the currently rented vehicle.', code: 'VEHICLE_ODOMETER_LOCKED' });
     }
     const registrationPlateChanged =
       dto.registrationPlate !== undefined &&
