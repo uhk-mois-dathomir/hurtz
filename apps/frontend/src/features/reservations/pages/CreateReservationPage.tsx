@@ -184,7 +184,7 @@ export function CreateReservationPage() {
           <label>{tr('Pick-up')}<input type="datetime-local" {...quotedField('startAt')} />
           </label>
           <label>{tr('Return')}<input type="datetime-local" {...quotedField('endAt')} />
-            <span className="field-error">{form.formState.errors.endAt?.message}</span>
+            <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
           </label>
           <label>{tr('Pick-up branch')}<select {...quotedField('pickupBranchId')}>
               <option value="">Where the car is stationed ({vehicle.branchName})</option>

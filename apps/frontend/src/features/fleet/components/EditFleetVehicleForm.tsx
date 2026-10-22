@@ -142,21 +142,21 @@ export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormPr
       <h2>{tr('Vehicle details')}</h2>
       <div className="form-grid">
         <label>{tr('Registration plate')}<input {...form.register('registrationPlate')} />
-          <span className="field-error">{form.formState.errors.registrationPlate?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.registrationPlate?.message ?? '')}</span>
         </label>
         <label>
           VIN
           <input maxLength={17} autoComplete="off" {...form.register('vin')} />
-          <span className="field-error">{form.formState.errors.vin?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.vin?.message ?? '')}</span>
           {vehicle.vin === null && (
             <span className="muted">{tr('Not recorded yet; it can be supplied here.')}</span>
           )}
         </label>
         <label>{tr('Make')}<input {...form.register('make')} />
-          <span className="field-error">{form.formState.errors.make?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.make?.message ?? '')}</span>
         </label>
         <label>{tr('Model')}<input {...form.register('model')} />
-          <span className="field-error">{form.formState.errors.model?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.model?.message ?? '')}</span>
         </label>
         <label>{tr('Category')}<select {...form.register('category')}>
             {CATEGORY_OPTIONS.map(([value, label]) => (
@@ -183,18 +183,18 @@ export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormPr
           </select>
         </label>
         <label>{tr('Seats')}<input inputMode="numeric" {...form.register('seats')} />
-          <span className="field-error">{form.formState.errors.seats?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
         </label>
         <label>
           Daily rate ({vehicle.currency})
           <input inputMode="decimal" {...form.register('dailyRate')} />
-          <span className="field-error">{form.formState.errors.dailyRate?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.dailyRate?.message ?? '')}</span>
         </label>
         <label>{tr('Odometer (km)')}<input inputMode="numeric" {...form.register('odometerKm')} />
-          <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
         <label>{tr('Branch')}<input {...form.register('branchName')} />
-          <span className="field-error">{form.formState.errors.branchName?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.branchName?.message ?? '')}</span>
         </label>
         <label>{tr('Status')}<select disabled={isOnRental} {...form.register('status')}>
             {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
@@ -206,10 +206,10 @@ export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormPr
           {isOnRental && <span className="muted">Rented — cleared by the return workflow.</span>}
         </label>
         <label>{tr('Latitude')}<input inputMode="decimal" {...form.register('latitude')} />
-          <span className="field-error">{form.formState.errors.latitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
         </label>
         <label>{tr('Longitude')}<input inputMode="decimal" {...form.register('longitude')} />
-          <span className="field-error">{form.formState.errors.longitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.longitude?.message ?? '')}</span>
         </label>
       </div>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}

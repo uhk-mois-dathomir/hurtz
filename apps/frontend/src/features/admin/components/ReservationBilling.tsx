@@ -225,7 +225,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
             </select>
           </label>
           <label>{tr('Amount')}<input inputMode="decimal" {...form.register('amount')} />
-            <span className="field-error">{form.formState.errors.amount?.message}</span>
+            <span className="field-error">{tr(form.formState.errors.amount?.message ?? '')}</span>
           </label>
         </div>
         <button

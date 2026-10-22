@@ -114,7 +114,7 @@ export function AccountPage() {
               autoComplete="name"
               onChange={(event) => setFullName(event.target.value)}
             />
-            <span className="field-error">{messageFor('fullName')}</span>
+            <span className="field-error">{tr(messageFor('fullName') ?? '')}</span>
           </label>
         )}
         <label>
@@ -126,7 +126,7 @@ export function AccountPage() {
             autoComplete="email"
             onChange={(event) => setEmail(event.target.value)}
           />
-          <span className="field-error">{messageFor('email')}</span>
+          <span className="field-error">{tr(messageFor('email') ?? '')}</span>
         </label>
         <label>{tr('Password')}<input
             type="password"
@@ -137,7 +137,7 @@ export function AccountPage() {
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <span className="field-error">{messageFor('password')}</span>
+          <span className="field-error">{tr(messageFor('password') ?? '')}</span>
         </label>
         {summary !== null && <div className="error-panel">{summary}</div>}
         <button type="submit" className="button button-primary" disabled={signInMutation.isPending}>

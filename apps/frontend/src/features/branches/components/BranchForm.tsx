@@ -167,19 +167,19 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
       <h2>{title}</h2>
       <div className="form-grid">
         <label>{tr('Name')}<input maxLength={120} {...form.register('name')} />
-          <span className="field-error">{form.formState.errors.name?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.name?.message ?? '')}</span>
         </label>
         <label>{tr('Address')}<input maxLength={240} placeholder={tr('optional')} {...form.register('address')} />
-          <span className="field-error">{form.formState.errors.address?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.address?.message ?? '')}</span>
         </label>
         <label>{tr('Time zone')}<input placeholder="Europe/Prague" {...form.register('timeZone')} />
-          <span className="field-error">{form.formState.errors.timeZone?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.timeZone?.message ?? '')}</span>
         </label>
         <label>{tr('Latitude')}<input inputMode="decimal" {...form.register('latitude')} />
-          <span className="field-error">{form.formState.errors.latitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
         </label>
         <label>{tr('Longitude')}<input inputMode="decimal" {...form.register('longitude')} />
-          <span className="field-error">{form.formState.errors.longitude?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.longitude?.message ?? '')}</span>
         </label>
       </div>
 
@@ -206,12 +206,12 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
                   Opens
                   <input placeholder="08:00" {...form.register(`openingHours.${index}.opensAt`)} />
                   <span className="field-error">
-                    {form.formState.errors.openingHours?.[index]?.opensAt?.message}
+                    {tr(form.formState.errors.openingHours?.[index]?.opensAt?.message ?? '')}
                   </span>
                 </label>
                 <label>{tr('Closes')}<input placeholder="18:00" {...form.register(`openingHours.${index}.closesAt`)} />
                   <span className="field-error">
-                    {form.formState.errors.openingHours?.[index]?.closesAt?.message}
+                    {tr(form.formState.errors.openingHours?.[index]?.closesAt?.message ?? '')}
                   </span>
                 </label>
                 <button

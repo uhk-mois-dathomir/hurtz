@@ -110,7 +110,7 @@ export function ChangeReservationDatesForm({
         <label>{tr('Pick-up')}<input type="datetime-local" disabled={isOnRental} {...dateField('startAt')} />
         </label>
         <label>{tr('Return')}<input type="datetime-local" {...dateField('endAt')} />
-          <span className="field-error">{form.formState.errors.endAt?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
         </label>
       </div>
 

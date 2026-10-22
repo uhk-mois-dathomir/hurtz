@@ -87,13 +87,13 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
           autoComplete="current-password"
           {...form.register('currentPassword')}
         />
-        <span className="field-error">{form.formState.errors.currentPassword?.message}</span>
+        <span className="field-error">{tr(form.formState.errors.currentPassword?.message ?? '')}</span>
       </label>
       <label>{tr('New password')}<input type="password" autoComplete="new-password" {...form.register('newPassword')} />
-        <span className="field-error">{form.formState.errors.newPassword?.message}</span>
+        <span className="field-error">{tr(form.formState.errors.newPassword?.message ?? '')}</span>
       </label>
       <label>{tr('Repeat new password')}<input type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
-        <span className="field-error">{form.formState.errors.confirmPassword?.message}</span>
+        <span className="field-error">{tr(form.formState.errors.confirmPassword?.message ?? '')}</span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button

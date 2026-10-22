@@ -126,10 +126,10 @@ export function VehicleSearchPage() {
         }}
       >
         <label>{tr('Pick-up')}<input type="datetime-local" {...form.register('startAt')} />
-          <span className="field-error">{form.formState.errors.startAt?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.startAt?.message ?? '')}</span>
         </label>
         <label>{tr('Return')}<input type="datetime-local" {...form.register('endAt')} />
-          <span className="field-error">{form.formState.errors.endAt?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
         </label>
         <label>{tr('Vehicle')}<input placeholder="Skoda Octavia" {...form.register('query')} />
         </label>
@@ -157,10 +157,10 @@ export function VehicleSearchPage() {
           </select>
         </label>
         <label>{tr('Minimum seats')}<input inputMode="numeric" placeholder="e.g. 5" {...form.register('seats')} />
-          <span className="field-error">{form.formState.errors.seats?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
         </label>
         <label>{tr('Max daily price')}<input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
-          <span className="field-error">{form.formState.errors.maxDailyRate?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.maxDailyRate?.message ?? '')}</span>
         </label>
         <label className="filter-branch">{tr('Branch')}<input list="vehicle-branches" placeholder="Any branch" {...form.register('branch')} />
           <datalist id="vehicle-branches">

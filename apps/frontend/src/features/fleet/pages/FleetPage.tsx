@@ -192,7 +192,7 @@ export function FleetPage() {
                     <p className="muted">{selectedVehicle.branchName}</p>
                   </div>
                   <label>{tr('Odometer (km)')}<input type="number" min="0" {...form.register('odometerKm')} />
-                    <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+                    <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
                   </label>
                   <label>{tr('Status')}<select disabled={isOnRental} {...form.register('status')}>
                       {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
@@ -207,11 +207,11 @@ export function FleetPage() {
                   </label>
                   <div className="form-grid">
                     <label>{tr('Latitude')}<input inputMode="decimal" {...form.register('latitude')} />
-                      <span className="field-error">{form.formState.errors.latitude?.message}</span>
+                      <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
                     </label>
                     <label>{tr('Longitude')}<input inputMode="decimal" {...form.register('longitude')} />
                       <span className="field-error">
-                        {form.formState.errors.longitude?.message}
+                        {tr(form.formState.errors.longitude?.message ?? '')}
                       </span>
                     </label>
                   </div>

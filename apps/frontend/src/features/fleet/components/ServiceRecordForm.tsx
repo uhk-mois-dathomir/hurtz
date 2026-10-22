@@ -95,16 +95,16 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
       <h3>{tr('Record a service')}</h3>
       <div className="form-grid">
         <label>{tr('Completed at')}<input type="datetime-local" {...form.register('completedAt')} />
-          <span className="field-error">{form.formState.errors.completedAt?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.completedAt?.message ?? '')}</span>
         </label>
         <label>{tr('Odometer (km)')}<input inputMode="numeric" {...form.register('odometerKm')} />
-          <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
         <label>{tr('Cost')}<input inputMode="decimal" {...form.register('cost')} />
-          <span className="field-error">{form.formState.errors.cost?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.cost?.message ?? '')}</span>
         </label>
         <label>{tr('Provider')}<input maxLength={120} placeholder={tr('optional')} {...form.register('provider')} />
-          <span className="field-error">{form.formState.errors.provider?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.provider?.message ?? '')}</span>
         </label>
       </div>
       <label>{tr('Linked maintenance block')}<select {...form.register('vehicleBlockId')}>
@@ -117,7 +117,7 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
         </select>
       </label>
       <label>{tr('Result')}<input maxLength={2000} {...form.register('result')} />
-        <span className="field-error">{form.formState.errors.result?.message}</span>
+        <span className="field-error">{tr(form.formState.errors.result?.message ?? '')}</span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
       <button

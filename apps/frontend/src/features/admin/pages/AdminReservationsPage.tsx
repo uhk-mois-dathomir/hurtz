@@ -94,7 +94,7 @@ export function AdminReservationsPage() {
         <label>{tr('Pick-up from')}<input type="datetime-local" {...form.register('startFrom')} />
         </label>
         <label>{tr('Pick-up to')}<input type="datetime-local" {...form.register('startTo')} />
-          <span className="field-error">{form.formState.errors.startTo?.message}</span>
+          <span className="field-error">{tr(form.formState.errors.startTo?.message ?? '')}</span>
         </label>
         <button className="button button-primary" type="submit">{tr('Apply filters')}</button>
       </form>

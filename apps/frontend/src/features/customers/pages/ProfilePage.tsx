@@ -173,19 +173,19 @@ export function ProfilePage() {
             >
               <div className="form-grid">
                 <label>{tr('Phone')}<input placeholder="+420 123 456 789" {...form.register('phone')} />
-                  <span className="field-error">{form.formState.errors.phone?.message}</span>
+                  <span className="field-error">{tr(form.formState.errors.phone?.message ?? '')}</span>
                 </label>
                 <label>{tr('Date of birth')}<input type="date" {...form.register('dateOfBirth')} />
-                  <span className="field-error">{form.formState.errors.dateOfBirth?.message}</span>
+                  <span className="field-error">{tr(form.formState.errors.dateOfBirth?.message ?? '')}</span>
                 </label>
                 <label>{tr('Licence number')}<input {...form.register('driverLicenseNumber')} />
                   <span className="field-error">
-                    {form.formState.errors.driverLicenseNumber?.message}
+                    {tr(form.formState.errors.driverLicenseNumber?.message ?? '')}
                   </span>
                 </label>
                 <label>{tr('Licence valid until')}<input type="date" {...form.register('driverLicenseValidUntil')} />
                   <span className="field-error">
-                    {form.formState.errors.driverLicenseValidUntil?.message}
+                    {tr(form.formState.errors.driverLicenseValidUntil?.message ?? '')}
                   </span>
                 </label>
               </div>
@@ -204,7 +204,7 @@ export function ProfilePage() {
                 ))}
               </fieldset>
               <span className="field-error">
-                {form.formState.errors.driverLicenseCategories?.message}
+                {tr(form.formState.errors.driverLicenseCategories?.message ?? '')}
               </span>
 
               {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
