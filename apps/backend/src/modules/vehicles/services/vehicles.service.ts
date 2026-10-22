@@ -144,13 +144,13 @@ export class VehiclesService {
       throw new NotFoundException('Vehicle not found');
     }
     if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
-      throw new ConflictException('Vehicle is not available for pick-up');
+      throw new ConflictException('Vozidlo není připravené k předání. Zkontrolujte jeho stav.');
     }
     if (pickupBranchId !== undefined && pickupBranchId !== vehicle.branchId) {
-      throw new ConflictException('Vehicle is not at the reserved pick-up branch');
+      throw new ConflictException('Vozidlo se nenachází na pobočce určené k předání.');
     }
     if (odometerKm < vehicle.odometerKm) {
-      throw new BadRequestException('Pick-up odometer cannot decrease');
+      throw new BadRequestException('Stav tachometru při předání nesmí být nižší než poslední evidovaný stav.');
     }
 
     vehicle.odometerKm = odometerKm;
@@ -176,10 +176,10 @@ export class VehiclesService {
       throw new NotFoundException('Vehicle not found');
     }
     if (vehicle.status !== VehicleStatus.RENTED) {
-      throw new ConflictException('Vehicle is not currently rented');
+      throw new ConflictException('Vozidlo není aktuálně vedeno jako pronajaté.');
     }
     if (odometerKm < vehicle.odometerKm) {
-      throw new BadRequestException('Return odometer cannot decrease');
+      throw new BadRequestException('Stav tachometru při vrácení nesmí být nižší než poslední evidovaný stav.');
     }
 
     if (returnBranch !== undefined && returnBranch.id !== vehicle.branchId) {

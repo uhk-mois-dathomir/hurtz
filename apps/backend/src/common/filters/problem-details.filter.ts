@@ -35,7 +35,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const status =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const detail = this.getDetail(exception);
-    const title = status === internalServerError ? 'Internal Server Error' : 'Request failed';
+    const title = this.getTitle(status);
 
     const body: ProblemDetails = {
       type: 'about:blank',
@@ -67,9 +67,28 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     response.status(status).type('application/problem+json').json(body);
   }
 
+  private getTitle(status: number): string {
+    switch (status) {
+      case HttpStatus.BAD_REQUEST:
+        return 'Neplatné údaje';
+      case HttpStatus.UNAUTHORIZED:
+        return 'Vyžadováno přihlášení';
+      case HttpStatus.FORBIDDEN:
+        return 'Nedostatečné oprávnění';
+      case HttpStatus.NOT_FOUND:
+        return 'Nenalezeno';
+      case HttpStatus.CONFLICT:
+        return 'Požadavek nelze provést';
+      case HttpStatus.TOO_MANY_REQUESTS:
+        return 'Příliš mnoho požadavků';
+      default:
+        return status >= HttpStatus.INTERNAL_SERVER_ERROR ? 'Chyba serveru' : 'Požadavek se nezdařil';
+    }
+  }
+
   private getDetail(exception: unknown): string {
     if (!(exception instanceof HttpException)) {
-      return 'An unexpected error occurred';
+      return 'Došlo k neočekávané chybě serveru. Zkuste akci zopakovat.';
     }
 
     const response = exception.getResponse();

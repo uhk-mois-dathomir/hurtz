@@ -74,6 +74,8 @@ export interface CreateReservationInput {
 }
 
 const RESERVATION_OVERLAP_SQLSTATE = '23P01';
+const MAX_EARLY_PICKUP_HOURS = 12;
+const MAX_EARLY_PICKUP_MS = MAX_EARLY_PICKUP_HOURS * 60 * 60 * 1000;
 const IDEMPOTENCY_KEY_PATTERN = /^[!-~]{1,128}$/;
 
 function reservationRequestHash(input: CreateReservationInput): string {
@@ -267,7 +269,7 @@ export class ReservationsService {
     // Same reservation -> vehicle lock order as pickup/return/cancellation.
     const reservation = await this.reservationsRepository.findByIdForUpdate(input.reservationId);
     if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException('Reservation not found');
+      throw new NotFoundException('Rezervace nebyla nalezena.');
     }
     const now = new Date();
     if (
@@ -276,7 +278,7 @@ export class ReservationsService {
       now >= reservation.endAt ||
       (reservation.pickupAt === null && now >= reservation.startAt)
     ) {
-      throw new ConflictException('Only future reservations or current rentals can be changed');
+      throw new ConflictException('Změnit lze pouze budoucí rezervaci nebo aktuálně probíhající pronájem.');
     }
     const isPickedUp = reservation.pickupAt !== null;
     if (
@@ -284,7 +286,7 @@ export class ReservationsService {
       (input.startAt.getTime() !== reservation.startAt.getTime() ||
         input.endAt <= reservation.endAt)
     ) {
-      throw new ConflictException('A picked-up rental can only extend its end time');
+      throw new ConflictException('Po předání vozidla lze pouze prodloužit konec pronájmu.');
     }
     if (
       input.startAt.getTime() === reservation.startAt.getTime() &&
@@ -513,7 +515,7 @@ export class ReservationsService {
   async getByCustomerId(id: string, customerUserId: string): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
     if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException('Reservation not found');
+      throw new NotFoundException('Rezervace nebyla nalezena.');
     }
     return ReservationResponseDto.fromEntity(reservation);
   }
@@ -522,7 +524,7 @@ export class ReservationsService {
   async getForAdmin(id: string): Promise<AdminReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found');
+      throw new NotFoundException('Rezervace nebyla nalezena.');
     }
     return AdminReservationResponseDto.fromReservation(reservation);
   }
@@ -583,7 +585,7 @@ export class ReservationsService {
 
   async getDriverVerificationForAdmin(id: string): Promise<DriverVerificationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) throw new NotFoundException('Reservation not found');
+    if (reservation === null) throw new NotFoundException('Rezervace nebyla nalezena.');
     return { snapshot: reservation.driverVerificationSnapshot ?? null };
   }
 
@@ -595,20 +597,50 @@ export class ReservationsService {
   ): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found');
+      throw new NotFoundException('Rezervace nebyla nalezena.');
     }
     if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException('Only confirmed reservations can be picked up');
+      throw new ConflictException('Předat lze pouze potvrzenou rezervaci.');
     }
     if (reservation.pickupAt !== null) {
-      throw new ConflictException('Reservation has already been picked up');
+      throw new ConflictException('Vozidlo již bylo pro tuto rezervaci předáno.');
     }
     const now = new Date();
     if (now.getTime() < reservation.startAt.getTime()) {
-      throw new ConflictException('Reservation cannot be picked up before its start time');
+      if (reservation.startAt.getTime() - now.getTime() > MAX_EARLY_PICKUP_MS) {
+        throw new ConflictException(
+          `Vozidlo lze předat nejvýše ${MAX_EARLY_PICKUP_HOURS} hodin před plánovaným termínem (${reservation.startAt.toLocaleString('cs-CZ', { timeZone: this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague' })}).`,
+        );
+      }
+      // Lock the vehicle before inspecting the free interval; reservation creation
+      // also locks the vehicle, so a concurrent booking cannot claim this window.
+      await this.vehiclesService.getReservationVehicleForUpdate(reservation.vehicleId);
+      if (
+        await this.reservationsRepository.hasOverlap(
+          reservation.vehicleId,
+          now,
+          reservation.startAt,
+          reservation.id,
+        )
+      ) {
+        throw new ConflictException(
+          'Dřívější předání není možné: vozidlo má před plánovaným začátkem ještě jinou rezervaci.',
+        );
+      }
+      if (
+        await this.vehicleBlocksRepository.hasOverlap(
+          reservation.vehicleId,
+          now,
+          reservation.startAt,
+        )
+      ) {
+        throw new ConflictException(
+          'Dřívější předání není možné: před plánovaným začátkem má vozidlo servisní blokaci.',
+        );
+      }
     }
     if (now.getTime() >= reservation.endAt.getTime()) {
-      throw new ConflictException('Reservation cannot be picked up after its end time');
+      throw new ConflictException('Rezervaci nelze předat po plánovaném konci pronájmu.');
     }
     this.branchesService.assertOpenAt(
       await this.branchesService.getActiveById(reservation.pickupBranchId),
@@ -629,6 +661,8 @@ export class ReservationsService {
     await this.recordAdminAudit(actorUserId, 'pickup_reservation', 'reservation', reservation.id, {
       vehicleId: reservation.vehicleId,
       odometerKm: dto.odometerKm,
+      plannedStartAt: reservation.startAt.toISOString(),
+      actualPickupAt: now.toISOString(),
     });
 
     return this.getRequiredById(id);
@@ -642,19 +676,19 @@ export class ReservationsService {
   ): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found');
+      throw new NotFoundException('Rezervace nebyla nalezena.');
     }
     if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException('Only active reservations can be returned');
+      throw new ConflictException('Vrátit lze pouze probíhající pronájem.');
     }
     if (reservation.pickupAt === null || reservation.pickupOdometerKm === null) {
-      throw new ConflictException('Reservation has not been picked up');
+      throw new ConflictException('Vozidlo ještě nebylo zákazníkovi předáno.');
     }
     if (reservation.returnAt !== null) {
-      throw new ConflictException('Reservation has already been returned');
+      throw new ConflictException('Vozidlo již bylo vráceno.');
     }
     if (dto.odometerKm < reservation.pickupOdometerKm) {
-      throw new BadRequestException('Return odometer cannot be lower than pick-up odometer');
+      throw new BadRequestException('Stav tachometru při vrácení nesmí být nižší než při předání.');
     }
     const returnBranch = await this.branchesService.getActiveById(reservation.returnBranchId);
     await this.vehiclesService.checkInFromRental(
@@ -698,16 +732,16 @@ export class ReservationsService {
   @Transactional()
   async markNoShowForAdmin(id: string, actorUserId?: string): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
-    if (reservation === null) throw new NotFoundException('Reservation not found');
+    if (reservation === null) throw new NotFoundException('Rezervace nebyla nalezena.');
     if (reservation.status === ReservationStatus.NO_SHOW) return this.getRequiredById(id);
     if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException('Only confirmed reservations can be marked as no-show');
+      throw new ConflictException('Jako nevyzvednutou lze označit pouze potvrzenou rezervaci.');
     }
     if (reservation.pickupAt !== null) {
-      throw new ConflictException('Picked-up reservation cannot be marked as no-show');
+      throw new ConflictException('Již předanou rezervaci nelze označit jako nevyzvednutou.');
     }
     if (reservation.startAt.getTime() > Date.now()) {
-      throw new ConflictException('Reservation cannot be marked as no-show before pick-up time');
+      throw new ConflictException('Rezervaci lze označit jako nevyzvednutou až po plánovaném termínu.');
     }
     await this.assertCanRemoveFromItinerary(reservation);
     reservation.status = ReservationStatus.NO_SHOW;
@@ -733,7 +767,7 @@ export class ReservationsService {
     const reservation = this.txHost.isTransactionActive()
       ? await this.reservationsRepository.findByIdForUpdate(id)
       : await this.reservationsRepository.findById(id);
-    if (reservation === null) throw new NotFoundException('Reservation not found');
+    if (reservation === null) throw new NotFoundException('Rezervace nebyla nalezena.');
     return {
       id: reservation.id,
       currency: reservation.currency,
@@ -749,7 +783,7 @@ export class ReservationsService {
   private async getRequiredById(id: string): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found');
+      throw new NotFoundException('Rezervace nebyla nalezena.');
     }
     return ReservationResponseDto.fromEntity(reservation);
   }
@@ -776,16 +810,16 @@ export class ReservationsService {
       vehicle.status === VehicleStatus.INACTIVE ||
       vehicle.status === VehicleStatus.MAINTENANCE
     ) {
-      throw new ConflictException('Vehicle is not available for the selected rental period');
+      throw new ConflictException('Vozidlo není ve vybraném termínu k dispozici.');
     }
     if (await this.reservationsRepository.hasOverdueOpenRental(vehicle.id, new Date())) {
       throw new ConflictException('Vehicle has an overdue rental awaiting return');
     }
     if (await this.reservationsRepository.hasOverlap(vehicle.id, startAt, endAt)) {
-      throw new ConflictException('Vehicle is already reserved for the selected interval');
+      throw new ConflictException('Vozidlo je v požadovaném termínu již rezervované. Zvolte jiný termín.');
     }
     if (await this.vehicleBlocksRepository.hasOverlap(vehicle.id, startAt, endAt)) {
-      throw new ConflictException('Vehicle has planned maintenance in this interval');
+      throw new ConflictException('Vozidlo má v požadovaném termínu plánovaný servis.');
     }
 
     const expectedPickupBranchId =
@@ -911,7 +945,7 @@ export class ReservationsService {
       input.quotedCurrency !== quote.currency
     ) {
       throw new ConflictException(
-        'Reservation terms changed. Review and approve a new change quote.',
+        'Podmínky rezervace se změnily. Potvrďte novou cenovou nabídku.',
       );
     }
     reservation.startAt = input.startAt;
@@ -1067,7 +1101,7 @@ export class ReservationsService {
   ): Promise<void> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
     if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException('Reservation not found');
+      throw new NotFoundException('Rezervace nebyla nalezena.');
     }
     if (reservation.status === ReservationStatus.CANCELLED) return;
     if (reservation.status !== ReservationStatus.CONFIRMED) {

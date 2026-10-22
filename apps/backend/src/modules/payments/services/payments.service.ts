@@ -58,9 +58,10 @@ export class PaymentsService {
       const reservation = await this.reservations.getPaymentContext(input.reservationId);
       if (!reservation.canCollectPayment) {
         throw new ConflictException(
-          'Cannot create a payment for a cancelled or missed reservation',
+          'Pro zrušenou nebo nevyzvednutou rezervaci nelze vytvořit platbu.',
         );
       }
+      await this.assertRentalPaymentFits(input.reservationId, this.toCents(input.amount), reservation);
       const payment = await this.payments.insert({
         reservationId: input.reservationId,
         kind: input.kind,
@@ -82,16 +83,19 @@ export class PaymentsService {
     actorUserId: string,
   ): Promise<PaymentResponseDto> {
     const candidate = await this.payments.findById(id);
-    if (candidate === null) throw new NotFoundException('Payment not found');
+    if (candidate === null) throw new NotFoundException('Platba nebyla nalezena.');
     return this.write(async () => {
       const reservation = await this.reservations.getPaymentContext(candidate.reservationId);
       const payment = await this.payments.findForUpdate(id);
-      if (payment === null) throw new NotFoundException('Payment not found');
+      if (payment === null) throw new NotFoundException('Platba nebyla nalezena.');
       if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
       if (payment.status !== PaymentStatus.PENDING)
-        throw new ConflictException('A processed payment cannot change status');
-      if (status === PaymentStatus.PAID && !reservation.canCollectPayment) {
-        throw new ConflictException('Cannot collect payment for a cancelled or missed reservation');
+        throw new ConflictException('Již zpracované platbě nelze změnit stav.');
+      if (status === PaymentStatus.PAID) {
+        if (!reservation.canCollectPayment) {
+          throw new ConflictException('U zrušené nebo nevyzvednuté rezervace nelze přijmout platbu.');
+        }
+        await this.assertRentalPaymentFits(payment.reservationId, this.toCents(payment.amount), reservation);
       }
       payment.status = status;
       payment.paidAt = status === PaymentStatus.PAID ? new Date() : null;
@@ -104,17 +108,20 @@ export class PaymentsService {
   async refund(id: string, amount: number, actorUserId: string): Promise<PaymentResponseDto> {
     const cents = this.toCents(amount);
     const candidate = await this.payments.findById(id);
-    if (candidate === null) throw new NotFoundException('Payment not found');
+    if (candidate === null) throw new NotFoundException('Platba nebyla nalezena.');
     return this.write(async () => {
       await this.reservations.getPaymentContext(candidate.reservationId);
       const original = await this.payments.findForUpdate(id);
-      if (original === null) throw new NotFoundException('Payment not found');
+      if (original === null) throw new NotFoundException('Platba nebyla nalezena.');
       if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
-        throw new ConflictException('Only a paid rental payment can be refunded');
+        throw new ConflictException('Vrátit lze pouze již uhrazenou platbu za pronájem.');
       }
       const refunded = await this.payments.refundedAmount(id);
-      if (cents + Math.round(refunded * 100) > this.toCents(original.amount)) {
-        throw new ConflictException('Refund exceeds the remaining paid amount');
+      const remainingCents = this.toCents(original.amount) - Math.round(refunded * 100);
+      if (cents > remainingCents) {
+        throw new ConflictException(
+          `Požadované vrácení ${this.formatCents(cents, original.currency)} překračuje dosud nevrácenou částku ${this.formatCents(remainingCents, original.currency)}.`,
+        );
       }
       const payment = await this.payments.insert({
         reservationId: original.reservationId,
@@ -131,6 +138,24 @@ export class PaymentsService {
       return PaymentResponseDto.fromEntity(payment);
     });
   }
+  private async assertRentalPaymentFits(
+    reservationId: string,
+    amountCents: number,
+    reservation: { readonly totalPrice: number; readonly currency: string },
+  ): Promise<void> {
+    const paidCents = await this.payments.rentalPaidCents(reservationId);
+    const remainingCents = Math.max(0, Math.round(reservation.totalPrice * 100) - paidCents);
+    if (amountCents > remainingCents) {
+      throw new ConflictException(
+        `Zadaná platba ${this.formatCents(amountCents, reservation.currency)} překračuje zbývající částku ${this.formatCents(remainingCents, reservation.currency)}. Zadejte nižší částku nebo obnovte přehled plateb.`,
+      );
+    }
+  }
+
+  private formatCents(cents: number, currency: string): string {
+    return `${(cents / 100).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+  }
+
   private toCents(amount: number): number {
     const cents = Math.round(amount * 100);
     if (
@@ -139,7 +164,7 @@ export class PaymentsService {
       amount > 99999999.99 ||
       Math.abs(amount * 100 - cents) > 0.000001
     ) {
-      throw new BadRequestException('Amount must be positive with at most two decimal places');
+      throw new BadRequestException('Částka musí být kladná a mít nejvýše dvě desetinná místa.');
     }
     return cents;
   }
@@ -157,8 +182,13 @@ export class PaymentsService {
             String(cause.constraint),
           )
         ) {
+          const constraint = String(cause.constraint);
           throw new ConflictException(
-            'Payment violates reservation currency, amount or refund rules',
+            constraint === 'payment_rental_limit'
+              ? 'Úhrady překračují cenu rezervace. Obnovte přehled plateb a zkontrolujte zbývající částku.'
+              : constraint === 'payment_refund_limit'
+                ? 'Vrácená částka převyšuje dosud nevrácenou část platby.'
+                : 'Měna platby neodpovídá měně rezervace.',
           );
         }
       }
