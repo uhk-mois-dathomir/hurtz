@@ -1,4 +1,5 @@
 import { Pagination } from '../../../shared/components/Pagination';
+import { ApiError } from '../../../shared/api/http';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -66,14 +67,14 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
     mutationFn: (input: { id: string; status: 'PAID' | 'FAILED' }) =>
       setPaymentStatus(input.id, { status: input.status }),
     onSuccess: refresh,
-    onError: (error: Error) => setErrorMessage(error.message),
+    onError: (error: Error) => setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const refundMutation = useMutation({
     mutationFn: (input: { id: string; amount: number }) =>
       refundPayment(input.id, { amount: input.amount }),
     onSuccess: refresh,
-    onError: (error: Error) => setErrorMessage(error.message),
+    onError: (error: Error) => setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const submit = form.handleSubmit(async (values) => {
@@ -88,7 +89,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
       form.reset({ kind: values.kind, method: values.method, amount: '' });
       await refresh();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : 'Could not record the payment');
+      setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error instanceof Error ? error.message : 'Could not record the payment');
     }
   });
 

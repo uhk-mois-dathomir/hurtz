@@ -52,5 +52,5 @@ export function summarizeServerError<TName extends string>(
   if (error === null || error === undefined) return null;
   if (assigned.unassigned.length > 0) return assigned.unassigned.join('; ');
   if (assigned.fields.length > 0) return null;
-  return error instanceof Error ? error.message : 'Request failed';
+  return error instanceof ApiError ? error.getLocalizedMessage() : error instanceof Error ? error.message : 'Request failed';
 }
