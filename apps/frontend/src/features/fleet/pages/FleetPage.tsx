@@ -1,3 +1,4 @@
+import { formatMoney } from '../../../shared/utils/money';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -271,7 +272,7 @@ export function FleetPage() {
                       </span>
                     </td>
                     <td>{vehicle.odometerKm.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km</td>
-                    <td>{vehicle.dailyRate.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} Kč/day</td>
+                    <td>{formatMoney(vehicle.dailyRate, vehicle.currency)}{tr('/ day')}</td>
                     <td>
                       <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>{tr('Open')}</Link>
                     </td>

@@ -1,5 +1,4 @@
 import { useT } from '../../../shared/i18n/translate';
-import { useLanguage } from '../../../shared/i18n/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -33,7 +32,6 @@ type RentalPeriodForm = z.infer<typeof rentalPeriodSchema>;
 
 export function CreateReservationPage() {
   const tr = useT();
-  const { language } = useLanguage();
   const { vehicleId } = useParams();
   const [searchParams] = useSearchParams();
   const fallback = defaultRentalInterval();
@@ -141,10 +139,10 @@ export function CreateReservationPage() {
           {vehicle.make} {vehicle.model}
         </h2>
         <p className="muted">
-          {tr(vehicle.category)} · {tr(vehicle.transmission)} · {vehicle.seats} seats
+          {tr(vehicle.category)} · {tr(vehicle.transmission)} · {vehicle.seats} {tr('seats')}
         </p>
         <div className="vehicle-price">
-          <strong>{vehicle.dailyRate.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} Kč</strong>
+          <strong>{formatMoney(vehicle.dailyRate, vehicle.currency)}</strong>
           <span>{tr('/ day')}</span>
         </div>
 
