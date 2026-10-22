@@ -28,9 +28,7 @@ export class CustomersService {
   ) {}
   async assertCanDrive(userId: string | null, at: Date): Promise<void> {
     if (userId === null)
-      throw new ConflictException(
-        'A customer account with valid driver-license details is required',
-      );
+      throw new ConflictException({ message: 'A customer account with valid driver-license details is required', code: 'CUSTOMER_ACCOUNT_REQUIRED_FOR_PICKUP' });
     await this.requireCustomer(userId);
     const profile = await this.profiles.lock(userId);
     const localDate = getLocalDate(
@@ -49,7 +47,7 @@ export class CustomersService {
   private async requireCustomer(userId: string): Promise<void> {
     const user = await this.auth.findActiveUser(userId);
     if (user === null || user.role !== UserRole.CUSTOMER)
-      throw new NotFoundException('Customer not found');
+      throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
   }
   async getProfile(userId: string): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);

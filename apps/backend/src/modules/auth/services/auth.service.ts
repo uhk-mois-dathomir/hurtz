@@ -106,7 +106,7 @@ export class AuthService {
       if (session !== null) {
         await this.sessionsRepository.deleteByTokenHash(tokenHash);
       }
-      throw new UnauthorizedException('Authentication is required');
+      throw new UnauthorizedException({ message: 'Authentication is required', code: 'AUTH_SESSION_REQUIRED' });
     }
 
     return {
@@ -138,7 +138,7 @@ export class AuthService {
   async logoutAll(userId: string): Promise<void> {
     const user = await this.usersRepository.findByIdForUpdate(userId);
     if (user === null || !user.isActive) {
-      throw new UnauthorizedException('Authentication is required');
+      throw new UnauthorizedException({ message: 'Authentication is required', code: 'AUTH_SESSION_REQUIRED' });
     }
     user.authVersion = (user.authVersion ?? 0) + 1;
     user.updatedAt = new Date();

@@ -52,7 +52,7 @@ export class BranchesService {
 
   async getPublicById(id: string): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findById(id);
-    if (branch === null) throw new NotFoundException('Branch not found');
+    if (branch === null) throw new NotFoundException({ message: 'Branch not found', code: 'BRANCH_NOT_FOUND' });
     return BranchResponseDto.fromEntity(branch);
   }
 
@@ -66,7 +66,7 @@ export class BranchesService {
   async create(dto: CreateBranchDto, actorUserId?: string): Promise<BranchResponseDto> {
     const name = dto.name.trim();
     if (name === '') {
-      throw new BadRequestException('Branch name cannot be blank');
+      throw new BadRequestException({ message: 'Branch name cannot be blank', code: 'BRANCH_NAME_REQUIRED' });
     }
     if ((await this.branchesRepository.findByName(name)) !== null) {
       throw new ConflictException({ message: 'A branch with this name already exists.', code: 'BRANCH_NAME_EXISTS' });
@@ -112,9 +112,7 @@ export class BranchesService {
           'constraint' in cause &&
           cause.constraint === 'branch_active_rentals'
         ) {
-          throw new ConflictException(
-            'Branch cannot be deactivated while rentals or future reservations exist',
-          );
+          throw new ConflictException({ message: 'Branch cannot be deactivated while rentals or future reservations exist', code: 'BRANCH_HAS_RESERVATIONS' });
         }
       }
       throw error;
@@ -129,12 +127,12 @@ export class BranchesService {
   ): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findByNameForUpdate(name);
     if (branch === null) {
-      throw new NotFoundException('Branch not found');
+      throw new NotFoundException({ message: 'Branch not found', code: 'BRANCH_NOT_FOUND' });
     }
 
     if (dto.name !== undefined) {
       branch.name = dto.name.trim();
-      if (!branch.name) throw new BadRequestException('Branch name cannot be blank');
+      if (!branch.name) throw new BadRequestException({ message: 'Branch name cannot be blank', code: 'BRANCH_NAME_REQUIRED' });
     }
     if (dto.openingHours !== undefined) {
       validateOpeningHours(dto.openingHours);

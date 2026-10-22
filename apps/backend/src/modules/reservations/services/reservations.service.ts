@@ -256,7 +256,7 @@ export class ReservationsService {
         hasDatabaseErrorCode(error.driverError) &&
         error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
       ) {
-        throw new ConflictException('Changed dates conflict with a reservation or maintenance');
+        throw new ConflictException({ message: 'Changed dates conflict with a reservation or maintenance', code: 'RESERVATION_DATE_CONFLICT' });
       }
       throw error;
     }
@@ -269,7 +269,7 @@ export class ReservationsService {
     // Same reservation -> vehicle lock order as pickup/return/cancellation.
     const reservation = await this.reservationsRepository.findByIdForUpdate(input.reservationId);
     if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException('Reservation not found.');
+      throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     }
     const now = new Date();
     if (
@@ -278,7 +278,7 @@ export class ReservationsService {
       now >= reservation.endAt ||
       (reservation.pickupAt === null && now >= reservation.startAt)
     ) {
-      throw new ConflictException('Only future reservations or active rentals can be changed.');
+      throw new ConflictException({ message: 'Only future reservations or active rentals can be changed.', code: 'RESERVATION_CHANGE_NOT_ALLOWED' });
     }
     const isPickedUp = reservation.pickupAt !== null;
     if (
@@ -286,13 +286,13 @@ export class ReservationsService {
       (input.startAt.getTime() !== reservation.startAt.getTime() ||
         input.endAt <= reservation.endAt)
     ) {
-      throw new ConflictException('After pickup, only the rental end time can be extended.');
+      throw new ConflictException({ message: 'After pickup, only the rental end time can be extended.', code: 'RESERVATION_ONLY_EXTENSION_ALLOWED' });
     }
     if (
       input.startAt.getTime() === reservation.startAt.getTime() &&
       input.endAt.getTime() === reservation.endAt.getTime()
     ) {
-      throw new BadRequestException('Provide a different rental period');
+      throw new BadRequestException({ message: 'Provide a different rental period', code: 'RESERVATION_DATES_UNCHANGED' });
     }
     const rentalDays = validateRentalWindow(
       input.startAt,
@@ -308,7 +308,7 @@ export class ReservationsService {
       vehicle.status === VehicleStatus.INACTIVE ||
       vehicle.status === VehicleStatus.MAINTENANCE
     ) {
-      throw new ConflictException('Vehicle is not available');
+      throw new ConflictException({ message: 'Vehicle is not available', code: 'RESERVATION_VEHICLE_UNAVAILABLE' });
     }
     if (
       (await this.reservationsRepository.hasOverlap(
@@ -319,7 +319,7 @@ export class ReservationsService {
       )) ||
       (await this.vehicleBlocksRepository.hasOverlap(vehicle.id, input.startAt, input.endAt))
     ) {
-      throw new ConflictException('Changed dates conflict with a reservation or maintenance');
+      throw new ConflictException({ message: 'Changed dates conflict with a reservation or maintenance', code: 'RESERVATION_DATE_CONFLICT' });
     }
     if (!isPickedUp) {
       if (await this.reservationsRepository.hasOverdueOpenRental(vehicle.id, now)) {
@@ -335,7 +335,7 @@ export class ReservationsService {
           reservation.id,
         )) ?? vehicle.branchId;
       if (pickupBranchId !== reservation.pickupBranchId) {
-        throw new ConflictException('Changed dates do not preserve the planned pickup branch');
+        throw new ConflictException({ message: 'Changed dates do not preserve the planned pickup branch', code: 'RESERVATION_PICKUP_BRANCH_CHANGED' });
       }
       this.branchesService.assertOpenAt(
         await this.branchesService.getActiveById(reservation.pickupBranchId),
@@ -356,12 +356,12 @@ export class ReservationsService {
         reservation.id,
       )
     ) {
-      throw new ConflictException('Changed dates conflict with the vehicle branch itinerary');
+      throw new ConflictException({ message: 'Changed dates conflict with the vehicle branch itinerary', code: 'RESERVATION_BRANCH_ITINERARY_CONFLICT' });
     }
     // Preserve the agreed daily rate when dates are changed.
     const totalPriceCents = Math.round(reservation.dailyRateSnapshot * 100) * rentalDays;
     if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
-      throw new BadRequestException('Rental price exceeds the supported maximum');
+      throw new BadRequestException({ message: 'Rental price exceeds the supported maximum', code: 'RESERVATION_PRICE_LIMIT' });
     }
     const terms: Omit<ReservationQuote, 'fingerprint'> = {
       vehicleId: reservation.vehicleId,
@@ -445,7 +445,7 @@ export class ReservationsService {
     blockId: string,
   ): Promise<{ startAt: Date; endAt: Date }> {
     const block = await this.vehicleBlocksRepository.findById(blockId, vehicleId);
-    if (block === null) throw new NotFoundException('Maintenance block not found for this vehicle');
+    if (block === null) throw new NotFoundException({ message: 'Maintenance block not found for this vehicle', code: 'MAINTENANCE_BLOCK_NOT_FOUND' });
     return { startAt: block.startAt, endAt: block.endAt };
   }
 
@@ -463,10 +463,10 @@ export class ReservationsService {
   ): Promise<VehicleBlockResponseDto> {
     this.assertValidInterval(dto.startAt, dto.endAt);
     if (dto.startAt.getTime() <= Date.now()) {
-      throw new BadRequestException('Maintenance start must be in the future');
+      throw new BadRequestException({ message: 'Maintenance start must be in the future', code: 'MAINTENANCE_START_IN_PAST' });
     }
     if (dto.reason.trim() === '') {
-      throw new BadRequestException('Maintenance reason is required');
+      throw new BadRequestException({ message: 'Maintenance reason is required', code: 'MAINTENANCE_REASON_REQUIRED' });
     }
 
     try {
@@ -477,7 +477,7 @@ export class ReservationsService {
         hasDatabaseErrorCode(error.driverError) &&
         error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
       ) {
-        throw new ConflictException('Planned maintenance overlaps another block');
+        throw new ConflictException({ message: 'Planned maintenance overlaps another block', code: 'MAINTENANCE_BLOCK_OVERLAP' });
       }
       throw error;
     }
@@ -492,7 +492,7 @@ export class ReservationsService {
     await this.vehiclesService.getReservationVehicleForUpdate(vehicleId);
     const deletedBlock = await this.vehicleBlocksRepository.delete(blockId, vehicleId);
     if (deletedBlock === null) {
-      throw new NotFoundException('Maintenance block not found');
+      throw new NotFoundException({ message: 'Maintenance block not found', code: 'MAINTENANCE_BLOCK_NOT_FOUND' });
     }
     await this.recordAdminAudit(
       actorUserId,
@@ -515,7 +515,7 @@ export class ReservationsService {
   async getByCustomerId(id: string, customerUserId: string): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
     if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException('Reservation not found.');
+      throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     }
     return ReservationResponseDto.fromEntity(reservation);
   }
@@ -524,7 +524,7 @@ export class ReservationsService {
   async getForAdmin(id: string): Promise<AdminReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found.');
+      throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     }
     return AdminReservationResponseDto.fromReservation(reservation);
   }
@@ -555,7 +555,7 @@ export class ReservationsService {
       startTo !== undefined &&
       startTo.getTime() < startFrom.getTime()
     ) {
-      throw new BadRequestException('startTo must not be before startFrom');
+      throw new BadRequestException({ message: 'startTo must not be before startFrom', code: 'RESERVATION_FILTER_DATES_INVALID' });
     }
 
     const reservations = await this.reservationsRepository.findForAdmin({
@@ -585,7 +585,7 @@ export class ReservationsService {
 
   async getDriverVerificationForAdmin(id: string): Promise<DriverVerificationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) throw new NotFoundException('Reservation not found.');
+    if (reservation === null) throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     return { snapshot: reservation.driverVerificationSnapshot ?? null };
   }
 
@@ -597,13 +597,13 @@ export class ReservationsService {
   ): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found.');
+      throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     }
     if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException('Only confirmed reservations can be picked up.');
+      throw new ConflictException({ message: 'Only confirmed reservations can be picked up.', code: 'PICKUP_REQUIRES_CONFIRMED_RESERVATION' });
     }
     if (reservation.pickupAt !== null) {
-      throw new ConflictException('This reservation has already been picked up.');
+      throw new ConflictException({ message: 'This reservation has already been picked up.', code: 'PICKUP_ALREADY_COMPLETED' });
     }
     const now = new Date();
     if (now.getTime() < reservation.startAt.getTime()) {
@@ -644,7 +644,7 @@ export class ReservationsService {
       }
     }
     if (now.getTime() >= reservation.endAt.getTime()) {
-      throw new ConflictException('Pickup is not possible after the scheduled rental end.');
+      throw new ConflictException({ message: 'Pickup is not possible after the scheduled rental end.', code: 'PICKUP_AFTER_RENTAL_END' });
     }
     this.branchesService.assertOpenAt(
       await this.branchesService.getActiveById(reservation.pickupBranchId),
@@ -680,19 +680,19 @@ export class ReservationsService {
   ): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found.');
+      throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     }
     if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException('Only active rentals can be returned.');
+      throw new ConflictException({ message: 'Only active rentals can be returned.', code: 'RETURN_REQUIRES_ACTIVE_RENTAL' });
     }
     if (reservation.pickupAt === null || reservation.pickupOdometerKm === null) {
-      throw new ConflictException('Vehicle has not been picked up yet.');
+      throw new ConflictException({ message: 'Vehicle has not been picked up yet.', code: 'RETURN_REQUIRES_PICKUP' });
     }
     if (reservation.returnAt !== null) {
-      throw new ConflictException('Vehicle has already been returned.');
+      throw new ConflictException({ message: 'Vehicle has already been returned.', code: 'RETURN_ALREADY_COMPLETED' });
     }
     if (dto.odometerKm < reservation.pickupOdometerKm) {
-      throw new BadRequestException('Return odometer cannot be lower than the pickup reading.');
+      throw new BadRequestException({ message: 'Return odometer cannot be lower than the pickup reading.', code: 'RETURN_ODOMETER_BELOW_PICKUP' });
     }
     const returnBranch = await this.branchesService.getActiveById(reservation.returnBranchId);
     await this.vehiclesService.checkInFromRental(
@@ -726,7 +726,7 @@ export class ReservationsService {
       cancellationReason !== undefined &&
       (!cancellationReason.trim() || cancellationReason.trim().length > 500)
     ) {
-      throw new BadRequestException('Cancellation reason must contain 1–500 characters');
+      throw new BadRequestException({ message: 'Cancellation reason must contain 1–500 characters', code: 'RESERVATION_CANCELLATION_REASON_INVALID' });
     }
 
     await this.cancelReservation(id, customerUserId, cancellationReason, source);
@@ -736,16 +736,16 @@ export class ReservationsService {
   @Transactional()
   async markNoShowForAdmin(id: string, actorUserId?: string): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
-    if (reservation === null) throw new NotFoundException('Reservation not found.');
+    if (reservation === null) throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     if (reservation.status === ReservationStatus.NO_SHOW) return this.getRequiredById(id);
     if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException('Only confirmed reservations can be marked as no-show.');
+      throw new ConflictException({ message: 'Only confirmed reservations can be marked as no-show.', code: 'NO_SHOW_REQUIRES_CONFIRMED' });
     }
     if (reservation.pickupAt !== null) {
-      throw new ConflictException('Picked-up reservations cannot be marked as no-show.');
+      throw new ConflictException({ message: 'Picked-up reservations cannot be marked as no-show.', code: 'NO_SHOW_ALREADY_PICKED_UP' });
     }
     if (reservation.startAt.getTime() > Date.now()) {
-      throw new ConflictException('A reservation can only be marked as no-show after the scheduled pickup time.');
+      throw new ConflictException({ message: 'A reservation can only be marked as no-show after the scheduled pickup time.', code: 'NO_SHOW_TOO_EARLY' });
     }
     await this.assertCanRemoveFromItinerary(reservation);
     reservation.status = ReservationStatus.NO_SHOW;
@@ -771,7 +771,7 @@ export class ReservationsService {
     const reservation = this.txHost.isTransactionActive()
       ? await this.reservationsRepository.findByIdForUpdate(id)
       : await this.reservationsRepository.findById(id);
-    if (reservation === null) throw new NotFoundException('Reservation not found.');
+    if (reservation === null) throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     return {
       id: reservation.id,
       currency: reservation.currency,
@@ -787,7 +787,7 @@ export class ReservationsService {
   private async getRequiredById(id: string): Promise<ReservationResponseDto> {
     const reservation = await this.reservationsRepository.findById(id);
     if (reservation === null) {
-      throw new NotFoundException('Reservation not found.');
+      throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     }
     return ReservationResponseDto.fromEntity(reservation);
   }
@@ -814,16 +814,16 @@ export class ReservationsService {
       vehicle.status === VehicleStatus.INACTIVE ||
       vehicle.status === VehicleStatus.MAINTENANCE
     ) {
-      throw new ConflictException('Vehicle is unavailable for the selected rental period.');
+      throw new ConflictException({ message: 'Vehicle is unavailable for the selected rental period.', code: 'RESERVATION_VEHICLE_UNAVAILABLE' });
     }
     if (await this.reservationsRepository.hasOverdueOpenRental(vehicle.id, new Date())) {
       throw new ConflictException({ message: 'This vehicle has an overdue rental that must be returned first.', code: 'RESERVATION_PREVIOUS_RENTAL_OVERDUE' });
     }
     if (await this.reservationsRepository.hasOverlap(vehicle.id, startAt, endAt)) {
-      throw new ConflictException('Vehicle is already reserved for the selected period. Choose different dates.');
+      throw new ConflictException({ message: 'Vehicle is already reserved for the selected period. Choose different dates.', code: 'RESERVATION_OVERLAP' });
     }
     if (await this.vehicleBlocksRepository.hasOverlap(vehicle.id, startAt, endAt)) {
-      throw new ConflictException('Vehicle is blocked for maintenance in the selected period.');
+      throw new ConflictException({ message: 'Vehicle is blocked for maintenance in the selected period.', code: 'RESERVATION_MAINTENANCE_CONFLICT' });
     }
 
     const expectedPickupBranchId =
@@ -848,12 +848,12 @@ export class ReservationsService {
         returnBranch?.id ?? pickupBranch.id,
       )
     ) {
-      throw new ConflictException('Pick-up or return branch conflicts with another reservation');
+      throw new ConflictException({ message: 'Pick-up or return branch conflicts with another reservation', code: 'RESERVATION_BRANCH_CONFLICT' });
     }
     const dailyRateCents = Math.round(vehicle.dailyRate * 100);
     const totalPriceCents = dailyRateCents * rentalDays;
     if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
-      throw new BadRequestException('Rental price exceeds the supported maximum');
+      throw new BadRequestException({ message: 'Rental price exceeds the supported maximum', code: 'RESERVATION_PRICE_LIMIT' });
     }
     const quote: Omit<ReservationQuote, 'fingerprint'> = {
       vehicleId: vehicle.id,
@@ -925,7 +925,7 @@ export class ReservationsService {
 
   private assertValidInterval(startAt: Date, endAt: Date): void {
     if (!Number.isFinite(startAt.getTime()) || !Number.isFinite(endAt.getTime())) {
-      throw new BadRequestException('Reservation dates must be valid');
+      throw new BadRequestException({ message: 'Reservation dates must be valid', code: 'RESERVATION_INVALID_DATES' });
     }
     if (endAt.getTime() <= startAt.getTime()) {
       throw new BadRequestException({ message: 'The rental end must be later than the start.', code: 'RESERVATION_INVALID_DATE_RANGE' });
@@ -949,7 +949,7 @@ export class ReservationsService {
       input.quotedCurrency !== quote.currency
     ) {
       throw new ConflictException(
-        'Podmínky rezervace se změnily. Potvrďte novou cenovou nabídku.',
+        { message: 'Reservation terms have changed. Review and accept a new quote.', code: 'RESERVATION_QUOTE_CHANGED' },
       );
     }
     reservation.startAt = input.startAt;
@@ -986,13 +986,13 @@ export class ReservationsService {
     // Reservation creation locks this same vehicle row.
     await this.vehiclesService.getReservationVehicleForUpdate(vehicleId);
     if (dto.startAt.getTime() <= Date.now()) {
-      throw new BadRequestException('Maintenance start must be in the future');
+      throw new BadRequestException({ message: 'Maintenance start must be in the future', code: 'MAINTENANCE_START_IN_PAST' });
     }
     if (await this.reservationsRepository.hasOverlap(vehicleId, dto.startAt, dto.endAt)) {
-      throw new ConflictException('A confirmed reservation overlaps planned maintenance');
+      throw new ConflictException({ message: 'A confirmed reservation overlaps planned maintenance', code: 'MAINTENANCE_RESERVATION_OVERLAP' });
     }
     if (await this.vehicleBlocksRepository.hasOverlap(vehicleId, dto.startAt, dto.endAt)) {
-      throw new ConflictException('Planned maintenance overlaps another block');
+      throw new ConflictException({ message: 'Planned maintenance overlaps another block', code: 'MAINTENANCE_BLOCK_OVERLAP' });
     }
     const block = await this.vehicleBlocksRepository.insert(
       vehicleId,
@@ -1105,17 +1105,17 @@ export class ReservationsService {
   ): Promise<void> {
     const reservation = await this.reservationsRepository.findByIdForUpdate(id);
     if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException('Reservation not found.');
+      throw new NotFoundException({ message: 'Reservation not found.', code: 'RESERVATION_NOT_FOUND' });
     }
     if (reservation.status === ReservationStatus.CANCELLED) return;
     if (reservation.status !== ReservationStatus.CONFIRMED) {
-      throw new ConflictException('Closed reservation cannot be cancelled');
+      throw new ConflictException({ message: 'Closed reservation cannot be cancelled', code: 'RESERVATION_CANCELLATION_CLOSED' });
     }
     if (reservation.pickupAt !== null) {
-      throw new ConflictException('Picked-up reservation cannot be cancelled');
+      throw new ConflictException({ message: 'Picked-up reservation cannot be cancelled', code: 'RESERVATION_CANCELLATION_PICKED_UP' });
     }
     if (reservation.startAt.getTime() <= Date.now()) {
-      throw new ConflictException('Reservation can no longer be cancelled after pick-up time');
+      throw new ConflictException({ message: 'Reservation can no longer be cancelled after pick-up time', code: 'RESERVATION_CANCELLATION_TOO_LATE' });
     }
     await this.assertCanRemoveFromItinerary(reservation);
     reservation.status = ReservationStatus.CANCELLED;

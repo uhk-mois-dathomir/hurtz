@@ -62,9 +62,7 @@ export class VehicleServiceRecordsService {
             'service_vehicle_state',
           ].includes(String(cause.constraint))
         ) {
-          throw new ConflictException(
-            'Service record conflicts with the vehicle history or planned service',
-          );
+          throw new ConflictException({ message: 'Service record conflicts with the vehicle history or planned service', code: 'SERVICE_HISTORY_CONFLICT' });
         }
       }
       throw error;

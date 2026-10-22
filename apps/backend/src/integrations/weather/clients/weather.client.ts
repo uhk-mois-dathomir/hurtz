@@ -58,11 +58,11 @@ export class WeatherClient {
         signal: AbortSignal.timeout(this.config.getOrThrow<number>('WEATHER_TIMEOUT_MS')),
       });
     } catch {
-      throw new ServiceUnavailableException('Weather provider is currently unavailable');
+      throw new ServiceUnavailableException({ message: 'Weather provider is currently unavailable', code: 'WEATHER_PROVIDER_UNAVAILABLE' });
     }
 
     if (!response.ok) {
-      throw new BadGatewayException('Weather provider returned an error');
+      throw new BadGatewayException({ message: 'Weather provider returned an error', code: 'WEATHER_PROVIDER_ERROR' });
     }
 
     let payload: unknown;
@@ -70,13 +70,13 @@ export class WeatherClient {
       payload = await response.json();
     } catch (error: unknown) {
       if (error instanceof SyntaxError) {
-        throw new BadGatewayException('Weather provider returned invalid JSON');
+        throw new BadGatewayException({ message: 'Weather provider returned invalid JSON', code: 'WEATHER_PROVIDER_INVALID_RESPONSE' });
       }
-      throw new ServiceUnavailableException('Weather provider response could not be read');
+      throw new ServiceUnavailableException({ message: 'Weather provider response could not be read', code: 'WEATHER_PROVIDER_UNREADABLE_RESPONSE' });
     }
     const parsed = openMeteoResponseSchema.safeParse(payload);
     if (!parsed.success) {
-      throw new BadGatewayException('Weather provider returned invalid data');
+      throw new BadGatewayException({ message: 'Weather provider returned invalid data', code: 'WEATHER_PROVIDER_INVALID_RESPONSE' });
     }
 
     const { daily } = parsed.data;
@@ -94,7 +94,7 @@ export class WeatherClient {
         temperatureMax === undefined ||
         precipitationProbabilityMax === undefined
       ) {
-        throw new BadGatewayException('Weather provider returned incomplete data');
+        throw new BadGatewayException({ message: 'Weather provider returned incomplete data', code: 'WEATHER_PROVIDER_INCOMPLETE_RESPONSE' });
       }
 
       days.push({

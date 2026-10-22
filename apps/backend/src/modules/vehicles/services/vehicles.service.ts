@@ -104,14 +104,14 @@ export class VehiclesService {
 
   async getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {
     const vehicle = await this.vehiclesRepository.findById(id);
-    if (vehicle === null) throw new NotFoundException('Vehicle not found');
+    if (vehicle === null) throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     return vehicle;
   }
 
   async getReservationVehicleForUpdate(id: string): Promise<ReservationVehicleSnapshot> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
     if (vehicle === null) {
-      throw new NotFoundException('Vehicle not found');
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     return {
       id: vehicle.id,
@@ -141,16 +141,16 @@ export class VehiclesService {
   ): Promise<void> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
     if (vehicle === null) {
-      throw new NotFoundException('Vehicle not found');
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
-      throw new ConflictException('Vehicle is not ready for pickup. Check its status.');
+      throw new ConflictException({ message: 'Vehicle is not ready for pickup. Check its status.', code: 'VEHICLE_NOT_READY_FOR_PICKUP' });
     }
     if (pickupBranchId !== undefined && pickupBranchId !== vehicle.branchId) {
-      throw new ConflictException('Vehicle is not at the scheduled pickup branch.');
+      throw new ConflictException({ message: 'Vehicle is not at the scheduled pickup branch.', code: 'VEHICLE_WRONG_PICKUP_BRANCH' });
     }
     if (odometerKm < vehicle.odometerKm) {
-      throw new BadRequestException('Pickup odometer cannot be lower than the last recorded reading.');
+      throw new BadRequestException({ message: 'Pickup odometer cannot be lower than the last recorded reading.', code: 'VEHICLE_PICKUP_ODOMETER_DECREASE' });
     }
 
     vehicle.odometerKm = odometerKm;
@@ -173,13 +173,13 @@ export class VehiclesService {
   ): Promise<void> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
     if (vehicle === null) {
-      throw new NotFoundException('Vehicle not found');
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     if (vehicle.status !== VehicleStatus.RENTED) {
-      throw new ConflictException('Vehicle is not currently rented.');
+      throw new ConflictException({ message: 'Vehicle is not currently rented.', code: 'VEHICLE_NOT_RENTED' });
     }
     if (odometerKm < vehicle.odometerKm) {
-      throw new BadRequestException('Return odometer cannot be lower than the last recorded reading.');
+      throw new BadRequestException({ message: 'Return odometer cannot be lower than the last recorded reading.', code: 'VEHICLE_RETURN_ODOMETER_DECREASE' });
     }
 
     if (returnBranch !== undefined && returnBranch.id !== vehicle.branchId) {
@@ -204,7 +204,7 @@ export class VehiclesService {
   async getById(id: string): Promise<PublicVehicleResponseDto> {
     const vehicle = await this.vehiclesRepository.findPublicById(id);
     if (vehicle === null) {
-      throw new NotFoundException('Vehicle not found');
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     return PublicVehicleResponseDto.fromEntity(vehicle);
   }
@@ -212,7 +212,7 @@ export class VehiclesService {
   async getFleetVehicleById(id: string): Promise<FleetVehicleResponseDto> {
     const vehicle = await this.vehiclesRepository.findById(id);
     if (vehicle === null) {
-      throw new NotFoundException('Vehicle not found');
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     return FleetVehicleResponseDto.fromEntity(vehicle);
   }
@@ -273,7 +273,7 @@ export class VehiclesService {
   ): Promise<FleetVehicleResponseDto> {
     const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
     if (vehicle === null) {
-      throw new NotFoundException('Vehicle not found');
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
 
     if (
@@ -331,7 +331,7 @@ export class VehiclesService {
 
   async getHistory(id: string, page = 1, limit = 100): Promise<VehicleEventResponseDto[]> {
     if ((await this.vehiclesRepository.findById(id)) === null) {
-      throw new NotFoundException('Vehicle not found');
+      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
     }
     const events = await this.vehicleEventsRepository.findByVehicleId(id, page, limit);
     return events.map(VehicleEventResponseDto.fromEntity);
