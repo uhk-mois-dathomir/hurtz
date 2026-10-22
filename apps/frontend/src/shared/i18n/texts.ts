@@ -388,5 +388,7 @@ export const csText: Readonly<Record<string, string>> = {
   "inactive": "neaktivních",
   "reservations total": "rezervací celkem",
   "Upcoming pick-ups": "Nadcházející předání",
-  "No upcoming confirmed reservations.": "Žádné nadcházející potvrzené rezervace."
+  "No upcoming confirmed reservations.": "Žádné nadcházející potvrzené rezervace.",
+  "Service history": "Historie servisů",
+  "Add a photo": "Přidat fotografii"
 };

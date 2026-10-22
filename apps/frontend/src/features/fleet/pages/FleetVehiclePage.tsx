@@ -7,7 +7,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Pagination } from '../../../shared/components/Pagination';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
-import { formatMoney } from '../../../shared/utils/money';
+import { formatMoney, formatNumber } from '../../../shared/utils/money';
 import {
   createVehicleBlock,
   deleteVehicleBlock,
@@ -143,7 +143,7 @@ export function FleetVehiclePage() {
       <QueryPanel
         isPending={vehicleQuery.isPending}
         error={vehicleQuery.error}
-        loadingLabel="Loading vehicle…"
+        loadingLabel={tr('Loading vehicle…')}
       >
         {vehicle !== undefined && (
           <EditFleetVehicleForm
@@ -293,7 +293,7 @@ export function FleetVehiclePage() {
         </QueryPanel>
 
         <div className="fleet-editor stack-md">
-          <h3>Add a photo</h3>
+          <h3>{tr('Add a photo')}</h3>
           <div className="form-grid">
             <label>{tr('Image URL')}<input
                 maxLength={2048}
@@ -335,7 +335,7 @@ export function FleetVehiclePage() {
       </section>
 
       <section className="detail-card stack-md">
-        <h2>Service history</h2>
+        <h2>{tr('Service history')}</h2>
         <QueryPanel
           isPending={serviceQuery.isPending}
           error={serviceQuery.error}
@@ -360,7 +360,7 @@ export function FleetVehiclePage() {
                     <td>{formatDateTime(record.completedAt)}</td>
                     <td>{record.result}</td>
                     <td>{record.provider ?? '—'}</td>
-                    <td>{record.odometerKm.toLocaleString('cs-CZ')} km</td>
+                    <td>{formatNumber(record.odometerKm)} km</td>
                     <td>{formatMoney(record.cost, record.currency)}</td>
                   </tr>
                 ))}
@@ -413,12 +413,12 @@ export function FleetVehiclePage() {
                 {historyQuery.data?.items.map((event) => (
                   <tr key={event.id}>
                     <td>{formatDateTime(event.createdAt)}</td>
-                    <td>{event.eventType}</td>
-                    <td>{event.status ?? '—'}</td>
+                    <td>{tr(event.eventType)}</td>
+                    <td>{event.status === null ? '—' : tr(event.status)}</td>
                     <td>
                       {event.odometerKm === null
                         ? '—'
-                        : `${event.odometerKm.toLocaleString('cs-CZ')} km`}
+                        : `${formatNumber(event.odometerKm)} km`}
                     </td>
                     <td>{event.branchName ?? '—'}</td>
                   </tr>
