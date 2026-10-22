@@ -113,5 +113,21 @@ export function localizedError(problem: LocalizableProblem): string {
  INTERNAL_ERROR: 'Došlo k neočekávané chybě serveru.'
  };
  if (problem.code === 'INTERNAL_ERROR') return cs ? translations.INTERNAL_ERROR : 'An unexpected server error occurred.';
- return cs && problem.code && translations[problem.code] ? translations[problem.code] : problem.detail;
+ if (!cs) return problem.detail;
+ if (problem.code && translations[problem.code]) return translations[problem.code];
+ // Unknown backend error details may include data or English text. Never display
+ // them as Czech UI; preserve the original detail for English clients and logs.
+ const fallback: Record<string,string> = {
+  BAD_REQUEST: 'Zkontrolujte zadané údaje.',
+  CONFLICT: 'Operaci nelze provést v aktuálním stavu. Zkontrolujte údaje nebo obnovte stránku.',
+  UNAUTHORIZED: 'Pro pokračování se přihlaste.',
+  AUTH_REQUIRED: 'Pro pokračování se přihlaste.',
+  FORBIDDEN: 'K této operaci nemáte oprávnění.',
+  NOT_FOUND: 'Požadovaný záznam nebyl nalezen.',
+  RATE_LIMITED: 'Příliš mnoho požadavků. Zkuste to znovu později.',
+  SERVICE_UNAVAILABLE: 'Služba je dočasně nedostupná.',
+ };
+ return problem.code && fallback[problem.code]
+   ? fallback[problem.code]
+   : 'Požadavek se nepodařilo dokončit. Zkuste to znovu nebo kontaktujte podporu.';
 }
