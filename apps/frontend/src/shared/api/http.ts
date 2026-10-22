@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { problemDetailsSchema } from './types';
+import { localizedError } from './localized-error';
 
 export class ApiError extends Error {
   constructor(
@@ -8,9 +9,11 @@ export class ApiError extends Error {
     readonly status: number,
     /** Server-side validation messages keyed by property path, when provided. */
     readonly fieldErrors: Readonly<Record<string, readonly string[]>> = {},
+    readonly problem?: { code?: string; detail: string; params?: Readonly<Record<string, string | number | boolean>> },
   ) {
     super(message);
   }
+  getLocalizedMessage() { return this.problem ? localizedError(this.problem) : this.message; }
 }
 
 export async function apiFetch<T>(
@@ -46,6 +49,7 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
       problem?.detail ?? `Request failed with status ${response.status}`,
       response.status,
       problem?.errors ?? {},
+      problem ?? undefined,
     );
   }
   return response;

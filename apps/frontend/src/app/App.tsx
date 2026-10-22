@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 
 import { AppShell } from '../shared/components/AppShell';
+import { useLanguage } from '../shared/i18n/language';
 import { RequireAuth } from '../shared/components/RequireAuth';
 import { AccountPage } from '../features/auth';
 
@@ -48,20 +49,22 @@ const BranchesPage = lazy(async () => ({
 const AuditPage = lazy(async () => ({ default: (await import('../features/audit')).AuditPage }));
 
 function NotFoundPage() {
+  const { t } = useLanguage();
   return (
     <section className="panel stack-md">
-      <h1>Page not found</h1>
-      <p className="muted">The address does not match any part of the application.</p>
+      <h1>{t('notFound')}</h1>
+      <p className="muted">{t('notFoundBody')}</p>
       <Link className="button button-primary" to="/">
-        Back to car search
+        {t('back')}
       </Link>
     </section>
   );
 }
 
 export function App() {
+  const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="panel">Loading…</div>}>
+    <Suspense fallback={<div className="panel">{t('loading')}</div>}>
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<VehicleSearchPage />} />

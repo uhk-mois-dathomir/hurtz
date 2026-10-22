@@ -1,0 +1,27 @@
+import { currentLanguage } from '../i18n/language';
+export interface LocalizableProblem { readonly code?: string; readonly detail: string; readonly params?: Readonly<Record<string, string | number | boolean>> }
+export function localizedError(problem: LocalizableProblem): string {
+ const cs = currentLanguage() === 'cs';
+ const p = problem.params ?? {};
+ const money = (cents: unknown) => typeof cents === 'number' && typeof p.currency === 'string'
+  ? new Intl.NumberFormat(cs ? 'cs-CZ' : 'en-GB', { style: 'currency', currency: p.currency }).format(cents / 100) : null;
+ const requested = money(p.requestedCents), remaining = money(p.remainingCents);
+ if (requested && remaining && problem.code === 'PAYMENT_EXCEEDS_REMAINING')
+  return cs ? `Platba ${requested} překračuje zbývající částku ${remaining}. Zadejte nižší částku.` : problem.detail;
+ if (requested && remaining && problem.code === 'REFUND_EXCEEDS_REMAINING')
+  return cs ? `Vrácení částky ${requested} překračuje zbývající částku ${remaining}.` : problem.detail;
+ if (problem.code === 'PICKUP_TOO_EARLY' && typeof p.maxHours === 'number' && typeof p.plannedStartAt === 'string') {
+  const date = new Intl.DateTimeFormat(cs ? 'cs-CZ' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(p.plannedStartAt));
+  return cs ? `Vozidlo lze předat nejvýše ${p.maxHours} hodin před plánovaným začátkem (${date}).` : problem.detail;
+ }
+ const translations: Record<string,string> = {
+ PICKUP_EARLY_RESERVATION_CONFLICT: 'Dřívější předání blokuje jiná rezervace.',
+ PICKUP_EARLY_MAINTENANCE_CONFLICT: 'Dřívější předání blokuje plánovaný servis.',
+ VALIDATION_FAILED: 'Zkontrolujte zadané údaje.', AUTH_REQUIRED: 'Pro pokračování se přihlaste.',
+ FORBIDDEN: 'K této operaci nemáte oprávnění.', NOT_FOUND: 'Záznam nebyl nalezen.',
+ RATE_LIMITED: 'Příliš mnoho požadavků. Zkuste to později.',
+ INTERNAL_ERROR: 'Došlo k neočekávané chybě serveru.'
+ };
+ if (problem.code === 'INTERNAL_ERROR') return cs ? translations.INTERNAL_ERROR : 'An unexpected server error occurred.';
+ return cs && problem.code && translations[problem.code] ? translations[problem.code] : problem.detail;
+}
