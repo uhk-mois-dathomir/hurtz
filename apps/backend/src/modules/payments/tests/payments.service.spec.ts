@@ -86,7 +86,7 @@ describe('PaymentsService', () => {
     const { service } = await fixture();
     await assert.rejects(
       service.create({ reservationId: 'booking', kind: PaymentKind.RENTAL, method: PaymentMethod.CASH, amount: 0.91 }, 'admin'),
-      (error: unknown) => error instanceof ConflictException && error.message.includes('0,90 CZK'),
+      (error: unknown) => error instanceof ConflictException && error.message.includes('0.90 CZK'),
     );
     assert.equal((await service.create({ reservationId: 'booking', kind: PaymentKind.RENTAL, method: PaymentMethod.CASH, amount: 0.9 }, 'admin')).amount, 0.9);
   });
@@ -96,7 +96,7 @@ describe('PaymentsService', () => {
     payment.amount = 0.91;
     await assert.rejects(
       service.setStatus('original', PaymentStatus.PAID, 'admin'),
-      (error: unknown) => error instanceof ConflictException && error.message.includes('0,90 CZK'),
+      (error: unknown) => error instanceof ConflictException && error.message.includes('0.90 CZK'),
     );
     assert.equal(payment.status, PaymentStatus.PENDING);
   });

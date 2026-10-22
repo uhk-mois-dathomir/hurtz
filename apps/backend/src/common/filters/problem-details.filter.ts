@@ -16,6 +16,8 @@ interface ProblemDetails {
   readonly title: string;
   readonly status: number;
   readonly detail: string;
+  readonly code: string;
+  readonly params?: Readonly<Record<string, string | number | boolean>>;
   readonly instance: string;
   readonly requestId?: string;
   /** Present for request validation failures, keyed by property path. */
@@ -42,6 +44,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       title,
       status,
       detail,
+      code: this.getCode(exception, status),
+      ...(this.getParameters(exception) !== undefined ? { params: this.getParameters(exception) } : {}),
       instance: request.originalUrl,
       requestId: request.requestId,
       ...(exception instanceof ValidationProblemException ? { errors: exception.fieldErrors } : {}),
@@ -70,25 +74,57 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   private getTitle(status: number): string {
     switch (status) {
       case HttpStatus.BAD_REQUEST:
-        return 'Neplatné údaje';
+        return 'Bad Request';
       case HttpStatus.UNAUTHORIZED:
-        return 'Vyžadováno přihlášení';
+        return 'Unauthorized';
       case HttpStatus.FORBIDDEN:
-        return 'Nedostatečné oprávnění';
+        return 'Forbidden';
       case HttpStatus.NOT_FOUND:
-        return 'Nenalezeno';
+        return 'Not Found';
       case HttpStatus.CONFLICT:
-        return 'Požadavek nelze provést';
+        return 'Conflict';
       case HttpStatus.TOO_MANY_REQUESTS:
-        return 'Příliš mnoho požadavků';
+        return 'Too Many Requests';
       default:
-        return status >= HttpStatus.INTERNAL_SERVER_ERROR ? 'Chyba serveru' : 'Požadavek se nezdařil';
+        return status >= HttpStatus.INTERNAL_SERVER_ERROR ? 'Internal Server Error' : 'Request Failed';
     }
+  }
+
+  private getCode(exception: unknown, status: number): string {
+    if (exception instanceof ValidationProblemException) return 'VALIDATION_FAILED';
+    if (exception instanceof HttpException) {
+      const body: unknown = exception.getResponse();
+      if (typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(body.code)) {
+        return body.code;
+      }
+    }
+    switch (status) {
+      case HttpStatus.BAD_REQUEST: return 'BAD_REQUEST';
+      case HttpStatus.UNAUTHORIZED: return 'AUTH_REQUIRED';
+      case HttpStatus.FORBIDDEN: return 'FORBIDDEN';
+      case HttpStatus.NOT_FOUND: return 'NOT_FOUND';
+      case HttpStatus.CONFLICT: return 'CONFLICT';
+      case HttpStatus.TOO_MANY_REQUESTS: return 'RATE_LIMITED';
+      default: return status >= 500 ? 'INTERNAL_ERROR' : 'HTTP_ERROR';
+    }
+  }
+
+  private getParameters(exception: unknown): Readonly<Record<string, string | number | boolean>> | undefined {
+    if (!(exception instanceof HttpException)) return undefined;
+    const response: unknown = exception.getResponse();
+    if (typeof response !== 'object' || response === null || !('params' in response)) return undefined;
+    const value: unknown = response.params;
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    const params: Record<string, string | number | boolean> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if ((typeof entry === 'string' && entry.length <= 256) || (typeof entry === 'number' && Number.isFinite(entry)) || typeof entry === 'boolean') params[key] = entry;
+    }
+    return Object.keys(params).length ? params : undefined;
   }
 
   private getDetail(exception: unknown): string {
     if (!(exception instanceof HttpException)) {
-      return 'Došlo k neočekávané chybě serveru. Zkuste akci zopakovat.';
+      return 'An unexpected server error occurred. Try again later.';
     }
 
     const response = exception.getResponse();

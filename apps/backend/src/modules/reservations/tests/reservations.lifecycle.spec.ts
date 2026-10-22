@@ -5,7 +5,7 @@ import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { BranchesService } from '../../branches/services/branches.service';
 

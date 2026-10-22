@@ -58,7 +58,7 @@ export class PaymentsService {
       const reservation = await this.reservations.getPaymentContext(input.reservationId);
       if (!reservation.canCollectPayment) {
         throw new ConflictException(
-          'Pro zrušenou nebo nevyzvednutou rezervaci nelze vytvořit platbu.',
+          'Payments cannot be recorded for a cancelled or missed reservation.',
         );
       }
       await this.assertRentalPaymentFits(input.reservationId, this.toCents(input.amount), reservation);
@@ -83,17 +83,17 @@ export class PaymentsService {
     actorUserId: string,
   ): Promise<PaymentResponseDto> {
     const candidate = await this.payments.findById(id);
-    if (candidate === null) throw new NotFoundException('Platba nebyla nalezena.');
+    if (candidate === null) throw new NotFoundException('Payment not found.');
     return this.write(async () => {
       const reservation = await this.reservations.getPaymentContext(candidate.reservationId);
       const payment = await this.payments.findForUpdate(id);
-      if (payment === null) throw new NotFoundException('Platba nebyla nalezena.');
+      if (payment === null) throw new NotFoundException('Payment not found.');
       if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
       if (payment.status !== PaymentStatus.PENDING)
-        throw new ConflictException('Již zpracované platbě nelze změnit stav.');
+        throw new ConflictException('A processed payment cannot change status.');
       if (status === PaymentStatus.PAID) {
         if (!reservation.canCollectPayment) {
-          throw new ConflictException('U zrušené nebo nevyzvednuté rezervace nelze přijmout platbu.');
+          throw new ConflictException('Payment cannot be collected for a cancelled or missed reservation.');
         }
         await this.assertRentalPaymentFits(payment.reservationId, this.toCents(payment.amount), reservation);
       }
@@ -108,20 +108,22 @@ export class PaymentsService {
   async refund(id: string, amount: number, actorUserId: string): Promise<PaymentResponseDto> {
     const cents = this.toCents(amount);
     const candidate = await this.payments.findById(id);
-    if (candidate === null) throw new NotFoundException('Platba nebyla nalezena.');
+    if (candidate === null) throw new NotFoundException('Payment not found.');
     return this.write(async () => {
       await this.reservations.getPaymentContext(candidate.reservationId);
       const original = await this.payments.findForUpdate(id);
-      if (original === null) throw new NotFoundException('Platba nebyla nalezena.');
+      if (original === null) throw new NotFoundException('Payment not found.');
       if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
-        throw new ConflictException('Vrátit lze pouze již uhrazenou platbu za pronájem.');
+        throw new ConflictException('Only a paid rental payment can be refunded.');
       }
       const refunded = await this.payments.refundedAmount(id);
       const remainingCents = this.toCents(original.amount) - Math.round(refunded * 100);
       if (cents > remainingCents) {
-        throw new ConflictException(
-          `Požadované vrácení ${this.formatCents(cents, original.currency)} překračuje dosud nevrácenou částku ${this.formatCents(remainingCents, original.currency)}.`,
-        );
+        throw new ConflictException({
+          message: `Refund ${this.formatCents(cents, original.currency)} exceeds the refundable amount ${this.formatCents(remainingCents, original.currency)}.`,
+          code: 'REFUND_EXCEEDS_REMAINING',
+          params: { requestedCents: cents, remainingCents, currency: original.currency },
+        });
       }
       const payment = await this.payments.insert({
         reservationId: original.reservationId,
@@ -146,14 +148,16 @@ export class PaymentsService {
     const paidCents = await this.payments.rentalPaidCents(reservationId);
     const remainingCents = Math.max(0, Math.round(reservation.totalPrice * 100) - paidCents);
     if (amountCents > remainingCents) {
-      throw new ConflictException(
-        `Zadaná platba ${this.formatCents(amountCents, reservation.currency)} překračuje zbývající částku ${this.formatCents(remainingCents, reservation.currency)}. Zadejte nižší částku nebo obnovte přehled plateb.`,
-      );
+      throw new ConflictException({
+        message: `Payment ${this.formatCents(amountCents, reservation.currency)} exceeds the remaining balance ${this.formatCents(remainingCents, reservation.currency)}. Enter a smaller amount or refresh the payment summary.`,
+        code: 'PAYMENT_EXCEEDS_REMAINING',
+        params: { requestedCents: amountCents, remainingCents, currency: reservation.currency },
+      });
     }
   }
 
   private formatCents(cents: number, currency: string): string {
-    return `${(cents / 100).toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+    return `${(cents / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
   }
 
   private toCents(amount: number): number {
@@ -164,7 +168,7 @@ export class PaymentsService {
       amount > 99999999.99 ||
       Math.abs(amount * 100 - cents) > 0.000001
     ) {
-      throw new BadRequestException('Částka musí být kladná a mít nejvýše dvě desetinná místa.');
+      throw new BadRequestException('Amount must be positive with at most two decimal places.');
     }
     return cents;
   }
@@ -185,10 +189,10 @@ export class PaymentsService {
           const constraint = String(cause.constraint);
           throw new ConflictException(
             constraint === 'payment_rental_limit'
-              ? 'Úhrady překračují cenu rezervace. Obnovte přehled plateb a zkontrolujte zbývající částku.'
+              ? 'Payments exceed the rental price. Refresh the payment summary.'
               : constraint === 'payment_refund_limit'
-                ? 'Vrácená částka převyšuje dosud nevrácenou část platby.'
-                : 'Měna platby neodpovídá měně rezervace.',
+                ? 'Refund exceeds the remaining paid amount.'
+                : 'Payment currency does not match the reservation currency.',
           );
         }
       }
