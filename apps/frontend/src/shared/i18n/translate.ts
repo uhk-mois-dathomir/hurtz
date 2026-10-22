@@ -1,10 +1,18 @@
-import { useLanguage } from './language';
+import { useLanguage, type Language } from './language';
 import { csText } from './texts';
-/** Translate UI copy through the application language context. */
+
+/** Translate a label or validation message when the user changes language. */
+export function translateText(english: string, language: Language): string {
+  if (language === 'en') return english;
+  const exact = csText[english];
+  if (exact !== undefined) return exact;
+  const trimmed = english.trim();
+  const normalized = csText[trimmed];
+  if (normalized !== undefined) return normalized;
+  return english;
+}
+
 export function useT(): (english: string) => string {
   const { language } = useLanguage();
-  return (english: string) => language === 'cs' ? (csText[english] ?? english) : english;
-}
-export function translateText(english: string, language: 'cs' | 'en'): string {
-  return language === 'cs' ? (csText[english] ?? english) : english;
+  return (english: string) => translateText(english, language);
 }
