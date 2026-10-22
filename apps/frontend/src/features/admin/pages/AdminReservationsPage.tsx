@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -47,6 +48,7 @@ function toFilters(value: FilterForm): AdminReservationFilters {
 }
 
 export function AdminReservationsPage() {
+  const tr = useT();
   const [filters, setFilters] = useState<AdminReservationFilters>({ page: 1 });
   const form = useForm<FilterForm>({
     resolver: zodResolver(filterSchema),
@@ -68,11 +70,9 @@ export function AdminReservationsPage() {
   return (
     <div className="stack-lg">
       <section>
-        <p className="eyebrow">Admin · Reservations</p>
-        <h1>Reservation management</h1>
-        <p className="muted">
-          Search bookings, narrow the operational queue and close finished rentals.
-        </p>
+        <p className="eyebrow">{tr('Admin · Reservations')}</p>
+        <h1>{tr('Reservation management')}</h1>
+        <p className="muted">{tr('Search bookings, narrow the operational queue and close finished rentals.')}</p>
       </section>
 
       <form
@@ -81,48 +81,38 @@ export function AdminReservationsPage() {
           void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
         }}
       >
-        <label>
-          Search
-          <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
+        <label>{tr('Search')}<input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
         </label>
-        <label>
-          Status
-          <select {...form.register('status')}>
-            <option value="">All</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="COMPLETED">Completed</option>
+        <label>{tr('Status')}<select {...form.register('status')}>
+            <option value="">{tr('All')}</option>
+            <option value="CONFIRMED">{tr('Confirmed')}</option>
+            <option value="COMPLETED">{tr('Completed')}</option>
             <option value="CANCELLED">Cancelled</option>
             <option value="NO_SHOW">No-show</option>
           </select>
         </label>
-        <label>
-          Pick-up from
-          <input type="datetime-local" {...form.register('startFrom')} />
+        <label>{tr('Pick-up from')}<input type="datetime-local" {...form.register('startFrom')} />
         </label>
-        <label>
-          Pick-up to
-          <input type="datetime-local" {...form.register('startTo')} />
+        <label>{tr('Pick-up to')}<input type="datetime-local" {...form.register('startTo')} />
           <span className="field-error">{form.formState.errors.startTo?.message}</span>
         </label>
-        <button className="button button-primary" type="submit">
-          Apply filters
-        </button>
+        <button className="button button-primary" type="submit">{tr('Apply filters')}</button>
       </form>
 
       <QueryPanel
         isPending={reservationsQuery.isPending}
         error={reservationsQuery.error}
-        loadingLabel="Loading reservations…"
+        loadingLabel={tr('Loading reservations…')}
       >
         <section className="table-card stack-md">
           <table className="fleet-table">
             <thead>
               <tr>
-                <th>Customer</th>
-                <th>Vehicle</th>
-                <th>Rental</th>
-                <th>Status</th>
-                <th>Price</th>
+                <th>{tr('Customer')}</th>
+                <th>{tr('Vehicle')}</th>
+                <th>{tr('Rental')}</th>
+                <th>{tr('Status')}</th>
+                <th>{tr('Price')}</th>
                 <th aria-label="Actions" />
               </tr>
             </thead>
@@ -162,16 +152,14 @@ export function AdminReservationsPage() {
                     <Link
                       className="button button-secondary"
                       to={`/admin/reservations/${reservation.id}`}
-                    >
-                      Open
-                    </Link>
+                    >{tr('Open')}</Link>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           {reservations?.length === 0 && (
-            <div className="panel">No reservation matches the selected filters.</div>
+            <div className="panel">{tr('No reservation matches the selected filters.')}</div>
           )}
           {page !== undefined && (
             <Pagination

@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -11,6 +12,7 @@ import { getMyReservations } from '../api/reservations.api';
 const MY_RESERVATIONS_PAGE_SIZE = 10;
 
 export function MyReservationsPage() {
+  const tr = useT();
   const [page, setPage] = useState(1);
   const reservationsQuery = useQuery({
     queryKey: ['my-reservations', page],
@@ -22,11 +24,9 @@ export function MyReservationsPage() {
   if (reservationsQuery.error instanceof ApiError && reservationsQuery.error.status === 401) {
     return (
       <section className="panel stack-md">
-        <h1>My reservations</h1>
-        <p>Sign in to see the reservations belonging to your account.</p>
-        <Link className="button button-primary" to="/account">
-          Sign in
-        </Link>
+        <h1>{tr('My reservations')}</h1>
+        <p>{tr('Sign in to see the reservations belonging to your account.')}</p>
+        <Link className="button button-primary" to="/account">{tr('Sign in')}</Link>
       </section>
     );
   }
@@ -34,15 +34,15 @@ export function MyReservationsPage() {
   return (
     <div className="stack-lg">
       <section>
-        <p className="eyebrow">Customer area</p>
-        <h1>My reservations</h1>
+        <p className="eyebrow">{tr('Customer area')}</p>
+        <h1>{tr('My reservations')}</h1>
         <p className="muted">Only reservations belonging to your signed-in account are shown.</p>
       </section>
-      {reservationsQuery.isLoading && <div className="panel">Loading reservations…</div>}
+      {reservationsQuery.isLoading && <div className="panel">{tr('Loading reservations…')}</div>}
       {reservationsQuery.isError && (
         <div className="error-panel">{reservationsQuery.error.message}</div>
       )}
-      {reservations?.length === 0 && <div className="panel">No reservations found.</div>}
+      {reservations?.length === 0 && <div className="panel">{tr('No reservations found.')}</div>}
 
       <div className="reservation-list">
         {reservations?.map((reservation) => (
@@ -65,9 +65,7 @@ export function MyReservationsPage() {
               <strong className="price-large">
                 {formatMoney(reservation.totalPrice, reservation.currency)}
               </strong>
-              <Link className="button button-secondary" to={`/reservations/${reservation.id}`}>
-                Detail and billing
-              </Link>
+              <Link className="button button-secondary" to={`/reservations/${reservation.id}`}>{tr('Detail and billing')}</Link>
             </div>
           </article>
         ))}

@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -23,6 +24,7 @@ function describeCoordinates(branch: Branch): string {
 }
 
 export function BranchesPage() {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const [selectedBranchName, setSelectedBranchName] = useState<string>();
@@ -65,8 +67,8 @@ export function BranchesPage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Branches</p>
-          <h1>Branches</h1>
+          <p className="eyebrow">{tr('Admin · Branches')}</p>
+          <h1>{tr('Branches')}</h1>
           <p className="muted">
             Opening hours gate both quoting and hand-over. A booking outside them is rejected.
             Coordinates feed the weather forecast shown with a vehicle.
@@ -79,17 +81,17 @@ export function BranchesPage() {
       <QueryPanel
         isPending={branchesQuery.isPending}
         error={branchesQuery.error}
-        loadingLabel="Loading branches…"
+        loadingLabel={tr('Loading branches…')}
       >
         <section className="table-card">
           <table className="fleet-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Address</th>
-                <th>Coordinates</th>
-                <th>Time zone</th>
-                <th>Opening hours</th>
+                <th>{tr('Name')}</th>
+                <th>{tr('Address')}</th>
+                <th>{tr('Coordinates')}</th>
+                <th>{tr('Time zone')}</th>
+                <th>{tr('Opening hours')}</th>
                 <th>Active</th>
                 <th aria-label="Actions" />
               </tr>
@@ -115,9 +117,7 @@ export function BranchesPage() {
                           setActionError(null);
                           setSelectedBranchName(branch.name);
                         }}
-                      >
-                        Edit
-                      </button>
+                      >{tr('Edit')}</button>
                       <button
                         className="button button-secondary"
                         type="button"
@@ -142,13 +142,13 @@ export function BranchesPage() {
         <BranchForm
           key={selectedBranch.id}
           title={`Edit ${selectedBranch.name}`}
-          submitLabel="Save branch"
+          submitLabel={tr('Save branch')}
           branch={selectedBranch}
           onSubmit={saveBranch}
         />
       )}
 
-      <BranchForm title="Add a branch" submitLabel="Create branch" onSubmit={addBranch} />
+      <BranchForm title={tr('Add a branch')} submitLabel={tr('Create branch')} onSubmit={addBranch} />
     </div>
   );
 }

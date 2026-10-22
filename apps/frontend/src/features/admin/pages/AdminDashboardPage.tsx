@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
@@ -13,6 +14,7 @@ function roundToMinute(timestamp: number): number {
 }
 
 export function AdminDashboardPage() {
+  const tr = useT();
   const dashboardQuery = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: getAdminDashboard,
@@ -32,7 +34,7 @@ export function AdminDashboardPage() {
   });
 
   if (dashboardQuery.isPending) {
-    return <div className="panel">Loading dashboard…</div>;
+    return <div className="panel">{tr('Loading dashboard…')}</div>;
   }
   if (dashboardQuery.isError) {
     return <div className="error-panel">{dashboardQuery.error.message}</div>;
@@ -45,26 +47,20 @@ export function AdminDashboardPage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Overview</p>
-          <h1>Operations dashboard</h1>
-          <p className="muted">Fleet state and reservation workload without loading full tables.</p>
+          <p className="eyebrow">{tr('Admin · Overview')}</p>
+          <h1>{tr('Operations dashboard')}</h1>
+          <p className="muted">{tr('Fleet state and reservation workload without loading full tables.')}</p>
         </div>
         <div className="card-actions">
-          <Link className="button button-secondary" to="/admin/reservations">
-            Reservations
-          </Link>
-          <Link className="button button-secondary" to="/admin/overdue">
-            Overdue
-          </Link>
-          <Link className="button button-primary" to="/admin/fleet">
-            Fleet
-          </Link>
+          <Link className="button button-secondary" to="/admin/reservations">{tr('Reservations')}</Link>
+          <Link className="button button-secondary" to="/admin/overdue">{tr('Overdue')}</Link>
+          <Link className="button button-primary" to="/admin/fleet">{tr('Fleet')}</Link>
         </div>
       </section>
 
       <section className="dashboard-grid" aria-label="Operational metrics">
         <article className="metric-card">
-          <span>Fleet</span>
+          <span>{tr('Fleet')}</span>
           <strong>{dashboard.totalVehicles}</strong>
           <small>{dashboard.availableVehicles} available</small>
         </article>
@@ -74,12 +70,12 @@ export function AdminDashboardPage() {
           <small>{dashboard.todayPickups} pick-ups today</small>
         </article>
         <article className="metric-card">
-          <span>Maintenance</span>
+          <span>{tr('Maintenance')}</span>
           <strong>{dashboard.maintenanceVehicles}</strong>
           <small>{dashboard.inactiveVehicles} inactive</small>
         </article>
         <article className="metric-card">
-          <span>Booked revenue</span>
+          <span>{tr('Booked revenue')}</span>
           <strong>{dashboard.bookedRevenue.toLocaleString('cs-CZ')} Kč</strong>
           <small>{dashboard.totalReservations} reservations total</small>
         </article>
@@ -88,10 +84,10 @@ export function AdminDashboardPage() {
       <section className="table-card">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Next up</p>
+            <p className="eyebrow">{tr('Next up')}</p>
             <h2>Upcoming pick-ups</h2>
           </div>
-          <Link to="/admin/reservations">View all</Link>
+          <Link to="/admin/reservations">{tr('View all')}</Link>
         </div>
 
         {reservationsQuery.isError && (
@@ -104,10 +100,10 @@ export function AdminDashboardPage() {
           <table className="fleet-table">
             <thead>
               <tr>
-                <th>Customer</th>
-                <th>Vehicle</th>
-                <th>Pick-up</th>
-                <th>Branch</th>
+                <th>{tr('Customer')}</th>
+                <th>{tr('Vehicle')}</th>
+                <th>{tr('Pick-up')}</th>
+                <th>{tr('Branch')}</th>
               </tr>
             </thead>
             <tbody>

@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -8,6 +9,7 @@ export const CONNECTED_APPS_QUERY_KEY = ['connected-apps'] as const;
 
 /** AI assistants that hold an OAuth grant for this account. */
 export function ConnectedAppsPanel() {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const appsQuery = useQuery({ queryKey: CONNECTED_APPS_QUERY_KEY, queryFn: getConnectedApps });
@@ -22,24 +24,21 @@ export function ConnectedAppsPanel() {
 
   return (
     <section className="form-card stack-md">
-      <h2>Connected applications</h2>
-      <p className="muted">
-        Applications such as ChatGPT that may read your bookings and make reservations on your
-        behalf. Removing access revokes their tokens immediately.
-      </p>
+      <h2>{tr('Connected applications')}</h2>
+      <p className="muted">{tr('Applications such as ChatGPT that may read your bookings and make reservations on your behalf. Removing access revokes their tokens immediately.')}</p>
       {actionError !== null && <div className="error-panel">{actionError}</div>}
       <QueryPanel
         isPending={appsQuery.isPending}
         error={appsQuery.error}
-        loadingLabel="Loading applications…"
+        loadingLabel={tr('Loading applications…')}
       >
         {appsQuery.data?.length === 0 ? (
-          <p className="muted">No application has access to your account.</p>
+          <p className="muted">{tr('No application has access to your account.')}</p>
         ) : (
           <table className="fleet-table">
             <thead>
               <tr>
-                <th>Application</th>
+                <th>{tr('Application')}</th>
                 <th aria-label="Actions" />
               </tr>
             </thead>
@@ -56,9 +55,7 @@ export function ConnectedAppsPanel() {
                         setActionError(null);
                         revokeMutation.mutate(app.clientId);
                       }}
-                    >
-                      Remove access
-                    </button>
+                    >{tr('Remove access')}</button>
                   </td>
                 </tr>
               ))}

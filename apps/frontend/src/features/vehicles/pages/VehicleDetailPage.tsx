@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -16,6 +17,7 @@ function weatherLabel(code: number): string {
 }
 
 export function VehicleDetailPage() {
+  const tr = useT();
   const { vehicleId } = useParams();
   const vehicleQuery = useQuery({
     queryKey: ['vehicle', vehicleId],
@@ -61,7 +63,7 @@ export function VehicleDetailPage() {
     return <div className="error-panel">{vehicleQuery.error.message}</div>;
   }
   if (vehicle === undefined) {
-    return <div className="panel">Vehicle not found.</div>;
+    return <div className="panel">{tr('Vehicle not found.')}</div>;
   }
 
   return (
@@ -83,34 +85,34 @@ export function VehicleDetailPage() {
         </div>
         <dl className="spec-grid">
           <div>
-            <dt>Transmission</dt>
+            <dt>{tr('Transmission')}</dt>
             <dd>{vehicle.transmission}</dd>
           </div>
           <div>
-            <dt>Fuel</dt>
+            <dt>{tr('Fuel')}</dt>
             <dd>{vehicle.fuelType}</dd>
           </div>
           <div>
-            <dt>Seats</dt>
+            <dt>{tr('Seats')}</dt>
             <dd>{vehicle.seats}</dd>
           </div>
           <div>
-            <dt>Daily rate</dt>
+            <dt>{tr('Daily rate')}</dt>
             <dd>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</dd>
           </div>
         </dl>
 
         <div className="weather-card">
           <div>
-            <p className="eyebrow">External service · Open-Meteo</p>
-            <h2>Weather near the car</h2>
+            <p className="eyebrow">{tr('External service · Open-Meteo')}</p>
+            <h2>{tr('Weather near the car')}</h2>
           </div>
           {!hasLocation && (
             <p className="muted">
               Add location coordinates to the pick-up branch to enable the forecast.
             </p>
           )}
-          {weatherQuery.isLoading && <p className="muted">Loading forecast…</p>}
+          {weatherQuery.isLoading && <p className="muted">{tr('Loading forecast…')}</p>}
           {weatherQuery.isError && weatherQuery.data === undefined && (
             <p className="muted">Forecast is temporarily unavailable.</p>
           )}
@@ -146,9 +148,7 @@ export function VehicleDetailPage() {
           )}
         </div>
 
-        <Link className="button button-primary" to={`/reserve/${vehicle.id}`}>
-          Choose dates and reserve
-        </Link>
+        <Link className="button button-primary" to={`/reserve/${vehicle.id}`}>{tr('Choose dates and reserve')}</Link>
       </div>
     </section>
   );

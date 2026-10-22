@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -80,6 +81,7 @@ function toFilters(form: SearchForm): AvailabilityFilters {
 }
 
 export function VehicleSearchPage() {
+  const tr = useT();
   const [filters, setFilters] = useState<AvailabilityFilters>(() => toFilters(defaultValues));
   const form = useForm<SearchForm>({
     resolver: zodResolver(searchSchema),
@@ -107,16 +109,13 @@ export function VehicleSearchPage() {
     <div className="stack-lg">
       <section className="hero">
         <div>
-          <p className="eyebrow">Car rental, without the friction</p>
-          <h1>Find the right car for the trip.</h1>
-          <p className="hero-copy">
-            Search by dates, vehicle, category, fuel, transmission, seats and price. The same
-            availability logic is exposed to the AI through MCP.
-          </p>
+          <p className="eyebrow">{tr('Car rental, without the friction')}</p>
+          <h1>{tr('Find the right car for the trip.')}</h1>
+          <p className="hero-copy">{tr('Search by dates, vehicle, category, fuel, transmission, seats and price. The same availability logic is exposed to the AI through MCP.')}</p>
         </div>
         <div className="hero-stat">
           <strong>{vehiclesQuery.data?.total ?? '—'}</strong>
-          <span>available cars</span>
+          <span>{tr('available cars')}</span>
         </div>
       </section>
 
@@ -126,82 +125,60 @@ export function VehicleSearchPage() {
           void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
         }}
       >
-        <label>
-          Pick-up
-          <input type="datetime-local" {...form.register('startAt')} />
+        <label>{tr('Pick-up')}<input type="datetime-local" {...form.register('startAt')} />
           <span className="field-error">{form.formState.errors.startAt?.message}</span>
         </label>
-        <label>
-          Return
-          <input type="datetime-local" {...form.register('endAt')} />
+        <label>{tr('Return')}<input type="datetime-local" {...form.register('endAt')} />
           <span className="field-error">{form.formState.errors.endAt?.message}</span>
         </label>
-        <label>
-          Vehicle
-          <input placeholder="Skoda Octavia" {...form.register('query')} />
+        <label>{tr('Vehicle')}<input placeholder="Skoda Octavia" {...form.register('query')} />
         </label>
-        <label>
-          Category
-          <select {...form.register('category')}>
+        <label>{tr('Category')}<select {...form.register('category')}>
             <option value="">Any</option>
             <option value="ECONOMY">Economy</option>
-            <option value="COMPACT">Compact</option>
+            <option value="COMPACT">{tr('Compact')}</option>
             <option value="SUV">SUV</option>
             <option value="VAN">Van</option>
             <option value="PREMIUM">Premium</option>
           </select>
         </label>
-        <label>
-          Transmission
-          <select {...form.register('transmission')}>
+        <label>{tr('Transmission')}<select {...form.register('transmission')}>
             <option value="">Any</option>
-            <option value="AUTOMATIC">Automatic</option>
-            <option value="MANUAL">Manual</option>
+            <option value="AUTOMATIC">{tr('Automatic')}</option>
+            <option value="MANUAL">{tr('Manual')}</option>
           </select>
         </label>
-        <label>
-          Fuel
-          <select {...form.register('fuelType')}>
+        <label>{tr('Fuel')}<select {...form.register('fuelType')}>
             <option value="">Any</option>
-            <option value="PETROL">Petrol</option>
+            <option value="PETROL">{tr('Petrol')}</option>
             <option value="DIESEL">Diesel</option>
-            <option value="HYBRID">Hybrid</option>
-            <option value="ELECTRIC">Electric</option>
+            <option value="HYBRID">{tr('Hybrid')}</option>
+            <option value="ELECTRIC">{tr('Electric')}</option>
           </select>
         </label>
-        <label>
-          Minimum seats
-          <input inputMode="numeric" placeholder="e.g. 5" {...form.register('seats')} />
+        <label>{tr('Minimum seats')}<input inputMode="numeric" placeholder="e.g. 5" {...form.register('seats')} />
           <span className="field-error">{form.formState.errors.seats?.message}</span>
         </label>
-        <label>
-          Max daily price
-          <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
+        <label>{tr('Max daily price')}<input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
           <span className="field-error">{form.formState.errors.maxDailyRate?.message}</span>
         </label>
-        <label className="filter-branch">
-          Branch
-          <input list="vehicle-branches" placeholder="Any branch" {...form.register('branch')} />
+        <label className="filter-branch">{tr('Branch')}<input list="vehicle-branches" placeholder="Any branch" {...form.register('branch')} />
           <datalist id="vehicle-branches">
             {branchesQuery.data?.map((branch) => (
               <option key={branch} value={branch} />
             ))}
           </datalist>
         </label>
-        <button className="button button-primary" type="submit">
-          Search cars
-        </button>
+        <button className="button button-primary" type="submit">{tr('Search cars')}</button>
       </form>
 
-      {vehiclesQuery.isLoading && <div className="panel">Loading available cars…</div>}
+      {vehiclesQuery.isLoading && <div className="panel">{tr('Loading available cars…')}</div>}
       {vehiclesQuery.isError && <div className="error-panel">{vehiclesQuery.error.message}</div>}
       {vehicles?.length === 0 && (
-        <div className="panel">
-          No car matches these filters and dates. Try widening the search.
-        </div>
+        <div className="panel">{tr('No car matches these filters and dates. Try widening the search.')}</div>
       )}
 
-      <section className="vehicle-grid" aria-label="Available vehicles">
+      <section className="vehicle-grid" aria-label={tr('Available vehicles')}>
         {vehicles?.map((vehicle) => (
           <article className="vehicle-card" key={vehicle.id}>
             <div className="vehicle-card-topline">
@@ -219,18 +196,14 @@ export function VehicleSearchPage() {
             </div>
             <div className="vehicle-price">
               <strong>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</strong>
-              <span>/ day</span>
+              <span>{tr('/ day')}</span>
             </div>
             <div className="card-actions">
-              <Link className="button button-secondary" to={`/vehicles/${vehicle.id}`}>
-                Details
-              </Link>
+              <Link className="button button-secondary" to={`/vehicles/${vehicle.id}`}>{tr('Details')}</Link>
               <Link
                 className="button button-primary"
                 to={`/reserve/${vehicle.id}?${reserveSearch}`}
-              >
-                Reserve
-              </Link>
+              >{tr('Reserve')}</Link>
             </div>
           </article>
         ))}

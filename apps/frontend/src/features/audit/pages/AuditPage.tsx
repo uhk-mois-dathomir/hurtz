@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -9,6 +10,7 @@ import { getAuditLogs, type AuditLogFilters } from '../api/audit.api';
 const PAGE_SIZE = 50;
 
 export function AuditPage() {
+  const tr = useT();
   const [filters, setFilters] = useState<AuditLogFilters>({ page: 1, limit: PAGE_SIZE });
   const [action, setAction] = useState('');
   const [entityType, setEntityType] = useState('');
@@ -23,7 +25,7 @@ export function AuditPage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Audit</p>
+          <p className="eyebrow">{tr('Admin · Audit')}</p>
           <h1>Audit trail</h1>
           <p className="muted">
             Every write records its actor and source. `MCP` entries come from an external AI
@@ -66,29 +68,27 @@ export function AuditPage() {
         <label>
           Source
           <select value={source} onChange={(event) => setSource(event.target.value)}>
-            <option value="">All</option>
+            <option value="">{tr('All')}</option>
             <option value="REST">REST</option>
             <option value="MCP">MCP</option>
           </select>
         </label>
-        <button className="button button-primary" type="submit">
-          Apply filters
-        </button>
+        <button className="button button-primary" type="submit">{tr('Apply filters')}</button>
       </form>
 
       <QueryPanel
         isPending={logsQuery.isPending}
         error={logsQuery.error}
-        loadingLabel="Loading audit trail…"
+        loadingLabel={tr('Loading audit trail…')}
       >
         {logsQuery.data?.items.length === 0 ? (
-          <div className="panel">No audit entries match these filters.</div>
+          <div className="panel">{tr('No audit entries match these filters.')}</div>
         ) : (
           <section className="table-card stack-md">
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>When</th>
+                  <th>{tr('When')}</th>
                   <th>Source</th>
                   <th>Action</th>
                   <th>Entity</th>

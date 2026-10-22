@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -14,6 +15,7 @@ import { ConnectedAppsPanel } from '../components/ConnectedAppsPanel';
 const CREDENTIAL_FIELDS = ['fullName', 'email', 'password'] as const;
 
 export function AccountPage() {
+  const tr = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const redirect = params.get('redirect');
@@ -60,8 +62,7 @@ export function AccountPage() {
       <div className="stack-lg">
         <section className="form-card stack-md">
           <h1>Account</h1>
-          <p>
-            Signed in as <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
+          <p>{tr('Signed in as')}<strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
           </p>
           <p>Role: {userQuery.data.role}</p>
           {signOutMutation.isError && (
@@ -75,16 +76,12 @@ export function AccountPage() {
               className="button button-secondary"
               disabled={signOutMutation.isPending}
               onClick={() => signOutMutation.mutate()}
-            >
-              Sign out
-            </button>
+            >{tr('Sign out')}</button>
             <button
               className="button button-secondary"
               disabled={signOutEverywhereMutation.isPending}
               onClick={() => signOutEverywhereMutation.mutate()}
-            >
-              Sign out everywhere
-            </button>
+            >{tr('Sign out everywhere')}</button>
           </div>
         </section>
 
@@ -109,9 +106,7 @@ export function AccountPage() {
         }}
       >
         {mode === 'register' && (
-          <label>
-            Full name
-            <input
+          <label>{tr('Full name')}<input
               value={fullName}
               minLength={2}
               maxLength={120}
@@ -133,9 +128,7 @@ export function AccountPage() {
           />
           <span className="field-error">{messageFor('email')}</span>
         </label>
-        <label>
-          Password
-          <input
+        <label>{tr('Password')}<input
             type="password"
             value={password}
             minLength={10}

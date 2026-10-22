@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,6 +18,7 @@ function describeDelay(endAt: string, now: number): string {
 }
 
 export function AdminOverdueRentalsPage() {
+  const tr = useT();
   const [page, setPage] = useState(1);
   const overdueQuery = useQuery({
     queryKey: ['admin-overdue-rentals', page],
@@ -30,31 +32,28 @@ export function AdminOverdueRentalsPage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Operations</p>
-          <h1>Overdue rentals</h1>
-          <p className="muted">
-            Cars that were picked up and should already have been returned. Close a rental from its
-            reservation detail.
-          </p>
+          <p className="eyebrow">{tr('Admin · Operations')}</p>
+          <h1>{tr('Overdue rentals')}</h1>
+          <p className="muted">{tr('Cars that were picked up and should already have been returned. Close a rental from its reservation detail.')}</p>
         </div>
       </section>
 
       <QueryPanel
         isPending={overdueQuery.isPending}
         error={overdueQuery.error}
-        loadingLabel="Loading overdue rentals…"
+        loadingLabel={tr('Loading overdue rentals…')}
       >
         <section className="table-card stack-md">
           {overduePage?.items.length === 0 ? (
-            <div className="panel">No rental is overdue.</div>
+            <div className="panel">{tr('No rental is overdue.')}</div>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>Customer</th>
-                  <th>Vehicle</th>
-                  <th>Due back</th>
-                  <th>Overdue by</th>
+                  <th>{tr('Customer')}</th>
+                  <th>{tr('Vehicle')}</th>
+                  <th>{tr('Due back')}</th>
+                  <th>{tr('Overdue by')}</th>
                   <th>Picked up</th>
                   <th aria-label="Actions" />
                 </tr>
@@ -81,9 +80,7 @@ export function AdminOverdueRentalsPage() {
                       <Link
                         className="button button-secondary"
                         to={`/admin/reservations/${reservation.id}`}
-                      >
-                        Open
-                      </Link>
+                      >{tr('Open')}</Link>
                     </td>
                   </tr>
                 ))}
