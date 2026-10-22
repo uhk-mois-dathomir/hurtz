@@ -1,3 +1,4 @@
+import { currentLanguage } from '../i18n/language';
 export function toDateTimeLocal(date: Date): string {
   const offsetMs = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
@@ -15,7 +16,7 @@ export function defaultRentalInterval(): { startAt: string; endAt: string } {
 }
 
 export function formatDateTime(value: string | Date): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value));
