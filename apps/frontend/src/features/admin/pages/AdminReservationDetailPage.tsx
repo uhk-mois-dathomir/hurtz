@@ -1,3 +1,4 @@
+import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -60,7 +61,7 @@ export function AdminReservationDetailPage() {
   const noShowMutation = useMutation({
     mutationFn: () => markNoShow(reservationId),
     onSuccess: refresh,
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const isAwaitingPickup = reservation?.status === 'CONFIRMED' && reservation.pickupAt === null;

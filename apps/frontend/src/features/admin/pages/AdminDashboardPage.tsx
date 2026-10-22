@@ -1,3 +1,4 @@
+import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useQuery } from '@tanstack/react-query';
@@ -39,7 +40,7 @@ export function AdminDashboardPage() {
     return <div className="panel">{tr('Loading dashboard…')}</div>;
   }
   if (dashboardQuery.isError) {
-    return <div className="error-panel">{dashboardQuery.error.message}</div>;
+    return <div className="error-panel">{dashboardQuery.error instanceof ApiError ? dashboardQuery.error.getLocalizedMessage() : dashboardQuery.error.message}</div>;
   }
 
   const dashboard = dashboardQuery.data;
@@ -93,7 +94,7 @@ export function AdminDashboardPage() {
         </div>
 
         {reservationsQuery.isError && (
-          <div className="error-panel">{reservationsQuery.error.message}</div>
+          <div className="error-panel">{reservationsQuery.error instanceof ApiError ? reservationsQuery.error.getLocalizedMessage() : reservationsQuery.error.message}</div>
         )}
 
         {upcomingReservations.length === 0 ? (

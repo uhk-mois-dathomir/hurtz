@@ -1,3 +1,4 @@
+import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -66,10 +67,10 @@ export function AccountPage() {
           </p>
           <p>Role: {tr(userQuery.data.role)}</p>
           {signOutMutation.isError && (
-            <div className="error-panel">{signOutMutation.error.message}</div>
+            <div className="error-panel">{signOutMutation.error instanceof ApiError ? signOutMutation.error.getLocalizedMessage() : signOutMutation.error.message}</div>
           )}
           {signOutEverywhereMutation.isError && (
-            <div className="error-panel">{signOutEverywhereMutation.error.message}</div>
+            <div className="error-panel">{signOutEverywhereMutation.error instanceof ApiError ? signOutEverywhereMutation.error.getLocalizedMessage() : signOutEverywhereMutation.error.message}</div>
           )}
           <div className="card-actions">
             <button

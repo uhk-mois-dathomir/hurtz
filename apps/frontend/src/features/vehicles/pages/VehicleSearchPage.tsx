@@ -1,3 +1,4 @@
+import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -175,7 +176,7 @@ export function VehicleSearchPage() {
       </form>
 
       {vehiclesQuery.isLoading && <div className="panel">{tr('Loading available cars…')}</div>}
-      {vehiclesQuery.isError && <div className="error-panel">{vehiclesQuery.error.message}</div>}
+      {vehiclesQuery.isError && <div className="error-panel">{vehiclesQuery.error instanceof ApiError ? vehiclesQuery.error.getLocalizedMessage() : vehiclesQuery.error.message}</div>}
       {vehicles?.length === 0 && (
         <div className="panel">{tr('No car matches these filters and dates. Try widening the search.')}</div>
       )}

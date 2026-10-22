@@ -114,9 +114,9 @@ export function ChangeReservationDatesForm({
         </label>
       </div>
 
-      {quoteMutation.isError && <div className="error-panel">{quoteMutation.error.message}</div>}
+      {quoteMutation.isError && <div className="error-panel">{quoteMutation.error instanceof ApiError ? quoteMutation.error.getLocalizedMessage() : quoteMutation.error.message}</div>}
       {confirmMutation.isError && (
-        <div className="error-panel">{confirmMutation.error.message}</div>
+        <div className="error-panel">{confirmMutation.error instanceof ApiError ? confirmMutation.error.getLocalizedMessage() : confirmMutation.error.message}</div>
       )}
 
       {quote === undefined ? (

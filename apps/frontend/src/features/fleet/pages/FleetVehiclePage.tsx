@@ -1,3 +1,4 @@
+import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -87,7 +88,7 @@ export function FleetVehiclePage() {
       setImageDescription('');
       await queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-images', vehicleId] });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const blockMutation = useMutation({
@@ -106,7 +107,7 @@ export function FleetVehiclePage() {
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const removeBlockMutation = useMutation({
@@ -117,7 +118,7 @@ export function FleetVehiclePage() {
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
   });
 
   const images = imagesQuery.data ?? [];

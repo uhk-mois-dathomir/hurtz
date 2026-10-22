@@ -1,3 +1,4 @@
+import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -141,7 +142,7 @@ export function ReservationDetailPage() {
                         />
                       </label>
                       {cancelMutation.isError && (
-                        <div className="error-panel">{cancelMutation.error.message}</div>
+                        <div className="error-panel">{cancelMutation.error instanceof ApiError ? cancelMutation.error.getLocalizedMessage() : cancelMutation.error.message}</div>
                       )}
                       <button
                         className="button button-secondary"

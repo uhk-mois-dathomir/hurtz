@@ -101,7 +101,7 @@ export function CreateReservationPage() {
   };
 
   if (vehicleQuery.isLoading) return <div className="panel">Loading vehicle…</div>;
-  if (vehicleQuery.isError) return <div className="error-panel">{vehicleQuery.error.message}</div>;
+  if (vehicleQuery.isError) return <div className="error-panel">{vehicleQuery.error instanceof ApiError ? vehicleQuery.error.getLocalizedMessage() : vehicleQuery.error.message}</div>;
   if (vehicleQuery.data === undefined) return <div className="panel">{tr('Vehicle not found.')}</div>;
 
   const vehicle = vehicleQuery.data;
@@ -220,9 +220,9 @@ export function CreateReservationPage() {
           </div>
         )}
 
-        {quoteMutation.isError && <div className="error-panel">{quoteMutation.error.message}</div>}
+        {quoteMutation.isError && <div className="error-panel">{quoteMutation.error instanceof ApiError ? quoteMutation.error.getLocalizedMessage() : quoteMutation.error.message}</div>}
         {confirmMutation.isError && (
-          <div className="error-panel">{confirmMutation.error.message}</div>
+          <div className="error-panel">{confirmMutation.error instanceof ApiError ? confirmMutation.error.getLocalizedMessage() : confirmMutation.error.message}</div>
         )}
 
         {quote === undefined ? (
