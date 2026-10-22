@@ -1,3 +1,4 @@
+import { moneyInput } from '../../../shared/schemas/money-input';
 import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,7 +28,7 @@ const searchSchema = z
     transmission: z.enum(['', 'MANUAL', 'AUTOMATIC']),
     fuelType: z.enum(['', 'PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
     seats: z.string(),
-    maxDailyRate: z.string(),
+    maxDailyRate: z.union([z.literal(''), moneyInput(0, 'Enter a valid daily rate')]),
     branch: z.string().max(120),
   })
   .superRefine((value, context) => {
@@ -43,13 +44,6 @@ const searchSchema = z
         code: 'custom',
         path: ['seats'],
         message: 'Seats must be a positive integer',
-      });
-    }
-    if (value.maxDailyRate !== '' && Number(value.maxDailyRate) < 0) {
-      context.addIssue({
-        code: 'custom',
-        path: ['maxDailyRate'],
-        message: 'Price cannot be negative',
       });
     }
   });

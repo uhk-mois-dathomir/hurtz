@@ -73,6 +73,9 @@ export function FleetVehiclePage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-history', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['fleet'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
@@ -105,6 +108,9 @@ export function FleetVehiclePage() {
       setBlockReason('');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-blocks', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
@@ -117,6 +123,9 @@ export function FleetVehiclePage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-blocks', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
@@ -399,7 +408,11 @@ export function FleetVehiclePage() {
           onSaved={async () => {
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: ['fleet-service-records', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['fleet'] }),
               queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['vehicle', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-history', vehicleId] }),
+              queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
             ]);
           }}
         />

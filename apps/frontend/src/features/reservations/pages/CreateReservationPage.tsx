@@ -37,12 +37,16 @@ export function CreateReservationPage() {
   const fallback = defaultRentalInterval();
   const initialStart = searchParams.get('startAt');
   const initialEnd = searchParams.get('endAt');
+  const validInitialDate = (value: string | null, fallbackValue: string): string =>
+    value !== null && Number.isFinite(new Date(value).getTime())
+      ? toDateTimeLocal(new Date(value))
+      : fallbackValue;
 
   const form = useForm<RentalPeriodForm>({
     resolver: zodResolver(rentalPeriodSchema),
     defaultValues: {
-      startAt: initialStart === null ? fallback.startAt : toDateTimeLocal(new Date(initialStart)),
-      endAt: initialEnd === null ? fallback.endAt : toDateTimeLocal(new Date(initialEnd)),
+      startAt: validInitialDate(initialStart, fallback.startAt),
+      endAt: validInitialDate(initialEnd, fallback.endAt),
       pickupBranchId: '',
       returnBranchId: '',
     },

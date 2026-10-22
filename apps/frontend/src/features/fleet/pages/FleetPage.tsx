@@ -1,4 +1,5 @@
 import { formatMoney } from '../../../shared/utils/money';
+import { toFleetVehiclePatch } from '../api/fleet-updates';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -86,17 +87,24 @@ export function FleetPage() {
   const updateMutation = useMutation({
     mutationFn: (value: FleetUpdateForm) => {
       if (selectedVehicle === undefined) throw new Error('Select a vehicle first');
-      return updateFleetVehicle(selectedVehicle.id, {
-        odometerKm: Number(value.odometerKm),
-        // Only the return workflow may clear RENTED, so a rented car keeps its state.
-        ...(selectedVehicle.status === 'RENTED' ? {} : { status: value.status }),
-        latitude: toOptionalNumber(value.latitude),
-        longitude: toOptionalNumber(value.longitude),
-      });
+      return updateFleetVehicle(
+        selectedVehicle.id,
+        toFleetVehiclePatch(selectedVehicle, {
+          odometerKm: Number(value.odometerKm),
+          // Only the return workflow may clear RENTED, so a rented car keeps its state.
+          ...(selectedVehicle.status === 'RENTED' ? {} : { status: value.status }),
+          latitude: toOptionalNumber(value.latitude),
+          longitude: toOptionalNumber(value.longitude),
+        }),
+      );
     },
-    onSuccess: async () => {
+    onSuccess: async (vehicle) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet'] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicle.id] }),
+        queryClient.invalidateQueries({ queryKey: ['fleet-vehicle-history', vehicle.id] }),
+        queryClient.invalidateQueries({ queryKey: ['vehicle', vehicle.id] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       ]);
     },
@@ -200,7 +208,12 @@ export function FleetPage() {
                   </div>
                   <label>
                     {tr('Odometer (km)')}
-                    <input type="number" min="0" {...form.register('odometerKm')} />
+                    <input
+                      type="number"
+                      min="0"
+                      readOnly={isOnRental}
+                      {...form.register('odometerKm')}
+                    />
                     <span className="field-error">
                       {tr(form.formState.errors.odometerKm?.message ?? '')}
                     </span>
@@ -210,7 +223,7 @@ export function FleetPage() {
                     <select disabled={isOnRental} {...form.register('status')}>
                       {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
                         <option key={value} value={value}>
-                          {label}
+                          {tr(label)}
                         </option>
                       ))}
                     </select>

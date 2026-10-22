@@ -1,5 +1,7 @@
 /** Czech UI translations. English source phrases and enum values are stable keys. */
 export const csText: Readonly<Record<string, string>> = {
+  'Enter a number with at most two decimal places':
+    'Zadejte číslo s nejvýše dvěma desetinnými místy.',
   'Add a branch': 'Přidat pobočku',
   'Add block': 'Přidat blokaci',
   'Add period': 'Přidat interval',

@@ -1,3 +1,4 @@
+import { toFleetVehiclePatch } from '../api/fleet-updates';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
@@ -105,23 +106,25 @@ export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormPr
     setErrorMessage(null);
     setIsSaved(false);
     try {
-      await onSave({
-        registrationPlate: values.registrationPlate.trim(),
-        ...(values.vin === '' ? {} : { vin: values.vin }),
-        make: values.make.trim(),
-        model: values.model.trim(),
-        category: values.category,
-        transmission: values.transmission,
-        fuelType: values.fuelType,
-        seats: Number(values.seats),
-        dailyRate: Number(values.dailyRate),
-        // A rented car keeps its status; only the return workflow may clear RENTED.
-        ...(isOnRental ? {} : { status: values.status }),
-        odometerKm: Number(values.odometerKm),
-        branchName: values.branchName.trim(),
-        latitude: toOptionalNumber(values.latitude),
-        longitude: toOptionalNumber(values.longitude),
-      });
+      await onSave(
+        toFleetVehiclePatch(vehicle, {
+          registrationPlate: values.registrationPlate.trim(),
+          ...(values.vin === '' ? {} : { vin: values.vin }),
+          make: values.make.trim(),
+          model: values.model.trim(),
+          category: values.category,
+          transmission: values.transmission,
+          fuelType: values.fuelType,
+          seats: Number(values.seats),
+          dailyRate: Number(values.dailyRate),
+          // A rented car keeps its status; only the return workflow may clear RENTED.
+          ...(isOnRental ? {} : { status: values.status }),
+          odometerKm: Number(values.odometerKm),
+          branchName: values.branchName.trim(),
+          latitude: toOptionalNumber(values.latitude),
+          longitude: toOptionalNumber(values.longitude),
+        }),
+      );
       setIsSaved(true);
     } catch (error: unknown) {
       const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
@@ -208,7 +211,7 @@ export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormPr
         </label>
         <label>
           {tr('Odometer (km)')}
-          <input inputMode="numeric" {...form.register('odometerKm')} />
+          <input inputMode="numeric" readOnly={isOnRental} {...form.register('odometerKm')} />
           <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
         <label>

@@ -1,3 +1,4 @@
+import { moneyInput } from '../../../shared/schemas/money-input';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
@@ -16,12 +17,7 @@ const serviceSchema = z.object({
   completedAt: z.string().min(1, 'Completion time is required'),
   result: z.string().trim().min(1, 'Describe the result').max(2000),
   provider: z.string().max(120),
-  cost: z
-    .string()
-    .refine(
-      (value) => Number(value) >= 0 && Number(value) <= 99_999_999.99,
-      'Cost must be between 0 and 99,999,999.99',
-    ),
+  cost: moneyInput(0, 'Cost must be between 0 and 99,999,999.99'),
   odometerKm: z
     .string()
     .refine(

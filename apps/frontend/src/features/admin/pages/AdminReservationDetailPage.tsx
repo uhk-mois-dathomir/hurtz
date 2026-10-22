@@ -51,6 +51,12 @@ export function AdminReservationDetailPage() {
   const refresh = async (): Promise<void> => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['admin-reservation', reservationId] }),
+      queryClient.invalidateQueries({ queryKey: ['driver-verification', reservationId] }),
+      queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', reservation?.vehicle.id] }),
+      queryClient.invalidateQueries({
+        queryKey: ['fleet-vehicle-history', reservation?.vehicle.id],
+      }),
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
       queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
       queryClient.invalidateQueries({ queryKey: ['admin-reservations'] }),
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),

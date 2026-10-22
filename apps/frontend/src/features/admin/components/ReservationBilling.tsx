@@ -1,3 +1,4 @@
+import { moneyInput } from '../../../shared/schemas/money-input';
 import { useT } from '../../../shared/i18n/translate';
 import { Pagination } from '../../../shared/components/Pagination';
 import { ApiError } from '../../../shared/api/http';
@@ -23,12 +24,7 @@ const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'SIMULATED'] as const;
 const paymentSchema = z.object({
   kind: z.literal('RENTAL'),
   method: z.enum(PAYMENT_METHODS),
-  amount: z
-    .string()
-    .refine(
-      (value) => Number(value) >= 0.01 && Number(value) <= 99_999_999.99,
-      'Amount must be between 0.01 and 99,999,999.99',
-    ),
+  amount: moneyInput(0.01, 'Amount must be between 0.01 and 99,999,999.99'),
 });
 
 type PaymentFormValues = z.infer<typeof paymentSchema>;
