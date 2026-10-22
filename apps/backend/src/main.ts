@@ -28,12 +28,13 @@ import { RequestAuthContextService } from './modules/auth/services/request-auth-
 import { McpService } from './modules/mcp/services/mcp.service';
 import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service';
 
-function sendProblem(response: Response, request: Request, status: number, detail: string): void {
+function sendProblem(response: Response, request: Request, status: number, detail: string, code: string): void {
   response.status(status).type('application/problem+json').json({
     type: 'about:blank',
     title: 'Request failed',
     status,
     detail,
+    code,
     instance: request.originalUrl,
     requestId: request.requestId,
   });
@@ -205,7 +206,7 @@ export async function bootstrap(
 
     const handleOAuthError = (error: unknown, response: Response): void => {
       if (error instanceof OAuthError) {
-        response.status(error.status).json({ error: error.code });
+        response.status(error.status).json({ error: error.code }); // Standard OAuth error identifiers must remain unchanged.
       } else if (error instanceof UnauthorizedException) {
         response.status(401).json({ error: 'invalid_credentials' });
       } else {
@@ -459,7 +460,7 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
           `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
         );
       }
-      sendProblem(response, request, 401, 'Authentication is required');
+      sendProblem(response, request, 401, 'Authentication is required', 'AUTH_REQUIRED');
       return;
     }
 
@@ -475,7 +476,7 @@ ${renderConsentOptions(ticket, user)}</main></body></html>`);
     } catch (error: unknown) {
       logger.error('MCP request failed', error instanceof Error ? error.stack : undefined);
       if (!response.headersSent) {
-        sendProblem(response, request, 500, 'MCP request failed');
+        sendProblem(response, request, 500, 'MCP request failed', 'MCP_REQUEST_FAILED');
       } else if (!response.writableEnded) {
         response.end();
       }
