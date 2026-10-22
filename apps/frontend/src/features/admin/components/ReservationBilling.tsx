@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { Pagination } from '../../../shared/components/Pagination';
 import { ApiError } from '../../../shared/api/http';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -38,6 +39,7 @@ interface ReservationBillingProps {
 }
 
 export function ReservationBilling({ reservationId, currency }: ReservationBillingProps) {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [paymentPage, setPaymentPage] = useState(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -102,16 +104,16 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
       <QueryPanel
         isPending={statementQuery.isPending}
         error={statementQuery.error}
-        loadingLabel="Loading statement…"
+        loadingLabel={tr('Loading statement…')}
       >
         {statement !== undefined && (
           <dl className="spec-grid">
             <div>
-              <dt className="muted">Total due</dt>
+              <dt className="muted">{tr('Total due')}</dt>
               <dd className="price-large">{formatMoney(statement.totalDue, statement.currency)}</dd>
             </div>
             <div>
-              <dt className="muted">Rent remaining</dt>
+              <dt className="muted">{tr('Rent remaining')}</dt>
               <dd>{formatMoney(statement.rentalRemaining, statement.currency)}</dd>
             </div>
           </dl>
@@ -121,18 +123,18 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
       <QueryPanel
         isPending={paymentsQuery.isPending}
         error={paymentsQuery.error}
-        loadingLabel="Loading payments…"
+        loadingLabel={tr('Loading payments…')}
       >
         {paymentsQuery.data?.items.length === 0 ? (
-          <p className="muted">No payments recorded.</p>
+          <p className="muted">{tr('No payments recorded.')}</p>
         ) : (
           <table className="fleet-table">
             <thead>
               <tr>
-                <th>Kind</th>
-                <th>Method</th>
-                <th>Amount</th>
-                <th>Status</th>
+                <th>{tr('Kind')}</th>
+                <th>{tr('Method')}</th>
+                <th>{tr('Amount')}</th>
+                <th>{tr('Status')}</th>
                 <th />
               </tr>
             </thead>
@@ -159,9 +161,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                           type="button"
                           disabled={statusMutation.isPending}
                           onClick={() => statusMutation.mutate({ id: payment.id, status: 'PAID' })}
-                        >
-                          Mark paid
-                        </button>
+                        >{tr('Mark paid')}</button>
                         <button
                           className="button button-secondary"
                           type="button"
@@ -169,9 +169,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                           onClick={() =>
                             statusMutation.mutate({ id: payment.id, status: 'FAILED' })
                           }
-                        >
-                          Failed
-                        </button>
+                        >{tr('Failed')}</button>
                       </div>
                     )}
                     {payment.status === 'PAID' && payment.kind !== 'REFUND' && (
@@ -214,15 +212,11 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
       >
         <h3>Record a payment ({currency})</h3>
         <div className="form-grid">
-          <label>
-            Kind
-            <select {...form.register('kind')}>
-              <option value="RENTAL">Rental</option>
+          <label>{tr('Kind')}<select {...form.register('kind')}>
+              <option value="RENTAL">{tr('Rental')}</option>
             </select>
           </label>
-          <label>
-            Method
-            <select {...form.register('method')}>
+          <label>{tr('Method')}<select {...form.register('method')}>
               {PAYMENT_METHODS.map((method) => (
                 <option key={method} value={method}>
                   {method}
@@ -230,9 +224,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
               ))}
             </select>
           </label>
-          <label>
-            Amount
-            <input inputMode="decimal" {...form.register('amount')} />
+          <label>{tr('Amount')}<input inputMode="decimal" {...form.register('amount')} />
             <span className="field-error">{form.formState.errors.amount?.message}</span>
           </label>
         </div>

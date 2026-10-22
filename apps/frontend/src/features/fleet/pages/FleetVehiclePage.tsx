@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -27,6 +28,7 @@ const MAX_IMAGES = 20;
 const HISTORY_PAGE_SIZE = 20;
 
 export function FleetVehiclePage() {
+  const tr = useT();
   const { vehicleId = '' } = useParams();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -125,13 +127,13 @@ export function FleetVehiclePage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Fleet</p>
+          <p className="eyebrow">{tr('Admin · Fleet')}</p>
           <h1>
             {vehicle === undefined
               ? 'Vehicle'
               : `${vehicle.make} ${vehicle.model} · ${vehicle.registrationPlate}`}
           </h1>
-          <Link to="/admin/fleet">← Back to fleet</Link>
+          <Link to="/admin/fleet">{tr('← Back to fleet')}</Link>
         </div>
       </section>
 
@@ -151,7 +153,7 @@ export function FleetVehiclePage() {
       </QueryPanel>
 
       <section className="detail-card stack-md">
-        <h2>Maintenance blocks</h2>
+        <h2>{tr('Maintenance blocks')}</h2>
         <p className="muted">
           A block makes the car unavailable for the whole interval. Overlapping blocks are rejected
           by the database.
@@ -159,16 +161,16 @@ export function FleetVehiclePage() {
         <QueryPanel
           isPending={blocksQuery.isPending}
           error={blocksQuery.error}
-          loadingLabel="Loading blocks…"
+          loadingLabel={tr('Loading blocks…')}
         >
           {blocksQuery.data?.length === 0 ? (
-            <p className="muted">No maintenance planned.</p>
+            <p className="muted">{tr('No maintenance planned.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
                   <th>From</th>
-                  <th>To</th>
+                  <th>{tr('To')}</th>
                   <th>Reason</th>
                   <th />
                 </tr>
@@ -188,9 +190,7 @@ export function FleetVehiclePage() {
                           setActionError(null);
                           removeBlockMutation.mutate(block.id);
                         }}
-                      >
-                        Remove
-                      </button>
+                      >{tr('Remove')}</button>
                     </td>
                   </tr>
                 ))}
@@ -200,7 +200,7 @@ export function FleetVehiclePage() {
         </QueryPanel>
 
         <div className="fleet-editor stack-md">
-          <h3>Plan maintenance</h3>
+          <h3>{tr('Plan maintenance')}</h3>
           <div className="form-grid">
             <label>
               From
@@ -210,9 +210,7 @@ export function FleetVehiclePage() {
                 onChange={(event) => setBlockStart(event.target.value)}
               />
             </label>
-            <label>
-              To
-              <input
+            <label>{tr('To')}<input
                 type="datetime-local"
                 value={blockEnd}
                 onChange={(event) => setBlockEnd(event.target.value)}
@@ -247,21 +245,21 @@ export function FleetVehiclePage() {
       </section>
 
       <section className="detail-card stack-md">
-        <h2>Photos</h2>
+        <h2>{tr('Photos')}</h2>
         <QueryPanel
           isPending={imagesQuery.isPending}
           error={imagesQuery.error}
-          loadingLabel="Loading photos…"
+          loadingLabel={tr('Loading photos…')}
         >
           {images.length === 0 ? (
-            <p className="muted">No photos yet.</p>
+            <p className="muted">{tr('No photos yet.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>URL</th>
-                  <th>Description</th>
+                  <th>{tr('URL')}</th>
+                  <th>{tr('Description')}</th>
                   <th />
                 </tr>
               </thead>
@@ -284,9 +282,7 @@ export function FleetVehiclePage() {
                               .map(({ url, description }) => ({ url, description })),
                           );
                         }}
-                      >
-                        Remove
-                      </button>
+                      >{tr('Remove')}</button>
                     </td>
                   </tr>
                 ))}
@@ -298,18 +294,14 @@ export function FleetVehiclePage() {
         <div className="fleet-editor stack-md">
           <h3>Add a photo</h3>
           <div className="form-grid">
-            <label>
-              Image URL
-              <input
+            <label>{tr('Image URL')}<input
                 maxLength={2048}
                 placeholder="https://…"
                 value={imageUrl}
                 onChange={(event) => setImageUrl(event.target.value)}
               />
             </label>
-            <label>
-              Description
-              <input
+            <label>{tr('Description')}<input
                 maxLength={240}
                 value={imageDescription}
                 onChange={(event) => setImageDescription(event.target.value)}
@@ -346,19 +338,19 @@ export function FleetVehiclePage() {
         <QueryPanel
           isPending={serviceQuery.isPending}
           error={serviceQuery.error}
-          loadingLabel="Loading service records…"
+          loadingLabel={tr('Loading service records…')}
         >
           {serviceQuery.data?.items.length === 0 ? (
-            <p className="muted">No service records.</p>
+            <p className="muted">{tr('No service records.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>Completed</th>
-                  <th>Result</th>
-                  <th>Provider</th>
-                  <th>Odometer</th>
-                  <th>Cost</th>
+                  <th>{tr('Completed')}</th>
+                  <th>{tr('Result')}</th>
+                  <th>{tr('Provider')}</th>
+                  <th>{tr('Odometer')}</th>
+                  <th>{tr('Cost')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -397,23 +389,23 @@ export function FleetVehiclePage() {
       </section>
 
       <section className="detail-card stack-md">
-        <h2>Event log</h2>
+        <h2>{tr('Event log')}</h2>
         <QueryPanel
           isPending={historyQuery.isPending}
           error={historyQuery.error}
-          loadingLabel="Loading history…"
+          loadingLabel={tr('Loading history…')}
         >
           {historyQuery.data?.items.length === 0 ? (
-            <p className="muted">No events recorded.</p>
+            <p className="muted">{tr('No events recorded.')}</p>
           ) : (
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>When</th>
-                  <th>Event</th>
-                  <th>Status</th>
-                  <th>Odometer</th>
-                  <th>Branch</th>
+                  <th>{tr('When')}</th>
+                  <th>{tr('Event')}</th>
+                  <th>{tr('Status')}</th>
+                  <th>{tr('Odometer')}</th>
+                  <th>{tr('Branch')}</th>
                 </tr>
               </thead>
               <tbody>

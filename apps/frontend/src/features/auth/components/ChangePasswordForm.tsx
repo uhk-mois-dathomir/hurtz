@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -45,6 +46,7 @@ interface ChangePasswordFormProps {
 }
 
 export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
+  const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const form = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordSchema),
@@ -76,10 +78,8 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
         void submit(event);
       }}
     >
-      <h2>Change password</h2>
-      <p className="muted">
-        Changing the password signs you out of every device, including this one.
-      </p>
+      <h2>{tr('Change password')}</h2>
+      <p className="muted">{tr('Changing the password signs you out of every device, including this one.')}</p>
       <label>
         Current password
         <input
@@ -89,14 +89,10 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
         />
         <span className="field-error">{form.formState.errors.currentPassword?.message}</span>
       </label>
-      <label>
-        New password
-        <input type="password" autoComplete="new-password" {...form.register('newPassword')} />
+      <label>{tr('New password')}<input type="password" autoComplete="new-password" {...form.register('newPassword')} />
         <span className="field-error">{form.formState.errors.newPassword?.message}</span>
       </label>
-      <label>
-        Repeat new password
-        <input type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
+      <label>{tr('Repeat new password')}<input type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
         <span className="field-error">{form.formState.errors.confirmPassword?.message}</span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}

@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -30,6 +31,7 @@ const rentalPeriodSchema = z
 type RentalPeriodForm = z.infer<typeof rentalPeriodSchema>;
 
 export function CreateReservationPage() {
+  const tr = useT();
   const { vehicleId } = useParams();
   const [searchParams] = useSearchParams();
   const fallback = defaultRentalInterval();
@@ -98,7 +100,7 @@ export function CreateReservationPage() {
 
   if (vehicleQuery.isLoading) return <div className="panel">Loading vehicle…</div>;
   if (vehicleQuery.isError) return <div className="error-panel">{vehicleQuery.error.message}</div>;
-  if (vehicleQuery.data === undefined) return <div className="panel">Vehicle not found.</div>;
+  if (vehicleQuery.data === undefined) return <div className="panel">{tr('Vehicle not found.')}</div>;
 
   const vehicle = vehicleQuery.data;
   const branches = branchesQuery.data ?? [];
@@ -124,9 +126,7 @@ export function CreateReservationPage() {
           {formatMoney(reservation.totalPrice, reservation.currency)} total
         </p>
 
-        <Link className="button button-primary" to="/reservations">
-          View my reservations
-        </Link>
+        <Link className="button button-primary" to="/reservations">{tr('View my reservations')}</Link>
       </section>
     );
   }
@@ -134,7 +134,7 @@ export function CreateReservationPage() {
   return (
     <section className="checkout-layout">
       <aside className="summary-card">
-        <p className="eyebrow">Your car</p>
+        <p className="eyebrow">{tr('Your car')}</p>
         <h2>
           {vehicle.make} {vehicle.model}
         </h2>
@@ -143,27 +143,27 @@ export function CreateReservationPage() {
         </p>
         <div className="vehicle-price">
           <strong>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč</strong>
-          <span>/ day</span>
+          <span>{tr('/ day')}</span>
         </div>
 
         {quote !== undefined && (
           <dl className="stack-md">
             <div>
-              <dt className="muted">Rental period</dt>
+              <dt className="muted">{tr('Rental period')}</dt>
               <dd>
                 {formatDateTime(quote.startAt)} → {formatDateTime(quote.endAt)} · {quote.rentalDays}{' '}
                 {quote.rentalDays === 1 ? 'day' : 'days'}
               </dd>
             </div>
             <div>
-              <dt className="muted">Branches</dt>
+              <dt className="muted">{tr('Branches')}</dt>
               <dd>
                 {quote.pickupBranchName} → {quote.returnBranchName}
               </dd>
             </div>
 
             <div>
-              <dt className="muted">Total</dt>
+              <dt className="muted">{tr('Total')}</dt>
               <dd className="price-large">{formatMoney(quote.totalPrice, quote.currency)}</dd>
             </div>
           </dl>
@@ -177,22 +177,16 @@ export function CreateReservationPage() {
         }}
       >
         <div>
-          <p className="eyebrow">Reservation details</p>
-          <h1>Book your car</h1>
+          <p className="eyebrow">{tr('Reservation details')}</p>
+          <h1>{tr('Book your car')}</h1>
         </div>
         <div className="form-grid">
-          <label>
-            Pick-up
-            <input type="datetime-local" {...quotedField('startAt')} />
+          <label>{tr('Pick-up')}<input type="datetime-local" {...quotedField('startAt')} />
           </label>
-          <label>
-            Return
-            <input type="datetime-local" {...quotedField('endAt')} />
+          <label>{tr('Return')}<input type="datetime-local" {...quotedField('endAt')} />
             <span className="field-error">{form.formState.errors.endAt?.message}</span>
           </label>
-          <label>
-            Pick-up branch
-            <select {...quotedField('pickupBranchId')}>
+          <label>{tr('Pick-up branch')}<select {...quotedField('pickupBranchId')}>
               <option value="">Where the car is stationed ({vehicle.branchName})</option>
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
@@ -201,9 +195,7 @@ export function CreateReservationPage() {
               ))}
             </select>
           </label>
-          <label>
-            Return branch
-            <select {...quotedField('returnBranchId')}>
+          <label>{tr('Return branch')}<select {...quotedField('returnBranchId')}>
               <option value="">Same as pick-up</option>
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
@@ -214,9 +206,7 @@ export function CreateReservationPage() {
           </label>
         </div>
         {branchesQuery.isError && (
-          <p className="muted">
-            Branches could not be loaded; the booking will use the car&apos;s own branch.
-          </p>
+          <p className="muted">{tr('Branches could not be loaded; the booking will use the car&apos;s own branch.')}</p>
         )}
 
         {userQuery.error instanceof ApiError && userQuery.error.status === 401 && (
@@ -224,9 +214,7 @@ export function CreateReservationPage() {
             Sign in to complete your booking.{' '}
             <Link
               to={`/account?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-            >
-              Sign in or register
-            </Link>
+            >{tr('Sign in or register')}</Link>
           </div>
         )}
 
@@ -266,9 +254,7 @@ export function CreateReservationPage() {
                 quoteMutation.reset();
                 confirmMutation.reset();
               }}
-            >
-              Change dates
-            </button>
+            >{tr('Change dates')}</button>
           </>
         )}
       </form>

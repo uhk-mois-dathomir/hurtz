@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -10,6 +11,7 @@ import { ChangeReservationDatesForm } from '../components/ChangeReservationDates
 import { formatMoney } from '../../../shared/utils/money';
 
 export function ReservationDetailPage() {
+  const tr = useT();
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
@@ -43,15 +45,15 @@ export function ReservationDetailPage() {
   return (
     <div className="stack-lg">
       <section>
-        <p className="eyebrow">Customer area</p>
-        <h1>Reservation detail</h1>
-        <Link to="/reservations">← Back to my reservations</Link>
+        <p className="eyebrow">{tr('Customer area')}</p>
+        <h1>{tr('Reservation detail')}</h1>
+        <Link to="/reservations">{tr('← Back to my reservations')}</Link>
       </section>
 
       <QueryPanel
         isPending={reservationQuery.isPending}
         error={reservationQuery.error}
-        loadingLabel="Loading reservation…"
+        loadingLabel={tr('Loading reservation…')}
       >
         {reservationQuery.data !== undefined &&
           (() => {
@@ -82,24 +84,24 @@ export function ReservationDetailPage() {
 
                   <dl className="spec-grid">
                     <div>
-                      <dt className="muted">Pick-up</dt>
+                      <dt className="muted">{tr('Pick-up')}</dt>
                       <dd>
                         {formatDateTime(reservation.startAt)} ·{' '}
                         {reservation.pickupBranchNameSnapshot}
                       </dd>
                     </div>
                     <div>
-                      <dt className="muted">Return</dt>
+                      <dt className="muted">{tr('Return')}</dt>
                       <dd>
                         {formatDateTime(reservation.endAt)} · {reservation.returnBranchNameSnapshot}
                       </dd>
                     </div>
                     <div>
-                      <dt className="muted">Rental days</dt>
+                      <dt className="muted">{tr('Rental days')}</dt>
                       <dd>{reservation.rentalDays}</dd>
                     </div>
                     <div>
-                      <dt className="muted">Daily rate</dt>
+                      <dt className="muted">{tr('Daily rate')}</dt>
                       <dd>{formatMoney(reservation.dailyRateSnapshot, reservation.currency)}</dd>
                     </div>
                   </dl>
@@ -130,9 +132,7 @@ export function ReservationDetailPage() {
 
                   {canCancel && (
                     <div className="stack-md">
-                      <label>
-                        Cancellation reason (optional)
-                        <input
+                      <label>{tr('Cancellation reason (optional)')}<input
                           maxLength={500}
                           value={reason}
                           onChange={(event) => setReason(event.target.value)}
@@ -158,16 +158,16 @@ export function ReservationDetailPage() {
                 </section>
 
                 <section className="detail-card stack-md">
-                  <h2>Billing</h2>
+                  <h2>{tr('Billing')}</h2>
                   <QueryPanel
                     isPending={statementQuery.isPending}
                     error={statementQuery.error}
-                    loadingLabel="Loading statement…"
+                    loadingLabel={tr('Loading statement…')}
                   >
                     {statementQuery.data !== undefined && (
                       <dl className="spec-grid">
                         <div>
-                          <dt className="muted">Base rent</dt>
+                          <dt className="muted">{tr('Base rent')}</dt>
                           <dd>
                             {formatMoney(
                               statementQuery.data.baseRent,
@@ -177,7 +177,7 @@ export function ReservationDetailPage() {
                         </div>
 
                         <div>
-                          <dt className="muted">Total due</dt>
+                          <dt className="muted">{tr('Total due')}</dt>
                           <dd className="price-large">
                             {formatMoney(
                               statementQuery.data.totalDue,

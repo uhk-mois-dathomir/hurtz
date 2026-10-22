@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -17,6 +18,7 @@ import { HandoverForm } from '../components/HandoverForm';
 import { ReservationBilling } from '../components/ReservationBilling';
 
 export function AdminReservationDetailPage() {
+  const tr = useT();
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -69,9 +71,9 @@ export function AdminReservationDetailPage() {
     <div className="stack-lg">
       <section className="admin-heading">
         <div>
-          <p className="eyebrow">Admin · Reservation</p>
+          <p className="eyebrow">{tr('Admin · Reservation')}</p>
           <h1>{reservation?.reservationNumber ?? 'Reservation'}</h1>
-          <Link to="/admin/reservations">← Back to reservations</Link>
+          <Link to="/admin/reservations">{tr('← Back to reservations')}</Link>
         </div>
       </section>
 
@@ -80,7 +82,7 @@ export function AdminReservationDetailPage() {
       <QueryPanel
         isPending={reservationQuery.isPending}
         error={reservationQuery.error}
-        loadingLabel="Loading reservation…"
+        loadingLabel={tr('Loading reservation…')}
       >
         {reservation !== undefined && (
           <div className="detail-layout">
@@ -95,7 +97,7 @@ export function AdminReservationDetailPage() {
               </div>
               <dl className="spec-grid">
                 <div>
-                  <dt className="muted">Customer</dt>
+                  <dt className="muted">{tr('Customer')}</dt>
                   <dd>
                     {reservation.customerName}
                     <br />
@@ -103,19 +105,19 @@ export function AdminReservationDetailPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="muted">Rental</dt>
+                  <dt className="muted">{tr('Rental')}</dt>
                   <dd>
                     {formatDateTime(reservation.startAt)} → {formatDateTime(reservation.endAt)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="muted">Branches</dt>
+                  <dt className="muted">{tr('Branches')}</dt>
                   <dd>
                     {reservation.pickupBranchNameSnapshot} → {reservation.returnBranchNameSnapshot}
                   </dd>
                 </div>
                 <div>
-                  <dt className="muted">Base price</dt>
+                  <dt className="muted">{tr('Base price')}</dt>
                   <dd>{formatMoney(reservation.totalPrice, reservation.currency)}</dd>
                 </div>
               </dl>
@@ -140,8 +142,8 @@ export function AdminReservationDetailPage() {
               {isAwaitingPickup && (
                 <>
                   <HandoverForm
-                    title="Hand over the car"
-                    submitLabel="Confirm pick-up"
+                    title={tr('Hand over the car')}
+                    submitLabel={tr('Confirm pick-up')}
                     odometerHint={0}
                     onSubmit={async (values) => {
                       setActionError(null);
@@ -160,17 +162,14 @@ export function AdminReservationDetailPage() {
                   >
                     {noShowMutation.isPending ? 'Saving…' : 'Mark as no-show'}
                   </button>
-                  <p className="muted">
-                    Pick-up is only possible between the rental start and end, inside the branch
-                    opening hours, and with a verified category B licence.
-                  </p>
+                  <p className="muted">{tr('Pick-up is only possible between the rental start and end, inside the branch opening hours, and with a verified category B licence.')}</p>
                 </>
               )}
 
               {isOnRental && (
                 <HandoverForm
-                  title="Take the car back"
-                  submitLabel="Confirm return"
+                  title={tr('Take the car back')}
+                  submitLabel={tr('Confirm return')}
                   odometerHint={reservation.pickupOdometerKm ?? 0}
                   minimumOdometerKm={reservation.pickupOdometerKm ?? 0}
                   onSubmit={async (values) => {
@@ -184,11 +183,11 @@ export function AdminReservationDetailPage() {
 
             <div className="stack-lg">
               <section className="detail-card stack-md">
-                <h2>Driver licence</h2>
+                <h2>{tr('Driver licence')}</h2>
                 <QueryPanel
                   isPending={verificationQuery.isPending}
                   error={verificationQuery.error}
-                  loadingLabel="Loading licence…"
+                  loadingLabel={tr('Loading licence…')}
                 >
                   {verificationQuery.data?.snapshot === null ? (
                     <>
@@ -200,7 +199,7 @@ export function AdminReservationDetailPage() {
                       {profileQuery.data !== undefined && (
                         <dl className="spec-grid">
                           <div>
-                            <dt className="muted">Number</dt>
+                            <dt className="muted">{tr('Number')}</dt>
                             <dd>{profileQuery.data.driverLicenseNumber ?? '—'}</dd>
                           </div>
                           <div>
@@ -208,7 +207,7 @@ export function AdminReservationDetailPage() {
                             <dd>{profileQuery.data.driverLicenseValidUntil ?? '—'}</dd>
                           </div>
                           <div>
-                            <dt className="muted">Categories</dt>
+                            <dt className="muted">{tr('Categories')}</dt>
                             <dd>
                               {profileQuery.data.driverLicenseCategories.length === 0
                                 ? '—'
@@ -221,7 +220,7 @@ export function AdminReservationDetailPage() {
                   ) : (
                     <dl className="spec-grid">
                       <div>
-                        <dt className="muted">Number</dt>
+                        <dt className="muted">{tr('Number')}</dt>
                         <dd>{verificationQuery.data?.snapshot?.driverLicenseNumber}</dd>
                       </div>
                       <div>
@@ -229,7 +228,7 @@ export function AdminReservationDetailPage() {
                         <dd>{verificationQuery.data?.snapshot?.driverLicenseValidUntil}</dd>
                       </div>
                       <div>
-                        <dt className="muted">Categories</dt>
+                        <dt className="muted">{tr('Categories')}</dt>
                         <dd>
                           {verificationQuery.data?.snapshot?.driverLicenseCategories.join(', ')}
                         </dd>

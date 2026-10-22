@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -45,6 +46,7 @@ const UPDATE_SERVER_FIELDS = [
 ] as const satisfies readonly (keyof FleetUpdateForm)[];
 
 export function FleetPage() {
+  const tr = useT();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>();
@@ -118,22 +120,22 @@ export function FleetPage() {
     <div className="stack-lg">
       <section className="fleet-header">
         <div>
-          <p className="eyebrow">Admin · Fleet management</p>
-          <h1>Fleet overview</h1>
-          <p className="muted">Location, availability state and current odometer in one place.</p>
+          <p className="eyebrow">{tr('Admin · Fleet management')}</p>
+          <h1>{tr('Fleet overview')}</h1>
+          <p className="muted">{tr('Location, availability state and current odometer in one place.')}</p>
         </div>
         <div className="fleet-kpis">
           <div>
             <strong>{fleetPage?.total ?? 0}</strong>
-            <span>vehicles</span>
+            <span>{tr('vehicles')}</span>
           </div>
           <div>
             <strong>{vehicles.filter((vehicle) => vehicle.status === 'AVAILABLE').length}</strong>
-            <span>available on this page</span>
+            <span>{tr('available on this page')}</span>
           </div>
           <div>
             <strong>{vehicles.filter((vehicle) => vehicle.status === 'MAINTENANCE').length}</strong>
-            <span>maintenance on this page</span>
+            <span>{tr('maintenance on this page')}</span>
           </div>
         </div>
       </section>
@@ -146,7 +148,7 @@ export function FleetPage() {
       <QueryPanel
         isPending={fleetQuery.isPending}
         error={fleetQuery.error}
-        loadingLabel="Loading fleet…"
+        loadingLabel={tr('Loading fleet…')}
       >
         <>
           <section className="fleet-grid">
@@ -160,11 +162,9 @@ export function FleetPage() {
             <aside className="fleet-editor">
               {selectedVehicle === undefined ? (
                 <div className="empty-selection">
-                  <p className="eyebrow">Vehicle editor</p>
-                  <h2>Select a car</h2>
-                  <p className="muted">
-                    Choose a row or a point on the map to update its fleet data.
-                  </p>
+                  <p className="eyebrow">{tr('Vehicle editor')}</p>
+                  <h2>{tr('Select a car')}</h2>
+                  <p className="muted">{tr('Choose a row or a point on the map to update its fleet data.')}</p>
                 </div>
               ) : (
                 <form
@@ -185,20 +185,16 @@ export function FleetPage() {
                   }}
                 >
                   <div>
-                    <p className="eyebrow">Vehicle editor</p>
+                    <p className="eyebrow">{tr('Vehicle editor')}</p>
                     <h2>
                       {selectedVehicle.make} {selectedVehicle.model}
                     </h2>
                     <p className="muted">{selectedVehicle.branchName}</p>
                   </div>
-                  <label>
-                    Odometer (km)
-                    <input type="number" min="0" {...form.register('odometerKm')} />
+                  <label>{tr('Odometer (km)')}<input type="number" min="0" {...form.register('odometerKm')} />
                     <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
                   </label>
-                  <label>
-                    Status
-                    <select disabled={isOnRental} {...form.register('status')}>
+                  <label>{tr('Status')}<select disabled={isOnRental} {...form.register('status')}>
                       {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
                         <option key={value} value={value}>
                           {label}
@@ -210,14 +206,10 @@ export function FleetPage() {
                     )}
                   </label>
                   <div className="form-grid">
-                    <label>
-                      Latitude
-                      <input inputMode="decimal" {...form.register('latitude')} />
+                    <label>{tr('Latitude')}<input inputMode="decimal" {...form.register('latitude')} />
                       <span className="field-error">{form.formState.errors.latitude?.message}</span>
                     </label>
-                    <label>
-                      Longitude
-                      <input inputMode="decimal" {...form.register('longitude')} />
+                    <label>{tr('Longitude')}<input inputMode="decimal" {...form.register('longitude')} />
                       <span className="field-error">
                         {form.formState.errors.longitude?.message}
                       </span>
@@ -225,7 +217,7 @@ export function FleetPage() {
                   </div>
                   {updateError !== null && <div className="error-panel">{updateError}</div>}
                   {updateMutation.isSuccess && (
-                    <div className="success-inline">Fleet data saved.</div>
+                    <div className="success-inline">{tr('Fleet data saved.')}</div>
                   )}
                   <div className="card-actions">
                     <button
@@ -238,9 +230,7 @@ export function FleetPage() {
                     <Link
                       className="button button-secondary"
                       to={`/admin/fleet/${selectedVehicle.id}`}
-                    >
-                      Full detail
-                    </Link>
+                    >{tr('Full detail')}</Link>
                   </div>
                 </form>
               )}
@@ -251,11 +241,11 @@ export function FleetPage() {
             <table className="fleet-table">
               <thead>
                 <tr>
-                  <th>Vehicle</th>
-                  <th>Branch</th>
-                  <th>Status</th>
-                  <th>Odometer</th>
-                  <th>Rate</th>
+                  <th>{tr('Vehicle')}</th>
+                  <th>{tr('Branch')}</th>
+                  <th>{tr('Status')}</th>
+                  <th>{tr('Odometer')}</th>
+                  <th>{tr('Rate')}</th>
                   <th aria-label="Actions" />
                 </tr>
               </thead>
@@ -281,9 +271,7 @@ export function FleetPage() {
                     <td>{vehicle.odometerKm.toLocaleString('cs-CZ')} km</td>
                     <td>{vehicle.dailyRate.toLocaleString('cs-CZ')} Kč/day</td>
                     <td>
-                      <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>
-                        Open
-                      </Link>
+                      <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>{tr('Open')}</Link>
                     </td>
                   </tr>
                 ))}

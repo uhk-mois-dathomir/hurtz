@@ -1,3 +1,4 @@
+import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -48,6 +49,7 @@ interface ServiceRecordFormProps {
 }
 
 export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordFormProps) {
+  const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const form = useForm<ServiceFormValues>({
     resolver: zodResolver(serviceSchema),
@@ -90,32 +92,22 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
         void submit(event);
       }}
     >
-      <h3>Record a service</h3>
+      <h3>{tr('Record a service')}</h3>
       <div className="form-grid">
-        <label>
-          Completed at
-          <input type="datetime-local" {...form.register('completedAt')} />
+        <label>{tr('Completed at')}<input type="datetime-local" {...form.register('completedAt')} />
           <span className="field-error">{form.formState.errors.completedAt?.message}</span>
         </label>
-        <label>
-          Odometer (km)
-          <input inputMode="numeric" {...form.register('odometerKm')} />
+        <label>{tr('Odometer (km)')}<input inputMode="numeric" {...form.register('odometerKm')} />
           <span className="field-error">{form.formState.errors.odometerKm?.message}</span>
         </label>
-        <label>
-          Cost
-          <input inputMode="decimal" {...form.register('cost')} />
+        <label>{tr('Cost')}<input inputMode="decimal" {...form.register('cost')} />
           <span className="field-error">{form.formState.errors.cost?.message}</span>
         </label>
-        <label>
-          Provider
-          <input maxLength={120} placeholder="optional" {...form.register('provider')} />
+        <label>{tr('Provider')}<input maxLength={120} placeholder={tr('optional')} {...form.register('provider')} />
           <span className="field-error">{form.formState.errors.provider?.message}</span>
         </label>
       </div>
-      <label>
-        Linked maintenance block
-        <select {...form.register('vehicleBlockId')}>
+      <label>{tr('Linked maintenance block')}<select {...form.register('vehicleBlockId')}>
           <option value="">None</option>
           {blocks.map((block) => (
             <option key={block.id} value={block.id}>
@@ -124,9 +116,7 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
           ))}
         </select>
       </label>
-      <label>
-        Result
-        <input maxLength={2000} {...form.register('result')} />
+      <label>{tr('Result')}<input maxLength={2000} {...form.register('result')} />
         <span className="field-error">{form.formState.errors.result?.message}</span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
