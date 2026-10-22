@@ -15,6 +15,17 @@ export function localizedError(problem: LocalizableProblem): string {
   return cs ? `Vozidlo lze předat nejvýše ${p.maxHours} hodin před plánovaným začátkem (${date}).` : problem.detail;
  }
  const translations: Record<string,string> = {
+ AUTH_EMAIL_EXISTS: 'Účet s touto e-mailovou adresou již existuje.',
+ AUTH_INVALID_CREDENTIALS: 'Nesprávný e-mail nebo heslo.',
+ AUTH_CURRENT_PASSWORD_INVALID: 'Aktuální heslo není správné.',
+ CUSTOMER_LICENCE_REQUIRED: 'Pro předání vozidla je nutný platný řidičský průkaz skupiny B.',
+ CUSTOMER_BIRTH_DATE_FUTURE: 'Datum narození nemůže být v budoucnosti.',
+ CUSTOMER_LICENCE_NUMBER_REQUIRED: 'Nejprve zadejte číslo řidičského průkazu.',
+ BRANCH_NOT_ACTIVE: 'Pobočka neexistuje nebo není aktivní.',
+ BRANCH_NAME_EXISTS: 'Pobočka s tímto názvem již existuje.',
+ VEHICLE_PLATE_EXISTS: 'Vozidlo s touto registrační značkou již existuje.',
+ VEHICLE_VIN_EXISTS: 'Vozidlo s tímto VIN již existuje.',
+ VEHICLE_ODOMETER_LOCKED: 'Stav tachometru pronajatého vozidla lze změnit při vrácení.',
  PICKUP_EARLY_RESERVATION_CONFLICT: 'Dřívější předání blokuje jiná rezervace.',
  PICKUP_EARLY_MAINTENANCE_CONFLICT: 'Dřívější předání blokuje plánovaný servis.',
  VALIDATION_FAILED: 'Zkontrolujte zadané údaje.', AUTH_REQUIRED: 'Pro pokračování se přihlaste.',
