@@ -15,6 +15,19 @@ export function localizedError(problem: LocalizableProblem): string {
   return cs ? `Vozidlo lze předat nejvýše ${p.maxHours} hodin před plánovaným začátkem (${date}).` : problem.detail;
  }
  const translations: Record<string,string> = {
+ BRANCH_TOO_MANY_OPENING_PERIODS: 'Otevírací doba může obsahovat nejvýše 42 intervalů.',
+ BRANCH_INVALID_OPENING_PERIOD: 'Zadejte platný den a čas otevření a zavření.',
+ BRANCH_OPENING_PERIODS_OVERLAP: 'Intervaly otevírací doby se překrývají.',
+ BRANCH_CLOSED_AT_HANDOVER: 'Pobočka je ve vybraném čase předání nebo vrácení zavřená.',
+ SERVICE_COMPLETION_TIME_INVALID: 'Čas dokončení servisu musí být platný a nesmí být v budoucnosti.',
+ SERVICE_VEHICLE_RENTED: 'Nelze zaznamenat dokončený servis, dokud je vozidlo pronajaté.',
+ SERVICE_COMPLETION_BEFORE_START: 'Dokončení servisu nesmí předcházet jeho plánovanému začátku.',
+ RESERVATION_PREVIOUS_RENTAL_OVERDUE: 'Vozidlo je stále v nevráceném pronájmu po termínu.',
+ RESERVATION_PICKUP_BRANCH_MISMATCH: 'Pobočka předání neodpovídá plánovanému umístění vozidla.',
+ RESERVATION_INVALID_DATE_RANGE: 'Konec pronájmu musí být po jeho začátku.',
+ RESERVATION_START_IN_PAST: 'Nová rezervace musí začínat v budoucnosti.',
+ VEHICLE_RENTAL_STATUS_LOCKED: 'Stav pronájmu lze měnit pouze předáním a vrácením vozidla.',
+ VEHICLE_ODOMETER_DECREASE: 'Stav tachometru nesmí být nižší než poslední evidovaná hodnota.',
  AUTH_EMAIL_EXISTS: 'Účet s touto e-mailovou adresou již existuje.',
  AUTH_INVALID_CREDENTIALS: 'Nesprávný e-mail nebo heslo.',
  AUTH_CURRENT_PASSWORD_INVALID: 'Aktuální heslo není správné.',
