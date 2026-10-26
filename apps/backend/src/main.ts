@@ -91,7 +91,9 @@ export async function bootstrap(
     response.setHeader('x-request-id', requestId);
     response.setHeader('x-content-type-options', 'nosniff');
     response.setHeader('x-frame-options', 'DENY');
-    response.setHeader('referrer-policy', 'no-referrer');
+    // Not no-referrer: browsers then send `Origin: null` on same-origin form POSTs
+    // (OAuth consent/registration), which the origin protection rejects.
+    response.setHeader('referrer-policy', 'same-origin');
     response.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('cross-origin-opener-policy', 'same-origin');
 
