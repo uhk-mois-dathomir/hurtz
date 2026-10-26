@@ -109,7 +109,9 @@ export async function bootstrap(
     response.setHeader('x-request-id', requestId);
     response.setHeader('x-content-type-options', 'nosniff');
     response.setHeader('x-frame-options', 'DENY');
-    response.setHeader('referrer-policy', 'no-referrer');
+    // Not no-referrer: browsers then send `Origin: null` on same-origin form POSTs
+    // (OAuth consent/registration), which the origin protection rejects.
+    response.setHeader('referrer-policy', 'same-origin');
     response.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     response.setHeader('cross-origin-opener-policy', 'same-origin');
     // Covers private data, authentication failures, OAuth redirects and MCP streams.
@@ -244,7 +246,7 @@ export async function bootstrap(
     const setOAuthHtmlHeaders = (response: Response) => {
       response.setHeader('cache-control', 'no-store');
       response.setHeader('content-security-policy', OAUTH_HTML_CSP);
-      response.setHeader('referrer-policy', 'no-referrer');
+      response.setHeader('referrer-policy', 'same-origin');
       response.type('html');
     };
     const findSessionUser = async (request: Request): Promise<AuthenticatedUser | null> => {
