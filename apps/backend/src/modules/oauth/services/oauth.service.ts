@@ -138,13 +138,19 @@ export class OAuthService {
         expiresAt: new Date(Date.now() + 600_000),
       }),
     );
-    return { ticket, clientName: client.clientName, scope };
+    return {
+      ticket,
+      clientName: client.clientName,
+      scope,
+      redirectOrigin: new URL(args.redirect_uri).origin,
+    };
   }
 
   /** Never trust an unverified ticket: only a live authorization request may enter registration. */
   async getPendingAuthorization(ticket: string): Promise<{
     readonly clientName: string;
     readonly scope: string;
+    readonly redirectOrigin: string;
   }> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
     const request = await this.repository.findGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket));
@@ -159,7 +165,11 @@ export class OAuthService {
     if (client === null || !client.redirectUris.includes(request.redirectUri)) {
       throw new OAuthError('invalid_request');
     }
-    return { clientName: client.clientName, scope: request.scope };
+    return {
+      clientName: client.clientName,
+      scope: request.scope,
+      redirectOrigin: new URL(request.redirectUri).origin,
+    };
   }
 
   /** Registration creates a normal Hurtz account/session, but never grants OAuth consent. */

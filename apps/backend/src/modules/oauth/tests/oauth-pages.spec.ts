@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  OAUTH_HTML_CSP,
+  oauthHtmlCsp,
   renderOAuthConsentPage,
   renderOAuthRegistrationConflict,
   renderOAuthRegistrationPage,
@@ -38,7 +38,8 @@ describe('Hurtz OAuth pages', () => {
     }
     assert.match(consent, /lang="cs"/);
     assert.match(registration, /<html lang="en">/);
-    assert.match(OAUTH_HTML_CSP, /default-src 'none'/);
+    assert.match(oauthHtmlCsp(), /default-src 'none'/);
+    assert.match(oauthHtmlCsp('https://claude.ai'), /form-action 'self' https:\/\/claude\.ai;/);
     assert.doesNotMatch(consent, /<script/);
   });
 

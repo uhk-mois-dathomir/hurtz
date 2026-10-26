@@ -83,6 +83,11 @@ async function authorize(clientId: string, scope = 'mcp:read mcp:write') {
   assert.equal(response.status, 200);
   // Browsers derive the consent POST's Origin from this; no-referrer makes it `null`.
   assert.equal(response.headers.get('referrer-policy'), 'same-origin');
+  // Otherwise the browser blocks the consent form's 303 redirect back to the client.
+  assert.match(
+    response.headers.get('content-security-policy') ?? '',
+    /form-action 'self' http:\/\/127\.0\.0\.1:9999;/,
+  );
   const html = await response.text();
   const ticket = /name="ticket" value="([A-Za-z0-9_-]{43})"/.exec(html)?.[1];
   assert.ok(ticket);

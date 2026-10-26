@@ -5,8 +5,12 @@
  */
 export type OAuthLanguage = 'cs' | 'en';
 
-export const OAUTH_HTML_CSP =
-  "default-src 'none'; form-action 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
+// Browsers apply form-action to redirects after a submit too, so the consent form
+// must also allow the client's redirect origin or the 303 back to the client is blocked.
+export const oauthHtmlCsp = (redirectOrigin?: string): string =>
+  "default-src 'none'; form-action 'self'" +
+  (redirectOrigin === undefined ? '' : ' ' + redirectOrigin) +
+  "; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
 
 const copy = {
   cs: {

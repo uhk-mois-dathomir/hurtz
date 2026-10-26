@@ -28,7 +28,7 @@ import { RequestAuthContextService } from './modules/auth/services/request-auth-
 import { McpService } from './modules/mcp/services/mcp.service';
 import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service';
 import {
-  OAUTH_HTML_CSP,
+  oauthHtmlCsp,
   renderOAuthConsentPage,
   renderOAuthRegistrationConflict,
   renderOAuthRegistrationPage,
@@ -243,9 +243,9 @@ export async function bootstrap(
         acceptLanguage: request.header('accept-language'),
       });
     };
-    const setOAuthHtmlHeaders = (response: Response) => {
+    const setOAuthHtmlHeaders = (response: Response, redirectOrigin?: string) => {
       response.setHeader('cache-control', 'no-store');
-      response.setHeader('content-security-policy', OAUTH_HTML_CSP);
+      response.setHeader('content-security-policy', oauthHtmlCsp(redirectOrigin));
       response.setHeader('referrer-policy', 'same-origin');
       response.type('html');
     };
@@ -270,7 +270,7 @@ export async function bootstrap(
     expressApp.get('/oauth/authorize', async (request: Request, response: Response) => {
       try {
         const details = await oauth.authorize(request.query);
-        setOAuthHtmlHeaders(response);
+        setOAuthHtmlHeaders(response, details.redirectOrigin);
         response.send(
           renderOAuthConsentPage({
             language: getOAuthLanguage(request),
@@ -365,7 +365,7 @@ export async function bootstrap(
         const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
         if (session === null) throw new UnauthorizedException('Authentication required');
         const user = await authService.authenticate(session);
-        setOAuthHtmlHeaders(response);
+        setOAuthHtmlHeaders(response, authorization.redirectOrigin);
         response.send(
           renderOAuthConsentPage({
             language: getOAuthLanguage(request),
