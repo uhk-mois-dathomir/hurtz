@@ -7,7 +7,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
-import { getReservationStatement } from '../../payments/api/payments.api';
+import { getReservationStatement, PaymentHistory } from '../../payments';
 import { cancelReservation, getMyReservation } from '../api/reservations.api';
 import { ChangeReservationDatesForm } from '../components/ChangeReservationDatesForm';
 import { formatMoney } from '../../../shared/utils/money';
@@ -221,6 +221,7 @@ export function ReservationDetailPage() {
                       </dl>
                     )}
                   </QueryPanel>
+                  <PaymentHistory key={reservationId} reservationId={reservationId} />
                 </section>
               </div>
             );

@@ -9,9 +9,15 @@ import { execFileSync } from 'node:child_process';
  */
 const GENERATED_PATHS = ['openapi.json', 'apps/frontend/src/shared/api/generated'];
 
-const status = execFileSync('git', ['status', '--porcelain', '--', ...GENERATED_PATHS], {
-  encoding: 'utf8',
-}).trim();
+// Status can report rewritten LF files as modified on Windows with core.autocrlf.
+// Compare content against HEAD while still detecting staged and untracked output.
+const status = [
+  ['diff', '--name-only', 'HEAD', '--', ...GENERATED_PATHS],
+  ['ls-files', '--others', '--exclude-standard', '--', ...GENERATED_PATHS],
+]
+  .map((args) => execFileSync('git', args, { encoding: 'utf8' }).trim())
+  .filter(Boolean)
+  .join('\n');
 
 if (status === '') {
   console.log('OpenAPI contract and generated client are up to date.');

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
+import { PublicVehicleImagesControllerListResponse } from '../../../shared/api/generated/hurtz.zod';
 import {
   availabilityPageSchema,
   branchSchema,
@@ -68,6 +69,13 @@ export async function searchAvailableVehicles(
 
 export function getVehicle(id: string): Promise<Vehicle> {
   return apiFetch(`/api/vehicles/${encodeURIComponent(id)}`, vehicleSchema);
+}
+
+export function getPublicVehicleImages(id: string) {
+  return apiFetch(
+    `/api/vehicles/${encodeURIComponent(id)}/images`,
+    PublicVehicleImagesControllerListResponse,
+  );
 }
 
 export function getBranches(): Promise<string[]> {
