@@ -7,6 +7,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { getWeatherForecast } from '../../weather';
 import { getVehicle, getBranchDetails } from '../api/vehicles.api';
+import { VehicleGallery } from '../components/VehicleGallery';
 
 function weatherLabel(code: number): string {
   if (code === 0) return 'Clear';
@@ -77,14 +78,7 @@ export function VehicleDetailPage() {
 
   return (
     <section className="detail-layout">
-      <div className="vehicle-visual" aria-hidden="true">
-        <span>{tr(vehicle.category)}</span>
-        <strong>
-          {vehicle.make}
-          <br />
-          {vehicle.model}
-        </strong>
-      </div>
+      <VehicleGallery key={vehicle.id} vehicleId={vehicle.id} />
       <div className="detail-card stack-md">
         <div>
           <p className="eyebrow">{vehicle.branchName}</p>

@@ -1,5 +1,19 @@
 /** Czech UI translations. English source phrases and enum values are stable keys. */
 export const csText: Readonly<Record<string, string>> = {
+  'Vehicle photos': 'Fotografie vozidla',
+  'Photos are temporarily unavailable.': 'Fotografie jsou dočasně nedostupné.',
+  'No photos available.': 'Žádné fotografie nejsou k dispozici.',
+  'Photo unavailable.': 'Fotografie není dostupná.',
+  'Payment history': 'Historie plateb',
+  Created: 'Vytvořeno',
+  Refundable: 'Lze vrátit',
+  'Refund amount': 'Částka k vrácení',
+  'Refund remaining amount': 'Vrátit zbývající částku',
+  'Fully refunded': 'Celá částka vrácena',
+  'Enter a positive refund amount': 'Zadejte kladnou částku k vrácení',
+  'Refund exceeds the remaining amount': 'Částka překračuje zbývající vratitelnou částku',
+  'Payment history is too large to calculate a refund.':
+    'Historie plateb je příliš velká pro výpočet vratky.',
   'Enter a number with at most two decimal places':
     'Zadejte číslo s nejvýše dvěma desetinnými místy.',
   'Add a branch': 'Přidat pobočku',

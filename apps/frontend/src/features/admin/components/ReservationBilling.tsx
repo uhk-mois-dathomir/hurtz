@@ -15,9 +15,9 @@ import {
   createPayment,
   getReservationPayments,
   getReservationStatement,
-  refundPayment,
   setPaymentStatus,
-} from '../../payments/api/payments.api';
+} from '../../payments';
+import { RefundPaymentForm } from './RefundPaymentForm';
 
 const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'SIMULATED'] as const;
 
@@ -64,14 +64,6 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
   const statusMutation = useMutation({
     mutationFn: (input: { id: string; status: 'PAID' | 'FAILED' }) =>
       setPaymentStatus(input.id, { status: input.status }),
-    onSuccess: refresh,
-    onError: (error: Error) =>
-      setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
-  });
-
-  const refundMutation = useMutation({
-    mutationFn: (input: { id: string; amount: number }) =>
-      refundPayment(input.id, { amount: input.amount }),
     onSuccess: refresh,
     onError: (error: Error) =>
       setErrorMessage(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
@@ -181,16 +173,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                       </div>
                     )}
                     {payment.status === 'PAID' && payment.kind !== 'REFUND' && (
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={refundMutation.isPending}
-                        onClick={() =>
-                          refundMutation.mutate({ id: payment.id, amount: payment.amount })
-                        }
-                      >
-                        {tr('Refund in full')}{' '}
-                      </button>
+                      <RefundPaymentForm payment={payment} onRefunded={refresh} />
                     )}
                   </td>
                 </tr>

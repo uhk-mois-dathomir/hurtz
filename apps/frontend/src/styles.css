@@ -384,25 +384,20 @@ select:focus {
   gap: 1.5rem;
 }
 
-.vehicle-visual {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 520px;
-  padding: 2rem;
-  border-radius: 28px;
-  background: linear-gradient(145deg, #facc15, #fde68a);
+.vehicle-gallery figure {
+  margin: 0;
 }
 
-.vehicle-visual span {
-  font-weight: 900;
-  letter-spacing: 0.08em;
+.vehicle-gallery img {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border-radius: 20px;
 }
 
-.vehicle-visual strong {
-  font-size: clamp(3rem, 7vw, 7rem);
-  line-height: 0.82;
-  letter-spacing: -0.08em;
+.vehicle-gallery figcaption {
+  padding: 0.5rem 0;
 }
 
 .detail-card,

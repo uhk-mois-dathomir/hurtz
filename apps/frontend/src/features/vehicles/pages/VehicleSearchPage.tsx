@@ -1,4 +1,5 @@
 import { moneyInput } from '../../../shared/schemas/money-input';
+import { Pagination } from '../../../shared/components/Pagination';
 import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,8 +17,7 @@ import {
   type AvailabilityFilters,
 } from '../api/vehicles.api';
 
-// The availability endpoint caps a page at 100; the grid shows one page.
-const RESULTS_PER_PAGE = 100;
+const RESULTS_PER_PAGE = 12;
 
 const searchSchema = z
   .object({
@@ -247,6 +247,12 @@ export function VehicleSearchPage() {
           </article>
         ))}
       </section>
+      {vehiclesQuery.data !== undefined && (
+        <Pagination
+          {...vehiclesQuery.data}
+          onPageChange={(page) => setFilters({ ...filters, page })}
+        />
+      )}
     </div>
   );
 }
