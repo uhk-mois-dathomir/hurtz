@@ -1,6 +1,5 @@
 import { moneyInput } from '../../../shared/schemas/money-input';
 import { Pagination } from '../../../shared/components/Pagination';
-import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
@@ -9,6 +8,7 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { defaultRentalInterval } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import {
@@ -50,17 +50,22 @@ const searchSchema = z
 
 type SearchForm = z.infer<typeof searchSchema>;
 
-const defaultInterval = defaultRentalInterval();
-const defaultValues: SearchForm = {
-  ...defaultInterval,
-  query: '',
-  category: '',
-  transmission: '',
-  fuelType: '',
-  seats: '',
-  maxDailyRate: '',
-  branch: '',
-};
+/**
+ * Computed per mount, never at module load: a tab left open overnight must not
+ * pre-fill yesterday's pick-up date.
+ */
+function createDefaultValues(): SearchForm {
+  return {
+    ...defaultRentalInterval(),
+    query: '',
+    category: '',
+    transmission: '',
+    fuelType: '',
+    seats: '',
+    maxDailyRate: '',
+    branch: '',
+  };
+}
 
 function toFilters(form: SearchForm): AvailabilityFilters {
   return {
@@ -78,6 +83,7 @@ function toFilters(form: SearchForm): AvailabilityFilters {
 
 export function VehicleSearchPage() {
   const tr = useT();
+  const [defaultValues] = useState(createDefaultValues);
   const [filters, setFilters] = useState<AvailabilityFilters>(() => toFilters(defaultValues));
   const form = useForm<SearchForm>({
     resolver: zodResolver(searchSchema),
@@ -108,9 +114,7 @@ export function VehicleSearchPage() {
           <p className="eyebrow">{tr('Car rental, without the friction')}</p>
           <h1>{tr('Find the right car for the trip.')}</h1>
           <p className="hero-copy">
-            {tr(
-              'Search by dates, vehicle, category, fuel, transmission, seats and price. The same availability logic is exposed to the AI through MCP.',
-            )}
+            {tr('Search by dates, vehicle, category, fuel, transmission, seats and price.')}
           </p>
         </div>
         <div className="hero-stat">
@@ -200,11 +204,11 @@ export function VehicleSearchPage() {
 
       {vehiclesQuery.isLoading && <div className="panel">{tr('Loading available cars…')}</div>}
       {vehiclesQuery.isError && (
-        <div className="error-panel">
-          {vehiclesQuery.error instanceof ApiError
-            ? vehiclesQuery.error.getLocalizedMessage()
-            : vehiclesQuery.error.message}
-        </div>
+        <ErrorPanel
+          error={vehiclesQuery.error}
+          onRetry={() => void vehiclesQuery.refetch()}
+          isRetrying={vehiclesQuery.isFetching}
+        />
       )}
       {vehicles?.length === 0 && (
         <div className="panel">

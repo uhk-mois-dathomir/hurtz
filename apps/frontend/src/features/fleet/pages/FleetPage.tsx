@@ -54,6 +54,8 @@ export function FleetPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>();
+  // The overview is what an operator comes for; creating a car is a deliberate step.
+  const [isCreateOpen, setCreateOpen] = useState(false);
   const fleetQuery = useQuery({
     queryKey: ['fleet', page],
     queryFn: () => getFleet({ page, limit: FLEET_PAGE_SIZE }),
@@ -98,7 +100,9 @@ export function FleetPage() {
         }),
       );
     },
-    onSuccess: async (vehicle) => {
+    onSuccess: async (vehicle, submitted) => {
+      // Re-baselining the form keeps "saved" tied to the values actually stored.
+      form.reset(submitted);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet'] }),
         queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', vehicle.id] }),
@@ -116,6 +120,7 @@ export function FleetPage() {
     mutationFn: createFleetVehicle,
     onSuccess: async (vehicle) => {
       setSelectedVehicleId(vehicle.id);
+      setCreateOpen(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['fleet'] }),
         queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
@@ -137,6 +142,17 @@ export function FleetPage() {
             {tr('Location, availability state and current odometer in one place.')}
           </p>
         </div>
+        <div className="card-actions">
+          <button
+            className="button button-primary"
+            type="button"
+            aria-expanded={isCreateOpen}
+            aria-controls="create-vehicle-form"
+            onClick={() => setCreateOpen((open) => !open)}
+          >
+            {tr(isCreateOpen ? 'Close new vehicle form' : 'Add vehicle')}
+          </button>
+        </div>
         <div className="fleet-kpis">
           <div>
             <strong>{fleetPage?.total ?? 0}</strong>
@@ -153,19 +169,30 @@ export function FleetPage() {
         </div>
       </section>
 
-      <CreateFleetVehicleForm
-        isPending={createMutation.isPending}
-        onCreate={(input) => createMutation.mutateAsync(input)}
-      />
+      {isCreateOpen && (
+        <section id="create-vehicle-form">
+          <CreateFleetVehicleForm
+            isPending={createMutation.isPending}
+            onCreate={(input) => createMutation.mutateAsync(input)}
+          />
+        </section>
+      )}
 
       <QueryPanel
         isPending={fleetQuery.isPending}
         error={fleetQuery.error}
         loadingLabel={tr('Loading fleet…')}
+        onRetry={() => void fleetQuery.refetch()}
+        isRetrying={fleetQuery.isFetching}
       >
         <>
           <section className="fleet-grid">
             <div className="map-card">
+              <p className="scope-note">
+                {tr(
+                  'The map plots the vehicles on the current page only. Use the pagination below the table to reach the rest of the fleet.',
+                )}
+              </p>
               <FleetMap
                 vehicles={vehicles}
                 selectedVehicleId={selectedVehicleId}
@@ -178,7 +205,9 @@ export function FleetPage() {
                   <p className="eyebrow">{tr('Vehicle editor')}</p>
                   <h2>{tr('Select a car')}</h2>
                   <p className="muted">
-                    {tr('Choose a row or a point on the map to update its fleet data.')}
+                    {tr(
+                      'Choose a vehicle in the table or a point on the map to update its fleet data.',
+                    )}
                   </p>
                 </div>
               ) : (
@@ -249,9 +278,15 @@ export function FleetPage() {
                       </span>
                     </label>
                   </div>
-                  {updateError !== null && <div className="error-panel">{updateError}</div>}
-                  {updateMutation.isSuccess && (
-                    <div className="success-inline">{tr('Fleet data saved.')}</div>
+                  {updateError !== null && (
+                    <div className="error-panel" role="alert">
+                      {updateError}
+                    </div>
+                  )}
+                  {updateMutation.isSuccess && !form.formState.isDirty && (
+                    <div className="success-inline" role="status">
+                      {tr('Fleet data saved.')}
+                    </div>
                   )}
                   <div className="card-actions">
                     <button
@@ -274,52 +309,67 @@ export function FleetPage() {
           </section>
 
           <section className="table-card stack-md">
-            <table className="fleet-table">
-              <thead>
-                <tr>
-                  <th>{tr('Vehicle')}</th>
-                  <th>{tr('Branch')}</th>
-                  <th>{tr('Status')}</th>
-                  <th>{tr('Odometer')}</th>
-                  <th>{tr('Rate')}</th>
-                  <th aria-label="Actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {vehicles.map((vehicle) => (
-                  <tr
-                    key={vehicle.id}
-                    className={vehicle.id === selectedVehicleId ? 'is-selected' : undefined}
-                    onClick={() => setSelectedVehicleId(vehicle.id)}
-                  >
-                    <td>
-                      <strong>
-                        {vehicle.make} {vehicle.model}
-                      </strong>
-                      <span>{tr(vehicle.category)}</span>
-                    </td>
-                    <td>{vehicle.branchName}</td>
-                    <td>
-                      <span className={`status status-${vehicle.status.toLowerCase()}`}>
-                        {tr(vehicle.status)}
-                      </span>
-                    </td>
-                    <td>
-                      {vehicle.odometerKm.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')} km
-                    </td>
-                    <td>
-                      {formatMoney(vehicle.dailyRate, vehicle.currency)}
-                      {tr('/ day')}
-                    </td>
-                    <td>
-                      <Link className="button button-secondary" to={`/admin/fleet/${vehicle.id}`}>
-                        {tr('Open')}
-                      </Link>
-                    </td>
+            <div className="table-scroll">
+              <table className="fleet-table">
+                <thead>
+                  <tr>
+                    <th>{tr('Vehicle')}</th>
+                    <th>{tr('Branch')}</th>
+                    <th>{tr('Status')}</th>
+                    <th>{tr('Odometer')}</th>
+                    <th>{tr('Rate')}</th>
+                    <th aria-label="Actions" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {vehicles.map((vehicle) => (
+                    <tr
+                      key={vehicle.id}
+                      className={vehicle.id === selectedVehicleId ? 'is-selected' : undefined}
+                    >
+                      <td>
+                        <strong>
+                          {vehicle.make} {vehicle.model}
+                        </strong>
+                        <span>{tr(vehicle.category)}</span>
+                      </td>
+                      <td>{vehicle.branchName}</td>
+                      <td>
+                        <span className={`status status-${vehicle.status.toLowerCase()}`}>
+                          {tr(vehicle.status)}
+                        </span>
+                      </td>
+                      <td>
+                        {vehicle.odometerKm.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')}{' '}
+                        km
+                      </td>
+                      <td>
+                        {formatMoney(vehicle.dailyRate, vehicle.currency)}
+                        {tr('/ day')}
+                      </td>
+                      <td>
+                        <div className="card-actions">
+                          <button
+                            className="button button-secondary"
+                            type="button"
+                            aria-pressed={vehicle.id === selectedVehicleId}
+                            onClick={() => setSelectedVehicleId(vehicle.id)}
+                          >
+                            {tr(vehicle.id === selectedVehicleId ? 'Selected' : 'Select')}
+                          </button>
+                          <Link
+                            className="button button-secondary"
+                            to={`/admin/fleet/${vehicle.id}`}
+                          >
+                            {tr('Open')}
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {fleetPage !== undefined && (
               <Pagination
                 page={fleetPage.page}

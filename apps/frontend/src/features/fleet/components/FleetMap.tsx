@@ -12,11 +12,23 @@ interface FleetMapProps {
 }
 
 const DEFAULT_CENTER: L.LatLngExpression = [50.15, 15.65];
+const FIT_PADDING: L.PointExpression = [40, 40];
+const FIT_MAX_ZOOM = 12;
+
+function collectPositions(vehicles: readonly FleetVehicle[]): L.LatLngTuple[] {
+  const positions: L.LatLngTuple[] = [];
+  for (const vehicle of vehicles) {
+    if (vehicle.latitude === null || vehicle.longitude === null) continue;
+    positions.push([vehicle.latitude, vehicle.longitude]);
+  }
+  return positions;
+}
 
 export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProps) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
+  const fittedPositionsRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (elementRef.current === null) return;
@@ -38,21 +50,19 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
     };
   }, []);
 
+  // Markers follow both the vehicles and the selection; the view does not.
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
     if (map === null || layer === null) return;
 
     layer.clearLayers();
-    const locations: L.LatLngExpression[] = [];
 
     for (const vehicle of vehicles) {
       if (vehicle.latitude === null || vehicle.longitude === null) continue;
 
-      const position: L.LatLngExpression = [vehicle.latitude, vehicle.longitude];
-      locations.push(position);
       const isSelected = vehicle.id === selectedVehicleId;
-      const marker = L.circleMarker(position, {
+      const marker = L.circleMarker([vehicle.latitude, vehicle.longitude], {
         radius: isSelected ? 10 : 7,
         weight: isSelected ? 4 : 2,
         fillOpacity: 0.85,
@@ -61,11 +71,26 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
       marker.on('click', () => onSelect(vehicle.id));
       marker.addTo(layer);
     }
-
-    if (locations.length > 0) {
-      map.fitBounds(L.latLngBounds(locations), { padding: [40, 40], maxZoom: 12 });
-    }
   }, [vehicles, selectedVehicleId, onSelect]);
+
+  /**
+   * Auto-fit runs only when the plotted set of positions actually changes.
+   * Selecting a car, or re-rendering with the same fleet, must not throw away
+   * the pan and zoom the operator chose.
+   */
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map === null) return;
+
+    const positions = collectPositions(vehicles);
+    if (positions.length === 0) return;
+
+    const fingerprint = positions.map(([lat, lng]) => `${lat},${lng}`).join('|');
+    if (fingerprint === fittedPositionsRef.current) return;
+    fittedPositionsRef.current = fingerprint;
+
+    map.fitBounds(L.latLngBounds(positions), { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM });
+  }, [vehicles]);
 
   return <div className="fleet-map" ref={elementRef} aria-label="Fleet vehicle map" />;
 }

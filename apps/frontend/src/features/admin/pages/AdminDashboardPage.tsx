@@ -1,4 +1,4 @@
-import { ApiError } from '../../../shared/api/http';
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -40,11 +40,11 @@ export function AdminDashboardPage() {
   }
   if (dashboardQuery.isError) {
     return (
-      <div className="error-panel">
-        {dashboardQuery.error instanceof ApiError
-          ? dashboardQuery.error.getLocalizedMessage()
-          : dashboardQuery.error.message}
-      </div>
+      <ErrorPanel
+        error={dashboardQuery.error}
+        onRetry={() => void dashboardQuery.refetch()}
+        isRetrying={dashboardQuery.isFetching}
+      />
     );
   }
 
@@ -59,6 +59,11 @@ export function AdminDashboardPage() {
           <h1>{tr('Operations dashboard')}</h1>
           <p className="muted">
             {tr('Fleet state and reservation workload without loading full tables.')}
+          </p>
+          <p className="scope-note">
+            {tr(
+              'External AI assistants reach the same availability and booking services over MCP.',
+            )}
           </p>
         </div>
         <div className="card-actions">
@@ -115,14 +120,18 @@ export function AdminDashboardPage() {
         </div>
 
         {reservationsQuery.isError && (
-          <div className="error-panel">
-            {reservationsQuery.error instanceof ApiError
-              ? reservationsQuery.error.getLocalizedMessage()
-              : reservationsQuery.error.message}
-          </div>
+          <ErrorPanel
+            error={reservationsQuery.error}
+            onRetry={() => void reservationsQuery.refetch()}
+            isRetrying={reservationsQuery.isFetching}
+          />
         )}
 
-        {upcomingReservations.length === 0 ? (
+        {reservationsQuery.isPending ? (
+          <div className="panel" role="status">
+            {tr('Loading upcoming pick-ups…')}
+          </div>
+        ) : upcomingReservations.length === 0 ? (
           <div className="panel">{tr('No upcoming confirmed reservations.')}</div>
         ) : (
           <table className="fleet-table">

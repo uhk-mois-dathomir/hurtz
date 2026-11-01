@@ -1,21 +1,47 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
 import { useCurrentUser } from '../auth/useCurrentUser';
 import { useLanguage } from '../i18n/language';
+import { useT } from '../i18n/translate';
+
+const MAIN_CONTENT_ID = 'main-content';
 
 export function AppShell() {
   const userQuery = useCurrentUser();
   const { language, setLanguage, t } = useLanguage();
+  const tr = useT();
+  const location = useLocation();
   const user = userQuery.data;
   const isAdmin = user?.role === 'ADMIN';
+  const [isMenuOpen, setMenuOpen] = useState(false);
+
+  // Navigating is the end of the menu's job; the route change closes it.
+  useEffect(() => setMenuOpen(false), [location.pathname]);
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href={`#${MAIN_CONTENT_ID}`}>
+        {tr('Skip to content')}
+      </a>
       <header className="topbar">
         <NavLink className="brand" to="/">
           HURTZ
         </NavLink>
-        <nav className="nav-links" aria-label={t('navigation')}>
+        <button
+          className="nav-toggle"
+          type="button"
+          aria-expanded={isMenuOpen}
+          aria-controls="main-navigation"
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {isMenuOpen ? tr('Close') : tr('Menu')}
+        </button>
+        <nav
+          id="main-navigation"
+          className={isMenuOpen ? 'nav-links is-open' : 'nav-links'}
+          aria-label={t('navigation')}
+        >
           <NavLink to="/" end>
             {t('cars')}
           </NavLink>
@@ -27,6 +53,7 @@ export function AppShell() {
           )}
           {isAdmin && (
             <>
+              <span className="nav-group-label">{tr('Administration')}</span>
               <NavLink to="/admin" end>
                 {t('dashboard')}
               </NavLink>
@@ -50,11 +77,8 @@ export function AppShell() {
             <option value="en">English</option>
           </select>
         </label>
-        <div className="ai-badge" title="MCP tools are exposed by the backend at /mcp">
-          MCP ready
-        </div>
       </header>
-      <main className="page-container">
+      <main className="page-container" id={MAIN_CONTENT_ID}>
         <Outlet />
       </main>
     </div>

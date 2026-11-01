@@ -126,7 +126,7 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
       </label>
       <label>
         {tr('Result')}
-        <input maxLength={2000} {...form.register('result')} />
+        <textarea maxLength={2000} rows={4} {...form.register('result')} />
         <span className="field-error">{tr(form.formState.errors.result?.message ?? '')}</span>
       </label>
       {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}

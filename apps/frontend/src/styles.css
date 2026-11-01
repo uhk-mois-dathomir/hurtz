@@ -1,4 +1,22 @@
 :root {
+  /* Design tokens: every new rule reads colour, radius and spacing from here. */
+  --color-text: #111827;
+  --color-muted: #6b7280;
+  --color-background: #f5f7fb;
+  --color-surface: #fff;
+  --color-border: #e5e7eb;
+  --color-border-strong: #d1d5db;
+  --color-primary: #facc15;
+  --color-primary-strong: #ca8a04;
+  --color-danger: #b91c1c;
+
+  --radius-control: 11px;
+  --radius-card: 22px;
+
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+
   font-family:
     Inter,
     ui-sans-serif,
@@ -7,8 +25,8 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #111827;
-  background: #f5f7fb;
+  color: var(--color-text);
+  background: var(--color-background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -80,22 +98,59 @@ h2 {
 
 .nav-links {
   display: flex;
+  align-items: center;
   gap: 1.25rem;
   flex: 1;
+  flex-wrap: wrap;
 }
 
 .nav-links a {
   padding: 0.4rem 0;
+  border-bottom: 2px solid transparent;
   text-decoration: none;
-  color: #6b7280;
+  color: var(--color-muted);
   font-weight: 650;
 }
 
 .nav-links a.active {
-  color: #111827;
+  border-bottom-color: var(--color-primary-strong);
+  color: var(--color-text);
 }
 
-.ai-badge,
+/* Only a label for the admin block inside the mobile menu; on the desktop bar
+   the groups read as one row and the label would be noise. */
+.nav-group-label {
+  display: none;
+}
+
+.nav-toggle {
+  display: none;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  z-index: 1100;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--color-text);
+  color: var(--color-surface);
+  font-weight: 800;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 0.6rem;
+}
+
 .pill,
 .status {
   display: inline-flex;
@@ -106,12 +161,6 @@ h2 {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-.ai-badge {
-  padding: 0.42rem 0.7rem;
-  background: #111827;
-  color: #fff;
 }
 
 .page-container {
@@ -245,9 +294,33 @@ select {
 }
 
 input:focus,
-select:focus {
-  border-color: #ca8a04;
+select:focus,
+textarea:focus {
+  border-color: var(--color-primary-strong);
   box-shadow: 0 0 0 3px rgba(202, 138, 4, 0.12);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--color-primary-strong);
+  outline-offset: 2px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  resize: vertical;
 }
 
 .field-error {
@@ -603,10 +676,6 @@ select:focus {
   letter-spacing: 0.05em;
 }
 
-.fleet-table tbody tr {
-  cursor: pointer;
-}
-
 .fleet-table tbody tr:hover,
 .fleet-table tbody tr.is-selected {
   background: #fffbeb;
@@ -640,6 +709,11 @@ select:focus {
 .status-confirmed {
   background: #fef3c7;
   color: #92400e;
+}
+
+.status-no_show {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .status-inactive,
@@ -681,14 +755,57 @@ select:focus {
     padding: 0 1rem;
   }
 
-  .nav-links {
-    gap: 0.7rem;
-    overflow-x: auto;
-    font-size: 0.85rem;
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
   }
 
-  .ai-badge {
+  /* The bar collapses into a panel below the header: every item stays reachable
+     by pointer and by keyboard instead of scrolling sideways out of sight. */
+  .nav-links {
     display: none;
+  }
+
+  .nav-links.is-open {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.2rem;
+    padding: 0.8rem 1rem 1.2rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+    box-shadow: 0 18px 30px rgba(17, 24, 39, 0.12);
+  }
+
+  .nav-links.is-open a {
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .nav-links.is-open a.active {
+    border-bottom-color: var(--color-primary-strong);
+  }
+
+  .nav-group-label {
+    display: block;
+    margin-top: 0.6rem;
+    color: var(--color-muted);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Tables keep their columns and scroll inside their card instead of forcing
+     the whole page sideways. */
+  .table-scroll,
+  .table-card,
+  .detail-card {
+    overflow-x: auto;
   }
 
   .page-container {
@@ -760,4 +877,86 @@ select:focus {
   align-items: center;
   gap: 0.35rem;
   font-weight: 600;
+}
+
+.stack-sm > * + * {
+  margin-top: var(--space-1);
+}
+
+/* Confirmation step for hard-to-reverse administrative actions. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  background: rgba(17, 24, 39, 0.45);
+}
+
+.dialog-card {
+  width: min(460px, 100%);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: 0 24px 60px rgba(17, 24, 39, 0.28);
+}
+
+.dialog-card h2 {
+  font-size: 1.3rem;
+}
+
+.error-panel details {
+  font-size: 0.8rem;
+}
+
+.error-panel summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.error-panel code {
+  display: block;
+  margin-top: var(--space-1);
+  word-break: break-word;
+}
+
+.image-thumb {
+  width: 108px;
+  height: 72px;
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  object-fit: cover;
+}
+
+.image-url {
+  display: block;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.scope-note {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.dialog-subject {
+  margin: 0;
+  font-weight: 800;
 }

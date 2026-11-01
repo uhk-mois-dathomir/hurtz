@@ -1,5 +1,48 @@
 /** Czech UI translations. English source phrases and enum values are stable keys. */
 export const csText: Readonly<Record<string, string>> = {
+  'Skip to content': 'Přejít na obsah',
+  Menu: 'Nabídka',
+  Administration: 'Administrace',
+  'The server answered in a format this version of the application does not understand.':
+    'Server odpověděl ve formátu, kterému tato verze aplikace nerozumí.',
+  'The server could not be reached. Check your connection and try again.':
+    'Server není dostupný. Zkontrolujte připojení a zkuste to znovu.',
+  'Something went wrong while loading this section.': 'Při načítání této části došlo k chybě.',
+  'Technical detail': 'Technický detail',
+  'Try again': 'Zkusit znovu',
+  'Retrying…': 'Opakování…',
+  'Working…': 'Probíhá…',
+  'Keep as it is': 'Ponechat bez změny',
+  'Deactivate this branch?': 'Deaktivovat tuto pobočku?',
+  'Customers stop seeing the branch and its cars in the catalogue. Existing reservations are kept, and the branch can be activated again from this table.':
+    'Zákazníci přestanou pobočku a její vozidla vidět v katalogu. Existující rezervace zůstanou zachovány a pobočku lze z této tabulky znovu aktivovat.',
+  'Deactivate branch': 'Deaktivovat pobočku',
+  'Remove this maintenance block?': 'Odstranit tuto servisní blokaci?',
+  'The car becomes bookable again for this interval.':
+    'Vozidlo bude v tomto intervalu opět dostupné k rezervaci.',
+  'Remove block': 'Odstranit blokaci',
+  'Remove this photo?': 'Odstranit tuto fotografii?',
+  'The photo disappears from the public gallery of this car. Adding it back means entering its address again.':
+    'Fotografie zmizí z veřejné galerie vozidla. Opětovné přidání vyžaduje znovu zadat její adresu.',
+  'Remove photo': 'Odstranit fotografii',
+  'Cancel this reservation?': 'Zrušit tuto rezervaci?',
+  'The booking is released and cannot be restored. A new booking has to be made instead.':
+    'Rezervace se uvolní a nelze ji obnovit. Je nutné vytvořit novou rezervaci.',
+  'Keep the reservation': 'Ponechat rezervaci',
+  'Mark this reservation as a no-show?': 'Označit tuto rezervaci jako nevyzvednutou?',
+  'The booking closes as a no-show, the car is released for other bookings and the pick-up can no longer be recorded.':
+    'Rezervace se uzavře jako nevyzvednutá, vozidlo se uvolní pro další rezervace a předání již nelze zaznamenat.',
+  'Close new vehicle form': 'Zavřít formulář nového vozidla',
+  Select: 'Vybrat',
+  Selected: 'Vybráno',
+  'The map plots the vehicles on the current page only. Use the pagination below the table to reach the rest of the fleet.':
+    'Mapa zobrazuje pouze vozidla z aktuální stránky. Zbytek vozového parku zobrazíte stránkováním pod tabulkou.',
+  'Choose a vehicle in the table or a point on the map to update its fleet data.':
+    'Vyberte vozidlo v tabulce nebo bod na mapě a upravte jeho provozní údaje.',
+  'Loading upcoming pick-ups…': 'Načítání nejbližších předání…',
+  'External AI assistants reach the same availability and booking services over MCP.':
+    'Externí AI asistenti využívají přes MCP stejné služby dostupnosti a rezervací.',
+  Photo: 'Fotografie',
   'Vehicle photos': 'Fotografie vozidla',
   'Photos are temporarily unavailable.': 'Fotografie jsou dočasně nedostupné.',
   'No photos available.': 'Žádné fotografie nejsou k dispozici.',

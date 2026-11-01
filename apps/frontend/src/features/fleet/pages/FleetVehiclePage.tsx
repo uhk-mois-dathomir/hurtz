@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { Pagination } from '../../../shared/components/Pagination';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
@@ -12,6 +13,7 @@ import {
   createVehicleBlock,
   deleteVehicleBlock,
   getVehicleBlocks,
+  type VehicleBlock,
 } from '../../reservations/api/reservation-admin.api';
 import {
   getFleetVehicle,
@@ -38,6 +40,8 @@ export function FleetVehiclePage() {
   const [blockReason, setBlockReason] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imageDescription, setImageDescription] = useState('');
+  const [blockToRemove, setBlockToRemove] = useState<VehicleBlock>();
+  const [imageIndexToRemove, setImageIndexToRemove] = useState<number>();
   const [historyPage, setHistoryPage] = useState(1);
   const [servicePage, setServicePage] = useState(1);
 
@@ -156,6 +160,8 @@ export function FleetVehiclePage() {
         isPending={vehicleQuery.isPending}
         error={vehicleQuery.error}
         loadingLabel={tr('Loading vehicle…')}
+        onRetry={() => void vehicleQuery.refetch()}
+        isRetrying={vehicleQuery.isFetching}
       >
         {vehicle !== undefined && (
           <EditFleetVehicleForm
@@ -202,7 +208,7 @@ export function FleetVehiclePage() {
                         disabled={removeBlockMutation.isPending}
                         onClick={() => {
                           setActionError(null);
-                          removeBlockMutation.mutate(block.id);
+                          setBlockToRemove(block);
                         }}
                       >
                         {tr('Remove')}
@@ -276,7 +282,7 @@ export function FleetVehiclePage() {
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>{tr('URL')}</th>
+                  <th>{tr('Photo')}</th>
                   <th>{tr('Description')}</th>
                   <th />
                 </tr>
@@ -285,7 +291,15 @@ export function FleetVehiclePage() {
                 {images.map((image, index) => (
                   <tr key={image.id}>
                     <td>{image.position}</td>
-                    <td>{image.url}</td>
+                    <td>
+                      <img
+                        className="image-thumb"
+                        src={image.url}
+                        alt={image.description}
+                        loading="lazy"
+                      />
+                      <span className="image-url">{image.url}</span>
+                    </td>
                     <td>{image.description}</td>
                     <td>
                       <button
@@ -294,11 +308,7 @@ export function FleetVehiclePage() {
                         disabled={imagesMutation.isPending}
                         onClick={() => {
                           setActionError(null);
-                          imagesMutation.mutate(
-                            images
-                              .filter((_, candidate) => candidate !== index)
-                              .map(({ url, description }) => ({ url, description })),
-                          );
+                          setImageIndexToRemove(index);
                         }}
                       >
                         {tr('Remove')}
@@ -417,6 +427,42 @@ export function FleetVehiclePage() {
           }}
         />
       </section>
+
+      {blockToRemove !== undefined && (
+        <ConfirmDialog
+          title="Remove this maintenance block?"
+          subject={`${formatDateTime(blockToRemove.startAt)} — ${formatDateTime(blockToRemove.endAt)}`}
+          description="The car becomes bookable again for this interval."
+          confirmLabel="Remove block"
+          isPending={removeBlockMutation.isPending}
+          onCancel={() => setBlockToRemove(undefined)}
+          onConfirm={() => {
+            const block = blockToRemove;
+            setBlockToRemove(undefined);
+            removeBlockMutation.mutate(block.id);
+          }}
+        />
+      )}
+
+      {imageIndexToRemove !== undefined && (
+        <ConfirmDialog
+          title="Remove this photo?"
+          subject={images[imageIndexToRemove]?.description}
+          description="The photo disappears from the public gallery of this car. Adding it back means entering its address again."
+          confirmLabel="Remove photo"
+          isPending={imagesMutation.isPending}
+          onCancel={() => setImageIndexToRemove(undefined)}
+          onConfirm={() => {
+            const removedIndex = imageIndexToRemove;
+            setImageIndexToRemove(undefined);
+            imagesMutation.mutate(
+              images
+                .filter((_, candidate) => candidate !== removedIndex)
+                .map(({ url, description }) => ({ url, description })),
+            );
+          }}
+        />
+      )}
 
       <section className="detail-card stack-md">
         <h2>{tr('Event log')}</h2>

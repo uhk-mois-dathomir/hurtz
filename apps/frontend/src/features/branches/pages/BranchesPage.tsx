@@ -3,6 +3,7 @@ import { ApiError } from '../../../shared/api/http';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import type { Branch } from '../../../shared/api/types';
 import { createBranch, getAllBranches, updateBranch } from '../api/branches.api';
@@ -29,6 +30,8 @@ export function BranchesPage() {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
   const [selectedBranchName, setSelectedBranchName] = useState<string>();
+  // Deactivation hides a branch from customers, so it asks first.
+  const [branchToDeactivate, setBranchToDeactivate] = useState<Branch>();
 
   // The administration list includes deactivated branches; the public endpoint
   // hides them, which would make a deactivated branch impossible to restore.
@@ -85,61 +88,69 @@ export function BranchesPage() {
         isPending={branchesQuery.isPending}
         error={branchesQuery.error}
         loadingLabel={tr('Loading branches…')}
+        onRetry={() => void branchesQuery.refetch()}
+        isRetrying={branchesQuery.isFetching}
       >
         <section className="table-card">
-          <table className="fleet-table">
-            <thead>
-              <tr>
-                <th>{tr('Name')}</th>
-                <th>{tr('Address')}</th>
-                <th>{tr('Coordinates')}</th>
-                <th>{tr('Time zone')}</th>
-                <th>{tr('Opening hours')}</th>
-                <th>{tr('Active')}</th>
-                <th aria-label={tr('Actions')} />
-              </tr>
-            </thead>
-            <tbody>
-              {branchesQuery.data?.map((branch) => (
-                <tr
-                  key={branch.id}
-                  className={branch.name === selectedBranchName ? 'is-selected' : undefined}
-                >
-                  <td>{branch.name}</td>
-                  <td>{branch.address ?? '—'}</td>
-                  <td>{describeCoordinates(branch)}</td>
-                  <td>{branch.timeZone}</td>
-                  <td>{describeHours(branch, tr)}</td>
-                  <td>{tr(branch.isActive ? 'Yes' : 'No')}</td>
-                  <td>
-                    <div className="card-actions">
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        onClick={() => {
-                          setActionError(null);
-                          setSelectedBranchName(branch.name);
-                        }}
-                      >
-                        {tr('Edit')}
-                      </button>
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={toggleMutation.isPending}
-                        onClick={() => {
-                          setActionError(null);
-                          toggleMutation.mutate(branch);
-                        }}
-                      >
-                        {tr(branch.isActive ? 'Deactivate' : 'Activate')}
-                      </button>
-                    </div>
-                  </td>
+          <div className="table-scroll">
+            <table className="fleet-table">
+              <thead>
+                <tr>
+                  <th>{tr('Name')}</th>
+                  <th>{tr('Address')}</th>
+                  <th>{tr('Coordinates')}</th>
+                  <th>{tr('Time zone')}</th>
+                  <th>{tr('Opening hours')}</th>
+                  <th>{tr('Active')}</th>
+                  <th aria-label={tr('Actions')} />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {branchesQuery.data?.map((branch) => (
+                  <tr
+                    key={branch.id}
+                    className={branch.name === selectedBranchName ? 'is-selected' : undefined}
+                  >
+                    <td>{branch.name}</td>
+                    <td>{branch.address ?? '—'}</td>
+                    <td>{describeCoordinates(branch)}</td>
+                    <td>{branch.timeZone}</td>
+                    <td>{describeHours(branch, tr)}</td>
+                    <td>{tr(branch.isActive ? 'Yes' : 'No')}</td>
+                    <td>
+                      <div className="card-actions">
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          onClick={() => {
+                            setActionError(null);
+                            setSelectedBranchName(branch.name);
+                          }}
+                        >
+                          {tr('Edit')}
+                        </button>
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          disabled={toggleMutation.isPending}
+                          onClick={() => {
+                            setActionError(null);
+                            if (branch.isActive) {
+                              setBranchToDeactivate(branch);
+                              return;
+                            }
+                            toggleMutation.mutate(branch);
+                          }}
+                        >
+                          {tr(branch.isActive ? 'Deactivate' : 'Activate')}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       </QueryPanel>
 
@@ -158,6 +169,22 @@ export function BranchesPage() {
         submitLabel={tr('Create branch')}
         onSubmit={addBranch}
       />
+
+      {branchToDeactivate !== undefined && (
+        <ConfirmDialog
+          title="Deactivate this branch?"
+          subject={branchToDeactivate.name}
+          description="Customers stop seeing the branch and its cars in the catalogue. Existing reservations are kept, and the branch can be activated again from this table."
+          confirmLabel="Deactivate branch"
+          isPending={toggleMutation.isPending}
+          onCancel={() => setBranchToDeactivate(undefined)}
+          onConfirm={() => {
+            const branch = branchToDeactivate;
+            setBranchToDeactivate(undefined);
+            toggleMutation.mutate(branch);
+          }}
+        />
+      )}
     </div>
   );
 }

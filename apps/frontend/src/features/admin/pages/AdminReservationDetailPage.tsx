@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
@@ -25,6 +26,7 @@ export function AdminReservationDetailPage() {
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [isNoShowConfirmOpen, setNoShowConfirmOpen] = useState(false);
 
   const reservationQuery = useQuery({
     queryKey: ['admin-reservation', reservationId],
@@ -173,11 +175,25 @@ export function AdminReservationDetailPage() {
                     disabled={noShowMutation.isPending}
                     onClick={() => {
                       setActionError(null);
-                      noShowMutation.mutate();
+                      setNoShowConfirmOpen(true);
                     }}
                   >
                     {tr(noShowMutation.isPending ? 'Saving…' : 'Mark as no-show')}
                   </button>
+                  {isNoShowConfirmOpen && (
+                    <ConfirmDialog
+                      title="Mark this reservation as a no-show?"
+                      subject={reservation.customerName}
+                      description="The booking closes as a no-show, the car is released for other bookings and the pick-up can no longer be recorded."
+                      confirmLabel="Mark as no-show"
+                      isPending={noShowMutation.isPending}
+                      onCancel={() => setNoShowConfirmOpen(false)}
+                      onConfirm={() => {
+                        setNoShowConfirmOpen(false);
+                        noShowMutation.mutate();
+                      }}
+                    />
+                  )}
                   <p className="muted">
                     {tr(
                       'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',

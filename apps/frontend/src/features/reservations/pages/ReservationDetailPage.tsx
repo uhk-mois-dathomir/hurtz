@@ -1,10 +1,11 @@
-import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { getReservationStatement, PaymentHistory } from '../../payments';
@@ -18,6 +19,7 @@ export function ReservationDetailPage() {
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
+  const [isCancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
   const reservationQuery = useQuery({
     queryKey: ['reservation', reservationId],
@@ -149,21 +151,30 @@ export function ReservationDetailPage() {
                           onChange={(event) => setReason(event.target.value)}
                         />
                       </label>
-                      {cancelMutation.isError && (
-                        <div className="error-panel">
-                          {cancelMutation.error instanceof ApiError
-                            ? cancelMutation.error.getLocalizedMessage()
-                            : cancelMutation.error.message}
-                        </div>
-                      )}
+                      {cancelMutation.isError && <ErrorPanel error={cancelMutation.error} />}
                       <button
                         className="button button-secondary"
                         type="button"
                         disabled={cancelMutation.isPending}
-                        onClick={() => cancelMutation.mutate()}
+                        onClick={() => setCancelConfirmOpen(true)}
                       >
                         {tr(cancelMutation.isPending ? 'Cancelling…' : 'Cancel reservation')}
                       </button>
+                      {isCancelConfirmOpen && (
+                        <ConfirmDialog
+                          title="Cancel this reservation?"
+                          subject={`${reservation.vehicle.make} ${reservation.vehicle.model} · ${formatDateTime(reservation.startAt)}`}
+                          description="The booking is released and cannot be restored. A new booking has to be made instead."
+                          confirmLabel="Cancel reservation"
+                          cancelLabel="Keep the reservation"
+                          isPending={cancelMutation.isPending}
+                          onCancel={() => setCancelConfirmOpen(false)}
+                          onConfirm={() => {
+                            setCancelConfirmOpen(false);
+                            cancelMutation.mutate();
+                          }}
+                        />
+                      )}
                     </div>
                   )}
 

@@ -119,7 +119,12 @@ export function HandoverForm({
       </div>
       <label>
         {tr('Condition notes')}
-        <input maxLength={2000} placeholder={tr('optional')} {...form.register('conditionNotes')} />
+        <textarea
+          maxLength={2000}
+          rows={4}
+          placeholder={tr('optional')}
+          {...form.register('conditionNotes')}
+        />
         <span className="field-error">
           {tr(form.formState.errors.conditionNotes?.message ?? '')}
         </span>
