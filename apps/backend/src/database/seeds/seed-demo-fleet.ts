@@ -10,7 +10,8 @@ import {
   VehicleEvent,
   VehicleEventType,
 } from '../../modules/vehicles/entities/vehicle-event.entity';
-import { DEMO_BRANCHES, DEMO_VEHICLES } from './demo-fleet.data';
+import { VehicleImage } from '../../modules/vehicles/entities/vehicle-image.entity';
+import { DEMO_BRANCHES, DEMO_VEHICLE_IMAGES, DEMO_VEHICLES } from './demo-fleet.data';
 
 export async function seedDemoFleet(
   source: DataSource,
@@ -36,6 +37,7 @@ export async function seedDemoFleet(
     const branchRepository = manager.getRepository(Branch);
     const vehicleRepository = manager.getRepository(Vehicle);
     const eventRepository = manager.getRepository(VehicleEvent);
+    const imageRepository = manager.getRepository(VehicleImage);
     const branches = Object.values(DEMO_BRANCHES);
 
     const existingBranchIds = new Set(
@@ -140,6 +142,11 @@ export async function seedDemoFleet(
 
     if (missing.length > 0) {
       await vehicleRepository.insert(missing);
+      const missingIds = new Set(missing.map((vehicle) => vehicle.id));
+      const photos = DEMO_VEHICLE_IMAGES.filter((image) => missingIds.has(image.vehicleId));
+      if (photos.length > 0) {
+        await imageRepository.insert(photos);
+      }
       await eventRepository.insert(
         missing.map((vehicle) => ({
           vehicleId: vehicle.id,

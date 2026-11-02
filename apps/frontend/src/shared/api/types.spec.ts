@@ -20,6 +20,12 @@ const vehicle = {
   branchName: 'Hradec Kralove',
 };
 
+/** Catalog rows carry the first photo; a car without photos still reports the field. */
+const listedVehicle = {
+  ...vehicle,
+  thumbnail: { url: 'https://example.invalid/octavia.jpg', description: 'Skoda Octavia – front' },
+};
+
 describe('vehicleSchema', () => {
   it('accepts the contract shape of a public vehicle', () => {
     expect(vehicleSchema.safeParse(vehicle).success).toBe(true);
@@ -33,7 +39,7 @@ describe('vehicleSchema', () => {
 describe('availabilityPageSchema', () => {
   it('accepts the paginated envelope every list endpoint returns', () => {
     const result = availabilityPageSchema.safeParse({
-      items: [vehicle],
+      items: [listedVehicle, { ...vehicle, thumbnail: null }],
       page: 1,
       limit: 20,
       total: 30,
@@ -46,7 +52,7 @@ describe('availabilityPageSchema', () => {
   it('accepts navigation without an exact total', () => {
     expect(
       availabilityPageSchema.safeParse({
-        items: [vehicle],
+        items: [listedVehicle],
         page: 1,
         limit: 1,
         total: null,
@@ -56,13 +62,13 @@ describe('availabilityPageSchema', () => {
   });
 
   it('rejects a bare array so a list endpoint cannot be read as one', () => {
-    expect(availabilityPageSchema.safeParse([vehicle]).success).toBe(false);
+    expect(availabilityPageSchema.safeParse([listedVehicle]).success).toBe(false);
   });
 
   it('rejects a page that is missing its total', () => {
-    expect(availabilityPageSchema.safeParse({ items: [vehicle], page: 1, limit: 20 }).success).toBe(
-      false,
-    );
+    expect(
+      availabilityPageSchema.safeParse({ items: [listedVehicle], page: 1, limit: 20 }).success,
+    ).toBe(false);
   });
 });
 

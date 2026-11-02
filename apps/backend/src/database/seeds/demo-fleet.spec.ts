@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { validateOpeningHours } from '../../modules/branches/domain/opening-hours';
 import { VehicleCategory, VehicleStatus } from '../../modules/vehicles/entities/vehicle.entity';
 import { VIN_PATTERN } from '../../modules/vehicles/validation/vin';
-import { DEMO_BRANCHES, DEMO_VEHICLES } from './demo-fleet.data';
+import { DEMO_BRANCHES, DEMO_VEHICLE_IMAGES, DEMO_VEHICLES } from './demo-fleet.data';
 
 describe('demo fleet seed fixtures', () => {
   it('defines exactly two active Hradec Králové branches with valid opening hours', () => {
@@ -58,5 +58,35 @@ describe('demo fleet seed fixtures', () => {
     assert.equal(statusCounts.get(VehicleStatus.AVAILABLE), 30);
     assert.equal(statusCounts.get(VehicleStatus.MAINTENANCE), 2);
     assert.equal(statusCounts.get(VehicleStatus.INACTIVE), 2);
+  });
+  it('gives every demo vehicle credited photos that satisfy the image constraints', () => {
+    const byVehicle = new Map<string, number[]>();
+    for (const image of DEMO_VEHICLE_IMAGES) {
+      assert.match(image.url, /^https:\/\/upload\.wikimedia\.org\/[^\s]+$/);
+      assert.ok(image.url.length <= 2048);
+      assert.match(image.description, /Wikimedia Commons$/);
+      assert.equal(image.description.trim(), image.description);
+      assert.ok(image.description.length > 0 && image.description.length <= 240);
+      assert.ok(Number.isInteger(image.position) && image.position >= 0 && image.position <= 19);
+      byVehicle.set(image.vehicleId, [...(byVehicle.get(image.vehicleId) ?? []), image.position]);
+    }
+
+    assert.equal(
+      new Set(DEMO_VEHICLE_IMAGES.map((image) => image.url)).size,
+      DEMO_VEHICLE_IMAGES.length,
+    );
+    assert.equal(byVehicle.size, DEMO_VEHICLES.length);
+    for (const vehicle of DEMO_VEHICLES) {
+      const positions = byVehicle.get(vehicle.id);
+      assert.ok(positions !== undefined && positions.length >= 1);
+      assert.deepEqual(
+        [...positions].sort((left, right) => left - right),
+        positions.map((_, index) => index),
+      );
+      const description = DEMO_VEHICLE_IMAGES.find(
+        (image) => image.vehicleId === vehicle.id,
+      )?.description;
+      assert.ok(description?.startsWith(vehicle.make + ' ' + vehicle.model + ' '));
+    }
   });
 });

@@ -11,6 +11,7 @@ import {
   type Page,
   type Transmission,
   type Vehicle,
+  type VehicleListItem,
   type VehicleCategory,
 } from '../../../shared/api/types';
 
@@ -30,7 +31,7 @@ export interface AvailabilityFilters {
 
 export async function searchAvailableVehicles(
   filters: AvailabilityFilters,
-): Promise<Page<Vehicle>> {
+): Promise<Page<VehicleListItem>> {
   const params = new URLSearchParams({
     startAt: filters.startAt,
     endAt: filters.endAt,

@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
+import { VehicleThumbnail } from '../components/VehicleThumbnail';
 import { defaultRentalInterval } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import {
@@ -219,6 +220,9 @@ export function VehicleSearchPage() {
       <section className="vehicle-grid" aria-label={tr('Available vehicles')}>
         {vehicles?.map((vehicle) => (
           <article className="vehicle-card" key={vehicle.id}>
+            <Link to={`/vehicles/${vehicle.id}`} className="vehicle-card-photo-link">
+              <VehicleThumbnail thumbnail={vehicle.thumbnail} />
+            </Link>
             <div className="vehicle-card-topline">
               <span className="pill">{tr(vehicle.category)}</span>
               <span>{vehicle.branchName}</span>

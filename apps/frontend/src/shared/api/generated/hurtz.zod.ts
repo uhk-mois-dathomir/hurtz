@@ -256,7 +256,11 @@ export const ReservationsControllerFindAvailableResponse = zod.object({
   "seats": zod.number(),
   "dailyRate": zod.number(),
   "currency": zod.string(),
-  "branchName": zod.string()
+  "branchName": zod.string(),
+  "thumbnail": zod.object({
+  "url": zod.string(),
+  "description": zod.string()
+}).nullable()
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),
@@ -1084,7 +1088,11 @@ export const VehiclesControllerSearchResponse = zod.object({
   "seats": zod.number(),
   "dailyRate": zod.number(),
   "currency": zod.string(),
-  "branchName": zod.string()
+  "branchName": zod.string(),
+  "thumbnail": zod.object({
+  "url": zod.string(),
+  "description": zod.string()
+}).nullable()
 })),
   "page": zod.int().min(1),
   "limit": zod.int().min(1),

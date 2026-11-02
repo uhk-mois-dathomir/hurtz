@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 
 import { VehicleStatus } from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
+import { VehicleImagesRepository } from '../repositories/vehicle-images.repository';
 import { VehiclesRepository } from '../repositories/vehicles.repository';
 import { VehiclesService } from '../services/vehicles.service';
 
@@ -25,6 +26,7 @@ describe('VehiclesService fleet status rules', () => {
           },
         },
         { provide: VehicleEventsRepository, useValue: {} },
+        { provide: VehicleImagesRepository, useValue: {} },
       ],
     }).compile();
     const service = moduleRef.get(VehiclesService);
@@ -64,6 +66,7 @@ describe('VehiclesService fleet status rules', () => {
             useValue: { findByIdForUpdate: async () => vehicle },
           },
           { provide: VehicleEventsRepository, useValue: {} },
+          { provide: VehicleImagesRepository, useValue: {} },
         ],
       }).compile();
 
@@ -86,11 +89,55 @@ describe('VehiclesService fleet status rules', () => {
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: VehiclesRepository, useValue: { findPublicById: async () => null } },
         { provide: VehicleEventsRepository, useValue: {} },
+        { provide: VehicleImagesRepository, useValue: {} },
       ],
     }).compile();
     await assert.rejects(
       () => moduleRef.get(VehiclesService).getById('11111111-1111-4111-8111-111111111111'),
       NotFoundException,
     );
+  });
+});
+
+describe('catalog thumbnails', () => {
+  it('attaches the first photo to every result with a single batched query', async () => {
+    const vehicles = [
+      { id: 'vehicle-with-photo', make: 'Škoda', model: 'Fabia', currency: 'CZK' },
+      { id: 'vehicle-without-photo', make: 'Škoda', model: 'Scala', currency: 'CZK' },
+    ];
+    const requestedIds: string[][] = [];
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        VehiclesService,
+        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
+        { provide: VehiclesRepository, useValue: { search: () => Promise.resolve(vehicles) } },
+        { provide: VehicleEventsRepository, useValue: {} },
+        {
+          provide: VehicleImagesRepository,
+          useValue: {
+            findPrimaryByVehicleIds: (ids: string[]) => {
+              requestedIds.push([...ids]);
+              return Promise.resolve([
+                {
+                  vehicleId: 'vehicle-with-photo',
+                  url: 'https://example.invalid/fabia.jpg',
+                  description: 'Škoda Fabia – front',
+                },
+              ]);
+            },
+          },
+        },
+      ],
+    }).compile();
+
+    const results = await moduleRef.get(VehiclesService).search({ page: 1, limit: 10 });
+
+    assert.deepEqual(requestedIds, [['vehicle-with-photo', 'vehicle-without-photo']]);
+    assert.deepEqual(results[0]?.thumbnail, {
+      url: 'https://example.invalid/fabia.jpg',
+      description: 'Škoda Fabia – front',
+    });
+    assert.equal(results[1]?.thumbnail, null);
   });
 });

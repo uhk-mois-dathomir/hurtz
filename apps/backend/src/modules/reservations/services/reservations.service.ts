@@ -24,6 +24,7 @@ import { validateRentalWindow, MAX_TOTAL_PRICE_CENTS } from '../domain/rental-po
 import { createReservationQuoteFingerprint } from '../domain/reservation-quote-fingerprint';
 import type { ReservationQuote } from '../domain/reservation-quote';
 import { BranchesService } from '../../branches/services/branches.service';
+import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
@@ -120,7 +121,7 @@ export class ReservationsService {
 
   async findAvailableVehiclesPage(
     query: AvailabilityQueryDto,
-  ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+  ): Promise<PaginatedResponseDto<PublicVehicleListItemResponseDto>> {
     return loadPage(
       () => this.findAvailableVehicles(query),
       () => this.vehiclesService.countAvailable(query, query.startAt, query.endAt),
@@ -176,7 +177,9 @@ export class ReservationsService {
     );
   }
 
-  async findAvailableVehicles(query: AvailabilityQueryDto): Promise<PublicVehicleResponseDto[]> {
+  async findAvailableVehicles(
+    query: AvailabilityQueryDto,
+  ): Promise<PublicVehicleListItemResponseDto[]> {
     validateRentalWindow(
       query.startAt,
       query.endAt,

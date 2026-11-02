@@ -805,7 +805,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/PublicVehicleResponseDto"
+                        "$ref": "#/components/schemas/PublicVehicleListItemResponseDto"
                       }
                     },
                     "page": {
@@ -1990,7 +1990,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/PublicVehicleResponseDto"
+                        "$ref": "#/components/schemas/PublicVehicleListItemResponseDto"
                       }
                     },
                     "page": {
@@ -3412,6 +3412,95 @@
         },
         "required": [
           "amount"
+        ]
+      },
+      "VehicleThumbnailDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "description"
+        ]
+      },
+      "PublicVehicleListItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
+          },
+          "seats": {
+            "type": "number"
+          },
+          "dailyRate": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "thumbnail": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleThumbnailDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "category",
+          "transmission",
+          "fuelType",
+          "seats",
+          "dailyRate",
+          "currency",
+          "branchName",
+          "thumbnail"
         ]
       },
       "PublicVehicleResponseDto": {

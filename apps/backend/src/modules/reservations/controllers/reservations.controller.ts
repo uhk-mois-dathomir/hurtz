@@ -30,7 +30,7 @@ import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
-import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
+import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
 import { OverdueRentalsQueryDto } from '../dto/overdue-rentals-query.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
@@ -54,10 +54,10 @@ export class ReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 
   @Get('availability')
-  @ApiPaginatedResponse(PublicVehicleResponseDto)
+  @ApiPaginatedResponse(PublicVehicleListItemResponseDto)
   findAvailable(
     @Query() query: AvailabilityQueryDto,
-  ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+  ): Promise<PaginatedResponseDto<PublicVehicleListItemResponseDto>> {
     return this.reservationsService.findAvailableVehiclesPage(query);
   }
 

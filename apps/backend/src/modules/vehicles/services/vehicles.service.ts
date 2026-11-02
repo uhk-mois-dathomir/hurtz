@@ -10,11 +10,19 @@ import {
 import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 import { FleetVehicleResponseDto } from '../dto/fleet-vehicle-response.dto';
 import { VehicleEventResponseDto } from '../dto/vehicle-event-response.dto';
+import { PublicVehicleListItemResponseDto } from '../dto/public-vehicle-list-item.dto';
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
 import { VehicleEventType } from '../entities/vehicle-event.entity';
-import { FuelType, Transmission, VehicleCategory, VehicleStatus } from '../entities/vehicle.entity';
+import {
+  FuelType,
+  Transmission,
+  Vehicle,
+  VehicleCategory,
+  VehicleStatus,
+} from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
+import { VehicleImagesRepository } from '../repositories/vehicle-images.repository';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
 import { assertCoordinates } from '../../../common/validation/coordinates';
 
@@ -69,11 +77,12 @@ export class VehiclesService {
   constructor(
     private readonly vehiclesRepository: VehiclesRepository,
     private readonly vehicleEventsRepository: VehicleEventsRepository,
+    private readonly vehicleImagesRepository: VehicleImagesRepository,
   ) {}
 
   async searchPage(
     query: SearchVehiclesQueryDto,
-  ): Promise<PaginatedResponseDto<PublicVehicleResponseDto>> {
+  ): Promise<PaginatedResponseDto<PublicVehicleListItemResponseDto>> {
     return loadPage(
       () => this.search(query),
       () => this.vehiclesRepository.countSearch(query),
@@ -83,9 +92,22 @@ export class VehiclesService {
     );
   }
 
-  async search(query: SearchVehiclesQueryDto): Promise<PublicVehicleResponseDto[]> {
-    const vehicles = await this.vehiclesRepository.search(query);
-    return vehicles.map(PublicVehicleResponseDto.fromEntity);
+  async search(query: SearchVehiclesQueryDto): Promise<PublicVehicleListItemResponseDto[]> {
+    return this.withThumbnails(await this.vehiclesRepository.search(query));
+  }
+
+  /** One extra query for the whole page keeps catalog listings free of per-card photo requests. */
+  private async withThumbnails(
+    vehicles: readonly Vehicle[],
+  ): Promise<PublicVehicleListItemResponseDto[]> {
+    if (vehicles.length === 0) return [];
+    const thumbnails = await this.vehicleImagesRepository.findPrimaryByVehicleIds(
+      vehicles.map((vehicle) => vehicle.id),
+    );
+    const byVehicleId = new Map(thumbnails.map((image) => [image.vehicleId, image]));
+    return vehicles.map((vehicle) =>
+      PublicVehicleListItemResponseDto.fromVehicle(vehicle, byVehicleId.get(vehicle.id) ?? null),
+    );
   }
 
   countAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<number> {
@@ -96,10 +118,8 @@ export class VehiclesService {
     query: SearchVehiclesQueryDto,
     startAt: Date,
     endAt: Date,
-  ): Promise<PublicVehicleResponseDto[]> {
-    return (await this.vehiclesRepository.findAvailable(query, startAt, endAt)).map(
-      PublicVehicleResponseDto.fromEntity,
-    );
+  ): Promise<PublicVehicleListItemResponseDto[]> {
+    return this.withThumbnails(await this.vehiclesRepository.findAvailable(query, startAt, endAt));
   }
 
   async getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {

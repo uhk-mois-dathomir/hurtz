@@ -67,6 +67,9 @@ export type FuelType = z.infer<typeof fuelTypeSchema>;
 export type VehicleStatus = z.infer<typeof vehicleStatusSchema>;
 export type ReservationStatus = z.infer<typeof reservationStatusSchema>;
 export type Vehicle = z.infer<typeof vehicleSchema>;
+/** Catalog rows carry the first photo; vehicle detail does not. */
+export type VehicleListItem = z.infer<typeof availabilityPageSchema>['items'][number];
+export type VehicleThumbnail = VehicleListItem['thumbnail'];
 export type FleetVehicle = z.infer<typeof fleetVehicleSchema>;
 export type Branch = z.infer<typeof branchSchema>;
 export type BranchOpeningHours = NonNullable<Branch['openingHours']>[number];

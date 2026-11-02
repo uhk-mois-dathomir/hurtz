@@ -51,8 +51,8 @@ describe('OpenAPI pagination contracts', () => {
       );
       const expectations: ReadonlyArray<readonly [string, string]> = [
         ['/payments/reservations/{reservationId}', 'PaymentResponseDto'],
-        ['/vehicles', 'PublicVehicleResponseDto'],
-        ['/reservations/availability', 'PublicVehicleResponseDto'],
+        ['/vehicles', 'PublicVehicleListItemResponseDto'],
+        ['/reservations/availability', 'PublicVehicleListItemResponseDto'],
         ['/fleet', 'FleetVehicleResponseDto'],
         ['/fleet/{id}/history', 'VehicleEventResponseDto'],
         ['/reservations', 'ReservationResponseDto'],

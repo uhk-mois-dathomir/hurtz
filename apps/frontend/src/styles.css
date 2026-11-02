@@ -374,6 +374,7 @@ textarea {
 
 .vehicle-card {
   display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
   gap: 1.25rem;
   min-height: 280px;
   padding: 1.5rem;
@@ -381,6 +382,24 @@ textarea {
   border-radius: 24px;
   background: #fff;
   box-shadow: 0 16px 50px rgba(15, 23, 42, 0.05);
+}
+
+.vehicle-card-photo-link {
+  display: block;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.vehicle-card-photo {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  background: #f1f5f9;
+}
+
+.vehicle-card-photo-empty {
+  background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
 }
 
 .vehicle-card-topline,
