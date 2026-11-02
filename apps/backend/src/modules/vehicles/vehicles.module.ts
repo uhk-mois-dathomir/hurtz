@@ -31,6 +31,6 @@ import { VehiclesService } from './services/vehicles.service';
     VehicleImagesRepository,
     VehicleImagesService,
   ],
-  exports: [VehiclesService],
+  exports: [VehiclesService, VehicleImagesService],
 })
 export class VehiclesModule {}

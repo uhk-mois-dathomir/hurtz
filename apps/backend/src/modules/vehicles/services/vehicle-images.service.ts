@@ -29,13 +29,14 @@ export class VehicleImagesService {
     vehicleId: string,
     input: ReplaceVehicleImagesDto,
     actorUserId: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<VehicleImageResponseDto[]> {
     if ((await this.vehicles.findByIdForUpdate(vehicleId)) === null)
       throw new NotFoundException('Vehicle not found');
     const images = await this.images.replace(vehicleId, input.images);
     await this.audit.record({
       actorUserId,
-      source: AuditSource.REST,
+      source,
       action: 'replace_vehicle_images',
       entityType: 'vehicle',
       entityId: vehicleId,

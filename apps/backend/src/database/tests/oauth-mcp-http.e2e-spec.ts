@@ -8,12 +8,12 @@ import { z } from 'zod';
 import { DEMO_VEHICLES } from '../seeds/demo-fleet.data';
 import { seedDemoFleet } from '../seeds/seed-demo-fleet';
 import { AuditService } from '../../modules/audit/services/audit.service';
-import { AuditLog } from '../../modules/audit/entities/audit-log.entity';
+import { AuditLog, AuditSource } from '../../modules/audit/entities/audit-log.entity';
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { OAuthGrant, OAuthGrantType } from '../../modules/oauth/entities/oauth-grant.entity';
 import { OAuthClient } from '../../modules/oauth/entities/oauth-client.entity';
 import { OAuthService } from '../../modules/oauth/services/oauth.service';
-import { User } from '../../modules/auth/entities/user.entity';
+import { User, UserRole } from '../../modules/auth/entities/user.entity';
 import { bootstrap } from '../../main';
 import dataSource from '../data-source';
 import { assertSafeE2eDatabase } from './test-database.guard';
@@ -737,5 +737,65 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     assert.equal((await call(writeToken, 'quote_reservation_change', changePeriod)).isError, true);
     const invalid = await call(readToken, 'get_vehicle_details', { vehicleId: 'invalid' });
     assert.equal(invalid.isError, true);
+  });
+
+  it('serves fleet and photo tools only to administrators and audits MCP writes', async () => {
+    await seedDemoFleet(dataSource);
+    const adminEmail = 'mcp-admin@example.com';
+    const adminToken = await obtainAccessToken(adminEmail, 'mcp:read mcp:write');
+    await dataSource.getRepository(User).update({ email: adminEmail }, { role: UserRole.ADMIN });
+    const customerToken = await obtainAccessToken('mcp-customer@example.com', 'mcp:read');
+    const toolNames = async (token: string) =>
+      z
+        .object({ tools: z.array(z.object({ name: z.string() })) })
+        .parse(await rpc(token, 'tools/list', {}))
+        .tools.map((tool) => tool.name);
+    const adminTools = await toolNames(adminToken);
+    assert.ok(adminTools.includes('admin_set_vehicle_images'));
+    assert.ok(adminTools.every((name) => name.startsWith('admin_')));
+    assert.ok((await toolNames(customerToken)).every((name) => !name.startsWith('admin_')));
+
+    const call = async (token: string, name: string, args: Record<string, unknown>) =>
+      toolResult.parse(await rpc(token, 'tools/call', { name, arguments: args }));
+    const vehicleId = DEMO_VEHICLES[0]!.id;
+    const images = [
+      { url: 'https://cdn.example.com/front.jpg', description: 'Front view' },
+      { url: 'https://cdn.example.com/rear.jpg', description: 'Rear view' },
+    ];
+    // Customers' servers do not register admin tools, so the call is a protocol error.
+    await assert.rejects(() =>
+      rpc(customerToken, 'tools/call', {
+        name: 'admin_list_vehicle_images',
+        arguments: { vehicleId },
+      }),
+    );
+    const saved = await call(adminToken, 'admin_set_vehicle_images', { vehicleId, images });
+    assert.notEqual(saved.isError, true);
+    const listed = z
+      .array(z.object({ url: z.string(), description: z.string(), position: z.number() }))
+      .parse(
+        (await call(adminToken, 'admin_list_vehicle_images', { vehicleId })).structuredContent
+          ?.images,
+      );
+    assert.deepEqual(
+      listed.map(({ url: imageUrl, position }) => [position, imageUrl]),
+      [
+        [0, images[0]!.url],
+        [1, images[1]!.url],
+      ],
+    );
+    const updated = await call(adminToken, 'admin_update_fleet_vehicle', {
+      vehicleId,
+      status: 'MAINTENANCE',
+    });
+    assert.notEqual(updated.isError, true);
+    const audits = await dataSource.getRepository(AuditLog).find({
+      where: { entityId: vehicleId },
+      select: { action: true, source: true },
+    });
+    assert.deepEqual(audits.map(({ action, source }) => [action, source]).sort(), [
+      ['replace_vehicle_images', AuditSource.MCP],
+      ['update_fleet_vehicle', AuditSource.MCP],
+    ]);
   });
 });

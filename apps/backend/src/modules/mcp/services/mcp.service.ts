@@ -19,6 +19,7 @@ import { CustomersService } from '../../customers/services/customers.service';
 import { PaymentsService } from '../../payments/services/payments.service';
 import { updateCustomerProfileInput } from '../schemas/customer-profile.schema';
 import { type RateLimitRule, type RateLimiter } from '../../../common/security/rate-limit';
+import { AdminMcpTools } from './admin-mcp-tools';
 
 const MCP_TOOL_RULE: RateLimitRule = {
   method: 'tools/call',
@@ -128,21 +129,27 @@ export class McpService implements OnModuleDestroy {
     private readonly branchesService: BranchesService,
     private readonly customersService: CustomersService,
     private readonly paymentsService: PaymentsService,
+    private readonly adminTools: AdminMcpTools,
     rateLimiter: NestRateLimiter,
   ) {
     this.toolLimiter = rateLimiter;
   }
 
   async executeTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
-    this.authContext.requireScope(writeTools.has(name) ? 'mcp:write' : 'mcp:read');
+    const isAdminTool = this.adminTools.has(name);
+    const isWriteTool = isAdminTool ? this.adminTools.isWrite(name) : writeTools.has(name);
+    this.authContext.requireScope(isWriteTool ? 'mcp:write' : 'mcp:read');
     const user = this.authContext.getRequired();
-    if (user.role !== UserRole.CUSTOMER) {
-      throw new ForbiddenException('MCP tools are available only to customers');
+    if (isAdminTool && user.role !== UserRole.ADMIN) {
+      throw new ForbiddenException('Admin MCP tools are available only to administrators');
+    }
+    if (!isAdminTool && user.role !== UserRole.CUSTOMER) {
+      throw new ForbiddenException('Customer MCP tools are available only to customers');
     }
     // Count actual tool executions, independently of REST, transport handshakes,
     // IP addresses and OAuth token rotation. All clients of one account share a budget.
     let decision = await this.toolLimiter.consume(`tools:${user.id}`, MCP_TOOL_RULE, Date.now());
-    if (decision.status === 'allowed' && writeTools.has(name)) {
+    if (decision.status === 'allowed' && isWriteTool) {
       decision = await this.toolLimiter.consume(`writes:${user.id}`, MCP_WRITE_RULE, Date.now());
     }
     if (decision.status === 'throttled') {
@@ -153,6 +160,7 @@ export class McpService implements OnModuleDestroy {
       };
     }
     try {
+      if (isAdminTool) return await this.adminTools.execute(name, rawInput, user.id);
       return await this.dispatchTool(name, rawInput);
     } catch (error: unknown) {
       if (!(error instanceof WriteRateLimitException)) throw error;
@@ -428,7 +436,18 @@ export class McpService implements OnModuleDestroy {
     };
   }
 
+  // The handler builds a server per request inside the authenticated context, so each
+  // account lists only the tools its role may call.
   private buildServer(): McpServer {
+    if (this.authContext.getRequired().role === UserRole.ADMIN) {
+      return this.adminTools.buildServer(async (name, input) =>
+        this.toProtocolResult(await this.executeTool(name, input)),
+      );
+    }
+    return this.buildCustomerServer();
+  }
+
+  private buildCustomerServer(): McpServer {
     const server = new McpServer(
       { name: 'hurtz-rental', version: '0.1.0' },
       {

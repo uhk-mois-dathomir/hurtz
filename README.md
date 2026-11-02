@@ -129,6 +129,15 @@ Nástroje MCP (všechny přes `src/modules/mcp/`):
 - `quote_reservation_change`: nabídka změny termínu nebo prodloužení s novou celkovou cenou
 - `change_reservation`: potvrzená změna termínu vlastní rezervace
 
+Administrátorský účet dostane na stejném `/mcp` místo zákaznických nástrojů tyto:
+
+- `admin_get_dashboard`: statistiky flotily a rezervací
+- `admin_list_fleet`, `admin_get_fleet_vehicle`: interní data vozidel (stav, pobočka, GPS, kilometry, VIN)
+- `admin_update_fleet_vehicle`: změna údajů vozidla se stejnými pravidly jako REST (nikdy `RENTED`)
+- `admin_list_vehicle_images`: galerie fotek vozidla v pořadí zobrazení
+- `admin_set_vehicle_images`: nahrazení celé galerie (max. 20 http(s) URL s popisem, první je titulní)
+- `admin_list_reservations`, `admin_get_reservation`, `admin_list_overdue_rentals`: přehled a detail rezervací
+
 Zápisové nástroje musí externí MCP klient vyžadující souhlas uživatele
 prezentovat k potvrzení před voláním. MCP nyní vyžaduje přihlašovací
 cookie Hurtzu v lokálním režimu. Pro externí přístup se používá OAuth
@@ -373,7 +382,7 @@ aplikaci migrací nenavrhuje žádnou změnu schématu.
 
 ### Zákaznické MCP a změny rezervací
 
-Všech 15 nástrojů je určeno výhradně přihlášenému zákazníkovi. Identita pochází z autentizace, nikoli ze vstupu asistenta. MCP nemůže spravovat flotilu, předávat/vracet auta, ověřovat průkazy, měnit role, inkasovat platby nebo provádět refundace. Backend zatím nemá poskytovatele online platebních odkazů; platební nástroje čtou skutečné záznamy.
+Všech 15 zákaznických nástrojů je určeno výhradně přihlášenému zákazníkovi. Identita pochází z autentizace, nikoli ze vstupu asistenta. Administrátorské nástroje (`admin_*`) se zobrazují a provádějí jen pro roli `ADMIN`, čtení vyžaduje `mcp:read`, zápis `mcp:write` a zápisy se auditují se zdrojem `MCP`. MCP nemůže předávat/vracet auta, ověřovat průkazy, měnit role, inkasovat platby nebo provádět refundace. Backend zatím nemá poskytovatele online platebních odkazů; platební nástroje čtou skutečné záznamy.
 
 Před převzetím lze změnit termín budoucí rezervace se stejným autem a pobočkami. Převzatou výpůjčku lze pouze prodloužit, dokud její původní konec neuplynul. Nejprve se volá `quote_reservation_change`; klient ukáže původní i nové termíny, novou celkovou cenu, rozdíl ceny a zachované podmínky. Po výslovném souhlasu zákazníka volá `change_reservation` s přesným otiskem a cenou. Backend pod zámky znovu kontroluje stav, dostupnost, servis, návaznost poboček a otevírací dobu. Nabídka auto neblokuje.
 
