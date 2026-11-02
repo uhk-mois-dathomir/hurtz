@@ -4,6 +4,8 @@ import { ConflictException, Injectable } from '@nestjs/common';
 
 import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
 
+import { AuditSource } from '../../audit/entities/audit-log.entity';
+import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
@@ -20,6 +22,7 @@ export class FleetService {
     private readonly vehiclesService: VehiclesService,
     private readonly reservationsService: ReservationsService,
     private readonly branchesService: BranchesService,
+    private readonly auditService: AuditService,
   ) {}
 
   async listPage(
@@ -106,9 +109,10 @@ export class FleetService {
     id: string,
     dto: UpdateFleetVehicleDto,
     actorUserId?: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<FleetVehicleResponseDto> {
     try {
-      return await this.updateVehicle(id, dto, actorUserId);
+      return await this.updateVehicle(id, dto, actorUserId, source);
     } catch (error: unknown) {
       if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
         throw new ConflictException({
@@ -158,7 +162,8 @@ export class FleetService {
   private async updateVehicle(
     id: string,
     dto: UpdateFleetVehicleDto,
-    actorUserId?: string,
+    actorUserId: string | undefined,
+    source: AuditSource,
   ): Promise<FleetVehicleResponseDto> {
     // Reservation creation locks the same vehicle row before inserting a booking.
     // Lock first so the availability check and state update cannot race.
@@ -227,6 +232,17 @@ export class FleetService {
       }
     }
 
-    return this.vehiclesService.updateFleetVehicle(id, dto, actorUserId);
+    const updated = await this.vehiclesService.updateFleetVehicle(id, dto, actorUserId);
+    if (actorUserId !== undefined) {
+      await this.auditService.record({
+        actorUserId,
+        source,
+        action: 'update_fleet_vehicle',
+        entityType: 'vehicle',
+        entityId: id,
+        metadata: { fields: Object.keys(dto) },
+      });
+    }
+    return updated;
   }
 }

@@ -186,6 +186,7 @@ External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQ
 - Validate tool input with Zod and derive customer identity from the authenticated server context.
 - Publish read-only `list_branches`, `get_vehicle_details`, `search_vehicles`, `quote_reservation`, `list_my_reservations`, `get_reservation_details` separately from `create_reservation` and `cancel_reservation`.
 - Do not expose administrator-only vehicle GPS, mileage, operational status or other fleet-private fields in public MCP responses.
+- Administrator MCP tools (`admin_*`, `modules/mcp/services/admin-mcp-tools.ts`) are listed and executed only for `ADMIN` accounts; customer tools only for `CUSTOMER`. They call the same exported services as the admin REST controllers and pass `AuditSource.MCP` to every write.
 - Reservation detail/list queries must derive ownership from the authenticated customer and return no foreign bookings.
 - Mark write tools accurately for MCP-host approval; clients must obtain explicit user consent before calling them.
 - Never trust a model-supplied boolean confirmation as proof of user consent.

@@ -7,7 +7,11 @@ import { afterEach, describe, it } from 'node:test';
 import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { AdminMcpTools } from '../services/admin-mcp-tools';
 import { McpService } from '../services/mcp.service';
+import { AdminService } from '../../admin/services/admin.service';
+import { FleetService } from '../../fleet/services/fleet.service';
+import { VehicleImagesService } from '../../vehicles/services/vehicle-images.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
@@ -43,11 +47,18 @@ async function setup(
     auth?: Record<string, unknown>;
     customers?: Record<string, unknown>;
     payments?: Record<string, unknown>;
+    admin?: Record<string, unknown>;
+    fleet?: Record<string, unknown>;
+    images?: Record<string, unknown>;
   } = {},
 ) {
   const moduleRef = await Test.createTestingModule({
     providers: [
       McpService,
+      AdminMcpTools,
+      { provide: AdminService, useValue: options.admin ?? {} },
+      { provide: FleetService, useValue: options.fleet ?? {} },
+      { provide: VehicleImagesService, useValue: options.images ?? {} },
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       { provide: CustomersService, useValue: options.customers ?? {} },
       { provide: PaymentsService, useValue: options.payments ?? {} },
@@ -534,5 +545,133 @@ describe('customer MCP account and billing tools', () => {
       quotedCurrency: 'CZK',
     });
     assert.equal(writes, 1);
+  });
+});
+
+describe('administrator MCP tools', () => {
+  const admin = { ...user, id: '44444444-4444-4444-8444-444444444444', role: UserRole.ADMIN };
+  const adminAuth = { getRequired: () => admin, requireScope: () => undefined };
+  const images = [
+    { url: 'https://cdn.example.com/octavia-front.jpg', description: 'Front view' },
+    { url: 'https://cdn.example.com/octavia-interior.jpg', description: 'Interior' },
+  ];
+
+  it('replaces the vehicle gallery through the domain service with the MCP audit source', async () => {
+    const calls: unknown[][] = [];
+    const { service } = await setup(
+      {},
+      {
+        auth: adminAuth,
+        images: {
+          replace: async (...args: unknown[]) => {
+            calls.push(args);
+            return images.map((image, position) => ({ id: vehicleId, position, ...image }));
+          },
+        },
+      },
+    );
+    const result = await service.executeTool('admin_set_vehicle_images', { vehicleId, images });
+    assert.equal(result.isError, undefined);
+    assert.deepEqual(calls, [[vehicleId, { images }, admin.id, AuditSource.MCP]]);
+  });
+
+  it('rejects unsafe image URLs before reaching the domain service', async () => {
+    let calls = 0;
+    const { service } = await setup(
+      {},
+      {
+        auth: adminAuth,
+        images: {
+          replace: async () => {
+            calls += 1;
+            return [];
+          },
+        },
+      },
+    );
+    for (const url of [
+      'ftp://cdn.example.com/car.jpg',
+      'https://user:secret@cdn.example.com/car.jpg',
+      'not a url',
+    ]) {
+      await assert.rejects(() =>
+        service.executeTool('admin_set_vehicle_images', {
+          vehicleId,
+          images: [{ url, description: 'Front' }],
+        }),
+      );
+    }
+    await assert.rejects(() =>
+      service.executeTool('admin_set_vehicle_images', {
+        vehicleId,
+        images: Array.from({ length: 21 }, () => images[0]),
+      }),
+    );
+    assert.equal(calls, 0);
+  });
+
+  it('updates fleet data with the MCP source and never accepts RENTED or empty changes', async () => {
+    const calls: unknown[][] = [];
+    const { service } = await setup(
+      {},
+      {
+        auth: adminAuth,
+        fleet: {
+          update: async (...args: unknown[]) => {
+            calls.push(args);
+            return { id: vehicleId };
+          },
+        },
+      },
+    );
+    await service.executeTool('admin_update_fleet_vehicle', {
+      vehicleId,
+      status: 'MAINTENANCE',
+      dailyRate: 1290.5,
+    });
+    await assert.rejects(() =>
+      service.executeTool('admin_update_fleet_vehicle', { vehicleId, status: 'RENTED' }),
+    );
+    await assert.rejects(() => service.executeTool('admin_update_fleet_vehicle', { vehicleId }));
+    assert.deepEqual(calls, [
+      [vehicleId, { status: 'MAINTENANCE', dailyRate: 1290.5 }, admin.id, AuditSource.MCP],
+    ]);
+  });
+
+  it('refuses admin tools to customers and admin writes without the write scope', async () => {
+    let calls = 0;
+    const fleet = {
+      listPage: async () => {
+        calls += 1;
+        return [];
+      },
+      update: async () => {
+        calls += 1;
+        return {};
+      },
+    };
+    const { service: customerService } = await setup({}, { fleet });
+    await assert.rejects(
+      () => customerService.executeTool('admin_list_fleet', {}),
+      ForbiddenException,
+    );
+    const { service: readOnlyAdmin } = await setup(
+      {},
+      {
+        fleet,
+        auth: {
+          getRequired: () => admin,
+          requireScope: (scope: string) => {
+            if (scope === 'mcp:write') throw new ForbiddenException(scope);
+          },
+        },
+      },
+    );
+    await readOnlyAdmin.executeTool('admin_list_fleet', {});
+    await assert.rejects(
+      () => readOnlyAdmin.executeTool('admin_update_fleet_vehicle', { vehicleId, seats: 4 }),
+      ForbiddenException,
+    );
+    assert.equal(calls, 1);
   });
 });

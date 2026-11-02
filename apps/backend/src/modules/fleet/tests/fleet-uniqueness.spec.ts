@@ -6,6 +6,7 @@ import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { QueryFailedError } from 'typeorm';
 
+import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
@@ -28,6 +29,7 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -59,6 +61,7 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -93,6 +96,7 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -131,6 +135,7 @@ describe('FleetService unique registration plate errors', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({

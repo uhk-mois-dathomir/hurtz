@@ -7,6 +7,9 @@ import { VehiclesModule } from '../vehicles/vehicles.module';
 import { ReservationsModule } from '../reservations/reservations.module';
 import { CustomersModule } from '../customers/customers.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { AdminModule } from '../admin/admin.module';
+import { FleetModule } from '../fleet/fleet.module';
+import { AdminMcpTools } from './services/admin-mcp-tools';
 import { McpService } from './services/mcp.service';
 
 @Module({
@@ -18,8 +21,10 @@ import { McpService } from './services/mcp.service';
     VehiclesModule,
     CustomersModule,
     PaymentsModule,
+    AdminModule,
+    FleetModule,
   ],
-  providers: [McpService],
+  providers: [McpService, AdminMcpTools],
   exports: [McpService],
 })
 export class McpModule {}

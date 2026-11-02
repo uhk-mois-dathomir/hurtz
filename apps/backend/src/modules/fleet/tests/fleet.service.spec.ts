@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
@@ -18,6 +19,7 @@ describe('FleetService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -77,6 +79,7 @@ describe('FleetService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -137,6 +140,7 @@ describe('FleetService identity integrity', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -201,6 +205,7 @@ describe('FleetService booked vehicle specification changes', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -243,6 +248,7 @@ describe('FleetService effective maintenance status', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
         {
@@ -278,6 +284,7 @@ describe('FleetService effective maintenance status', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
         { provide: VehiclesService, useValue: { getFleetVehicleById: async () => vehicle } },
