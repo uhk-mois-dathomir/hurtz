@@ -192,7 +192,6 @@ wa-page [slot='navigation'] {
   grid-template-rows: auto auto auto;
   row-gap: var(--wa-space-3xs);
   align-content: start;
-  min-height: 100%;
 }
 
 .form-grid > label > :is(input, select, textarea),
@@ -201,11 +200,18 @@ wa-page [slot='navigation'] {
   margin-block-start: 0;
 }
 
-/* Filters and their action read as one block, with the action on its own row. */
+/**
+ * Filters and their action read as one block, with the action on its own row.
+ * Rows must stretch: a `justify-items: start` here would shrink the field grid
+ * to its content width and collapse its `auto-fit` columns into one.
+ */
 .filter-form {
   display: grid;
   gap: var(--wa-space-m);
-  justify-items: start;
+}
+
+.filter-form > button {
+  justify-self: start;
 }
 
 .field-error {

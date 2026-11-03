@@ -62,7 +62,7 @@ export function AccountPage() {
     return (
       <div className="wa-stack wa-gap-xl">
         <wa-card>
-          <div className="wa-stack wa-gap-m wa-align-items-start">
+          <div className="wa-stack wa-gap-m">
             <div className="wa-cluster wa-gap-m">
               <wa-avatar label={userQuery.data.fullName}>
                 <wa-icon slot="icon" name="user"></wa-icon>

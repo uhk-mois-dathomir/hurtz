@@ -144,7 +144,7 @@ export function ReservationDetailPage() {
                     )}
 
                     {canCancel && (
-                      <div className="wa-stack wa-gap-s wa-align-items-start">
+                      <div className="wa-stack wa-gap-s">
                         <label>
                           {tr('Cancellation reason (optional)')}
                           <input
@@ -155,7 +155,7 @@ export function ReservationDetailPage() {
                         </label>
                         {cancelMutation.isError && <ErrorPanel error={cancelMutation.error} />}
                         <button
-                          className="wa-danger wa-outlined"
+                          className="wa-danger wa-outlined wa-align-self-start"
                           type="button"
                           disabled={cancelMutation.isPending}
                           onClick={() => setCancelConfirmOpen(true)}
