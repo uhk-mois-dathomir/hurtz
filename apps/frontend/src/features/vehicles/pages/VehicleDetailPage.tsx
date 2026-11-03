@@ -10,6 +10,7 @@ import { Link, useParams } from 'react-router-dom';
 import { getWeatherForecast } from '../../weather';
 import { getVehicle, getBranchDetails } from '../api/vehicles.api';
 import { VehicleGallery } from '../components/VehicleGallery';
+import { BackLink } from '../../../shared/components/BackLink';
 
 interface WeatherAppearance {
   readonly label: string;
@@ -92,98 +93,106 @@ export function VehicleDetailPage() {
   }
 
   return (
-    <section className="detail-layout">
-      <VehicleGallery key={vehicle.id} vehicleId={vehicle.id} />
-      <div className="wa-stack wa-gap-l">
-        <wa-card>
-          <div className="wa-stack wa-gap-m">
-            <div>
-              <h1>
-                {vehicle.make} {vehicle.model}
-              </h1>
-              <p className="muted wa-cluster wa-gap-2xs">
-                <wa-icon name="location-dot"></wa-icon>
-                {vehicle.branchName}
+    <div className="wa-stack wa-gap-m">
+      <BackLink to="/" label="Back to car search" />
+      <section className="detail-layout">
+        <VehicleGallery key={vehicle.id} vehicleId={vehicle.id} />
+        <div className="wa-stack wa-gap-l">
+          <wa-card>
+            <div className="wa-stack wa-gap-m">
+              <div>
+                <h1>
+                  {vehicle.make} {vehicle.model}
+                </h1>
+                <p className="muted wa-cluster wa-gap-2xs">
+                  <wa-icon name="location-dot"></wa-icon>
+                  {vehicle.branchName}
+                </p>
+              </div>
+              <dl className="spec-grid">
+                <div>
+                  <dt>{tr('Transmission')}</dt>
+                  <dd>{tr(vehicle.transmission)}</dd>
+                </div>
+                <div>
+                  <dt>{tr('Fuel')}</dt>
+                  <dd>{tr(vehicle.fuelType)}</dd>
+                </div>
+                <div>
+                  <dt>{tr('Seats')}</dt>
+                  <dd>{vehicle.seats}</dd>
+                </div>
+              </dl>
+              <p className="price">
+                <strong className="price-large">
+                  {formatMoney(vehicle.dailyRate, vehicle.currency)}
+                </strong>
+                <span className="muted">{tr('/ day')}</span>
               </p>
+              <Link
+                className="wa-button wa-brand wa-filled wa-size-l"
+                to={`/reserve/${vehicle.id}`}
+              >
+                <wa-icon name="calendar-check"></wa-icon>
+                <span>{tr('Choose dates and reserve')}</span>
+              </Link>
             </div>
-            <dl className="spec-grid">
-              <div>
-                <dt>{tr('Transmission')}</dt>
-                <dd>{tr(vehicle.transmission)}</dd>
-              </div>
-              <div>
-                <dt>{tr('Fuel')}</dt>
-                <dd>{tr(vehicle.fuelType)}</dd>
-              </div>
-              <div>
-                <dt>{tr('Seats')}</dt>
-                <dd>{vehicle.seats}</dd>
-              </div>
-              <div>
-                <dt>{tr('Daily rate')}</dt>
-                <dd>{formatMoney(vehicle.dailyRate, vehicle.currency)}</dd>
-              </div>
-            </dl>
-            <Link className="wa-button wa-brand wa-filled wa-size-l" to={`/reserve/${vehicle.id}`}>
-              <wa-icon name="calendar-check"></wa-icon>
-              <span>{tr('Choose dates and reserve')}</span>
-            </Link>
-          </div>
-        </wa-card>
+          </wa-card>
 
-        <wa-card>
-          <div slot="header" className="wa-split">
-            <h2>{tr('Weather near the car')}</h2>
-            <small className="muted">{tr('Source: Open-Meteo')}</small>
-          </div>
-          <div className="wa-stack wa-gap-s">
-            {!hasLocation && (
-              <p className="muted">
-                {tr('Add location coordinates to the pick-up branch to enable the forecast.')}
-              </p>
-            )}
-            {weatherQuery.isLoading && <LoadingPanel label={tr('Loading forecast…')} />}
-            {weatherQuery.isError && weatherQuery.data === undefined && (
-              <p className="muted">{tr('Forecast is temporarily unavailable.')}</p>
-            )}
-            {weatherQuery.data !== undefined &&
-              (weatherQuery.data.isStale || weatherQuery.isError) && (
-                <wa-callout variant="warning" size="s" role="status">
-                  <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-                  {tr('Showing an older forecast because the weather provider is unavailable.')}
-                  {weatherQuery.data.fetchedAt !== undefined && (
-                    <>
-                      {' '}
-                      {tr('Last updated:')} {formatDateTime(weatherQuery.data.fetchedAt)}
-                    </>
-                  )}
-                </wa-callout>
+          <wa-card>
+            <div slot="header" className="wa-split">
+              <h2>{tr('Weather near the car')}</h2>
+              <small className="muted">{tr('Source: Open-Meteo')}</small>
+            </div>
+            <div className="wa-stack wa-gap-s">
+              {!hasLocation && (
+                <p className="muted">
+                  {tr('Add location coordinates to the pick-up branch to enable the forecast.')}
+                </p>
               )}
-            {weatherQuery.data !== undefined && (
-              <div className="weather-days">
-                {weatherQuery.data.days.slice(0, FORECAST_DAYS).map((day) => {
-                  const appearance = weatherAppearance(day.weatherCode);
-                  return (
-                    <div key={day.date} className="wa-stack wa-gap-3xs">
-                      <strong>{formatWeekday(day.date)}</strong>
-                      <span className="wa-cluster wa-gap-2xs">
-                        <wa-icon name={appearance.icon} label={tr(appearance.label)}></wa-icon>
-                        {tr(appearance.label)}
-                      </span>
-                      <span className="muted">
-                        {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
-                      </span>
-                      <small className="muted">
-                        {tr('rain')} {day.precipitationProbabilityMax ?? EMPTY_VALUE}%
-                      </small>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </wa-card>
-      </div>
-    </section>
+              {weatherQuery.isLoading && <LoadingPanel label={tr('Loading forecast…')} />}
+              {weatherQuery.isError && weatherQuery.data === undefined && (
+                <p className="muted">{tr('Forecast is temporarily unavailable.')}</p>
+              )}
+              {weatherQuery.data !== undefined &&
+                (weatherQuery.data.isStale || weatherQuery.isError) && (
+                  <wa-callout variant="warning" size="s" role="status">
+                    <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+                    {tr('Showing an older forecast because the weather provider is unavailable.')}
+                    {weatherQuery.data.fetchedAt !== undefined && (
+                      <>
+                        {' '}
+                        {tr('Last updated:')} {formatDateTime(weatherQuery.data.fetchedAt)}
+                      </>
+                    )}
+                  </wa-callout>
+                )}
+              {weatherQuery.data !== undefined && (
+                <div className="weather-days">
+                  {weatherQuery.data.days.slice(0, FORECAST_DAYS).map((day) => {
+                    const appearance = weatherAppearance(day.weatherCode);
+                    return (
+                      <div key={day.date} className="wa-stack wa-gap-3xs">
+                        <strong>{formatWeekday(day.date)}</strong>
+                        <span className="wa-cluster wa-gap-2xs">
+                          <wa-icon name={appearance.icon} label={tr(appearance.label)}></wa-icon>
+                          {tr(appearance.label)}
+                        </span>
+                        <span className="muted">
+                          {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
+                        </span>
+                        <small className="muted">
+                          {tr('rain')} {day.precipitationProbabilityMax ?? EMPTY_VALUE}%
+                        </small>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </wa-card>
+        </div>
+      </section>
+    </div>
   );
 }

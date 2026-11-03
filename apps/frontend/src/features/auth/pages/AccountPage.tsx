@@ -110,7 +110,7 @@ export function AccountPage() {
   }
 
   return (
-    <wa-card>
+    <wa-card className="auth-card">
       <div slot="header">
         <h1>{tr(mode === 'login' ? 'Sign in' : 'Create an account')}</h1>
         <p className="muted">

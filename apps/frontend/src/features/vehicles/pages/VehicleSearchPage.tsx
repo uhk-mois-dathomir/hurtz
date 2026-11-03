@@ -124,7 +124,7 @@ export function VehicleSearchPage() {
             void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
           }}
         >
-          <div className="filter-grid">
+          <div className="search-primary">
             <label>
               {tr('Pick-up')}
               <input type="datetime-local" {...form.register('startAt')} />
@@ -138,51 +138,6 @@ export function VehicleSearchPage() {
               <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
             </label>
             <label>
-              {tr('Vehicle')}
-              <input placeholder="Skoda Octavia" {...form.register('query')} />
-            </label>
-            <label>
-              {tr('Category')}
-              <select {...form.register('category')}>
-                <option value="">{tr('Any')}</option>
-                <option value="ECONOMY">{tr('Economy')}</option>
-                <option value="COMPACT">{tr('Compact')}</option>
-                <option value="SUV">SUV</option>
-                <option value="VAN">{tr('Van')}</option>
-                <option value="PREMIUM">Premium</option>
-              </select>
-            </label>
-            <label>
-              {tr('Transmission')}
-              <select {...form.register('transmission')}>
-                <option value="">{tr('Any')}</option>
-                <option value="AUTOMATIC">{tr('Automatic')}</option>
-                <option value="MANUAL">{tr('Manual')}</option>
-              </select>
-            </label>
-            <label>
-              {tr('Fuel')}
-              <select {...form.register('fuelType')}>
-                <option value="">{tr('Any')}</option>
-                <option value="PETROL">{tr('Petrol')}</option>
-                <option value="DIESEL">Diesel</option>
-                <option value="HYBRID">{tr('Hybrid')}</option>
-                <option value="ELECTRIC">{tr('Electric')}</option>
-              </select>
-            </label>
-            <label>
-              {tr('Minimum seats')}
-              <input inputMode="numeric" placeholder={tr('e.g. 5')} {...form.register('seats')} />
-              <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
-            </label>
-            <label>
-              {tr('Max daily price')}
-              <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
-              <span className="field-error">
-                {tr(form.formState.errors.maxDailyRate?.message ?? '')}
-              </span>
-            </label>
-            <label>
               {tr('Branch')}
               <input
                 list="vehicle-branches"
@@ -194,12 +149,65 @@ export function VehicleSearchPage() {
                   <option key={branch} value={branch} />
                 ))}
               </datalist>
+              <span className="field-error" />
             </label>
+            <button className="wa-brand wa-filled" type="submit">
+              <wa-icon name="magnifying-glass"></wa-icon>
+              <span>{tr('Search cars')}</span>
+            </button>
           </div>
-          <button className="wa-brand wa-filled" type="submit">
-            <wa-icon name="magnifying-glass"></wa-icon>
-            <span>{tr('Search cars')}</span>
-          </button>
+
+          <wa-details summary={tr('More filters')}>
+            <div className="filter-grid">
+              <label>
+                {tr('Vehicle')}
+                <input placeholder="Skoda Octavia" {...form.register('query')} />
+              </label>
+              <label>
+                {tr('Category')}
+                <select {...form.register('category')}>
+                  <option value="">{tr('Any')}</option>
+                  <option value="ECONOMY">{tr('Economy')}</option>
+                  <option value="COMPACT">{tr('Compact')}</option>
+                  <option value="SUV">SUV</option>
+                  <option value="VAN">{tr('Van')}</option>
+                  <option value="PREMIUM">Premium</option>
+                </select>
+              </label>
+              <label>
+                {tr('Transmission')}
+                <select {...form.register('transmission')}>
+                  <option value="">{tr('Any')}</option>
+                  <option value="AUTOMATIC">{tr('Automatic')}</option>
+                  <option value="MANUAL">{tr('Manual')}</option>
+                </select>
+              </label>
+              <label>
+                {tr('Fuel')}
+                <select {...form.register('fuelType')}>
+                  <option value="">{tr('Any')}</option>
+                  <option value="PETROL">{tr('Petrol')}</option>
+                  <option value="DIESEL">Diesel</option>
+                  <option value="HYBRID">{tr('Hybrid')}</option>
+                  <option value="ELECTRIC">{tr('Electric')}</option>
+                </select>
+              </label>
+              <label>
+                {tr('Minimum seats')}
+                <input inputMode="numeric" placeholder={tr('e.g. 5')} {...form.register('seats')} />
+                <span className="field-error">
+                  {tr(form.formState.errors.seats?.message ?? '')}
+                </span>
+              </label>
+              <label>
+                {tr('Max daily price')}
+                <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
+                <span className="field-error">
+                  {tr(form.formState.errors.maxDailyRate?.message ?? '')}
+                </span>
+              </label>
+            </div>
+          </wa-details>
         </form>
       </wa-card>
 
@@ -226,7 +234,7 @@ export function VehicleSearchPage() {
 
       <section className="vehicle-grid" aria-label={tr('Available vehicles')}>
         {vehicles?.map((vehicle) => (
-          <wa-card key={vehicle.id}>
+          <wa-card key={vehicle.id} className="vehicle-card">
             <Link
               slot="media"
               to={`/vehicles/${vehicle.id}`}
@@ -234,53 +242,49 @@ export function VehicleSearchPage() {
               aria-label={`${vehicle.make} ${vehicle.model}`}
             >
               <VehicleThumbnail thumbnail={vehicle.thumbnail} />
+              <wa-tag variant="brand" appearance="filled" size="s" pill>
+                {tr(vehicle.category)}
+              </wa-tag>
             </Link>
-            <div className="wa-stack wa-gap-s">
-              <div className="wa-split">
-                <wa-tag variant="brand" appearance="filled" size="s" pill>
-                  {tr(vehicle.category)}
-                </wa-tag>
-                <span className="muted wa-cluster wa-gap-2xs">
-                  <wa-icon name="location-dot"></wa-icon>
-                  {vehicle.branchName}
-                </span>
-              </div>
-              <div>
-                <h2>
-                  {vehicle.make} {vehicle.model}
-                </h2>
-                <p className="muted wa-cluster wa-gap-s">
-                  <span className="wa-cluster wa-gap-3xs">
-                    <wa-icon name="gear"></wa-icon>
-                    {tr(vehicle.transmission).toLowerCase()}
-                  </span>
-                  <span className="wa-cluster wa-gap-3xs">
-                    <wa-icon name="gas-pump"></wa-icon>
-                    {tr(vehicle.fuelType).toLowerCase()}
-                  </span>
-                  <span className="wa-cluster wa-gap-3xs">
-                    <wa-icon name="user-group"></wa-icon>
-                    {vehicle.seats}
-                  </span>
-                </p>
-              </div>
-              <p className="wa-cluster wa-gap-3xs">
-                <strong className="price-large">
-                  {formatMoney(vehicle.dailyRate, vehicle.currency)}
-                </strong>
-                <span className="muted">{tr('/ day')}</span>
-              </p>
-            </div>
-            <div slot="footer" className="wa-cluster wa-gap-s">
-              <Link className="wa-button wa-neutral wa-outlined" to={`/vehicles/${vehicle.id}`}>
+
+            <h3 className="vehicle-title">
+              {vehicle.make} {vehicle.model}
+            </h3>
+            <p className="vehicle-meta muted">
+              <wa-icon name="location-dot"></wa-icon>
+              {vehicle.branchName}
+            </p>
+            <p className="vehicle-specs muted">
+              <span>
+                <wa-icon name="gear"></wa-icon>
+                {tr(vehicle.transmission).toLowerCase()}
+              </span>
+              <span>
+                <wa-icon name="gas-pump"></wa-icon>
+                {tr(vehicle.fuelType).toLowerCase()}
+              </span>
+              <span>
+                <wa-icon name="user-group"></wa-icon>
+                {vehicle.seats}
+              </span>
+            </p>
+            <p className="price">
+              <strong>{formatMoney(vehicle.dailyRate, vehicle.currency)}</strong>
+              <span className="muted">{tr('/ day')}</span>
+            </p>
+
+            <div slot="footer" className="vehicle-actions">
+              <Link
+                className="wa-button wa-neutral wa-outlined wa-size-s"
+                to={`/vehicles/${vehicle.id}`}
+              >
                 {tr('Details')}
               </Link>
               <Link
-                className="wa-button wa-brand wa-filled"
+                className="wa-button wa-brand wa-filled wa-size-s"
                 to={`/reserve/${vehicle.id}?${reserveSearch}`}
               >
-                <wa-icon name="calendar-check"></wa-icon>
-                <span>{tr('Reserve')}</span>
+                {tr('Reserve')}
               </Link>
             </div>
           </wa-card>

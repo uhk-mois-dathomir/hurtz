@@ -153,10 +153,10 @@ export function CreateReservationPage() {
             {tr('Pick-up')}: {reservation.pickupBranchNameSnapshot}, {tr('Return')}:{' '}
             {reservation.returnBranchNameSnapshot}
           </p>
-          <p>
+          <p className="price">
             <strong className="price-large">
               {formatMoney(reservation.totalPrice, reservation.currency)}
-            </strong>{' '}
+            </strong>
             <span className="muted">{tr('Total')}</span>
           </p>
           <Link className="wa-button wa-brand wa-filled" to="/reservations">
@@ -172,7 +172,7 @@ export function CreateReservationPage() {
     <section className="detail-layout">
       <wa-card>
         <form
-          className="wa-stack wa-gap-m"
+          className="wa-stack wa-gap-l"
           onSubmit={(event) => {
             void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
           }}
@@ -235,7 +235,11 @@ export function CreateReservationPage() {
           {confirmMutation.isError && <ErrorPanel error={confirmMutation.error} />}
 
           {quote === undefined ? (
-            <button className="wa-brand wa-filled" type="submit" disabled={quoteMutation.isPending}>
+            <button
+              className="wa-brand wa-filled wa-align-self-start"
+              type="submit"
+              disabled={quoteMutation.isPending}
+            >
               <wa-icon name="calculator"></wa-icon>
               <span>{tr(quoteMutation.isPending ? 'Checking price…' : 'Show price')}</span>
             </button>
@@ -286,7 +290,7 @@ export function CreateReservationPage() {
               {tr(vehicle.category)} · {tr(vehicle.transmission)} · {vehicle.seats} {tr('seats')}
             </p>
           </div>
-          <p className="wa-cluster wa-gap-3xs">
+          <p className="price">
             <strong className="price-large">
               {formatMoney(vehicle.dailyRate, vehicle.currency)}
             </strong>

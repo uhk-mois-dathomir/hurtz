@@ -1,6 +1,8 @@
 /** Czech UI translations. English source phrases and enum values are stable keys. */
 export const csText: Readonly<Record<string, string>> = {
   'Skip to content': 'Přejít na obsah',
+  'Back to car search': 'Zpět na nabídku aut',
+  'More filters': 'Další filtry',
   'Simulated payment gateway': 'Simulovaná platební brána',
   'This is a simulation, not a real payment gateway.':
     'Toto je simulace, nikoli skutečná platební brána.',

@@ -145,6 +145,47 @@ wa-page [slot='navigation'] {
 
 /* #endregion */
 
+/* #region Typography ~~~~~~~~~~~~~~~~~~~~~~ */
+
+/**
+ * The theme's heading scale is tuned for marketing pages; an application reads
+ * better with a tighter one, so headings are capped here and nowhere else.
+ */
+h1 {
+  font-size: var(--wa-font-size-2xl);
+}
+
+h2 {
+  font-size: var(--wa-font-size-xl);
+}
+
+h3 {
+  font-size: var(--wa-font-size-l);
+}
+
+h4 {
+  font-size: var(--wa-font-size-m);
+}
+
+/* A price and its unit, read as one value. */
+.price {
+  display: flex;
+  gap: var(--wa-space-2xs);
+  align-items: baseline;
+  margin: 0;
+}
+
+.price strong {
+  font-size: var(--wa-font-size-xl);
+}
+
+/* Applied straight to the amount wherever it is the headline figure. */
+.price-large {
+  font-size: var(--wa-font-size-2xl);
+}
+
+/* #endregion */
+
 /* #region Page header ~~~~~~~~~~~~~~~~~~~~~ */
 
 .page-header {
@@ -214,6 +255,40 @@ wa-page [slot='navigation'] {
   justify-self: start;
 }
 
+/* Dates and branch are what most searches change; the rest is behind a toggle. */
+.search-primary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(11rem, 1fr)) auto;
+  gap: var(--wa-space-m);
+  align-items: start;
+}
+
+.search-primary > label {
+  display: grid;
+  row-gap: var(--wa-space-3xs);
+  align-content: start;
+}
+
+.search-primary > label > :is(input, select) {
+  width: 100%;
+  margin-block-start: 0;
+}
+
+/* Lines the action up with the inputs, under their captions. */
+.search-primary > button {
+  margin-block-start: calc(1lh + var(--wa-space-3xs));
+}
+
+@media (max-width: 55rem) {
+  .search-primary {
+    grid-template-columns: 1fr;
+  }
+
+  .search-primary > button {
+    margin-block-start: 0;
+  }
+}
+
 .field-error {
   display: block;
   min-height: 1lh;
@@ -235,21 +310,80 @@ wa-page [slot='navigation'] {
 
 .vehicle-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  /* Equal rows, so the price and the actions line up across every card. */
+  grid-auto-rows: 1fr;
   gap: var(--wa-space-l);
+}
+
+.vehicle-card {
+  height: 100%;
+}
+
+/* The body stretches so the price can be pushed to the bottom of the card. */
+.vehicle-card::part(body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.vehicle-photo-link {
+  position: relative;
+  display: block;
+}
+
+/* The category reads as a label on the photo rather than a competing line. */
+.vehicle-photo-link wa-tag {
+  position: absolute;
+  inset-block-start: var(--wa-space-xs);
+  inset-inline-start: var(--wa-space-xs);
+  box-shadow: var(--wa-shadow-s);
 }
 
 .vehicle-photo {
   display: block;
   width: 100%;
-  height: 11rem;
-  border-radius: var(--wa-border-radius-m);
+  aspect-ratio: 16 / 10;
   background-color: var(--wa-color-surface-lowered);
   object-fit: cover;
 }
 
-.vehicle-photo-link {
-  display: block;
+.vehicle-title {
+  margin: 0;
+  font-size: var(--wa-font-size-l);
+  line-height: 1.3;
+}
+
+.vehicle-meta,
+.vehicle-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+  align-items: center;
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.vehicle-specs > span {
+  display: inline-flex;
+  gap: var(--wa-space-3xs);
+  align-items: center;
+}
+
+/* Sits at the bottom whatever the title above it wrapped to. */
+.vehicle-card .price {
+  margin-block-start: auto;
+  padding-block-start: var(--wa-space-xs);
+}
+
+.vehicle-actions {
+  display: flex;
+  gap: var(--wa-space-xs);
+}
+
+.vehicle-actions > * {
+  flex: 1;
 }
 
 .detail-layout {
@@ -372,6 +506,13 @@ wa-page [slot='navigation'] {
 }
 
 /* #endregion */
+
+/* A sign-in form reads better as a narrow column than as a full-width band. */
+.auth-card {
+  display: block;
+  width: min(26rem, 100%);
+  margin-inline: auto;
+}
 
 /* #region Simulated payment gateway ~~~~~~~~ */
 
