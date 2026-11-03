@@ -72,47 +72,57 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
   });
 
   return (
-    <form
-      className="stack-md"
-      onSubmit={(event) => {
-        void submit(event);
-      }}
-    >
-      <h2>{tr('Change password')}</h2>
-      <p className="muted">
-        {tr('Changing the password signs you out of every device, including this one.')}
-      </p>
-      <label>
-        {tr('Current password')}{' '}
-        <input
-          type="password"
-          autoComplete="current-password"
-          {...form.register('currentPassword')}
-        />
-        <span className="field-error">
-          {tr(form.formState.errors.currentPassword?.message ?? '')}
-        </span>
-      </label>
-      <label>
-        {tr('New password')}
-        <input type="password" autoComplete="new-password" {...form.register('newPassword')} />
-        <span className="field-error">{tr(form.formState.errors.newPassword?.message ?? '')}</span>
-      </label>
-      <label>
-        {tr('Repeat new password')}
-        <input type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
-        <span className="field-error">
-          {tr(form.formState.errors.confirmPassword?.message ?? '')}
-        </span>
-      </label>
-      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
-      <button
-        className="button button-primary"
-        type="submit"
-        disabled={form.formState.isSubmitting}
+    <wa-card>
+      <form
+        className="wa-stack wa-gap-m"
+        onSubmit={(event) => {
+          void submit(event);
+        }}
       >
-        {tr(form.formState.isSubmitting ? 'Saving…' : 'Change password')}
-      </button>
-    </form>
+        <h2>{tr('Change password')}</h2>
+        <wa-callout variant="warning" size="s">
+          <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+          {tr('Changing the password signs you out of every device, including this one.')}
+        </wa-callout>
+        <label>
+          {tr('Current password')}{' '}
+          <input
+            type="password"
+            autoComplete="current-password"
+            {...form.register('currentPassword')}
+          />
+          <span className="field-error">
+            {tr(form.formState.errors.currentPassword?.message ?? '')}
+          </span>
+        </label>
+        <label>
+          {tr('New password')}
+          <input type="password" autoComplete="new-password" {...form.register('newPassword')} />
+          <span className="field-error">
+            {tr(form.formState.errors.newPassword?.message ?? '')}
+          </span>
+        </label>
+        <label>
+          {tr('Repeat new password')}
+          <input
+            type="password"
+            autoComplete="new-password"
+            {...form.register('confirmPassword')}
+          />
+          <span className="field-error">
+            {tr(form.formState.errors.confirmPassword?.message ?? '')}
+          </span>
+        </label>
+        {errorMessage !== null && (
+          <wa-callout variant="danger" role="alert">
+            <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+            {errorMessage}
+          </wa-callout>
+        )}
+        <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+          {tr(form.formState.isSubmitting ? 'Saving…' : 'Change password')}
+        </button>
+      </form>
+    </wa-card>
   );
 }

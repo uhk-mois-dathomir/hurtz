@@ -3,8 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Pagination } from '../../../shared/components/Pagination';
 import { ApiError } from '../../../shared/api/http';
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
+import { Interval } from '../../../shared/components/Interval';
+import { Pagination } from '../../../shared/components/Pagination';
+import { LoadingPanel } from '../../../shared/components/QueryPanel';
+import { StatusTag } from '../../../shared/components/StatusTag';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import { getMyReservations } from '../api/reservations.api';
@@ -23,18 +27,21 @@ export function MyReservationsPage() {
   const reservations = reservationsPage?.items;
   if (reservationsQuery.error instanceof ApiError && reservationsQuery.error.status === 401) {
     return (
-      <section className="panel stack-md">
-        <h1>{tr('My reservations')}</h1>
-        <p>{tr('Sign in to see the reservations belonging to your account.')}</p>
-        <Link className="button button-primary" to="/account">
-          {tr('Sign in')}
-        </Link>
-      </section>
+      <wa-card>
+        <div className="wa-stack wa-gap-m wa-align-items-start">
+          <h1>{tr('My reservations')}</h1>
+          <p>{tr('Sign in to see the reservations belonging to your account.')}</p>
+          <Link className="wa-button wa-brand wa-filled" to="/account">
+            <wa-icon name="right-to-bracket"></wa-icon>
+            <span>{tr('Sign in')}</span>
+          </Link>
+        </div>
+      </wa-card>
     );
   }
 
   return (
-    <div className="stack-lg">
+    <div className="wa-stack wa-gap-xl">
       <section>
         <p className="eyebrow">{tr('Customer area')}</p>
         <h1>{tr('My reservations')}</h1>
@@ -42,42 +49,45 @@ export function MyReservationsPage() {
           {tr('Only reservations belonging to your signed-in account are shown.')}
         </p>
       </section>
-      {reservationsQuery.isLoading && <div className="panel">{tr('Loading reservations…')}</div>}
-      {reservationsQuery.isError && (
-        <div className="error-panel">
-          {reservationsQuery.error instanceof ApiError
-            ? reservationsQuery.error.getLocalizedMessage()
-            : reservationsQuery.error.message}
-        </div>
+      {reservationsQuery.isLoading && <LoadingPanel label={tr('Loading reservations…')} />}
+      {reservationsQuery.isError && <ErrorPanel error={reservationsQuery.error} />}
+      {reservations?.length === 0 && (
+        <wa-callout variant="neutral">
+          <wa-icon slot="icon" name="calendar-xmark"></wa-icon>
+          {tr('No reservations found.')}
+        </wa-callout>
       )}
-      {reservations?.length === 0 && <div className="panel">{tr('No reservations found.')}</div>}
 
-      <div className="reservation-list">
+      <div className="wa-stack wa-gap-m">
         {reservations?.map((reservation) => (
-          <article className="reservation-card" key={reservation.id}>
-            <div>
-              <span className="pill">{tr(reservation.status)}</span>
-              <h2>
-                {reservation.vehicle.make} {reservation.vehicle.model}
-              </h2>
-              <p className="muted">
-                {reservation.reservationNumber} · {reservation.pickupBranchNameSnapshot}
-              </p>
+          <wa-card key={reservation.id}>
+            <div className="wa-flank:end">
+              <div className="wa-stack wa-gap-2xs">
+                <StatusTag status={reservation.status} />
+                <h2>
+                  {reservation.vehicle.make} {reservation.vehicle.model}
+                </h2>
+                <p className="muted">
+                  {reservation.reservationNumber} · {reservation.pickupBranchNameSnapshot}
+                </p>
+                <Interval
+                  from={formatDateTime(reservation.startAt)}
+                  to={formatDateTime(reservation.endAt)}
+                />
+              </div>
+              <div className="wa-stack wa-gap-s wa-align-items-end">
+                <strong className="price-large">
+                  {formatMoney(reservation.totalPrice, reservation.currency)}
+                </strong>
+                <Link
+                  className="wa-button wa-neutral wa-outlined"
+                  to={`/reservations/${reservation.id}`}
+                >
+                  {tr('Detail and billing')}
+                </Link>
+              </div>
             </div>
-            <div>
-              <strong>{formatDateTime(reservation.startAt)}</strong>
-              <span className="reservation-arrow">→</span>
-              <strong>{formatDateTime(reservation.endAt)}</strong>
-            </div>
-            <div className="stack-md">
-              <strong className="price-large">
-                {formatMoney(reservation.totalPrice, reservation.currency)}
-              </strong>
-              <Link className="button button-secondary" to={`/reservations/${reservation.id}`}>
-                {tr('Detail and billing')}
-              </Link>
-            </div>
-          </article>
+          </wa-card>
         ))}
       </div>
       {reservationsPage !== undefined && (

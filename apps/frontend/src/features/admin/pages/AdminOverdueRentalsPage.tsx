@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { Pagination } from '../../../shared/components/Pagination';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
+import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { getOverdueRentals } from '../api/admin.api';
 
 const OVERDUE_PAGE_SIZE = 25;
@@ -29,8 +30,8 @@ export function AdminOverdueRentalsPage() {
   const now = Date.now();
 
   return (
-    <div className="stack-lg">
-      <section className="admin-heading">
+    <div className="wa-stack wa-gap-xl">
+      <section className="wa-split">
         <div>
           <p className="eyebrow">{tr('Admin · Operations')}</p>
           <h1>{tr('Overdue rentals')}</h1>
@@ -47,51 +48,62 @@ export function AdminOverdueRentalsPage() {
         error={overdueQuery.error}
         loadingLabel={tr('Loading overdue rentals…')}
       >
-        <section className="table-card stack-md">
+        <section className="wa-stack wa-gap-m">
           {overduePage?.items.length === 0 ? (
-            <div className="panel">{tr('No rental is overdue.')}</div>
+            <wa-callout variant="success">
+              <wa-icon slot="icon" name="circle-check"></wa-icon>
+              {tr('No rental is overdue.')}
+            </wa-callout>
           ) : (
-            <table className="fleet-table">
-              <thead>
-                <tr>
-                  <th>{tr('Customer')}</th>
-                  <th>{tr('Vehicle')}</th>
-                  <th>{tr('Due back')}</th>
-                  <th>{tr('Overdue by')}</th>
-                  <th>{tr('Picked up')}</th>
-                  <th aria-label="Actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {overduePage?.items.map((reservation) => (
-                  <tr key={reservation.id}>
-                    <td>
-                      <strong>{reservation.customerName}</strong>
-                      <span>{reservation.customerEmail}</span>
-                    </td>
-                    <td>
-                      <strong>
-                        {reservation.vehicle.make} {reservation.vehicle.model}
-                      </strong>
-                      <span>{reservation.returnBranchNameSnapshot}</span>
-                    </td>
-                    <td>{formatDateTime(reservation.endAt)}</td>
-                    <td>{describeDelay(reservation.endAt, now)}</td>
-                    <td>
-                      {reservation.pickupAt === null ? '—' : formatDateTime(reservation.pickupAt)}
-                    </td>
-                    <td>
-                      <Link
-                        className="button button-secondary"
-                        to={`/admin/reservations/${reservation.id}`}
-                      >
-                        {tr('Open')}
-                      </Link>
-                    </td>
+            <wa-scroller>
+              <table className="data-table wa-zebra-rows wa-hover-rows wa-tabular-nums">
+                <thead>
+                  <tr>
+                    <th>{tr('Customer')}</th>
+                    <th>{tr('Vehicle')}</th>
+                    <th>{tr('Due back')}</th>
+                    <th>{tr('Overdue by')}</th>
+                    <th>{tr('Picked up')}</th>
+                    <th aria-label="Actions" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {overduePage?.items.map((reservation) => (
+                    <tr key={reservation.id}>
+                      <td>
+                        <strong>{reservation.customerName}</strong>
+                        <span className="cell-sub">{reservation.customerEmail}</span>
+                      </td>
+                      <td>
+                        <strong>
+                          {reservation.vehicle.make} {reservation.vehicle.model}
+                        </strong>
+                        <span className="cell-sub">{reservation.returnBranchNameSnapshot}</span>
+                      </td>
+                      <td>{formatDateTime(reservation.endAt)}</td>
+                      <td>
+                        <wa-tag variant="danger" appearance="filled" size="s" pill>
+                          {describeDelay(reservation.endAt, now)}
+                        </wa-tag>
+                      </td>
+                      <td>
+                        {reservation.pickupAt === null
+                          ? EMPTY_VALUE
+                          : formatDateTime(reservation.pickupAt)}
+                      </td>
+                      <td>
+                        <Link
+                          className="wa-button wa-neutral wa-outlined"
+                          to={`/admin/reservations/${reservation.id}`}
+                        >
+                          {tr('Open')}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </wa-scroller>
           )}
           {overduePage !== undefined && (
             <Pagination

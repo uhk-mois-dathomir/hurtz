@@ -1,6 +1,8 @@
-import { useT } from '../../../shared/i18n/translate';
-import { currentLanguage } from '../../../shared/i18n/language-store';
 import { ApiError } from '../../../shared/api/http';
+import { LoadingPanel } from '../../../shared/components/QueryPanel';
+import { useT } from '../../../shared/i18n/translate';
+import { formatDateTime, formatWeekday } from '../../../shared/utils/date';
+import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { formatMoney } from '../../../shared/utils/money';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -9,16 +11,25 @@ import { getWeatherForecast } from '../../weather';
 import { getVehicle, getBranchDetails } from '../api/vehicles.api';
 import { VehicleGallery } from '../components/VehicleGallery';
 
-function weatherLabel(code: number): string {
-  if (code === 0) return 'Clear';
-  if (code <= 3) return 'Cloudy';
-  if (code === 45 || code === 48) return 'Fog';
-  if (code >= 51 && code <= 67) return 'Rain';
-  if (code >= 71 && code <= 77) return 'Snow';
-  if (code >= 80 && code <= 82) return 'Showers';
-  if (code >= 95) return 'Storm';
-  return 'Mixed';
+interface WeatherAppearance {
+  readonly label: string;
+  readonly icon: string;
 }
+
+/** WMO weather interpretation codes, as documented by Open-Meteo. */
+function weatherAppearance(code: number): WeatherAppearance {
+  if (code === 0) return { label: 'Clear', icon: 'sun' };
+  if (code <= 3) return { label: 'Cloudy', icon: 'cloud-sun' };
+  if (code === 45 || code === 48) return { label: 'Fog', icon: 'smog' };
+  if (code >= 51 && code <= 67) return { label: 'Rain', icon: 'cloud-rain' };
+  if (code >= 71 && code <= 77) return { label: 'Snow', icon: 'snowflake' };
+  if (code >= 80 && code <= 82) return { label: 'Showers', icon: 'cloud-showers-heavy' };
+  if (code >= 95) return { label: 'Storm', icon: 'cloud-bolt' };
+  return { label: 'Mixed', icon: 'cloud' };
+}
+
+/** Four days fit the forecast strip without it turning into a second page. */
+const FORECAST_DAYS = 4;
 
 export function VehicleDetailPage() {
   const tr = useT();
@@ -60,109 +71,115 @@ export function VehicleDetailPage() {
     retry: false,
   });
 
-  if (vehicleQuery.isLoading) {
-    return <div className="panel">{tr('Loading vehicle…')}</div>;
-  }
+  if (vehicleQuery.isLoading) return <LoadingPanel label={tr('Loading vehicle…')} />;
   if (vehicleQuery.isError) {
     return (
-      <div className="error-panel">
+      <wa-callout variant="danger" role="alert">
+        <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
         {vehicleQuery.error instanceof ApiError
           ? vehicleQuery.error.getLocalizedMessage()
           : vehicleQuery.error.message}
-      </div>
+      </wa-callout>
     );
   }
   if (vehicle === undefined) {
-    return <div className="panel">{tr('Vehicle not found.')}</div>;
+    return (
+      <wa-callout variant="neutral">
+        <wa-icon slot="icon" name="circle-question"></wa-icon>
+        {tr('Vehicle not found.')}
+      </wa-callout>
+    );
   }
 
   return (
     <section className="detail-layout">
       <VehicleGallery key={vehicle.id} vehicleId={vehicle.id} />
-      <div className="detail-card stack-md">
-        <div>
-          <p className="eyebrow">{vehicle.branchName}</p>
-          <h1>
-            {vehicle.make} {vehicle.model}
-          </h1>
-        </div>
-        <dl className="spec-grid">
-          <div>
-            <dt>{tr('Transmission')}</dt>
-            <dd>{tr(vehicle.transmission)}</dd>
+      <div className="wa-stack wa-gap-l">
+        <wa-card>
+          <div className="wa-stack wa-gap-m">
+            <div>
+              <p className="eyebrow">{vehicle.branchName}</p>
+              <h1>
+                {vehicle.make} {vehicle.model}
+              </h1>
+            </div>
+            <dl className="spec-grid">
+              <div>
+                <dt>{tr('Transmission')}</dt>
+                <dd>{tr(vehicle.transmission)}</dd>
+              </div>
+              <div>
+                <dt>{tr('Fuel')}</dt>
+                <dd>{tr(vehicle.fuelType)}</dd>
+              </div>
+              <div>
+                <dt>{tr('Seats')}</dt>
+                <dd>{vehicle.seats}</dd>
+              </div>
+              <div>
+                <dt>{tr('Daily rate')}</dt>
+                <dd>{formatMoney(vehicle.dailyRate, vehicle.currency)}</dd>
+              </div>
+            </dl>
+            <Link className="wa-button wa-brand wa-filled wa-size-l" to={`/reserve/${vehicle.id}`}>
+              <wa-icon name="calendar-check"></wa-icon>
+              <span>{tr('Choose dates and reserve')}</span>
+            </Link>
           </div>
-          <div>
-            <dt>{tr('Fuel')}</dt>
-            <dd>{tr(vehicle.fuelType)}</dd>
-          </div>
-          <div>
-            <dt>{tr('Seats')}</dt>
-            <dd>{vehicle.seats}</dd>
-          </div>
-          <div>
-            <dt>{tr('Daily rate')}</dt>
-            <dd>{formatMoney(vehicle.dailyRate, vehicle.currency)}</dd>
-          </div>
-        </dl>
+        </wa-card>
 
-        <div className="weather-card">
-          <div>
+        <wa-card>
+          <div slot="header">
             <p className="eyebrow">{tr('External service · Open-Meteo')}</p>
             <h2>{tr('Weather near the car')}</h2>
           </div>
-          {!hasLocation && (
-            <p className="muted">
-              {tr('Add location coordinates to the pick-up branch to enable the forecast.')}
-            </p>
-          )}
-          {weatherQuery.isLoading && <p className="muted">{tr('Loading forecast…')}</p>}
-          {weatherQuery.isError && weatherQuery.data === undefined && (
-            <p className="muted">{tr('Forecast is temporarily unavailable.')}</p>
-          )}
-          {weatherQuery.data !== undefined &&
-            (weatherQuery.data.isStale || weatherQuery.isError) && (
-              <p className="muted" role="status">
-                {tr('Showing an older forecast because the weather provider is unavailable.')}
-                {weatherQuery.data.fetchedAt !== undefined && (
-                  <>
-                    {' '}
-                    {tr('Last updated:')}{' '}
-                    {new Date(weatherQuery.data.fetchedAt).toLocaleString(
-                      currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB',
-                    )}
-                    .
-                  </>
-                )}
+          <div className="wa-stack wa-gap-s">
+            {!hasLocation && (
+              <p className="muted">
+                {tr('Add location coordinates to the pick-up branch to enable the forecast.')}
               </p>
             )}
-          {weatherQuery.data !== undefined && (
-            <div className="weather-days">
-              {weatherQuery.data.days.slice(0, 4).map((day) => (
-                <div key={day.date}>
-                  <strong>
-                    {new Date(`${day.date}T12:00:00`).toLocaleDateString(
-                      currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB',
-                      {
-                        weekday: 'short',
-                      },
-                    )}
-                  </strong>
-                  <span>{tr(weatherLabel(day.weatherCode))}</span>
-                  <span>
-                    {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
-                  </span>
-                  <small>
-                    {tr('rain')} {day.precipitationProbabilityMax ?? '—'}%
-                  </small>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <Link className="button button-primary" to={`/reserve/${vehicle.id}`}>
-          {tr('Choose dates and reserve')}
-        </Link>
+            {weatherQuery.isLoading && <LoadingPanel label={tr('Loading forecast…')} />}
+            {weatherQuery.isError && weatherQuery.data === undefined && (
+              <p className="muted">{tr('Forecast is temporarily unavailable.')}</p>
+            )}
+            {weatherQuery.data !== undefined &&
+              (weatherQuery.data.isStale || weatherQuery.isError) && (
+                <wa-callout variant="warning" size="s" role="status">
+                  <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+                  {tr('Showing an older forecast because the weather provider is unavailable.')}
+                  {weatherQuery.data.fetchedAt !== undefined && (
+                    <>
+                      {' '}
+                      {tr('Last updated:')} {formatDateTime(weatherQuery.data.fetchedAt)}
+                    </>
+                  )}
+                </wa-callout>
+              )}
+            {weatherQuery.data !== undefined && (
+              <div className="weather-days">
+                {weatherQuery.data.days.slice(0, FORECAST_DAYS).map((day) => {
+                  const appearance = weatherAppearance(day.weatherCode);
+                  return (
+                    <div key={day.date} className="wa-stack wa-gap-3xs">
+                      <strong>{formatWeekday(day.date)}</strong>
+                      <span className="wa-cluster wa-gap-2xs">
+                        <wa-icon name={appearance.icon} label={tr(appearance.label)}></wa-icon>
+                        {tr(appearance.label)}
+                      </span>
+                      <span className="muted">
+                        {Math.round(day.temperatureMin)}–{Math.round(day.temperatureMax)} °C
+                      </span>
+                      <small className="muted">
+                        {tr('rain')} {day.precipitationProbabilityMax ?? EMPTY_VALUE}%
+                      </small>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </wa-card>
       </div>
     </section>
   );

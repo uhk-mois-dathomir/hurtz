@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { Pagination } from '../../../shared/components/Pagination';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
+import { StatusTag } from '../../../shared/components/StatusTag';
 import type { ReservationStatus } from '../../../shared/api/types';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
@@ -68,7 +69,7 @@ export function AdminReservationsPage() {
   const reservations = page?.items;
 
   return (
-    <div className="stack-lg">
+    <div className="wa-stack wa-gap-xl">
       <section>
         <p className="eyebrow">{tr('Admin · Reservations')}</p>
         <h1>{tr('Reservation management')}</h1>
@@ -77,105 +78,108 @@ export function AdminReservationsPage() {
         </p>
       </section>
 
-      <form
-        className="admin-filter-card"
-        onSubmit={(event) => {
-          void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
-        }}
-      >
-        <label>
-          {tr('Search')}
-          <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
-        </label>
-        <label>
-          {tr('Status')}
-          <select {...form.register('status')}>
-            <option value="">{tr('All')}</option>
-            <option value="CONFIRMED">{tr('Confirmed')}</option>
-            <option value="COMPLETED">{tr('Completed')}</option>
-            <option value="CANCELLED">{tr('Cancelled')}</option>
-            <option value="NO_SHOW">{tr('No-show')}</option>
-          </select>
-        </label>
-        <label>
-          {tr('Pick-up from')}
-          <input type="datetime-local" {...form.register('startFrom')} />
-        </label>
-        <label>
-          {tr('Pick-up to')}
-          <input type="datetime-local" {...form.register('startTo')} />
-          <span className="field-error">{tr(form.formState.errors.startTo?.message ?? '')}</span>
-        </label>
-        <button className="button button-primary" type="submit">
-          {tr('Apply filters')}
-        </button>
-      </form>
+      <wa-card>
+        <form
+          className="filter-grid"
+          onSubmit={(event) => {
+            void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
+          }}
+        >
+          <label>
+            {tr('Search')}
+            <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
+          </label>
+          <label>
+            {tr('Status')}
+            <select {...form.register('status')}>
+              <option value="">{tr('All')}</option>
+              <option value="CONFIRMED">{tr('Confirmed')}</option>
+              <option value="COMPLETED">{tr('Completed')}</option>
+              <option value="CANCELLED">{tr('Cancelled')}</option>
+              <option value="NO_SHOW">{tr('No-show')}</option>
+            </select>
+          </label>
+          <label>
+            {tr('Pick-up from')}
+            <input type="datetime-local" {...form.register('startFrom')} />
+          </label>
+          <label>
+            {tr('Pick-up to')}
+            <input type="datetime-local" {...form.register('startTo')} />
+            <span className="field-error">{tr(form.formState.errors.startTo?.message ?? '')}</span>
+          </label>
+          <button className="wa-brand wa-filled" type="submit">
+            <wa-icon name="filter"></wa-icon>
+            <span>{tr('Apply filters')}</span>
+          </button>
+        </form>
+      </wa-card>
 
       <QueryPanel
         isPending={reservationsQuery.isPending}
         error={reservationsQuery.error}
         loadingLabel={tr('Loading reservations…')}
       >
-        <section className="table-card stack-md">
-          <table className="fleet-table">
-            <thead>
-              <tr>
-                <th>{tr('Customer')}</th>
-                <th>{tr('Vehicle')}</th>
-                <th>{tr('Rental')}</th>
-                <th>{tr('Status')}</th>
-                <th>{tr('Price')}</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {reservations?.map((reservation) => (
-                <tr key={reservation.id}>
-                  <td>
-                    <strong>{reservation.customerName}</strong>
-                    <span>{reservation.customerEmail}</span>
-                  </td>
-                  <td>
-                    <strong>
-                      {reservation.vehicle.make} {reservation.vehicle.model}
-                    </strong>
-                    <span>{reservation.vehicle.branchName}</span>
-                  </td>
-                  <td>
-                    {formatDateTime(reservation.startAt)}
-                    <br />
-                    <span>
-                      {tr('to')} {formatDateTime(reservation.endAt)}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`status status-${reservation.status.toLowerCase()}`}>
-                      {tr(reservation.status)}
-                    </span>
-                    {reservation.pickupAt !== null && reservation.returnAt === null && (
-                      <>
-                        <br />
-                        <span className="muted">{tr('on rental')}</span>
-                      </>
-                    )}
-                  </td>
-                  <td>{formatMoney(reservation.totalPrice, reservation.currency)}</td>
-                  <td>
-                    {/* Hand-over needs an odometer, fuel level and notes, so it happens
-                      on the detail page rather than in a prompt. */}
-                    <Link
-                      className="button button-secondary"
-                      to={`/admin/reservations/${reservation.id}`}
-                    >
-                      {tr('Open')}
-                    </Link>
-                  </td>
+        <section className="wa-stack wa-gap-m">
+          <wa-scroller>
+            <table className="data-table wa-zebra-rows wa-hover-rows wa-tabular-nums">
+              <thead>
+                <tr>
+                  <th>{tr('Customer')}</th>
+                  <th>{tr('Vehicle')}</th>
+                  <th>{tr('Rental')}</th>
+                  <th>{tr('Status')}</th>
+                  <th>{tr('Price')}</th>
+                  <th aria-label="Actions" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {reservations?.map((reservation) => (
+                  <tr key={reservation.id}>
+                    <td>
+                      <strong>{reservation.customerName}</strong>
+                      <span className="cell-sub">{reservation.customerEmail}</span>
+                    </td>
+                    <td>
+                      <strong>
+                        {reservation.vehicle.make} {reservation.vehicle.model}
+                      </strong>
+                      <span className="cell-sub">{reservation.vehicle.branchName}</span>
+                    </td>
+                    <td>
+                      {formatDateTime(reservation.startAt)}
+                      <br />
+                      <span className="cell-sub">
+                        {tr('to')} {formatDateTime(reservation.endAt)}
+                      </span>
+                    </td>
+                    <td>
+                      <StatusTag status={reservation.status} />
+                      {reservation.pickupAt !== null && reservation.returnAt === null && (
+                        <span className="cell-sub">{tr('on rental')}</span>
+                      )}
+                    </td>
+                    <td>{formatMoney(reservation.totalPrice, reservation.currency)}</td>
+                    <td>
+                      {/* Hand-over needs an odometer, fuel level and notes, so it happens
+                      on the detail page rather than in a prompt. */}
+                      <Link
+                        className="wa-button wa-neutral wa-outlined"
+                        to={`/admin/reservations/${reservation.id}`}
+                      >
+                        {tr('Open')}
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </wa-scroller>
           {reservations?.length === 0 && (
-            <div className="panel">{tr('No reservation matches the selected filters.')}</div>
+            <wa-callout variant="neutral">
+              <wa-icon slot="icon" name="filter-circle-xmark"></wa-icon>
+              {tr('No reservation matches the selected filters.')}
+            </wa-callout>
           )}
           {page !== undefined && (
             <Pagination

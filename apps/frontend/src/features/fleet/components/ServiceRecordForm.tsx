@@ -82,61 +82,67 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
   });
 
   return (
-    <form
-      className="fleet-editor stack-md"
-      onSubmit={(event) => {
-        void submit(event);
-      }}
-    >
-      <h3>{tr('Record a service')}</h3>
-      <div className="form-grid">
-        <label>
-          {tr('Completed at')}
-          <input type="datetime-local" {...form.register('completedAt')} />
-          <span className="field-error">
-            {tr(form.formState.errors.completedAt?.message ?? '')}
-          </span>
-        </label>
-        <label>
-          {tr('Odometer (km)')}
-          <input inputMode="numeric" {...form.register('odometerKm')} />
-          <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Cost')}
-          <input inputMode="decimal" {...form.register('cost')} />
-          <span className="field-error">{tr(form.formState.errors.cost?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Provider')}
-          <input maxLength={120} placeholder={tr('optional')} {...form.register('provider')} />
-          <span className="field-error">{tr(form.formState.errors.provider?.message ?? '')}</span>
-        </label>
-      </div>
-      <label>
-        {tr('Linked maintenance block')}
-        <select {...form.register('vehicleBlockId')}>
-          <option value="">{tr('None')}</option>
-          {blocks.map((block) => (
-            <option key={block.id} value={block.id}>
-              {formatDateTime(block.startAt)} — {block.reason}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {tr('Result')}
-        <textarea maxLength={2000} rows={4} {...form.register('result')} />
-        <span className="field-error">{tr(form.formState.errors.result?.message ?? '')}</span>
-      </label>
-      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
-      <button
-        className="button button-primary"
-        type="submit"
-        disabled={form.formState.isSubmitting}
+    <wa-card>
+      <form
+        className="wa-stack wa-gap-m"
+        onSubmit={(event) => {
+          void submit(event);
+        }}
       >
-        {tr(form.formState.isSubmitting ? 'Saving…' : 'Save service record')}
-      </button>
-    </form>
+        <h3>{tr('Record a service')}</h3>
+        <div className="form-grid">
+          <label>
+            {tr('Completed at')}
+            <input type="datetime-local" {...form.register('completedAt')} />
+            <span className="field-error">
+              {tr(form.formState.errors.completedAt?.message ?? '')}
+            </span>
+          </label>
+          <label>
+            {tr('Odometer (km)')}
+            <input inputMode="numeric" {...form.register('odometerKm')} />
+            <span className="field-error">
+              {tr(form.formState.errors.odometerKm?.message ?? '')}
+            </span>
+          </label>
+          <label>
+            {tr('Cost')}
+            <input inputMode="decimal" {...form.register('cost')} />
+            <span className="field-error">{tr(form.formState.errors.cost?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Provider')}
+            <input maxLength={120} placeholder={tr('optional')} {...form.register('provider')} />
+            <span className="field-error">{tr(form.formState.errors.provider?.message ?? '')}</span>
+          </label>
+        </div>
+        <label>
+          {tr('Linked maintenance block')}
+          <select {...form.register('vehicleBlockId')}>
+            <option value="">{tr('None')}</option>
+            {blocks.map((block) => (
+              <option key={block.id} value={block.id}>
+                {formatDateTime(block.startAt)} · {block.reason}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {tr('Result')}
+          <textarea maxLength={2000} rows={4} {...form.register('result')} />
+          <span className="field-error">{tr(form.formState.errors.result?.message ?? '')}</span>
+        </label>
+        {errorMessage !== null && (
+          <wa-callout variant="danger" role="alert">
+            <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+            {errorMessage}
+          </wa-callout>
+        )}
+        <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+          <wa-icon name="floppy-disk"></wa-icon>
+          <span>{tr(form.formState.isSubmitting ? 'Saving…' : 'Save service record')}</span>
+        </button>
+      </form>
+    </wa-card>
   );
 }

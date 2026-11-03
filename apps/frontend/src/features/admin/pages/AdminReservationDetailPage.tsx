@@ -3,11 +3,15 @@ import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 
+import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
+import { StatusTag } from '../../../shared/components/StatusTag';
+import { Interval } from '../../../shared/components/Interval';
 import { formatDateTime } from '../../../shared/utils/date';
+import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { formatMoney } from '../../../shared/utils/money';
 import { getCustomerProfile } from '../../customers/api/customers.api';
 import {
@@ -80,16 +84,21 @@ export function AdminReservationDetailPage() {
     reservation.returnAt === null;
 
   return (
-    <div className="stack-lg">
-      <section className="admin-heading">
+    <div className="wa-stack wa-gap-xl">
+      <section className="wa-split">
         <div>
           <p className="eyebrow">{tr('Admin · Reservation')}</p>
           <h1>{reservation?.reservationNumber ?? 'Reservation'}</h1>
-          <Link to="/admin/reservations">{tr('← Back to reservations')}</Link>
+          <BackLink to="/admin/reservations" label="Back to reservations" />
         </div>
       </section>
 
-      {actionError !== null && <div className="error-panel">{actionError}</div>}
+      {actionError !== null && (
+        <wa-callout variant="danger" role="alert">
+          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+          {actionError}
+        </wa-callout>
+      )}
 
       <QueryPanel
         isPending={reservationQuery.isPending}
@@ -98,128 +107,135 @@ export function AdminReservationDetailPage() {
       >
         {reservation !== undefined && (
           <div className="detail-layout">
-            <section className="detail-card stack-md">
-              <div>
-                <h2>
-                  {reservation.vehicle.make} {reservation.vehicle.model}
-                </h2>
-                <span className={`status status-${reservation.status.toLowerCase()}`}>
-                  {tr(reservation.status)}
-                </span>
-              </div>
-              <dl className="spec-grid">
-                <div>
-                  <dt className="muted">{tr('Customer')}</dt>
-                  <dd>
-                    {reservation.customerName}
-                    <br />
-                    <span className="muted">{reservation.customerEmail}</span>
-                  </dd>
+            <wa-card>
+              <div className="wa-stack wa-gap-m">
+                <div className="wa-stack wa-gap-2xs wa-align-items-start">
+                  <h2>
+                    {reservation.vehicle.make} {reservation.vehicle.model}
+                  </h2>
+                  <StatusTag status={reservation.status} />
                 </div>
-                <div>
-                  <dt className="muted">{tr('Rental')}</dt>
-                  <dd>
-                    {formatDateTime(reservation.startAt)} → {formatDateTime(reservation.endAt)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Branches')}</dt>
-                  <dd>
-                    {reservation.pickupBranchNameSnapshot} → {reservation.returnBranchNameSnapshot}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Base price')}</dt>
-                  <dd>{formatMoney(reservation.totalPrice, reservation.currency)}</dd>
-                </div>
-              </dl>
+                <dl className="spec-grid">
+                  <div>
+                    <dt className="muted">{tr('Customer')}</dt>
+                    <dd>
+                      {reservation.customerName}
+                      <br />
+                      <span className="muted">{reservation.customerEmail}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Rental')}</dt>
+                    <dd>
+                      <Interval
+                        from={formatDateTime(reservation.startAt)}
+                        to={formatDateTime(reservation.endAt)}
+                      />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Branches')}</dt>
+                    <dd>
+                      <Interval
+                        from={reservation.pickupBranchNameSnapshot}
+                        to={reservation.returnBranchNameSnapshot}
+                      />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Base price')}</dt>
+                    <dd>{formatMoney(reservation.totalPrice, reservation.currency)}</dd>
+                  </div>
+                </dl>
 
-              {reservation.pickupAt !== null && (
-                <p className="muted">
-                  {tr('Picked up')} {formatDateTime(reservation.pickupAt)} ·{' '}
-                  {reservation.pickupOdometerKm?.toLocaleString(
-                    language === 'cs' ? 'cs-CZ' : 'en-GB',
-                  )}{' '}
-                  km
-                  {reservation.pickupConditionNotes !== null &&
-                    ` · ${reservation.pickupConditionNotes}`}
-                </p>
-              )}
-              {reservation.returnAt !== null && (
-                <p className="muted">
-                  {tr('Returned')} {formatDateTime(reservation.returnAt)} ·{' '}
-                  {reservation.returnOdometerKm?.toLocaleString(
-                    language === 'cs' ? 'cs-CZ' : 'en-GB',
-                  )}{' '}
-                  km
-                  {reservation.returnConditionNotes !== null &&
-                    ` · ${reservation.returnConditionNotes}`}
-                </p>
-              )}
+                {reservation.pickupAt !== null && (
+                  <p className="muted">
+                    {tr('Picked up')} {formatDateTime(reservation.pickupAt)} ·{' '}
+                    {reservation.pickupOdometerKm?.toLocaleString(
+                      language === 'cs' ? 'cs-CZ' : 'en-GB',
+                    )}{' '}
+                    km
+                    {reservation.pickupConditionNotes !== null &&
+                      ` · ${reservation.pickupConditionNotes}`}
+                  </p>
+                )}
+                {reservation.returnAt !== null && (
+                  <p className="muted">
+                    {tr('Returned')} {formatDateTime(reservation.returnAt)} ·{' '}
+                    {reservation.returnOdometerKm?.toLocaleString(
+                      language === 'cs' ? 'cs-CZ' : 'en-GB',
+                    )}{' '}
+                    km
+                    {reservation.returnConditionNotes !== null &&
+                      ` · ${reservation.returnConditionNotes}`}
+                  </p>
+                )}
 
-              {isAwaitingPickup && (
-                <>
+                {isAwaitingPickup && (
+                  <>
+                    <HandoverForm
+                      title={tr('Hand over the car')}
+                      submitLabel={tr('Confirm pick-up')}
+                      odometerHint={0}
+                      onSubmit={async (values) => {
+                        setActionError(null);
+                        await pickupReservation(reservationId, values);
+                        await refresh();
+                      }}
+                    />
+                    <button
+                      className="wa-neutral wa-outlined"
+                      type="button"
+                      disabled={noShowMutation.isPending}
+                      onClick={() => {
+                        setActionError(null);
+                        setNoShowConfirmOpen(true);
+                      }}
+                    >
+                      <wa-icon name="user-xmark"></wa-icon>
+                      <span>{tr(noShowMutation.isPending ? 'Saving…' : 'Mark as no-show')}</span>
+                    </button>
+                    {isNoShowConfirmOpen && (
+                      <ConfirmDialog
+                        title="Mark this reservation as a no-show?"
+                        subject={reservation.customerName}
+                        description="The booking closes as a no-show, the car is released for other bookings and the pick-up can no longer be recorded."
+                        confirmLabel="Mark as no-show"
+                        isPending={noShowMutation.isPending}
+                        onCancel={() => setNoShowConfirmOpen(false)}
+                        onConfirm={() => {
+                          setNoShowConfirmOpen(false);
+                          noShowMutation.mutate();
+                        }}
+                      />
+                    )}
+                    <p className="muted">
+                      {tr(
+                        'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',
+                      )}
+                    </p>
+                  </>
+                )}
+
+                {isOnRental && (
                   <HandoverForm
-                    title={tr('Hand over the car')}
-                    submitLabel={tr('Confirm pick-up')}
-                    odometerHint={0}
+                    title={tr('Take the car back')}
+                    submitLabel={tr('Confirm return')}
+                    odometerHint={reservation.pickupOdometerKm ?? 0}
+                    minimumOdometerKm={reservation.pickupOdometerKm ?? 0}
                     onSubmit={async (values) => {
                       setActionError(null);
-                      await pickupReservation(reservationId, values);
+                      await returnReservation(reservationId, values);
                       await refresh();
                     }}
                   />
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={noShowMutation.isPending}
-                    onClick={() => {
-                      setActionError(null);
-                      setNoShowConfirmOpen(true);
-                    }}
-                  >
-                    {tr(noShowMutation.isPending ? 'Saving…' : 'Mark as no-show')}
-                  </button>
-                  {isNoShowConfirmOpen && (
-                    <ConfirmDialog
-                      title="Mark this reservation as a no-show?"
-                      subject={reservation.customerName}
-                      description="The booking closes as a no-show, the car is released for other bookings and the pick-up can no longer be recorded."
-                      confirmLabel="Mark as no-show"
-                      isPending={noShowMutation.isPending}
-                      onCancel={() => setNoShowConfirmOpen(false)}
-                      onConfirm={() => {
-                        setNoShowConfirmOpen(false);
-                        noShowMutation.mutate();
-                      }}
-                    />
-                  )}
-                  <p className="muted">
-                    {tr(
-                      'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',
-                    )}
-                  </p>
-                </>
-              )}
+                )}
+              </div>
+            </wa-card>
 
-              {isOnRental && (
-                <HandoverForm
-                  title={tr('Take the car back')}
-                  submitLabel={tr('Confirm return')}
-                  odometerHint={reservation.pickupOdometerKm ?? 0}
-                  minimumOdometerKm={reservation.pickupOdometerKm ?? 0}
-                  onSubmit={async (values) => {
-                    setActionError(null);
-                    await returnReservation(reservationId, values);
-                    await refresh();
-                  }}
-                />
-              )}
-            </section>
-
-            <div className="stack-lg">
-              <section className="detail-card stack-md">
-                <h2>{tr('Driver licence')}</h2>
+            <div className="wa-stack wa-gap-xl">
+              <wa-card>
+                <h2 slot="header">{tr('Driver licence')}</h2>
                 <QueryPanel
                   isPending={verificationQuery.isPending}
                   error={verificationQuery.error}
@@ -227,26 +243,27 @@ export function AdminReservationDetailPage() {
                 >
                   {verificationQuery.data?.snapshot === null ? (
                     <>
-                      <p className="muted">
+                      <wa-callout variant="warning" size="s">
+                        <wa-icon slot="icon" name="id-card"></wa-icon>
                         {tr(
-                          "No licence snapshot yet — it is captured when the car is handed over. The details below come from the customer's profile and are not proof of eligibility.",
-                        )}{' '}
-                      </p>
+                          "No licence snapshot yet. It is captured when the car is handed over, so the details below come from the customer's profile and are not proof of eligibility.",
+                        )}
+                      </wa-callout>
                       {profileQuery.data !== undefined && (
                         <dl className="spec-grid">
                           <div>
                             <dt className="muted">{tr('Number')}</dt>
-                            <dd>{profileQuery.data.driverLicenseNumber ?? '—'}</dd>
+                            <dd>{profileQuery.data.driverLicenseNumber ?? EMPTY_VALUE}</dd>
                           </div>
                           <div>
                             <dt className="muted">{tr('Valid until')}</dt>
-                            <dd>{profileQuery.data.driverLicenseValidUntil ?? '—'}</dd>
+                            <dd>{profileQuery.data.driverLicenseValidUntil ?? EMPTY_VALUE}</dd>
                           </div>
                           <div>
                             <dt className="muted">{tr('Categories')}</dt>
                             <dd>
                               {profileQuery.data.driverLicenseCategories.length === 0
-                                ? '—'
+                                ? EMPTY_VALUE
                                 : profileQuery.data.driverLicenseCategories.join(', ')}
                             </dd>
                           </div>
@@ -278,7 +295,7 @@ export function AdminReservationDetailPage() {
                     </dl>
                   )}
                 </QueryPanel>
-              </section>
+              </wa-card>
 
               <ReservationBilling reservationId={reservationId} currency={reservation.currency} />
             </div>

@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { setLanguage } from '../../../shared/i18n/language-store';
 import { getBranches, searchAvailableVehicles } from '../api/vehicles.api';
 import { VehicleSearchPage } from './VehicleSearchPage';
+import { changePage, currentPage } from '../../../test/pagination';
 
 vi.mock('../api/vehicles.api', () => ({ getBranches: vi.fn(), searchAvailableVehicles: vi.fn() }));
 afterEach(() => {
@@ -47,12 +48,8 @@ it('requests subsequent pages and resets pagination on a submitted search', asyn
       return Promise.resolve();
     });
     await act(flush);
-    const next = [...container.querySelectorAll('button')].find(
-      (item) => item.textContent === 'Next',
-    );
-    expect(next).toBeDefined();
     await act(() => {
-      next?.click();
+      changePage(container, 2);
 
       return Promise.resolve();
     });
@@ -68,7 +65,7 @@ it('requests subsequent pages and resets pagination on a submitted search', asyn
       return Promise.resolve();
     });
     await act(flush);
-    expect(container.textContent).toContain('1–12');
+    expect(currentPage(container)).toBe(1);
     const calls = vi.mocked(searchAvailableVehicles).mock.calls;
     expect(calls[0]?.[0].startAt).toBe(calls[1]?.[0].startAt);
     expect(calls[0]?.[0].endAt).toBe(calls[1]?.[0].endAt);

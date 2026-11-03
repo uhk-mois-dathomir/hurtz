@@ -139,14 +139,14 @@ export function ProfilePage() {
     profile.driverLicenseCategories.length > 0;
 
   return (
-    <div className="stack-lg">
+    <div className="wa-stack wa-gap-xl">
       <section>
         <p className="eyebrow">{tr('Customer area')}</p>
         <h1>{tr('Driver profile')}</h1>
         <p className="muted">
           {tr(
             'A current category B licence is required before a car can be handed over. Show your licence at the branch when you collect the car.',
-          )}{' '}
+          )}
         </p>
       </section>
 
@@ -157,88 +157,93 @@ export function ProfilePage() {
       >
         {profile !== undefined && (
           <>
-            <section className="panel stack-md">
-              <p className="eyebrow">{tr('Licence details')}</p>
-              {hasLicenceDetails ? (
-                <p>
-                  {tr(
-                    'Your licence details are complete. Show the licence when you collect the car; the branch checks it at hand-over.',
-                  )}
-                </p>
-              ) : (
-                <p>
-                  {tr(
-                    'Some licence details are still missing. Fill them in below, then show your licence when you collect the car.',
-                  )}
-                </p>
+            <wa-callout variant={hasLicenceDetails ? 'success' : 'warning'}>
+              <wa-icon slot="icon" name={hasLicenceDetails ? 'circle-check' : 'id-card'}></wa-icon>
+              {tr(
+                hasLicenceDetails
+                  ? 'Your licence details are complete. Show the licence when you collect the car; the branch checks it at hand-over.'
+                  : 'Some licence details are still missing. Fill them in below, then show your licence when you collect the car.',
               )}
-            </section>
+            </wa-callout>
 
-            <form
-              className="form-card stack-md"
-              onSubmit={(event) => {
-                void submit(event);
-              }}
-            >
-              <div className="form-grid">
-                <label>
-                  {tr('Phone')}
-                  <input placeholder="+420 123 456 789" {...form.register('phone')} />
-                  <span className="field-error">
-                    {tr(form.formState.errors.phone?.message ?? '')}
-                  </span>
-                </label>
-                <label>
-                  {tr('Date of birth')}
-                  <input type="date" {...form.register('dateOfBirth')} />
-                  <span className="field-error">
-                    {tr(form.formState.errors.dateOfBirth?.message ?? '')}
-                  </span>
-                </label>
-                <label>
-                  {tr('Licence number')}
-                  <input {...form.register('driverLicenseNumber')} />
-                  <span className="field-error">
-                    {tr(form.formState.errors.driverLicenseNumber?.message ?? '')}
-                  </span>
-                </label>
-                <label>
-                  {tr('Licence valid until')}
-                  <input type="date" {...form.register('driverLicenseValidUntil')} />
-                  <span className="field-error">
-                    {tr(form.formState.errors.driverLicenseValidUntil?.message ?? '')}
-                  </span>
-                </label>
-              </div>
-
-              <fieldset className="checkbox-grid">
-                <legend className="eyebrow">{tr('Licence categories')}</legend>
-                {LICENSE_CATEGORIES.map((category) => (
-                  <label key={category}>
-                    <input
-                      type="checkbox"
-                      value={category}
-                      {...form.register('driverLicenseCategories')}
-                    />{' '}
-                    {category}
-                  </label>
-                ))}
-              </fieldset>
-              <span className="field-error">
-                {tr(form.formState.errors.driverLicenseCategories?.message ?? '')}
-              </span>
-
-              {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
-              {isSaved && <div className="success-inline">{tr('Profile saved.')}</div>}
-
-              <button
-                className="button button-primary"
-                type="submit"
-                disabled={saveMutation.isPending}
+            <wa-card>
+              <form
+                className="wa-stack wa-gap-m"
+                onSubmit={(event) => {
+                  void submit(event);
+                }}
               >
-                {tr(saveMutation.isPending ? 'Saving…' : 'Save profile')}
-              </button>
-            </form>
+                <div className="form-grid">
+                  <label>
+                    {tr('Phone')}
+                    <input placeholder="+420 123 456 789" {...form.register('phone')} />
+                    <span className="field-error">
+                      {tr(form.formState.errors.phone?.message ?? '')}
+                    </span>
+                  </label>
+                  <label>
+                    {tr('Date of birth')}
+                    <input type="date" {...form.register('dateOfBirth')} />
+                    <span className="field-error">
+                      {tr(form.formState.errors.dateOfBirth?.message ?? '')}
+                    </span>
+                  </label>
+                  <label>
+                    {tr('Licence number')}
+                    <input {...form.register('driverLicenseNumber')} />
+                    <span className="field-error">
+                      {tr(form.formState.errors.driverLicenseNumber?.message ?? '')}
+                    </span>
+                  </label>
+                  <label>
+                    {tr('Licence valid until')}
+                    <input type="date" {...form.register('driverLicenseValidUntil')} />
+                    <span className="field-error">
+                      {tr(form.formState.errors.driverLicenseValidUntil?.message ?? '')}
+                    </span>
+                  </label>
+                </div>
+
+                <fieldset className="checkbox-grid">
+                  <legend className="eyebrow">{tr('Licence categories')}</legend>
+                  {LICENSE_CATEGORIES.map((category) => (
+                    <label key={category}>
+                      <input
+                        type="checkbox"
+                        value={category}
+                        {...form.register('driverLicenseCategories')}
+                      />{' '}
+                      {category}
+                    </label>
+                  ))}
+                </fieldset>
+                <span className="field-error">
+                  {tr(form.formState.errors.driverLicenseCategories?.message ?? '')}
+                </span>
+
+                {errorMessage !== null && (
+                  <wa-callout variant="danger" role="alert">
+                    <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+                    {errorMessage}
+                  </wa-callout>
+                )}
+                {isSaved && (
+                  <wa-callout variant="success">
+                    <wa-icon slot="icon" name="circle-check"></wa-icon>
+                    {tr('Profile saved.')}
+                  </wa-callout>
+                )}
+
+                <button
+                  className="wa-brand wa-filled"
+                  type="submit"
+                  disabled={saveMutation.isPending}
+                >
+                  <wa-icon name="floppy-disk"></wa-icon>
+                  <span>{tr(saveMutation.isPending ? 'Saving…' : 'Save profile')}</span>
+                </button>
+              </form>
+            </wa-card>
           </>
         )}
       </QueryPanel>

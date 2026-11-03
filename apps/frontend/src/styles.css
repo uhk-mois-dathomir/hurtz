@@ -1,951 +1,318 @@
-:root {
-  /* Design tokens: every new rule reads colour, radius and spacing from here. */
-  --color-text: #111827;
-  --color-muted: #6b7280;
-  --color-background: #f5f7fb;
-  --color-surface: #fff;
-  --color-border: #e5e7eb;
-  --color-border-strong: #d1d5db;
-  --color-primary: #facc15;
-  --color-primary-strong: #ca8a04;
-  --color-danger: #b91c1c;
+/**
+ * Application styles on top of Web Awesome.
+ *
+ * Web Awesome owns the design tokens, the native element styles and the layout
+ * utilities, so this file only holds the recipes that are specific to Hurtz:
+ * the header bar, the catalogue hero, the data grids and the map. Everything
+ * here reads from `--wa-*` tokens; no literal colours, spacing or radii.
+ */
 
-  --radius-control: 11px;
-  --radius-card: 22px;
-
-  --space-1: 0.5rem;
-  --space-2: 1rem;
-  --space-3: 1.5rem;
-
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
-  color: var(--color-text);
-  background: var(--color-background);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-
-* {
-  box-sizing: border-box;
-}
-
+/* Web Awesome resets these through `:has(wa-page)`; stated explicitly because
+   that selector is the only thing standing between us and a scroll gap. */
+html,
 body {
+  min-height: 100%;
   margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at 80% -10%, rgba(250, 204, 21, 0.16), transparent 32rem), #f5f7fb;
+  padding: 0;
 }
 
-button,
-input,
-select {
-  font: inherit;
+/* #region Application shell ~~~~~~~~~~~~~~~~ */
+
+/* Only the banner, header and subheader parts paint a background, so the main
+   region carries its own. The page owns its gutter instead of the default
+   padding, which would inset the hero from the viewport edge. */
+wa-page main {
+  padding: 0;
+  background-color: var(--wa-color-surface-lowered);
 }
 
-a {
-  color: inherit;
-}
-
-h1,
-h2,
-p {
-  margin-top: 0;
-}
-
-h1 {
-  margin-bottom: 0.65rem;
-  font-size: clamp(2rem, 4vw, 3.6rem);
-  line-height: 1.02;
-  letter-spacing: -0.045em;
-}
-
-h2 {
-  margin-bottom: 0.5rem;
-  letter-spacing: -0.025em;
-}
-
-.app-shell {
-  min-height: 100vh;
-}
-
-.topbar {
-  position: sticky;
-  z-index: 1000;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-  min-height: 70px;
-  padding: 0 4vw;
-  border-bottom: 1px solid rgba(17, 24, 39, 0.08);
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(18px);
-}
-
-.brand {
-  text-decoration: none;
-  font-size: 1.25rem;
-  font-weight: 900;
-  letter-spacing: -0.06em;
-}
-
-.nav-links {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  flex: 1;
-  flex-wrap: wrap;
-}
-
-.nav-links a {
-  padding: 0.4rem 0;
-  border-bottom: 2px solid transparent;
-  text-decoration: none;
-  color: var(--color-muted);
-  font-weight: 650;
-}
-
-.nav-links a.active {
-  border-bottom-color: var(--color-primary-strong);
-  color: var(--color-text);
-}
-
-/* Only a label for the admin block inside the mobile menu; on the desktop bar
-   the groups read as one row and the label would be noise. */
-.nav-group-label {
+/* The header links belong in the bar on desktop and in the drawer on mobile;
+   each copy is hidden in the view it does not belong to. */
+wa-page[view='mobile'] .header-nav {
   display: none;
 }
 
-.nav-toggle {
+wa-page[view='desktop']::part(navigation) {
   display: none;
-  min-height: 40px;
-  margin-left: auto;
-  padding: 0.4rem 0.8rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  cursor: pointer;
-  font-weight: 800;
-}
-
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  z-index: 1100;
-  padding: 0.6rem 1rem;
-  border-radius: var(--radius-control);
-  background: var(--color-text);
-  color: var(--color-surface);
-  font-weight: 800;
-}
-
-.skip-link:focus {
-  left: 1rem;
-  top: 0.6rem;
-}
-
-.pill,
-.status {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .page-container {
-  width: min(1440px, 92vw);
-  margin: 0 auto;
-  padding: 3.5rem 0 5rem;
+  width: min(1440px, 100%);
+  margin-inline: auto;
+  padding: var(--wa-space-2xl) var(--wa-space-l) var(--wa-space-4xl);
 }
 
-.stack-md > * + * {
-  margin-top: 1rem;
+.app-header {
+  gap: var(--wa-space-l);
+  padding: var(--wa-space-s) var(--wa-space-l);
 }
 
-.stack-lg > * + * {
-  margin-top: 2rem;
+.brand {
+  color: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-heading);
+  font-size: var(--wa-font-size-l);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.02em;
+  text-decoration: none;
 }
 
-.hero,
-.fleet-header,
-.admin-heading,
-.section-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 2rem;
-  align-items: flex-end;
+.brand wa-icon {
+  color: var(--wa-color-brand-fill-loud);
 }
+
+.nav-link {
+  padding-block: var(--wa-space-3xs);
+  border-block-end: var(--wa-border-width-m) solid transparent;
+  color: var(--wa-color-text-quiet);
+  font-weight: var(--wa-font-weight-action);
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--wa-color-text-normal);
+}
+
+.nav-link.active {
+  border-block-end-color: var(--wa-color-brand-border-loud);
+  color: var(--wa-color-text-normal);
+}
+
+/* The drawer stacks the links, so the underline of the desktop bar would read
+   as a divider instead of a selection. */
+.drawer-nav .nav-link {
+  padding-block: var(--wa-space-xs);
+  border-block-end-color: var(--wa-color-surface-border);
+}
+
+.drawer-nav .nav-link.active {
+  border-block-end-color: var(--wa-color-brand-border-loud);
+}
+
+.nav-group-label {
+  margin-block-start: var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.language-switch select {
+  width: auto;
+}
+
+/* #endregion */
+
+/* #region Catalogue hero ~~~~~~~~~~~~~~~~~~~ */
 
 .hero {
-  min-height: 260px;
-  padding: 3rem;
-  border-radius: 32px;
-  background: #111827;
-  color: #fff;
-  overflow: hidden;
+  padding: var(--wa-space-2xl);
+  border-radius: var(--wa-border-radius-l);
+  background-color: var(--wa-color-neutral-fill-loud);
+  color: var(--wa-color-neutral-on-loud);
 }
 
-.hero-copy {
-  max-width: 700px;
-  margin-bottom: 0;
-  color: #cbd5e1;
-  font-size: 1.05rem;
-  line-height: 1.65;
+.hero h1 {
+  margin-block: 0 var(--wa-space-xs);
+  font-size: var(--wa-font-size-4xl);
+}
+
+.hero p {
+  max-width: 60ch;
+  color: inherit;
+  opacity: 0.85;
 }
 
 .hero-stat {
-  display: grid;
-  flex: 0 0 auto;
-  min-width: 170px;
-  padding: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.08);
+  min-width: 10rem;
+  padding: var(--wa-space-l);
+  border: var(--wa-border-width-s) solid var(--wa-color-neutral-border-loud);
+  border-radius: var(--wa-border-radius-m);
 }
 
 .hero-stat strong {
-  font-size: 3rem;
+  display: block;
+  font-size: var(--wa-font-size-3xl);
   line-height: 1;
 }
 
-.hero-stat span {
-  margin-top: 0.35rem;
-  color: #cbd5e1;
-}
-
 .eyebrow {
-  margin-bottom: 0.6rem;
-  color: #ca8a04;
-  font-size: 0.75rem;
-  font-weight: 900;
+  margin-block-end: var(--wa-space-2xs);
+  color: var(--wa-color-brand-fill-loud);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-bold);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
-.filter-card,
-.admin-filter-card,
-.form-card,
-.summary-card,
-.detail-card,
-.fleet-editor,
-.map-card,
-.table-card,
-.inline-search,
-.panel,
-.error-panel,
-.success-card,
-.weather-card,
-.metric-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.05);
+/* #endregion */
+
+/* #region Forms ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
+
+.field-error {
+  display: block;
+  min-height: 1lh;
+  margin-block-start: var(--wa-space-3xs);
+  color: var(--wa-color-danger-on-quiet);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-normal);
 }
 
-.filter-card {
+.form-grid,
+.filter-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: var(--wa-space-m);
   align-items: end;
 }
 
-.admin-filter-card {
-  display: grid;
-  grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)) auto;
-  gap: 1rem;
-  padding: 1.25rem;
-  align-items: end;
+.form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
 }
 
-.filter-branch {
+.filter-grid {
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.filter-grid-wide {
   grid-column: span 2;
 }
 
-label {
+/* Licence categories are many short options; packing them beats a form grid. */
+.checkbox-grid {
   display: grid;
-  gap: 0.45rem;
-  color: #374151;
-  font-size: 0.82rem;
-  font-weight: 800;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: var(--wa-space-2xs);
 }
 
-input,
-select {
-  width: 100%;
-  min-height: 44px;
-  padding: 0.65rem 0.8rem;
-  border: 1px solid #d1d5db;
-  border-radius: 11px;
-  background: #fff;
-  color: #111827;
-  outline: none;
-}
+/* #endregion */
 
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--color-primary-strong);
-  box-shadow: 0 0 0 3px rgba(202, 138, 4, 0.12);
-}
-
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-summary:focus-visible,
-[tabindex]:focus-visible {
-  outline: 3px solid var(--color-primary-strong);
-  outline-offset: 2px;
-}
-
-textarea {
-  width: 100%;
-  min-height: 96px;
-  padding: 0.65rem 0.8rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  resize: vertical;
-}
-
-.field-error {
-  min-height: 1em;
-  color: #b91c1c;
-  font-size: 0.73rem;
-  font-weight: 600;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0.65rem 1rem;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  cursor: pointer;
-  text-decoration: none;
-  font-weight: 800;
-  transition:
-    transform 120ms ease,
-    opacity 120ms ease;
-}
-
-.button:hover {
-  transform: translateY(-1px);
-}
-
-.button:disabled {
-  cursor: wait;
-  opacity: 0.55;
-}
-
-.button-primary {
-  background: #facc15;
-  color: #111827;
-}
-
-.button-secondary {
-  border-color: #d1d5db;
-  background: #fff;
-  color: #111827;
-}
+/* #region Catalogue and detail layouts ~~~~~~ */
 
 .vehicle-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: var(--wa-space-l);
 }
 
-.vehicle-card {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto auto;
-  gap: 1.25rem;
-  min-height: 280px;
-  padding: 1.5rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 16px 50px rgba(15, 23, 42, 0.05);
-}
-
-.vehicle-card-photo-link {
-  display: block;
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.vehicle-card-photo {
+.vehicle-photo {
   display: block;
   width: 100%;
-  height: 180px;
+  height: 11rem;
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
   object-fit: cover;
-  background: #f1f5f9;
 }
 
-.vehicle-card-photo-empty {
-  background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+.vehicle-photo-link {
+  display: block;
 }
 
-.vehicle-card-topline,
-.card-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: center;
-}
-
-.pill {
-  padding: 0.3rem 0.55rem;
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.muted {
-  color: #6b7280;
-  line-height: 1.55;
-}
-
-.vehicle-price {
-  display: flex;
-  gap: 0.35rem;
-  align-items: baseline;
-  margin-top: auto;
-}
-
-.vehicle-price strong,
-.price-large {
-  font-size: 1.45rem;
-  letter-spacing: -0.03em;
-}
-
-.vehicle-price span {
-  color: #6b7280;
-}
-
-.card-actions .button {
-  flex: 1;
-}
-
-.panel,
-.error-panel,
-.success-card {
-  padding: 1.5rem;
-}
-
-.error-panel {
-  border-color: #fecaca;
-  background: #fef2f2;
-  color: #991b1b;
-}
-
-.success-inline {
-  padding: 0.75rem 0.9rem;
-  border-radius: 10px;
-  background: #ecfdf5;
-  color: #065f46;
-  font-weight: 700;
-}
-
-.success-card {
-  max-width: 720px;
-  margin: 4rem auto;
-  padding: 2.5rem;
-}
-
-.detail-layout,
-.checkout-layout,
-.fleet-grid {
+.detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1.15fr) minmax(21rem, 0.85fr);
+  gap: var(--wa-space-l);
+  align-items: start;
 }
 
-.vehicle-gallery figure {
+.sticky-summary {
+  position: sticky;
+  top: var(--wa-space-2xl);
+}
+
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--wa-space-2xs);
   margin: 0;
 }
 
-.vehicle-gallery img {
-  display: block;
-  width: 100%;
-  max-height: 520px;
-  object-fit: contain;
-  border-radius: 20px;
-}
-
-.vehicle-gallery figcaption {
-  padding: 0.5rem 0;
-}
-
-.detail-card,
-.summary-card,
-.form-card,
-.fleet-editor {
-  padding: 2rem;
-}
-
-.spec-grid,
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.spec-grid div {
-  padding: 1rem;
-  border-radius: 14px;
-  background: #f8fafc;
+.spec-grid > div {
+  padding: var(--wa-space-s);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
 }
 
 .spec-grid dt {
-  color: #6b7280;
-  font-size: 0.75rem;
-  font-weight: 700;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
 }
 
 .spec-grid dd {
-  margin: 0.3rem 0 0;
-  font-weight: 850;
+  margin: var(--wa-space-3xs) 0 0;
+  font-weight: var(--wa-font-weight-semibold);
 }
 
-.weather-card {
-  padding: 1.25rem;
+.price-large {
+  font-size: var(--wa-font-size-2xl);
+}
+
+.gallery-image {
+  width: 100%;
+  max-height: 32rem;
+  border-radius: var(--wa-border-radius-m);
+  object-fit: contain;
 }
 
 .weather-days {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--wa-space-2xs);
 }
 
-.weather-days div {
+.weather-days > div {
+  padding: var(--wa-space-s);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+/* #endregion */
+
+/* #region Administration ~~~~~~~~~~~~~~~~~~~~ */
+
+.metric-grid {
   display: grid;
-  gap: 0.3rem;
-  padding: 0.85rem;
-  border-radius: 14px;
-  background: #f8fafc;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--wa-space-m);
 }
 
-.weather-days span,
-.weather-days small {
-  color: #6b7280;
+.metric-value {
+  display: block;
+  font-size: var(--wa-font-size-3xl);
+  font-weight: var(--wa-font-weight-bold);
+  line-height: 1;
 }
 
-.checkout-layout {
+.data-table {
+  width: 100%;
+}
+
+.data-table tbody tr.is-selected {
+  background-color: var(--wa-color-brand-fill-quiet);
+}
+
+.data-table .cell-sub {
+  display: block;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.fleet-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(21rem, 0.85fr);
+  gap: var(--wa-space-l);
   align-items: start;
-}
-
-.summary-card {
-  position: sticky;
-  top: 95px;
-}
-
-.inline-search {
-  display: flex;
-  gap: 1rem;
-  padding: 1.25rem;
-  align-items: end;
-}
-
-.inline-search label {
-  flex: 1;
-}
-
-.reservation-list {
-  display: grid;
-  gap: 1rem;
-}
-
-.reservation-card {
-  display: grid;
-  grid-template-columns: 1.2fr 1.4fr auto;
-  gap: 1.5rem;
-  align-items: center;
-  padding: 1.35rem 1.5rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 18px;
-  background: #fff;
-}
-
-.reservation-card h2 {
-  margin-top: 0.6rem;
-}
-
-.reservation-arrow {
-  margin: 0 0.7rem;
-  color: #9ca3af;
-}
-
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.metric-card {
-  display: grid;
-  gap: 0.35rem;
-  padding: 1.4rem;
-}
-
-.metric-card span {
-  color: #6b7280;
-  font-size: 0.78rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.metric-card strong {
-  font-size: clamp(1.7rem, 3vw, 2.7rem);
-  letter-spacing: -0.04em;
-}
-
-.metric-card small {
-  color: #9ca3af;
-}
-
-.section-heading {
-  padding: 1.2rem 1.2rem 0;
-}
-
-.section-heading a {
-  color: #92400e;
-  font-weight: 800;
-}
-
-.fleet-kpis {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.fleet-kpis div {
-  display: grid;
-  min-width: 115px;
-  padding: 1rem;
-  border-radius: 16px;
-  background: #111827;
-  color: #fff;
-}
-
-.fleet-kpis strong {
-  font-size: 1.75rem;
-}
-
-.fleet-kpis span {
-  color: #9ca3af;
-  font-size: 0.78rem;
-}
-
-.map-card {
-  overflow: hidden;
-  padding: 0;
 }
 
 .fleet-map {
   width: 100%;
-  min-height: 520px;
-}
-
-.fleet-editor {
-  min-height: 520px;
-}
-
-.empty-selection {
-  display: grid;
-  min-height: 440px;
-  align-content: center;
-}
-
-.table-card {
-  overflow-x: auto;
-}
-
-.fleet-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.fleet-table th,
-.fleet-table td {
-  padding: 1rem 1.2rem;
-  border-bottom: 1px solid #eef0f3;
-  text-align: left;
-}
-
-.fleet-table th {
-  color: #6b7280;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.fleet-table tbody tr:hover,
-.fleet-table tbody tr.is-selected {
-  background: #fffbeb;
-}
-
-.fleet-table td:first-child {
-  display: grid;
-}
-
-.fleet-table td:first-child span {
-  color: #9ca3af;
-  font-size: 0.75rem;
-}
-
-.status {
-  padding: 0.32rem 0.55rem;
-}
-
-.status-available,
-.status-completed {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.status-rented {
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.status-maintenance,
-.status-confirmed {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.status-no_show {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.status-inactive,
-.status-cancelled {
-  background: #f3f4f6;
-  color: #4b5563;
-}
-
-@media (max-width: 1150px) {
-  .admin-filter-card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dashboard-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 1050px) {
-  .filter-card,
-  .vehicle-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .detail-layout,
-  .checkout-layout,
-  .fleet-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .summary-card {
-    position: static;
-  }
-}
-
-@media (max-width: 720px) {
-  .topbar {
-    gap: 1rem;
-    padding: 0 1rem;
-  }
-
-  .nav-toggle {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  /* The bar collapses into a panel below the header: every item stays reachable
-     by pointer and by keyboard instead of scrolling sideways out of sight. */
-  .nav-links {
-    display: none;
-  }
-
-  .nav-links.is-open {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.2rem;
-    padding: 0.8rem 1rem 1.2rem;
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface);
-    box-shadow: 0 18px 30px rgba(17, 24, 39, 0.12);
-  }
-
-  .nav-links.is-open a {
-    padding: 0.7rem 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .nav-links.is-open a.active {
-    border-bottom-color: var(--color-primary-strong);
-  }
-
-  .nav-group-label {
-    display: block;
-    margin-top: 0.6rem;
-    color: var(--color-muted);
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  /* Tables keep their columns and scroll inside their card instead of forcing
-     the whole page sideways. */
-  .table-scroll,
-  .table-card,
-  .detail-card {
-    overflow-x: auto;
-  }
-
-  .page-container {
-    width: min(94vw, 100%);
-    padding-top: 1.5rem;
-  }
-
-  .hero,
-  .fleet-header,
-  .admin-heading,
-  .section-heading {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .hero {
-    padding: 1.6rem;
-  }
-
-  .filter-card,
-  .admin-filter-card,
-  .vehicle-grid,
-  .dashboard-grid,
-  .spec-grid,
-  .form-grid,
-  .weather-days {
-    grid-template-columns: 1fr;
-  }
-
-  .filter-branch {
-    grid-column: auto;
-  }
-
-  .reservation-card {
-    grid-template-columns: 1fr;
-  }
-
-  .inline-search {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .fleet-kpis {
-    overflow-x: auto;
-  }
-
-  .fleet-map {
-    min-height: 380px;
-  }
-}
-
-/* Licence category picker: many short options, so pack them instead of using
-   the two-column form grid. */
-.checkbox-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 0.5rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 14px;
-  padding: 1rem;
-}
-
-.checkbox-grid legend {
-  padding: 0 0.4rem;
-}
-
-.checkbox-grid label {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-weight: 600;
-}
-
-.stack-sm > * + * {
-  margin-top: var(--space-1);
-}
-
-/* Confirmation step for hard-to-reverse administrative actions. */
-.dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-2);
-  background: rgba(17, 24, 39, 0.45);
-}
-
-.dialog-card {
-  width: min(460px, 100%);
-  padding: var(--space-3);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: 0 24px 60px rgba(17, 24, 39, 0.28);
-}
-
-.dialog-card h2 {
-  font-size: 1.3rem;
-}
-
-.error-panel details {
-  font-size: 0.8rem;
-}
-
-.error-panel summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.error-panel code {
-  display: block;
-  margin-top: var(--space-1);
-  word-break: break-word;
+  min-height: 32rem;
 }
 
 .image-thumb {
-  width: 108px;
-  height: 72px;
-  border-radius: var(--radius-control);
-  background: var(--color-background);
+  width: 6.75rem;
+  height: 4.5rem;
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
   object-fit: cover;
 }
 
@@ -953,29 +320,49 @@ textarea {
   display: block;
   max-width: 28ch;
   overflow: hidden;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-muted);
-  font-size: 0.75rem;
 }
 
-.scope-note {
-  color: var(--color-muted);
-  font-size: 0.78rem;
+/* #endregion */
+
+/* #region Shared text treatments ~~~~~~~~~~~~ */
+
+.muted {
+  color: var(--wa-color-text-quiet);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* #endregion */
+
+@media (max-width: 60rem) {
+  .detail-layout,
+  .fleet-layout {
+    grid-template-columns: 1fr;
   }
-}
 
-.dialog-subject {
-  margin: 0;
-  font-weight: 800;
+  .sticky-summary {
+    position: static;
+  }
+
+  .filter-grid-wide {
+    grid-column: auto;
+  }
+
+  .hero {
+    padding: var(--wa-space-l);
+  }
+
+  .hero h1 {
+    font-size: var(--wa-font-size-2xl);
+  }
+
+  .page-container {
+    padding-inline: var(--wa-space-m);
+  }
 }

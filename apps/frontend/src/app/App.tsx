@@ -3,6 +3,7 @@ import { Link, Route, Routes } from 'react-router-dom';
 
 import { AppShell } from '../shared/components/AppShell';
 import { useLanguage } from '../shared/i18n/language';
+import { LoadingPanel } from '../shared/components/QueryPanel';
 import { RequireAuth } from '../shared/components/RequireAuth';
 import { AccountPage } from '../features/auth';
 
@@ -51,20 +52,23 @@ const AuditPage = lazy(async () => ({ default: (await import('../features/audit'
 function NotFoundPage() {
   const { t } = useLanguage();
   return (
-    <section className="panel stack-md">
-      <h1>{t('notFound')}</h1>
-      <p className="muted">{t('notFoundBody')}</p>
-      <Link className="button button-primary" to="/">
-        {t('back')}
-      </Link>
-    </section>
+    <wa-card>
+      <div className="wa-stack wa-gap-s wa-align-items-start">
+        <h1>{t('notFound')}</h1>
+        <p className="muted">{t('notFoundBody')}</p>
+        <Link className="wa-button wa-brand wa-filled" to="/">
+          <wa-icon name="arrow-left"></wa-icon>
+          <span>{t('back')}</span>
+        </Link>
+      </div>
+    </wa-card>
   );
 }
 
 export function App() {
   const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="panel">{t('loading')}</div>}>
+    <Suspense fallback={<LoadingPanel label={t('loading')} />}>
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<VehicleSearchPage />} />

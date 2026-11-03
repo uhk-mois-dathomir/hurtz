@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { Pagination } from '../../../shared/components/Pagination';
+import { StatusTag } from '../../../shared/components/StatusTag';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import {
   splitServerFieldErrors,
@@ -133,8 +134,8 @@ export function FleetPage() {
   const vehicles = fleetPage?.items ?? [];
 
   return (
-    <div className="stack-lg">
-      <section className="fleet-header">
+    <div className="wa-stack wa-gap-xl">
+      <section className="wa-split">
         <div>
           <p className="eyebrow">{tr('Admin · Fleet management')}</p>
           <h1>{tr('Fleet overview')}</h1>
@@ -142,30 +143,28 @@ export function FleetPage() {
             {tr('Location, availability state and current odometer in one place.')}
           </p>
         </div>
-        <div className="card-actions">
+        <div className="wa-cluster wa-gap-s">
           <button
-            className="button button-primary"
+            className="wa-brand wa-filled"
             type="button"
             aria-expanded={isCreateOpen}
             aria-controls="create-vehicle-form"
             onClick={() => setCreateOpen((open) => !open)}
           >
-            {tr(isCreateOpen ? 'Close new vehicle form' : 'Add vehicle')}
+            <wa-icon name={isCreateOpen ? 'xmark' : 'plus'}></wa-icon>
+            <span>{tr(isCreateOpen ? 'Close new vehicle form' : 'Add vehicle')}</span>
           </button>
-        </div>
-        <div className="fleet-kpis">
-          <div>
-            <strong>{fleetPage?.total ?? 0}</strong>
-            <span>{tr('vehicles')}</span>
-          </div>
-          <div>
-            <strong>{vehicles.filter((vehicle) => vehicle.status === 'AVAILABLE').length}</strong>
-            <span>{tr('available on this page')}</span>
-          </div>
-          <div>
-            <strong>{vehicles.filter((vehicle) => vehicle.status === 'MAINTENANCE').length}</strong>
-            <span>{tr('maintenance on this page')}</span>
-          </div>
+          <wa-tag variant="neutral" appearance="filled" pill>
+            {fleetPage?.total ?? 0} {tr('vehicles')}
+          </wa-tag>
+          <wa-tag variant="success" appearance="filled" pill>
+            {vehicles.filter((vehicle) => vehicle.status === 'AVAILABLE').length}{' '}
+            {tr('available on this page')}
+          </wa-tag>
+          <wa-tag variant="warning" appearance="filled" pill>
+            {vehicles.filter((vehicle) => vehicle.status === 'MAINTENANCE').length}{' '}
+            {tr('maintenance on this page')}
+          </wa-tag>
         </div>
       </section>
 
@@ -186,9 +185,9 @@ export function FleetPage() {
         isRetrying={fleetQuery.isFetching}
       >
         <>
-          <section className="fleet-grid">
-            <div className="map-card">
-              <p className="scope-note">
+          <section className="fleet-layout">
+            <wa-card>
+              <p slot="header" className="muted">
                 {tr(
                   'The map plots the vehicles on the current page only. Use the pagination below the table to reach the rest of the fleet.',
                 )}
@@ -198,10 +197,10 @@ export function FleetPage() {
                 selectedVehicleId={selectedVehicleId}
                 onSelect={setSelectedVehicleId}
               />
-            </div>
-            <aside className="fleet-editor">
+            </wa-card>
+            <wa-card>
               {selectedVehicle === undefined ? (
-                <div className="empty-selection">
+                <div className="wa-stack wa-gap-2xs">
                   <p className="eyebrow">{tr('Vehicle editor')}</p>
                   <h2>{tr('Select a car')}</h2>
                   <p className="muted">
@@ -212,7 +211,7 @@ export function FleetPage() {
                 </div>
               ) : (
                 <form
-                  className="stack-md"
+                  className="wa-stack wa-gap-m"
                   onSubmit={(event) => {
                     void form.handleSubmit(async (value) => {
                       setUpdateError(null);
@@ -258,7 +257,7 @@ export function FleetPage() {
                     </select>
                     {isOnRental && (
                       <span className="muted">
-                        {tr('Rented — cleared by the return workflow.')}
+                        {tr('Rented. The return workflow clears this state.')}
                       </span>
                     )}
                   </label>
@@ -279,25 +278,28 @@ export function FleetPage() {
                     </label>
                   </div>
                   {updateError !== null && (
-                    <div className="error-panel" role="alert">
+                    <wa-callout variant="danger" role="alert">
+                      <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
                       {updateError}
-                    </div>
+                    </wa-callout>
                   )}
                   {updateMutation.isSuccess && !form.formState.isDirty && (
-                    <div className="success-inline" role="status">
+                    <wa-callout variant="success" role="status">
+                      <wa-icon slot="icon" name="circle-check"></wa-icon>
                       {tr('Fleet data saved.')}
-                    </div>
+                    </wa-callout>
                   )}
-                  <div className="card-actions">
+                  <div className="wa-cluster wa-gap-s">
                     <button
-                      className="button button-primary"
+                      className="wa-brand wa-filled"
                       type="submit"
                       disabled={updateMutation.isPending}
                     >
-                      {tr(updateMutation.isPending ? 'Saving…' : 'Save vehicle')}
+                      <wa-icon name="floppy-disk"></wa-icon>
+                      <span>{tr(updateMutation.isPending ? 'Saving…' : 'Save vehicle')}</span>
                     </button>
                     <Link
-                      className="button button-secondary"
+                      className="wa-button wa-neutral wa-outlined"
                       to={`/admin/fleet/${selectedVehicle.id}`}
                     >
                       {tr('Full detail')}
@@ -305,12 +307,12 @@ export function FleetPage() {
                   </div>
                 </form>
               )}
-            </aside>
+            </wa-card>
           </section>
 
-          <section className="table-card stack-md">
-            <div className="table-scroll">
-              <table className="fleet-table">
+          <section className="wa-stack wa-gap-m">
+            <wa-scroller>
+              <table className="data-table wa-zebra-rows wa-hover-rows wa-tabular-nums">
                 <thead>
                   <tr>
                     <th>{tr('Vehicle')}</th>
@@ -331,13 +333,11 @@ export function FleetPage() {
                         <strong>
                           {vehicle.make} {vehicle.model}
                         </strong>
-                        <span>{tr(vehicle.category)}</span>
+                        <span className="cell-sub">{tr(vehicle.category)}</span>
                       </td>
                       <td>{vehicle.branchName}</td>
                       <td>
-                        <span className={`status status-${vehicle.status.toLowerCase()}`}>
-                          {tr(vehicle.status)}
-                        </span>
+                        <StatusTag status={vehicle.status} />
                       </td>
                       <td>
                         {vehicle.odometerKm.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB')}{' '}
@@ -348,9 +348,9 @@ export function FleetPage() {
                         {tr('/ day')}
                       </td>
                       <td>
-                        <div className="card-actions">
+                        <div className="wa-cluster wa-gap-s">
                           <button
-                            className="button button-secondary"
+                            className="wa-neutral wa-outlined"
                             type="button"
                             aria-pressed={vehicle.id === selectedVehicleId}
                             onClick={() => setSelectedVehicleId(vehicle.id)}
@@ -358,7 +358,7 @@ export function FleetPage() {
                             {tr(vehicle.id === selectedVehicleId ? 'Selected' : 'Select')}
                           </button>
                           <Link
-                            className="button button-secondary"
+                            className="wa-button wa-neutral wa-outlined"
                             to={`/admin/fleet/${vehicle.id}`}
                           >
                             {tr('Open')}
@@ -369,7 +369,7 @@ export function FleetPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </wa-scroller>
             {fleetPage !== undefined && (
               <Pagination
                 page={fleetPage.page}

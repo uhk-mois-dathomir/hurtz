@@ -16,7 +16,7 @@ export function PaymentHistory({ reservationId }: { readonly reservationId: stri
     queryFn: () => getReservationPayments(reservationId, page),
   });
   return (
-    <section className="stack-md">
+    <section className="wa-stack wa-gap-m">
       <h3>{tr('Payment history')}</h3>
       <QueryPanel
         isPending={paymentsQuery.isPending}
@@ -27,22 +27,25 @@ export function PaymentHistory({ reservationId }: { readonly reservationId: stri
           <p className="muted">{tr('No payments recorded.')}</p>
         )}
         {paymentsQuery.data?.items.map((payment) => (
-          <article className="stack-md" key={payment.id}>
-            <strong>
-              {tr(payment.kind)} · {formatMoney(payment.amount, payment.currency)}
-            </strong>
-            <span>
-              {tr(payment.status)} · {tr(payment.method)}
-            </span>
-            <span>
-              {tr('Created')}: {formatDateTime(payment.createdAt)}
-            </span>
-            {payment.paidAt !== null && (
-              <span>
-                {tr('Paid')}: {formatDateTime(payment.paidAt)}
+          <wa-card key={payment.id} appearance="filled">
+            <div className="wa-stack wa-gap-2xs">
+              <div className="wa-split">
+                <strong>{tr(payment.kind)}</strong>
+                <strong>{formatMoney(payment.amount, payment.currency)}</strong>
+              </div>
+              <span className="muted">
+                {tr(payment.status)} · {tr(payment.method)}
               </span>
-            )}
-          </article>
+              <span className="muted">
+                {tr('Created')}: {formatDateTime(payment.createdAt)}
+              </span>
+              {payment.paidAt !== null && (
+                <span className="muted">
+                  {tr('Paid')}: {formatDateTime(payment.paidAt)}
+                </span>
+              )}
+            </div>
+          </wa-card>
         ))}
       </QueryPanel>
       {paymentsQuery.data !== undefined && (

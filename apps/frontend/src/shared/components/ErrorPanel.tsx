@@ -14,24 +14,27 @@ export function ErrorPanel({ error, onRetry, isRetrying = false }: ErrorPanelPro
   const described = describeError(error);
 
   return (
-    <div className="error-panel stack-sm" role="alert">
-      <p>{described.isLocalized ? described.message : t(described.message)}</p>
-      {described.detail !== undefined && (
-        <details>
-          <summary>{t('Technical detail')}</summary>
-          <code>{described.detail}</code>
-        </details>
-      )}
-      {onRetry !== undefined && (
-        <button
-          className="button button-secondary"
-          type="button"
-          onClick={onRetry}
-          disabled={isRetrying}
-        >
-          {isRetrying ? t('Retrying…') : t('Try again')}
-        </button>
-      )}
-    </div>
+    <wa-callout variant="danger" role="alert">
+      <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+      <div className="wa-stack wa-gap-xs">
+        <p>{described.isLocalized ? described.message : t(described.message)}</p>
+        {described.detail !== undefined && (
+          <wa-details summary={t('Technical detail')}>
+            <code className="wrap-anywhere">{described.detail}</code>
+          </wa-details>
+        )}
+        {onRetry !== undefined && (
+          <button
+            className="wa-outlined wa-danger wa-size-s"
+            type="button"
+            onClick={onRetry}
+            disabled={isRetrying}
+          >
+            <wa-icon name="rotate-right"></wa-icon>
+            <span>{isRetrying ? t('Retrying…') : t('Try again')}</span>
+          </button>
+        )}
+      </div>
+    </wa-callout>
   );
 }

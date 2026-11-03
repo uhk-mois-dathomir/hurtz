@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import type { Branch } from '../../../shared/api/types';
+import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { createBranch, getAllBranches, updateBranch } from '../api/branches.api';
 import { BranchForm, WEEKDAYS, type BranchFormOutput } from '../components/BranchForm';
 
@@ -21,7 +22,7 @@ function describeHours(branch: Branch, tr: (value: string) => string): string {
 }
 
 function describeCoordinates(branch: Branch): string {
-  if (branch.latitude === null || branch.longitude === null) return '—';
+  if (branch.latitude === null || branch.longitude === null) return EMPTY_VALUE;
   return `${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`;
 }
 
@@ -69,8 +70,8 @@ export function BranchesPage() {
   };
 
   return (
-    <div className="stack-lg">
-      <section className="admin-heading">
+    <div className="wa-stack wa-gap-xl">
+      <section className="wa-split">
         <div>
           <p className="eyebrow">{tr('Admin · Branches')}</p>
           <h1>{tr('Branches')}</h1>
@@ -82,7 +83,12 @@ export function BranchesPage() {
         </div>
       </section>
 
-      {actionError !== null && <div className="error-panel">{actionError}</div>}
+      {actionError !== null && (
+        <wa-callout variant="danger" role="alert">
+          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+          {actionError}
+        </wa-callout>
+      )}
 
       <QueryPanel
         isPending={branchesQuery.isPending}
@@ -91,9 +97,9 @@ export function BranchesPage() {
         onRetry={() => void branchesQuery.refetch()}
         isRetrying={branchesQuery.isFetching}
       >
-        <section className="table-card">
-          <div className="table-scroll">
-            <table className="fleet-table">
+        <wa-card>
+          <wa-scroller>
+            <table className="data-table wa-zebra-rows wa-hover-rows wa-tabular-nums">
               <thead>
                 <tr>
                   <th>{tr('Name')}</th>
@@ -112,25 +118,35 @@ export function BranchesPage() {
                     className={branch.name === selectedBranchName ? 'is-selected' : undefined}
                   >
                     <td>{branch.name}</td>
-                    <td>{branch.address ?? '—'}</td>
+                    <td>{branch.address ?? EMPTY_VALUE}</td>
                     <td>{describeCoordinates(branch)}</td>
                     <td>{branch.timeZone}</td>
                     <td>{describeHours(branch, tr)}</td>
-                    <td>{tr(branch.isActive ? 'Yes' : 'No')}</td>
                     <td>
-                      <div className="card-actions">
+                      <wa-tag
+                        variant={branch.isActive ? 'success' : 'neutral'}
+                        appearance="filled"
+                        size="s"
+                        pill
+                      >
+                        {tr(branch.isActive ? 'Yes' : 'No')}
+                      </wa-tag>
+                    </td>
+                    <td>
+                      <div className="wa-cluster wa-gap-s">
                         <button
-                          className="button button-secondary"
+                          className="wa-neutral wa-outlined"
                           type="button"
                           onClick={() => {
                             setActionError(null);
                             setSelectedBranchName(branch.name);
                           }}
                         >
-                          {tr('Edit')}
+                          <wa-icon name="pen"></wa-icon>
+                          <span>{tr('Edit')}</span>
                         </button>
                         <button
-                          className="button button-secondary"
+                          className="wa-neutral wa-outlined"
                           type="button"
                           disabled={toggleMutation.isPending}
                           onClick={() => {
@@ -150,8 +166,8 @@ export function BranchesPage() {
                 ))}
               </tbody>
             </table>
-          </div>
-        </section>
+          </wa-scroller>
+        </wa-card>
       </QueryPanel>
 
       {selectedBranch !== undefined && (

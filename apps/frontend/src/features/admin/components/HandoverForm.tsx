@@ -93,7 +93,7 @@ export function HandoverForm({
 
   return (
     <form
-      className="fleet-editor stack-md"
+      className="wa-stack wa-gap-m"
       onSubmit={(event) => {
         void submit(event);
       }}
@@ -129,13 +129,15 @@ export function HandoverForm({
           {tr(form.formState.errors.conditionNotes?.message ?? '')}
         </span>
       </label>
-      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
-      <button
-        className="button button-primary"
-        type="submit"
-        disabled={form.formState.isSubmitting}
-      >
-        {form.formState.isSubmitting ? tr('Saving…') : submitLabel}
+      {errorMessage !== null && (
+        <wa-callout variant="danger" role="alert">
+          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+          {errorMessage}
+        </wa-callout>
+      )}
+      <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+        <wa-icon name="key"></wa-icon>
+        <span>{form.formState.isSubmitting ? tr('Saving…') : submitLabel}</span>
       </button>
     </form>
   );

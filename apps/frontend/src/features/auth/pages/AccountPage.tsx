@@ -1,4 +1,3 @@
-import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -8,6 +7,7 @@ import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { getCurrentUser, login, logout, logoutAllSessions, register } from '../api/auth.api';
 import { announceSessionChange } from '../../../shared/auth/session-sync';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
@@ -60,50 +60,49 @@ export function AccountPage() {
 
   if (userQuery.data !== undefined) {
     return (
-      <div className="stack-lg">
-        <section className="form-card stack-md">
-          <h1>{tr('Account')}</h1>
-          <p>
-            {tr('Signed in as')} <strong>{userQuery.data.fullName}</strong> ({userQuery.data.email})
-          </p>
-          <p>
-            {tr('Role:')} {tr(userQuery.data.role)}
-          </p>
-          {signOutMutation.isError && (
-            <div className="error-panel">
-              {signOutMutation.error instanceof ApiError
-                ? signOutMutation.error.getLocalizedMessage()
-                : signOutMutation.error.message}
+      <div className="wa-stack wa-gap-xl">
+        <wa-card>
+          <div className="wa-stack wa-gap-m wa-align-items-start">
+            <div className="wa-cluster wa-gap-m">
+              <wa-avatar label={userQuery.data.fullName}>
+                <wa-icon slot="icon" name="user"></wa-icon>
+              </wa-avatar>
+              <div>
+                <h1>{tr('Account')}</h1>
+                <p className="muted">
+                  <strong>{userQuery.data.fullName}</strong> · {userQuery.data.email}
+                </p>
+              </div>
+              <wa-tag variant="brand" appearance="filled" pill>
+                {tr(userQuery.data.role)}
+              </wa-tag>
             </div>
-          )}
-          {signOutEverywhereMutation.isError && (
-            <div className="error-panel">
-              {signOutEverywhereMutation.error instanceof ApiError
-                ? signOutEverywhereMutation.error.getLocalizedMessage()
-                : signOutEverywhereMutation.error.message}
+            {signOutMutation.isError && <ErrorPanel error={signOutMutation.error} />}
+            {signOutEverywhereMutation.isError && (
+              <ErrorPanel error={signOutEverywhereMutation.error} />
+            )}
+            <div className="wa-cluster wa-gap-s">
+              <button
+                className="wa-neutral wa-outlined"
+                disabled={signOutMutation.isPending}
+                onClick={() => signOutMutation.mutate()}
+              >
+                <wa-icon name="right-from-bracket"></wa-icon>
+                <span>{tr('Sign out')}</span>
+              </button>
+              <button
+                className="wa-neutral wa-outlined"
+                disabled={signOutEverywhereMutation.isPending}
+                onClick={() => signOutEverywhereMutation.mutate()}
+              >
+                <wa-icon name="power-off"></wa-icon>
+                <span>{tr('Sign out everywhere')}</span>
+              </button>
             </div>
-          )}
-          <div className="card-actions">
-            <button
-              className="button button-secondary"
-              disabled={signOutMutation.isPending}
-              onClick={() => signOutMutation.mutate()}
-            >
-              {tr('Sign out')}
-            </button>
-            <button
-              className="button button-secondary"
-              disabled={signOutEverywhereMutation.isPending}
-              onClick={() => signOutEverywhereMutation.mutate()}
-            >
-              {tr('Sign out everywhere')}
-            </button>
           </div>
-        </section>
+        </wa-card>
 
-        <section className="form-card">
-          <ChangePasswordForm onChanged={endSession} />
-        </section>
+        <ChangePasswordForm onChanged={endSession} />
 
         <ConnectedAppsPanel />
       </div>
@@ -111,13 +110,15 @@ export function AccountPage() {
   }
 
   return (
-    <section className="form-card stack-md">
-      <h1>{tr(mode === 'login' ? 'Sign in' : 'Create an account')}</h1>
-      <p className="muted">
-        {tr('An account is required to book a car and manage your reservations.')}
-      </p>
+    <wa-card>
+      <div slot="header">
+        <h1>{tr(mode === 'login' ? 'Sign in' : 'Create an account')}</h1>
+        <p className="muted">
+          {tr('An account is required to book a car and manage your reservations.')}
+        </p>
+      </div>
       <form
-        className="stack-md"
+        className="wa-stack wa-gap-m"
         onSubmit={(event) => {
           event.preventDefault();
           signInMutation.mutate();
@@ -161,14 +162,21 @@ export function AccountPage() {
           />
           <span className="field-error">{tr(messageFor('password') ?? '')}</span>
         </label>
-        {summary !== null && <div className="error-panel">{summary}</div>}
-        <button type="submit" className="button button-primary" disabled={signInMutation.isPending}>
-          {tr(mode === 'login' ? 'Sign in' : 'Register')}
+        {summary !== null && (
+          <wa-callout variant="danger" role="alert">
+            <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+            {summary}
+          </wa-callout>
+        )}
+        <button type="submit" className="wa-brand wa-filled" disabled={signInMutation.isPending}>
+          <wa-icon name="right-to-bracket"></wa-icon>
+          <span>{tr(mode === 'login' ? 'Sign in' : 'Register')}</span>
         </button>
       </form>
       <button
+        slot="footer"
         type="button"
-        className="button button-secondary"
+        className="wa-neutral wa-plain"
         onClick={() => {
           setMode(mode === 'login' ? 'register' : 'login');
           signInMutation.reset();
@@ -176,6 +184,6 @@ export function AccountPage() {
       >
         {tr(mode === 'login' ? 'Create new account' : 'Already have an account? Sign in')}
       </button>
-    </section>
+    </wa-card>
   );
 }

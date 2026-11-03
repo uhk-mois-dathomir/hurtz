@@ -6,7 +6,7 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"],
+    "types": ["vite/client", "./node_modules/@awesome.me/webawesome/dist/custom-elements-jsx.d.ts"],
     "allowImportingTsExtensions": false,
     "noEmit": true
   },

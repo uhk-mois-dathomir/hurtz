@@ -6,6 +6,8 @@ import { z } from 'zod';
 
 import { ApiError } from '../../../shared/api/http';
 import type { Reservation } from '../../../shared/api/types';
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
+import { Interval } from '../../../shared/components/Interval';
 import { formatDateTime, toDateTimeLocal } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import {
@@ -95,7 +97,7 @@ export function ChangeReservationDatesForm({
 
   return (
     <form
-      className="stack-md"
+      className="wa-stack wa-gap-m"
       onSubmit={(event) => {
         void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
       }}
@@ -120,28 +122,13 @@ export function ChangeReservationDatesForm({
         </label>
       </div>
 
-      {quoteMutation.isError && (
-        <div className="error-panel">
-          {quoteMutation.error instanceof ApiError
-            ? quoteMutation.error.getLocalizedMessage()
-            : quoteMutation.error.message}
-        </div>
-      )}
-      {confirmMutation.isError && (
-        <div className="error-panel">
-          {confirmMutation.error instanceof ApiError
-            ? confirmMutation.error.getLocalizedMessage()
-            : confirmMutation.error.message}
-        </div>
-      )}
+      {quoteMutation.isError && <ErrorPanel error={quoteMutation.error} />}
+      {confirmMutation.isError && <ErrorPanel error={confirmMutation.error} />}
 
       {quote === undefined ? (
-        <button
-          className="button button-secondary"
-          type="submit"
-          disabled={quoteMutation.isPending}
-        >
-          {tr(quoteMutation.isPending ? 'Checking price…' : 'Show new price')}
+        <button className="wa-neutral wa-outlined" type="submit" disabled={quoteMutation.isPending}>
+          <wa-icon name="calculator"></wa-icon>
+          <span>{tr(quoteMutation.isPending ? 'Checking price…' : 'Show new price')}</span>
         </button>
       ) : (
         <>
@@ -149,8 +136,8 @@ export function ChangeReservationDatesForm({
             <div>
               <dt className="muted">{tr('New period')}</dt>
               <dd>
-                {formatDateTime(quote.startAt)} → {formatDateTime(quote.endAt)} · {quote.rentalDays}{' '}
-                {tr(quote.rentalDays === 1 ? 'day' : 'days')}
+                <Interval from={formatDateTime(quote.startAt)} to={formatDateTime(quote.endAt)} /> ·{' '}
+                {quote.rentalDays} {tr(quote.rentalDays === 1 ? 'day' : 'days')}
               </dd>
             </div>
             <div>
@@ -167,21 +154,20 @@ export function ChangeReservationDatesForm({
             </div>
           </dl>
           <p className="muted">
-            {tr(
-              'A lower total is not refunded automatically; the branch settles the difference.',
-            )}{' '}
+            {tr('A lower total is not refunded automatically; the branch settles the difference.')}
           </p>
-          <div className="card-actions">
+          <div className="wa-cluster wa-gap-s">
             <button
-              className="button button-primary"
+              className="wa-brand wa-filled"
               type="button"
               disabled={confirmMutation.isPending}
               onClick={() => confirmMutation.mutate(quote)}
             >
-              {tr(confirmMutation.isPending ? 'Applying…' : 'Confirm new dates')}
+              <wa-icon name="circle-check"></wa-icon>
+              <span>{tr(confirmMutation.isPending ? 'Applying…' : 'Confirm new dates')}</span>
             </button>
             <button
-              className="button button-secondary"
+              className="wa-neutral wa-outlined"
               type="button"
               onClick={() => {
                 quoteMutation.reset();

@@ -55,15 +55,15 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
       loadingLabel={tr('Loading payments…')}
     >
       {remainingCents === 0 ? (
-        <span>{tr('Fully refunded')}</span>
+        <span className="muted">{tr('Fully refunded')}</span>
       ) : (
         <form
-          className="stack-md"
+          className="wa-stack wa-gap-m"
           onSubmit={(event) => {
             void form.handleSubmit((values) => mutation.mutate(Number(values.amount)))(event);
           }}
         >
-          <span>
+          <span className="muted">
             {tr('Refundable')}: {formatMoney(remainingCents / 100, payment.currency)}
           </span>
           <label>
@@ -73,11 +73,11 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
               {tr(form.formState.errors.amount?.message ?? '')}
             </span>
           </label>
-          <button className="button button-secondary" type="submit" disabled={isDisabled}>
+          <button className="wa-neutral wa-outlined" type="submit" disabled={isDisabled}>
             {tr('Refund amount')}
           </button>
           <button
-            className="button button-secondary"
+            className="wa-neutral wa-outlined"
             type="button"
             disabled={isDisabled}
             onClick={() => mutation.mutate(remainingCents / 100)}
@@ -91,11 +91,12 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
         </form>
       )}
       {mutation.isError && (
-        <p className="error-panel" role="alert">
+        <wa-callout variant="danger" size="s" role="alert">
+          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
           {mutation.error instanceof ApiError
             ? mutation.error.getLocalizedMessage()
             : mutation.error.message}
-        </p>
+        </wa-callout>
       )}
     </QueryPanel>
   );

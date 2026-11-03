@@ -121,119 +121,135 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
   });
 
   return (
-    <form
-      className="form-card stack-md"
-      onSubmit={(event) => {
-        void submit(event);
-      }}
-    >
-      <div>
-        <p className="eyebrow">{tr('Fleet administration')}</p>
-        <h2>{tr('Add vehicle')}</h2>
-      </div>
-      <div className="form-grid">
-        <label>
-          {tr('Registration plate')}
-          <input {...form.register('registrationPlate')} />
-          <span className="field-error">
-            {tr(form.formState.errors.registrationPlate?.message ?? '')}
-          </span>
-        </label>
-        <label>
-          VIN
-          <input
-            maxLength={17}
-            placeholder="TMBJG7NE7L0123456"
-            autoComplete="off"
-            {...form.register('vin')}
-          />
-          <span className="field-error">{tr(form.formState.errors.vin?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Make')}
-          <input {...form.register('make')} />
-          <span className="field-error">{tr(form.formState.errors.make?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Model')}
-          <input {...form.register('model')} />
-          <span className="field-error">{tr(form.formState.errors.model?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Category')}
-          <select {...form.register('category')}>
-            {CATEGORY_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {tr(label)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {tr('Transmission')}
-          <select {...form.register('transmission')}>
-            {TRANSMISSION_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {tr(label)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {tr('Fuel')}
-          <select {...form.register('fuelType')}>
-            {FUEL_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {tr(label)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {tr('Seats')}
-          <input inputMode="numeric" {...form.register('seats')} />
-          <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Daily rate (CZK)')}
-          <input inputMode="decimal" {...form.register('dailyRate')} />
-          <span className="field-error">{tr(form.formState.errors.dailyRate?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Odometer (km)')}
-          <input inputMode="numeric" {...form.register('odometerKm')} />
-          <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Branch')}
-          <input {...form.register('branchName')} />
-          <span className="field-error">{tr(form.formState.errors.branchName?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Status')}
-          <select {...form.register('status')}>
-            {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {tr(label)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {tr('Latitude')}
-          <input inputMode="decimal" {...form.register('latitude')} />
-          <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Longitude')}
-          <input inputMode="decimal" {...form.register('longitude')} />
-          <span className="field-error">{tr(form.formState.errors.longitude?.message ?? '')}</span>
-        </label>
-      </div>
-      {errorMessage !== null && <div className="error-panel">{errorMessage}</div>}
-      <button className="button button-primary" type="submit" disabled={isPending}>
-        {tr(isPending ? 'Adding vehicle…' : 'Add vehicle')}
-      </button>
-    </form>
+    <wa-card>
+      <form
+        className="wa-stack wa-gap-m"
+        onSubmit={(event) => {
+          void submit(event);
+        }}
+      >
+        <div>
+          <p className="eyebrow">{tr('Fleet administration')}</p>
+          <h2>{tr('Add vehicle')}</h2>
+        </div>
+        <div className="form-grid">
+          <label>
+            {tr('Registration plate')}
+            <input {...form.register('registrationPlate')} />
+            <span className="field-error">
+              {tr(form.formState.errors.registrationPlate?.message ?? '')}
+            </span>
+          </label>
+          <label>
+            VIN
+            <input
+              maxLength={17}
+              placeholder="TMBJG7NE7L0123456"
+              autoComplete="off"
+              {...form.register('vin')}
+            />
+            <span className="field-error">{tr(form.formState.errors.vin?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Make')}
+            <input {...form.register('make')} />
+            <span className="field-error">{tr(form.formState.errors.make?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Model')}
+            <input {...form.register('model')} />
+            <span className="field-error">{tr(form.formState.errors.model?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Category')}
+            <select {...form.register('category')}>
+              {CATEGORY_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {tr(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {tr('Transmission')}
+            <select {...form.register('transmission')}>
+              {TRANSMISSION_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {tr(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {tr('Fuel')}
+            <select {...form.register('fuelType')}>
+              {FUEL_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {tr(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {tr('Seats')}
+            <input inputMode="numeric" {...form.register('seats')} />
+            <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Daily rate (CZK)')}
+            <input inputMode="decimal" {...form.register('dailyRate')} />
+            <span className="field-error">
+              {tr(form.formState.errors.dailyRate?.message ?? '')}
+            </span>
+          </label>
+          <label>
+            {tr('Odometer (km)')}
+            <input inputMode="numeric" {...form.register('odometerKm')} />
+            <span className="field-error">
+              {tr(form.formState.errors.odometerKm?.message ?? '')}
+            </span>
+          </label>
+          <label>
+            {tr('Branch')}
+            <input {...form.register('branchName')} />
+            <span className="field-error">
+              {tr(form.formState.errors.branchName?.message ?? '')}
+            </span>
+          </label>
+          <label>
+            {tr('Status')}
+            <select {...form.register('status')}>
+              {EDITABLE_STATUS_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {tr(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {tr('Latitude')}
+            <input inputMode="decimal" {...form.register('latitude')} />
+            <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Longitude')}
+            <input inputMode="decimal" {...form.register('longitude')} />
+            <span className="field-error">
+              {tr(form.formState.errors.longitude?.message ?? '')}
+            </span>
+          </label>
+        </div>
+        {errorMessage !== null && (
+          <wa-callout variant="danger" role="alert">
+            <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+            {errorMessage}
+          </wa-callout>
+        )}
+        <button className="wa-brand wa-filled" type="submit" disabled={isPending}>
+          <wa-icon name="plus"></wa-icon>
+          <span>{tr(isPending ? 'Adding vehicle…' : 'Add vehicle')}</span>
+        </button>
+      </form>
+    </wa-card>
   );
 }

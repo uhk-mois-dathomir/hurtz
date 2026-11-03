@@ -10,11 +10,15 @@ import type { VehicleThumbnail as VehicleThumbnailData } from '../../../shared/a
 export function VehicleThumbnail({ thumbnail }: { readonly thumbnail: VehicleThumbnailData }) {
   const [hasFailed, setHasFailed] = useState(false);
   if (thumbnail === null || hasFailed) {
-    return <div className="vehicle-card-photo vehicle-card-photo-empty" aria-hidden="true" />;
+    return (
+      <div className="vehicle-photo wa-frame:landscape" aria-hidden="true">
+        <wa-icon name="car-side"></wa-icon>
+      </div>
+    );
   }
   return (
     <img
-      className="vehicle-card-photo"
+      className="vehicle-photo"
       src={thumbnail.url}
       alt={thumbnail.description}
       loading="lazy"

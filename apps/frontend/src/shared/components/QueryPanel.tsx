@@ -21,12 +21,21 @@ export function QueryPanel({
   isRetrying,
   children,
 }: QueryPanelProps) {
-  if (isPending)
-    return (
-      <div className="panel" role="status">
-        {loadingLabel}
-      </div>
-    );
+  if (isPending) return <LoadingPanel label={loadingLabel} />;
   if (error !== null) return <ErrorPanel error={error} onRetry={onRetry} isRetrying={isRetrying} />;
   return <>{children}</>;
+}
+
+interface LoadingPanelProps {
+  readonly label: string;
+}
+
+/** The waiting state, shown wherever a section is still fetching its data. */
+export function LoadingPanel({ label }: LoadingPanelProps) {
+  return (
+    <div className="wa-cluster wa-gap-s" role="status">
+      <wa-spinner></wa-spinner>
+      <span className="muted">{label}</span>
+    </div>
+  );
 }

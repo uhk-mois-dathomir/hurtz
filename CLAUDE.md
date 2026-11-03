@@ -14,6 +14,7 @@ Hurtz is a car-rental Single Page Application. The application includes customer
 - Backend: NestJS + TypeORM + PostgreSQL.
 - Frontend: React + Vite + React Router.
 - Server state: TanStack Query.
+- Design system: Web Awesome (`@awesome.me/webawesome`). See the rules under "Web Awesome".
 - Forms: React Hook Form + Zod.
 - Database runs in Docker for local development.
 - API style: REST + OpenAPI/Swagger.
@@ -268,6 +269,35 @@ Better: load required vehicles in one query/batch.
 - Never enable TypeORM `synchronize: true` in production.
 - Do not edit a migration that has already been shared/applied; create a new migration.
 - Configure connection pooling deliberately.
+
+## Web Awesome
+
+Web Awesome is the frontend design system. It owns the design tokens, the native element
+styles and the layout utilities; this application only adds the recipes specific to Hurtz.
+
+- `src/shared/webawesome/webawesome.ts` imports the theme stylesheet and cherry-picks every
+  custom element the application uses. Register a new component there, not in a feature file.
+- Theme classes live on `<html>` in `index.html` (`wa-theme-default wa-palette-default
+wa-brand-yellow wa-light`).
+- Form controls stay native (`<input>`, `<select>`, `<textarea>`, `<button>`) and are styled by
+  Web Awesome's native styles plus its modifier classes (`wa-brand`, `wa-filled`, `wa-outlined`,
+  `wa-size-*`). React Hook Form binds them directly, and the form-associated `wa-*` controls are
+  not used. A link that looks like a button also carries `wa-button`.
+- Structural and feedback widgets are `wa-*` custom elements: `wa-page` for the shell, plus
+  `wa-card`, `wa-callout`, `wa-dialog`, `wa-tag`, `wa-tab-group`, `wa-pagination`, `wa-scroller`,
+  `wa-carousel`, `wa-spinner`, `wa-divider`, `wa-icon` and friends.
+- Custom elements never self-close: `<wa-icon></wa-icon>`, never `<wa-icon />`.
+- Layout comes from the utilities (`wa-stack`, `wa-cluster`, `wa-grid`, `wa-split`, `wa-flank`
+  plus `wa-gap-*`) before any hand-written flexbox or grid.
+- Every colour, space, radius and font size in `styles.css` reads a `--wa-*` token. No hex, `px`
+  or stray `rem` literals, and no palette tints where a semantic token exists.
+- Icons are Font Awesome Free through `<wa-icon name="…">`, resolved from the Font Awesome CDN.
+  Never use an emoji or a text glyph (`←`, `→`) as an icon.
+- `<wa-breadcrumb>` crashes under happy-dom and is not used.
+- Specs do not register the custom elements, so an unregistered `wa-*` element renders its
+  slotted light DOM and assertions read that. Drive `<wa-pagination>` through
+  `src/test/pagination.ts`; React binds `onwa-*` props with `addEventListener`, so a test can
+  dispatch the component's own event.
 
 ## React
 

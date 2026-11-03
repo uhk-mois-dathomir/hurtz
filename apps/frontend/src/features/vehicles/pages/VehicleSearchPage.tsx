@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { z } from 'zod';
 
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
+import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { VehicleThumbnail } from '../components/VehicleThumbnail';
 import { defaultRentalInterval } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
@@ -109,101 +110,102 @@ export function VehicleSearchPage() {
   }).toString();
 
   return (
-    <div className="stack-lg">
-      <section className="hero">
+    <div className="wa-stack wa-gap-xl">
+      <section className="hero wa-split">
         <div>
           <p className="eyebrow">{tr('Car rental, without the friction')}</p>
           <h1>{tr('Find the right car for the trip.')}</h1>
-          <p className="hero-copy">
-            {tr('Search by dates, vehicle, category, fuel, transmission, seats and price.')}
-          </p>
+          <p>{tr('Search by dates, vehicle, category, fuel, transmission, seats and price.')}</p>
         </div>
         <div className="hero-stat">
-          <strong>{vehiclesQuery.data?.total ?? '—'}</strong>
+          <strong>{vehiclesQuery.data?.total ?? 0}</strong>
           <span>{tr('available cars')}</span>
         </div>
       </section>
 
-      <form
-        className="filter-card"
-        onSubmit={(event) => {
-          void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
-        }}
-      >
-        <label>
-          {tr('Pick-up')}
-          <input type="datetime-local" {...form.register('startAt')} />
-          <span className="field-error">{tr(form.formState.errors.startAt?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Return')}
-          <input type="datetime-local" {...form.register('endAt')} />
-          <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Vehicle')}
-          <input placeholder="Skoda Octavia" {...form.register('query')} />
-        </label>
-        <label>
-          {tr('Category')}
-          <select {...form.register('category')}>
-            <option value="">{tr('Any')}</option>
-            <option value="ECONOMY">{tr('Economy')}</option>
-            <option value="COMPACT">{tr('Compact')}</option>
-            <option value="SUV">SUV</option>
-            <option value="VAN">{tr('Van')}</option>
-            <option value="PREMIUM">Premium</option>
-          </select>
-        </label>
-        <label>
-          {tr('Transmission')}
-          <select {...form.register('transmission')}>
-            <option value="">{tr('Any')}</option>
-            <option value="AUTOMATIC">{tr('Automatic')}</option>
-            <option value="MANUAL">{tr('Manual')}</option>
-          </select>
-        </label>
-        <label>
-          {tr('Fuel')}
-          <select {...form.register('fuelType')}>
-            <option value="">{tr('Any')}</option>
-            <option value="PETROL">{tr('Petrol')}</option>
-            <option value="DIESEL">Diesel</option>
-            <option value="HYBRID">{tr('Hybrid')}</option>
-            <option value="ELECTRIC">{tr('Electric')}</option>
-          </select>
-        </label>
-        <label>
-          {tr('Minimum seats')}
-          <input inputMode="numeric" placeholder={tr('e.g. 5')} {...form.register('seats')} />
-          <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
-        </label>
-        <label>
-          {tr('Max daily price')}
-          <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
-          <span className="field-error">
-            {tr(form.formState.errors.maxDailyRate?.message ?? '')}
-          </span>
-        </label>
-        <label className="filter-branch">
-          {tr('Branch')}
-          <input
-            list="vehicle-branches"
-            placeholder={tr('Any branch')}
-            {...form.register('branch')}
-          />
-          <datalist id="vehicle-branches">
-            {branchesQuery.data?.map((branch) => (
-              <option key={branch} value={branch} />
-            ))}
-          </datalist>
-        </label>
-        <button className="button button-primary" type="submit">
-          {tr('Search cars')}
-        </button>
-      </form>
+      <wa-card>
+        <form
+          className="filter-grid"
+          onSubmit={(event) => {
+            void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
+          }}
+        >
+          <label>
+            {tr('Pick-up')}
+            <input type="datetime-local" {...form.register('startAt')} />
+            <span className="field-error">{tr(form.formState.errors.startAt?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Return')}
+            <input type="datetime-local" {...form.register('endAt')} />
+            <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Vehicle')}
+            <input placeholder="Skoda Octavia" {...form.register('query')} />
+          </label>
+          <label>
+            {tr('Category')}
+            <select {...form.register('category')}>
+              <option value="">{tr('Any')}</option>
+              <option value="ECONOMY">{tr('Economy')}</option>
+              <option value="COMPACT">{tr('Compact')}</option>
+              <option value="SUV">SUV</option>
+              <option value="VAN">{tr('Van')}</option>
+              <option value="PREMIUM">Premium</option>
+            </select>
+          </label>
+          <label>
+            {tr('Transmission')}
+            <select {...form.register('transmission')}>
+              <option value="">{tr('Any')}</option>
+              <option value="AUTOMATIC">{tr('Automatic')}</option>
+              <option value="MANUAL">{tr('Manual')}</option>
+            </select>
+          </label>
+          <label>
+            {tr('Fuel')}
+            <select {...form.register('fuelType')}>
+              <option value="">{tr('Any')}</option>
+              <option value="PETROL">{tr('Petrol')}</option>
+              <option value="DIESEL">Diesel</option>
+              <option value="HYBRID">{tr('Hybrid')}</option>
+              <option value="ELECTRIC">{tr('Electric')}</option>
+            </select>
+          </label>
+          <label>
+            {tr('Minimum seats')}
+            <input inputMode="numeric" placeholder={tr('e.g. 5')} {...form.register('seats')} />
+            <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
+          </label>
+          <label>
+            {tr('Max daily price')}
+            <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
+            <span className="field-error">
+              {tr(form.formState.errors.maxDailyRate?.message ?? '')}
+            </span>
+          </label>
+          <label className="filter-grid-wide">
+            {tr('Branch')}
+            <input
+              list="vehicle-branches"
+              placeholder={tr('Any branch')}
+              {...form.register('branch')}
+            />
+            <datalist id="vehicle-branches">
+              {branchesQuery.data?.map((branch) => (
+                <option key={branch} value={branch} />
+              ))}
+            </datalist>
+          </label>
+          <button className="wa-brand wa-filled" type="submit">
+            <wa-icon name="magnifying-glass"></wa-icon>
+            <span>{tr('Search cars')}</span>
+          </button>
+        </form>
+      </wa-card>
 
-      {vehiclesQuery.isLoading && <div className="panel">{tr('Loading available cars…')}</div>}
+      {vehiclesQuery.isLoading && <LoadingPanel label={tr('Loading available cars…')} />}
       {vehiclesQuery.isError && (
         <ErrorPanel
           error={vehiclesQuery.error}
@@ -212,47 +214,72 @@ export function VehicleSearchPage() {
         />
       )}
       {vehicles?.length === 0 && (
-        <div className="panel">
+        <wa-callout variant="neutral">
+          <wa-icon slot="icon" name="car-burst"></wa-icon>
           {tr('No car matches these filters and dates. Try widening the search.')}
-        </div>
+        </wa-callout>
       )}
 
       <section className="vehicle-grid" aria-label={tr('Available vehicles')}>
         {vehicles?.map((vehicle) => (
-          <article className="vehicle-card" key={vehicle.id}>
-            <Link to={`/vehicles/${vehicle.id}`} className="vehicle-card-photo-link">
+          <wa-card key={vehicle.id}>
+            <Link
+              slot="media"
+              to={`/vehicles/${vehicle.id}`}
+              className="vehicle-photo-link"
+              aria-label={`${vehicle.make} ${vehicle.model}`}
+            >
               <VehicleThumbnail thumbnail={vehicle.thumbnail} />
             </Link>
-            <div className="vehicle-card-topline">
-              <span className="pill">{tr(vehicle.category)}</span>
-              <span>{vehicle.branchName}</span>
-            </div>
-            <div>
-              <h2>
-                {vehicle.make} {vehicle.model}
-              </h2>
-              <p className="muted">
-                {tr(vehicle.transmission).toLowerCase()} · {tr(vehicle.fuelType).toLowerCase()} ·{' '}
-                {vehicle.seats}
-                {tr('seats')}{' '}
+            <div className="wa-stack wa-gap-s">
+              <div className="wa-split">
+                <wa-tag variant="brand" appearance="filled" size="s" pill>
+                  {tr(vehicle.category)}
+                </wa-tag>
+                <span className="muted wa-cluster wa-gap-2xs">
+                  <wa-icon name="location-dot"></wa-icon>
+                  {vehicle.branchName}
+                </span>
+              </div>
+              <div>
+                <h2>
+                  {vehicle.make} {vehicle.model}
+                </h2>
+                <p className="muted wa-cluster wa-gap-s">
+                  <span className="wa-cluster wa-gap-3xs">
+                    <wa-icon name="gear"></wa-icon>
+                    {tr(vehicle.transmission).toLowerCase()}
+                  </span>
+                  <span className="wa-cluster wa-gap-3xs">
+                    <wa-icon name="gas-pump"></wa-icon>
+                    {tr(vehicle.fuelType).toLowerCase()}
+                  </span>
+                  <span className="wa-cluster wa-gap-3xs">
+                    <wa-icon name="user-group"></wa-icon>
+                    {vehicle.seats}
+                  </span>
+                </p>
+              </div>
+              <p className="wa-cluster wa-gap-3xs">
+                <strong className="price-large">
+                  {formatMoney(vehicle.dailyRate, vehicle.currency)}
+                </strong>
+                <span className="muted">{tr('/ day')}</span>
               </p>
             </div>
-            <div className="vehicle-price">
-              <strong>{formatMoney(vehicle.dailyRate, vehicle.currency)}</strong>
-              <span>{tr('/ day')}</span>
-            </div>
-            <div className="card-actions">
-              <Link className="button button-secondary" to={`/vehicles/${vehicle.id}`}>
+            <div slot="footer" className="wa-cluster wa-gap-s">
+              <Link className="wa-button wa-neutral wa-outlined" to={`/vehicles/${vehicle.id}`}>
                 {tr('Details')}
               </Link>
               <Link
-                className="button button-primary"
+                className="wa-button wa-brand wa-filled"
                 to={`/reserve/${vehicle.id}?${reserveSearch}`}
               >
-                {tr('Reserve')}
+                <wa-icon name="calendar-check"></wa-icon>
+                <span>{tr('Reserve')}</span>
               </Link>
             </div>
-          </article>
+          </wa-card>
         ))}
       </section>
       {vehiclesQuery.data !== undefined && (

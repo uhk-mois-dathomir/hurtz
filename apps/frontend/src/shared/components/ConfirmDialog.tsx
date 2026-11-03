@@ -1,5 +1,3 @@
-import { useEffect, useRef } from 'react';
-
 import { useT } from '../i18n/translate';
 
 interface ConfirmDialogProps {
@@ -20,8 +18,8 @@ const DEFAULT_CANCEL_LABEL = 'Keep as it is';
 
 /**
  * The confirmation step every hard-to-reverse administrative action goes
- * through. Rendered only while a decision is pending, so mounting owns the
- * focus move and Escape handling.
+ * through. Rendered only while a decision is pending, so the dialog owns focus,
+ * Escape and the backdrop for exactly as long as the question is open.
  */
 export function ConfirmDialog({
   title,
@@ -34,54 +32,38 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const tr = useT();
-  const confirmRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    confirmRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [onCancel]);
 
   return (
-    <div className="dialog-backdrop">
-      <div
-        className="dialog-card stack-md"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
-        aria-describedby="confirm-dialog-description"
-      >
-        <h2 id="confirm-dialog-title">{tr(title)}</h2>
-        {subject !== undefined && <p className="dialog-subject">{subject}</p>}
-        <p id="confirm-dialog-description" className="muted">
-          {tr(description)}
-        </p>
-        <div className="card-actions">
-          <button
-            className="button button-primary"
-            type="button"
-            ref={confirmRef}
-            disabled={isPending}
-            onClick={onConfirm}
-          >
-            {isPending ? tr('Working…') : tr(confirmLabel)}
-          </button>
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={isPending}
-            onClick={onCancel}
-          >
-            {tr(cancelLabel)}
-          </button>
-        </div>
+    <wa-dialog
+      open
+      label={tr(title)}
+      onwa-hide={() => {
+        if (!isPending) onCancel();
+      }}
+    >
+      <div className="wa-stack wa-gap-xs">
+        {subject !== undefined && <strong>{subject}</strong>}
+        <p className="muted">{tr(description)}</p>
       </div>
-    </div>
+      <button
+        slot="footer"
+        className="wa-brand wa-filled"
+        type="button"
+        autoFocus
+        disabled={isPending}
+        onClick={onConfirm}
+      >
+        {isPending ? tr('Working…') : tr(confirmLabel)}
+      </button>
+      <button
+        slot="footer"
+        className="wa-neutral wa-outlined"
+        type="button"
+        disabled={isPending}
+        onClick={onCancel}
+      >
+        {tr(cancelLabel)}
+      </button>
+    </wa-dialog>
   );
 }

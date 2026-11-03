@@ -1,6 +1,9 @@
 /** Czech UI translations. English source phrases and enum values are stable keys. */
 export const csText: Readonly<Record<string, string>> = {
   'Skip to content': 'Přejít na obsah',
+  Pagination: 'Stránkování',
+  'This area is reserved for administrator accounts.': 'Tato část je určena jen pro účty správců.',
+  'This area is reserved for customer accounts.': 'Tato část je určena jen pro zákaznické účty.',
   Menu: 'Nabídka',
   Administration: 'Administrace',
   'The server answered in a format this version of the application does not understand.':
@@ -233,8 +236,8 @@ export const csText: Readonly<Record<string, string>> = {
   'No maintenance planned.': 'Není naplánovaný žádný servis.',
   'No rental is overdue.': 'Žádný pronájem není po termínu.',
   'No photos yet.': 'Zatím žádné fotografie.',
-  'No period defined — the branch counts as closed all week and cannot be booked.':
-    'Žádný interval není zadán — pobočka je celý týden zavřená a nelze na ni rezervovat vozidla.',
+  'No period defined. The branch counts as closed all week and cannot be booked.':
+    'Žádný interval není zadán. Pobočka je celý týden zavřená a nelze na ni rezervovat vozidla.',
   'No payments recorded.': 'Zatím nejsou evidované žádné platby.',
   'No reservation matches the selected filters.': 'Žádná rezervace neodpovídá filtrům.',
   'No reservations found.': 'Nebyly nalezeny žádné rezervace.',
@@ -300,8 +303,8 @@ export const csText: Readonly<Record<string, string>> = {
   Search: 'Hledat',
   'Search bookings, narrow the operational queue and close finished rentals.':
     'Vyhledejte rezervace, filtrujte provozní přehled a uzavírejte dokončené pronájmy.',
-  'Search by dates, vehicle, category, fuel, transmission, seats and price. The same availability logic is exposed to the AI through MCP.':
-    'Hledejte podle termínu, auta, kategorie, paliva, převodovky, míst a ceny. Stejná dostupnost je dostupná i prostřednictvím MCP.',
+  'Search by dates, vehicle, category, fuel, transmission, seats and price.':
+    'Hledejte podle termínu, auta, kategorie, paliva, převodovky, míst a ceny.',
   'Search cars': 'Vyhledat auta',
   'Select a car': 'Vyberte auto',
   'Select a vehicle first': 'Nejprve vyberte vozidlo',
@@ -348,9 +351,9 @@ export const csText: Readonly<Record<string, string>> = {
   'Your car': 'Vaše auto',
   'Your licence details are complete. Show the licence when you collect the car; the branch checks it at hand-over.':
     'Údaje vašeho řidičského průkazu jsou úplné. Při vyzvednutí auta průkaz předložte ke kontrole.',
-  '← Back to fleet': '← Zpět na vozový park',
-  '← Back to my reservations': '← Zpět na moje rezervace',
-  '← Back to reservations': '← Zpět na rezervace',
+  'Back to fleet': 'Zpět na vozový park',
+  'Back to my reservations': 'Zpět na moje rezervace',
+  'Back to reservations': 'Zpět na rezervace',
   '/ day': '/ den',
   CONFIRMED: 'Potvrzeno',
   CANCELLED: 'Zrušeno',
@@ -472,7 +475,7 @@ export const csText: Readonly<Record<string, string>> = {
   'No upcoming confirmed reservations.': 'Žádné nadcházející potvrzené rezervace.',
   'Service history': 'Historie servisů',
   'Add a photo': 'Přidat fotografii',
-  'Rented — cleared by the return workflow.': 'Pronajato — stav se změní při vrácení vozidla.',
+  'Rented. The return workflow clears this state.': 'Pronajato. Stav se změní při vrácení vozidla.',
   'Loading vehicle…': 'Načítání vozidla…',
   'A block makes the car unavailable for the whole interval. Overlapping blocks are rejected by the database.':
     'Blokace znemožní pronájem vozidla po celý zadaný interval. Blokace se nesmějí překrývat.',
@@ -486,7 +489,7 @@ export const csText: Readonly<Record<string, string>> = {
   Economy: 'Ekonomická',
   Van: 'Dodávka',
   'Audit trail': 'Historie auditu',
-  'Every write records its actor and source. `MCP` entries come from an external AI assistant, `REST` from this application.':
+  'Every write records its actor and source. MCP entries come from an external AI assistant, REST from this application.':
     'Každá změna zaznamenává autora a zdroj. Záznamy MCP pocházejí od externího asistenta, REST z této aplikace.',
   Action: 'Akce',
   'Entity type': 'Typ záznamu',
@@ -499,8 +502,8 @@ export const csText: Readonly<Record<string, string>> = {
   'on rental': 'v pronájmu',
   'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.':
     'Předání je možné až 12 hodin před začátkem pronájmu, pokud je vozidlo volné, v otevírací době pobočky a s platným oprávněním skupiny B.',
-  "No licence snapshot yet — it is captured when the car is handed over. The details below come from the customer's profile and are not proof of eligibility.":
-    'Údaje průkazu se zaznamenají při předání vozidla. Níže jsou aktuální údaje z profilu zákazníka, které samy o sobě nepotvrzují oprávnění k řízení.',
+  "No licence snapshot yet. It is captured when the car is handed over, so the details below come from the customer's profile and are not proof of eligibility.":
+    'Údaje průkazu se zaznamenají až při předání vozidla. Níže jsou aktuální údaje z profilu zákazníka, které samy o sobě nepotvrzují oprávnění k řízení.',
   'Valid until': 'Platnost do',
   Payments: 'Platby',
   'Refund in full': 'Vrátit celou částku',

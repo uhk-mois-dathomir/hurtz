@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
 import { App } from './app/App';
+import './shared/webawesome/webawesome';
 import { synchronizeSessionTabs } from './shared/auth/session-sync';
 import { currentLanguage, persistLanguage } from './shared/i18n/language-store';
 import './styles.css';

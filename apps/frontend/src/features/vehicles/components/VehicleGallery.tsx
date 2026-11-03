@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { useT } from '../../../shared/i18n/translate';
 import { getPublicVehicleImages } from '../api/vehicles.api';
 
@@ -19,6 +20,7 @@ function VehiclePhoto({
     </p>
   ) : (
     <img
+      className="gallery-image"
       src={url}
       alt={description}
       loading="lazy"
@@ -34,17 +36,25 @@ export function VehicleGallery({ vehicleId }: { readonly vehicleId: string }) {
     queryKey: ['public-vehicle-images', vehicleId],
     queryFn: () => getPublicVehicleImages(vehicleId),
   });
+  const images = imagesQuery.data;
+
   return (
-    <section className="vehicle-gallery stack-md" aria-label={tr('Vehicle photos')}>
-      {imagesQuery.isPending && <p role="status">{tr('Loading photos…')}</p>}
+    <section aria-label={tr('Vehicle photos')}>
+      {imagesQuery.isPending && <LoadingPanel label={tr('Loading photos…')} />}
       {imagesQuery.isError && <p role="status">{tr('Photos are temporarily unavailable.')}</p>}
-      {imagesQuery.data?.length === 0 && <p className="muted">{tr('No photos available.')}</p>}
-      {imagesQuery.data?.map((image) => (
-        <figure key={image.id}>
-          <VehiclePhoto key={image.url} url={image.url} description={image.description} />
-          <figcaption>{image.description}</figcaption>
-        </figure>
-      ))}
+      {images?.length === 0 && <p className="muted">{tr('No photos available.')}</p>}
+      {images !== undefined && images.length > 0 && (
+        <wa-carousel navigation pagination mouse-dragging>
+          {images.map((image) => (
+            <wa-carousel-item key={image.id}>
+              <figure>
+                <VehiclePhoto url={image.url} description={image.description} />
+                <figcaption className="muted">{image.description}</figcaption>
+              </figure>
+            </wa-carousel-item>
+          ))}
+        </wa-carousel>
+      )}
     </section>
   );
 }

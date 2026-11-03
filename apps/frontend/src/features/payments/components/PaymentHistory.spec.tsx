@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setLanguage } from '../../../shared/i18n/language-store';
+import { changePage, currentPage } from '../../../test/pagination';
 import type { Payment } from '../api/payments.api';
 import { PaymentHistory } from './PaymentHistory';
 
@@ -61,14 +62,12 @@ it('shows customer payments, refunds and dates with pagination', async () => {
     expect(container.textContent).toContain('Created:');
     expect(container.textContent).toContain('2026');
     await act(() => {
-      [...container.querySelectorAll('button')]
-        .find((item) => item.textContent === 'Next')
-        ?.click();
+      changePage(container, 2);
 
       return Promise.resolve();
     });
     expect(container.textContent).toContain('REFUND');
-    expect(container.textContent).toContain('Page 2');
+    expect(currentPage(container)).toBe(2);
     expect(container.querySelector('form')).toBeNull();
   } finally {
     await act(() => {

@@ -21,3 +21,10 @@ export function formatDateTime(value: string | Date): string {
     timeStyle: 'short',
   }).format(new Date(value));
 }
+
+/** Short weekday name for a plain `YYYY-MM-DD` date, read at local noon. */
+export function formatWeekday(isoDate: string): string {
+  return new Intl.DateTimeFormat(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB', {
+    weekday: 'short',
+  }).format(new Date(`${isoDate}T12:00:00`));
+}

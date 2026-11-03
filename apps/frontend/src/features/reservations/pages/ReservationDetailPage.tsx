@@ -2,9 +2,11 @@ import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 
+import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
+import { StatusTag } from '../../../shared/components/StatusTag';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
@@ -48,11 +50,11 @@ export function ReservationDetailPage() {
   });
 
   return (
-    <div className="stack-lg">
+    <div className="wa-stack wa-gap-xl">
       <section>
         <p className="eyebrow">{tr('Customer area')}</p>
         <h1>{tr('Reservation detail')}</h1>
-        <Link to="/reservations">{tr('← Back to my reservations')}</Link>
+        <BackLink to="/reservations" label="Back to my reservations" />
       </section>
 
       <QueryPanel
@@ -76,164 +78,170 @@ export function ReservationDetailPage() {
 
             return (
               <div className="detail-layout">
-                <section className="detail-card stack-md">
-                  <div>
-                    <p className="eyebrow">{reservation.reservationNumber}</p>
-                    <h2>
-                      {reservation.vehicle.make} {reservation.vehicle.model}
-                    </h2>
-                    <span className={`status status-${reservation.status.toLowerCase()}`}>
-                      {tr(reservation.status)}
-                    </span>
-                  </div>
-
-                  <dl className="spec-grid">
+                <wa-card>
+                  <div className="wa-stack wa-gap-m">
                     <div>
-                      <dt className="muted">{tr('Pick-up')}</dt>
-                      <dd>
-                        {formatDateTime(reservation.startAt)} ·{' '}
-                        {reservation.pickupBranchNameSnapshot}
-                      </dd>
+                      <p className="eyebrow">{reservation.reservationNumber}</p>
+                      <h2>
+                        {reservation.vehicle.make} {reservation.vehicle.model}
+                      </h2>
+                      <StatusTag status={reservation.status} />
                     </div>
-                    <div>
-                      <dt className="muted">{tr('Return')}</dt>
-                      <dd>
-                        {formatDateTime(reservation.endAt)} · {reservation.returnBranchNameSnapshot}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="muted">{tr('Rental days')}</dt>
-                      <dd>{reservation.rentalDays}</dd>
-                    </div>
-                    <div>
-                      <dt className="muted">{tr('Daily rate')}</dt>
-                      <dd>{formatMoney(reservation.dailyRateSnapshot, reservation.currency)}</dd>
-                    </div>
-                  </dl>
 
-                  {reservation.pickupAt !== null && (
-                    <p className="muted">
-                      {tr('Picked up')} {formatDateTime(reservation.pickupAt)} {tr('at')}{' '}
-                      {reservation.pickupOdometerKm?.toLocaleString(
-                        language === 'cs' ? 'cs-CZ' : 'en-GB',
-                      )}{' '}
-                      km
-                      {reservation.pickupFuelPercent !== null &&
-                        `, ${tr('Fuel')} ${reservation.pickupFuelPercent}%`}
-                    </p>
-                  )}
-                  {reservation.returnAt !== null && (
-                    <p className="muted">
-                      {tr('Returned')} {formatDateTime(reservation.returnAt)} {tr('at')}{' '}
-                      {reservation.returnOdometerKm?.toLocaleString(
-                        language === 'cs' ? 'cs-CZ' : 'en-GB',
-                      )}{' '}
-                      km
-                      {reservation.returnFuelPercent !== null &&
-                        `, ${tr('Fuel')} ${reservation.returnFuelPercent}%`}
-                    </p>
-                  )}
-                  {reservation.cancelledAt !== null && (
-                    <p className="muted">
-                      {tr('Cancelled')} {formatDateTime(reservation.cancelledAt)}
-                      {reservation.cancellationReason !== null &&
-                        ` — ${reservation.cancellationReason}`}
-                    </p>
-                  )}
+                    <dl className="spec-grid">
+                      <div>
+                        <dt className="muted">{tr('Pick-up')}</dt>
+                        <dd>
+                          {formatDateTime(reservation.startAt)} ·{' '}
+                          {reservation.pickupBranchNameSnapshot}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="muted">{tr('Return')}</dt>
+                        <dd>
+                          {formatDateTime(reservation.endAt)} ·{' '}
+                          {reservation.returnBranchNameSnapshot}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="muted">{tr('Rental days')}</dt>
+                        <dd>{reservation.rentalDays}</dd>
+                      </div>
+                      <div>
+                        <dt className="muted">{tr('Daily rate')}</dt>
+                        <dd>{formatMoney(reservation.dailyRateSnapshot, reservation.currency)}</dd>
+                      </div>
+                    </dl>
 
-                  {canCancel && (
-                    <div className="stack-md">
-                      <label>
-                        {tr('Cancellation reason (optional)')}
-                        <input
-                          maxLength={500}
-                          value={reason}
-                          onChange={(event) => setReason(event.target.value)}
-                        />
-                      </label>
-                      {cancelMutation.isError && <ErrorPanel error={cancelMutation.error} />}
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        disabled={cancelMutation.isPending}
-                        onClick={() => setCancelConfirmOpen(true)}
-                      >
-                        {tr(cancelMutation.isPending ? 'Cancelling…' : 'Cancel reservation')}
-                      </button>
-                      {isCancelConfirmOpen && (
-                        <ConfirmDialog
-                          title="Cancel this reservation?"
-                          subject={`${reservation.vehicle.make} ${reservation.vehicle.model} · ${formatDateTime(reservation.startAt)}`}
-                          description="The booking is released and cannot be restored. A new booking has to be made instead."
-                          confirmLabel="Cancel reservation"
-                          cancelLabel="Keep the reservation"
-                          isPending={cancelMutation.isPending}
-                          onCancel={() => setCancelConfirmOpen(false)}
-                          onConfirm={() => {
-                            setCancelConfirmOpen(false);
-                            cancelMutation.mutate();
-                          }}
-                        />
-                      )}
-                    </div>
-                  )}
-
-                  {canChangeDates && (
-                    <ChangeReservationDatesForm reservation={reservation} onChanged={refresh} />
-                  )}
-                </section>
-
-                <section className="detail-card stack-md">
-                  <h2>{tr('Billing')}</h2>
-                  <QueryPanel
-                    isPending={statementQuery.isPending}
-                    error={statementQuery.error}
-                    loadingLabel={tr('Loading statement…')}
-                  >
-                    {statementQuery.data !== undefined && (
-                      <dl className="spec-grid">
-                        <div>
-                          <dt className="muted">{tr('Base rent')}</dt>
-                          <dd>
-                            {formatMoney(
-                              statementQuery.data.baseRent,
-                              statementQuery.data.currency,
-                            )}
-                          </dd>
-                        </div>
-
-                        <div>
-                          <dt className="muted">{tr('Total due')}</dt>
-                          <dd className="price-large">
-                            {formatMoney(
-                              statementQuery.data.totalDue,
-                              statementQuery.data.currency,
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="muted">{tr('Paid')}</dt>
-                          <dd>
-                            {formatMoney(
-                              statementQuery.data.rentalPaid,
-                              statementQuery.data.currency,
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="muted">{tr('Remaining')}</dt>
-                          <dd>
-                            {formatMoney(
-                              statementQuery.data.rentalRemaining,
-                              statementQuery.data.currency,
-                            )}
-                          </dd>
-                        </div>
-                      </dl>
+                    {reservation.pickupAt !== null && (
+                      <p className="muted">
+                        {tr('Picked up')} {formatDateTime(reservation.pickupAt)} {tr('at')}{' '}
+                        {reservation.pickupOdometerKm?.toLocaleString(
+                          language === 'cs' ? 'cs-CZ' : 'en-GB',
+                        )}{' '}
+                        km
+                        {reservation.pickupFuelPercent !== null &&
+                          `, ${tr('Fuel')} ${reservation.pickupFuelPercent}%`}
+                      </p>
                     )}
-                  </QueryPanel>
-                  <PaymentHistory key={reservationId} reservationId={reservationId} />
-                </section>
+                    {reservation.returnAt !== null && (
+                      <p className="muted">
+                        {tr('Returned')} {formatDateTime(reservation.returnAt)} {tr('at')}{' '}
+                        {reservation.returnOdometerKm?.toLocaleString(
+                          language === 'cs' ? 'cs-CZ' : 'en-GB',
+                        )}{' '}
+                        km
+                        {reservation.returnFuelPercent !== null &&
+                          `, ${tr('Fuel')} ${reservation.returnFuelPercent}%`}
+                      </p>
+                    )}
+                    {reservation.cancelledAt !== null && (
+                      <p className="muted">
+                        {tr('Cancelled')} {formatDateTime(reservation.cancelledAt)}
+                        {reservation.cancellationReason !== null &&
+                          `, ${reservation.cancellationReason}`}
+                      </p>
+                    )}
+
+                    {canCancel && (
+                      <div className="wa-stack wa-gap-s wa-align-items-start">
+                        <label>
+                          {tr('Cancellation reason (optional)')}
+                          <input
+                            maxLength={500}
+                            value={reason}
+                            onChange={(event) => setReason(event.target.value)}
+                          />
+                        </label>
+                        {cancelMutation.isError && <ErrorPanel error={cancelMutation.error} />}
+                        <button
+                          className="wa-danger wa-outlined"
+                          type="button"
+                          disabled={cancelMutation.isPending}
+                          onClick={() => setCancelConfirmOpen(true)}
+                        >
+                          <wa-icon name="ban"></wa-icon>
+                          <span>
+                            {tr(cancelMutation.isPending ? 'Cancelling…' : 'Cancel reservation')}
+                          </span>
+                        </button>
+                        {isCancelConfirmOpen && (
+                          <ConfirmDialog
+                            title="Cancel this reservation?"
+                            subject={`${reservation.vehicle.make} ${reservation.vehicle.model} · ${formatDateTime(reservation.startAt)}`}
+                            description="The booking is released and cannot be restored. A new booking has to be made instead."
+                            confirmLabel="Cancel reservation"
+                            cancelLabel="Keep the reservation"
+                            isPending={cancelMutation.isPending}
+                            onCancel={() => setCancelConfirmOpen(false)}
+                            onConfirm={() => {
+                              setCancelConfirmOpen(false);
+                              cancelMutation.mutate();
+                            }}
+                          />
+                        )}
+                      </div>
+                    )}
+
+                    {canChangeDates && (
+                      <ChangeReservationDatesForm reservation={reservation} onChanged={refresh} />
+                    )}
+                  </div>
+                </wa-card>
+
+                <wa-card>
+                  <h2 slot="header">{tr('Billing')}</h2>
+                  <div className="wa-stack wa-gap-m">
+                    <QueryPanel
+                      isPending={statementQuery.isPending}
+                      error={statementQuery.error}
+                      loadingLabel={tr('Loading statement…')}
+                    >
+                      {statementQuery.data !== undefined && (
+                        <dl className="spec-grid">
+                          <div>
+                            <dt className="muted">{tr('Base rent')}</dt>
+                            <dd>
+                              {formatMoney(
+                                statementQuery.data.baseRent,
+                                statementQuery.data.currency,
+                              )}
+                            </dd>
+                          </div>
+
+                          <div>
+                            <dt className="muted">{tr('Total due')}</dt>
+                            <dd className="price-large">
+                              {formatMoney(
+                                statementQuery.data.totalDue,
+                                statementQuery.data.currency,
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="muted">{tr('Paid')}</dt>
+                            <dd>
+                              {formatMoney(
+                                statementQuery.data.rentalPaid,
+                                statementQuery.data.currency,
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="muted">{tr('Remaining')}</dt>
+                            <dd>
+                              {formatMoney(
+                                statementQuery.data.rentalRemaining,
+                                statementQuery.data.currency,
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
+                      )}
+                    </QueryPanel>
+                    <PaymentHistory key={reservationId} reservationId={reservationId} />
+                  </div>
+                </wa-card>
               </div>
             );
           })()}

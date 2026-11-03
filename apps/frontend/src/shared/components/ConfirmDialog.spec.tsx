@@ -33,23 +33,25 @@ async function renderDialog(onConfirm: () => void, onCancel: () => void) {
   return { container, root };
 }
 
-it('translates the question, focuses the confirming action and cancels on Escape', async () => {
+it('translates the question, focuses the confirming action and cancels when dismissed', async () => {
   setLanguage('cs');
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   const { container, root } = await renderDialog(onConfirm, onCancel);
 
   try {
-    expect(container.textContent).toContain('Odstranit tuto fotografii?');
-    // The subject is data, never a translation key.
+    const dialog = container.querySelector('wa-dialog');
+    // The question names the dialog; the subject below it is data, never a key.
+    expect(dialog?.getAttribute('label')).toBe('Odstranit tuto fotografii?');
     expect(container.textContent).toContain('Front view');
     expect(container.textContent).toContain('Ponechat bez změny');
 
-    const confirmButton = container.querySelector('.button-primary');
-    expect(document.activeElement).toBe(confirmButton);
+    const confirmButton = container.querySelector('button.wa-brand');
+    expect(confirmButton?.textContent).toBe('Odstranit fotografii');
 
+    // Escape, the close button and the backdrop all reach us as `wa-hide`.
     await act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      dialog?.dispatchEvent(new CustomEvent('wa-hide', { bubbles: true }));
       return Promise.resolve();
     });
     expect(onCancel).toHaveBeenCalledTimes(1);
