@@ -43,7 +43,16 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
     mapRef.current = map;
     layerRef.current = layer;
 
+    /**
+     * Leaflet caches the container size on creation. The map sits inside a
+     * `wa-card`, so the element is still being laid out when the effect runs
+     * and the cached size would leave most of the map as empty grey tiles.
+     */
+    const resizeObserver = new ResizeObserver(() => map.invalidateSize());
+    resizeObserver.observe(elementRef.current);
+
     return () => {
+      resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
