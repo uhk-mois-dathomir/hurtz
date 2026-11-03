@@ -305,6 +305,13 @@ wa-brand-yellow wa-light`).
   mobile. It is filled only for `ADMIN` accounts, so `--menu-width` stays `auto` for everyone
   else and the empty column collapses. The `data-toggle-nav` button is rendered only when that
   slot has content.
+- Headings are capped in `styles.css` (`h1` = `2xl`, `h2` = `xl`, `h3` = `l`); the theme's own
+  scale is tuned for marketing pages and reads oversized inside cards. Don't set a font size on
+  an individual heading.
+- A price and its unit use the `.price` recipe, with `.price-large` on the amount where it is the
+  headline figure. `formatMoney` renders the currency through `Intl`, so Czech reads `690 Kč`.
+- Catalogue cards sit on `grid-auto-rows: 1fr` with `::part(body)` as a flex column, so the price
+  and the actions line up across a row however the titles wrap.
 - Form fields align along their top edge (`align-items: start` on `.form-grid` / `.filter-grid`),
   so a field showing a validation error never pushes its neighbours out of line. `.field-error`
   reserves one line of height to stop the layout jumping. A form's submit button belongs outside
