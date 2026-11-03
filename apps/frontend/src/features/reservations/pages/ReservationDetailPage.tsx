@@ -14,6 +14,7 @@ import { getReservationStatement, PaymentHistory } from '../../payments';
 import { cancelReservation, getMyReservation } from '../api/reservations.api';
 import { ChangeReservationDatesForm } from '../components/ChangeReservationDatesForm';
 import { formatMoney } from '../../../shared/utils/money';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 export function ReservationDetailPage() {
   const tr = useT();
@@ -51,11 +52,10 @@ export function ReservationDetailPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section>
-        <p className="eyebrow">{tr('Customer area')}</p>
-        <h1>{tr('Reservation detail')}</h1>
+      <div className="wa-stack wa-gap-s">
         <BackLink to="/reservations" label="Back to my reservations" />
-      </section>
+        <PageHeader title={tr('Reservation detail')} />
+      </div>
 
       <QueryPanel
         isPending={reservationQuery.isPending}
@@ -81,10 +81,10 @@ export function ReservationDetailPage() {
                 <wa-card>
                   <div className="wa-stack wa-gap-m">
                     <div>
-                      <p className="eyebrow">{reservation.reservationNumber}</p>
                       <h2>
                         {reservation.vehicle.make} {reservation.vehicle.model}
                       </h2>
+                      <p className="muted">{reservation.reservationNumber}</p>
                       <StatusTag status={reservation.status} />
                     </div>
 

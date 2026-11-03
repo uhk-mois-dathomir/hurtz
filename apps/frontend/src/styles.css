@@ -3,7 +3,7 @@
  *
  * Web Awesome owns the design tokens, the native element styles and the layout
  * utilities, so this file only holds the recipes that are specific to Hurtz:
- * the header bar, the catalogue hero, the data grids and the map. Everything
+ * the header bar, the page headers, the data grids and the map. Everything
  * here reads from `--wa-*` tokens; no literal colours, spacing or radii.
  */
 
@@ -18,41 +18,54 @@ body {
 
 /* #region Application shell ~~~~~~~~~~~~~~~~ */
 
-/* Only the banner, header and subheader parts paint a background, so the main
-   region carries its own. The page owns its gutter instead of the default
-   padding, which would inset the hero from the viewport edge. */
+/**
+ * `<wa-page>` owns the grid, the sticky header and the mobile navigation
+ * drawer. Only administrators fill the `navigation` slot, so only they get the
+ * sidebar column; for everyone else `--menu-width` stays `auto` and the empty
+ * track collapses to nothing.
+ */
+wa-page.has-sidebar {
+  --menu-width: 15rem;
+}
+
+wa-page.has-sidebar[view='mobile'] {
+  --menu-width: auto;
+}
+
+/* Only the header parts paint a background, so these regions carry their own. */
 wa-page main {
   padding: 0;
   background-color: var(--wa-color-surface-lowered);
 }
 
-/* The header links belong in the bar on desktop and in the drawer on mobile;
-   each copy is hidden in the view it does not belong to. */
-wa-page[view='mobile'] .header-nav {
-  display: none;
-}
-
-wa-page[view='desktop']::part(navigation) {
-  display: none;
+wa-page [slot='navigation'] {
+  height: 100%;
+  background-color: var(--wa-color-surface-default);
 }
 
 .page-container {
   width: min(1440px, 100%);
   margin-inline: auto;
-  padding: var(--wa-space-2xl) var(--wa-space-l) var(--wa-space-4xl);
+  padding: var(--wa-space-xl) var(--wa-space-l) var(--wa-space-4xl);
 }
 
 .app-header {
-  gap: var(--wa-space-l);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-m) var(--wa-space-l);
+  align-items: center;
   padding: var(--wa-space-s) var(--wa-space-l);
+}
+
+/* The primary links take the slack so the account block stays right-aligned. */
+.header-nav {
+  flex: 1;
 }
 
 .brand {
   color: var(--wa-color-text-normal);
-  font-family: var(--wa-font-family-heading);
   font-size: var(--wa-font-size-l);
   font-weight: var(--wa-font-weight-bold);
-  letter-spacing: 0.02em;
   text-decoration: none;
 }
 
@@ -60,121 +73,147 @@ wa-page[view='desktop']::part(navigation) {
   color: var(--wa-color-brand-fill-loud);
 }
 
+.nav-toggle {
+  order: -1;
+}
+
 .nav-link {
-  padding-block: var(--wa-space-3xs);
-  border-block-end: var(--wa-border-width-m) solid transparent;
   color: var(--wa-color-text-quiet);
   font-weight: var(--wa-font-weight-action);
   text-decoration: none;
 }
 
-.nav-link:hover {
+.nav-link:hover,
+.nav-link.active {
   color: var(--wa-color-text-normal);
 }
 
 .nav-link.active {
-  border-block-end-color: var(--wa-color-brand-border-loud);
+  text-decoration: underline;
+  text-decoration-color: var(--wa-color-brand-border-loud);
+  text-decoration-thickness: var(--wa-border-width-m);
+  text-underline-offset: 0.4em;
+}
+
+.account-link {
+  color: var(--wa-color-text-normal);
+  font-weight: var(--wa-font-weight-action);
+  text-decoration: none;
+}
+
+.language-switch {
+  width: auto;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  padding: var(--wa-space-m) var(--wa-space-s);
+}
+
+.sidebar-nav-label {
+  margin: 0 0 var(--wa-space-2xs) var(--wa-space-2xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.sidebar-link {
+  display: flex;
+  gap: var(--wa-space-xs);
+  align-items: center;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-radius: var(--wa-border-radius-m);
+  color: var(--wa-color-text-quiet);
+  font-weight: var(--wa-font-weight-action);
+  text-decoration: none;
+}
+
+.sidebar-link:hover {
+  background-color: var(--wa-color-surface-lowered);
   color: var(--wa-color-text-normal);
 }
 
-/* The drawer stacks the links, so the underline of the desktop bar would read
-   as a divider instead of a selection. */
-.drawer-nav .nav-link {
-  padding-block: var(--wa-space-xs);
-  border-block-end-color: var(--wa-color-surface-border);
+.sidebar-link.active {
+  background-color: var(--wa-color-brand-fill-quiet);
+  color: var(--wa-color-brand-on-quiet);
 }
 
-.drawer-nav .nav-link.active {
-  border-block-end-color: var(--wa-color-brand-border-loud);
-}
-
-.nav-group-label {
-  margin-block-start: var(--wa-space-s);
-  color: var(--wa-color-text-quiet);
-  font-size: var(--wa-font-size-xs);
-  font-weight: var(--wa-font-weight-bold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.language-switch select {
-  width: auto;
+.sidebar-link wa-icon {
+  width: 1.25em;
 }
 
 /* #endregion */
 
-/* #region Catalogue hero ~~~~~~~~~~~~~~~~~~~ */
+/* #region Page header ~~~~~~~~~~~~~~~~~~~~~ */
 
-.hero {
-  padding: var(--wa-space-2xl);
-  border-radius: var(--wa-border-radius-l);
-  background-color: var(--wa-color-neutral-fill-loud);
-  color: var(--wa-color-neutral-on-loud);
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-m) var(--wa-space-l);
+  align-items: end;
+  justify-content: space-between;
 }
 
-.hero h1 {
-  margin-block: 0 var(--wa-space-xs);
-  font-size: var(--wa-font-size-4xl);
+.page-header-text {
+  min-width: min(28rem, 100%);
 }
 
-.hero p {
-  max-width: 60ch;
-  color: inherit;
-  opacity: 0.85;
+.page-header h1 {
+  margin: 0;
+  font-size: var(--wa-font-size-2xl);
 }
 
-.hero-stat {
-  min-width: 10rem;
-  padding: var(--wa-space-l);
-  border: var(--wa-border-width-s) solid var(--wa-color-neutral-border-loud);
-  border-radius: var(--wa-border-radius-m);
-}
-
-.hero-stat strong {
-  display: block;
-  font-size: var(--wa-font-size-3xl);
-  line-height: 1;
-}
-
-.eyebrow {
-  margin-block-end: var(--wa-space-2xs);
-  color: var(--wa-color-brand-fill-loud);
-  font-size: var(--wa-font-size-xs);
-  font-weight: var(--wa-font-weight-bold);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.page-header-text p {
+  max-width: 75ch;
+  margin-block: var(--wa-space-3xs) 0;
 }
 
 /* #endregion */
 
 /* #region Forms ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
-.field-error {
-  display: block;
-  min-height: 1lh;
-  margin-block-start: var(--wa-space-3xs);
-  color: var(--wa-color-danger-on-quiet);
-  font-size: var(--wa-font-size-xs);
-  font-weight: var(--wa-font-weight-normal);
-}
-
+/**
+ * Fields align along their top edge, so every control in a row starts at the
+ * same height whether or not the field below it is currently showing an error.
+ * The caption keeps one line's worth of height for the same reason.
+ */
 .form-grid,
 .filter-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: var(--wa-space-m);
-  align-items: end;
+  align-items: start;
 }
 
-.form-grid {
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+.form-grid > label,
+.filter-grid > label {
+  display: grid;
+  grid-template-rows: auto auto auto;
+  row-gap: var(--wa-space-3xs);
+  align-content: start;
+  min-height: 100%;
 }
 
-.filter-grid {
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+.form-grid > label > :is(input, select, textarea),
+.filter-grid > label > :is(input, select, textarea) {
+  width: 100%;
+  margin-block-start: 0;
 }
 
-.filter-grid-wide {
-  grid-column: span 2;
+/* Filters and their action read as one block, with the action on its own row. */
+.filter-form {
+  display: grid;
+  gap: var(--wa-space-m);
+  justify-items: start;
+}
+
+.field-error {
+  display: block;
+  min-height: 1lh;
+  color: var(--wa-color-danger-on-quiet);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-normal);
 }
 
 /* Licence categories are many short options; packing them beats a form grid. */
@@ -328,6 +367,19 @@ wa-page[view='desktop']::part(navigation) {
 
 /* #endregion */
 
+/* #region Simulated payment gateway ~~~~~~~~ */
+
+/* Reads as a gateway's own band without pretending to be a real brand. */
+.gateway-summary {
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-neutral-fill-quiet);
+  color: var(--wa-color-neutral-on-quiet);
+  font-weight: var(--wa-font-weight-action);
+}
+
+/* #endregion */
+
 /* #region Shared text treatments ~~~~~~~~~~~~ */
 
 .muted {
@@ -348,18 +400,6 @@ wa-page[view='desktop']::part(navigation) {
 
   .sticky-summary {
     position: static;
-  }
-
-  .filter-grid-wide {
-    grid-column: auto;
-  }
-
-  .hero {
-    padding: var(--wa-space-l);
-  }
-
-  .hero h1 {
-    font-size: var(--wa-font-size-2xl);
   }
 
   .page-container {

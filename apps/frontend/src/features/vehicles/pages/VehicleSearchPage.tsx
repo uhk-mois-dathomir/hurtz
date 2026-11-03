@@ -18,6 +18,7 @@ import {
   searchAvailableVehicles,
   type AvailabilityFilters,
 } from '../api/vehicles.api';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const RESULTS_PER_PAGE = 12;
 
@@ -111,93 +112,90 @@ export function VehicleSearchPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="hero wa-split">
-        <div>
-          <p className="eyebrow">{tr('Car rental, without the friction')}</p>
-          <h1>{tr('Find the right car for the trip.')}</h1>
-          <p>{tr('Search by dates, vehicle, category, fuel, transmission, seats and price.')}</p>
-        </div>
-        <div className="hero-stat">
-          <strong>{vehiclesQuery.data?.total ?? 0}</strong>
-          <span>{tr('available cars')}</span>
-        </div>
-      </section>
+      <PageHeader
+        title={tr('Available cars')}
+        description={tr('Search by dates, vehicle, category, fuel, transmission, seats and price.')}
+      />
 
       <wa-card>
         <form
-          className="filter-grid"
+          className="filter-form"
           onSubmit={(event) => {
             void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
           }}
         >
-          <label>
-            {tr('Pick-up')}
-            <input type="datetime-local" {...form.register('startAt')} />
-            <span className="field-error">{tr(form.formState.errors.startAt?.message ?? '')}</span>
-          </label>
-          <label>
-            {tr('Return')}
-            <input type="datetime-local" {...form.register('endAt')} />
-            <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
-          </label>
-          <label>
-            {tr('Vehicle')}
-            <input placeholder="Skoda Octavia" {...form.register('query')} />
-          </label>
-          <label>
-            {tr('Category')}
-            <select {...form.register('category')}>
-              <option value="">{tr('Any')}</option>
-              <option value="ECONOMY">{tr('Economy')}</option>
-              <option value="COMPACT">{tr('Compact')}</option>
-              <option value="SUV">SUV</option>
-              <option value="VAN">{tr('Van')}</option>
-              <option value="PREMIUM">Premium</option>
-            </select>
-          </label>
-          <label>
-            {tr('Transmission')}
-            <select {...form.register('transmission')}>
-              <option value="">{tr('Any')}</option>
-              <option value="AUTOMATIC">{tr('Automatic')}</option>
-              <option value="MANUAL">{tr('Manual')}</option>
-            </select>
-          </label>
-          <label>
-            {tr('Fuel')}
-            <select {...form.register('fuelType')}>
-              <option value="">{tr('Any')}</option>
-              <option value="PETROL">{tr('Petrol')}</option>
-              <option value="DIESEL">Diesel</option>
-              <option value="HYBRID">{tr('Hybrid')}</option>
-              <option value="ELECTRIC">{tr('Electric')}</option>
-            </select>
-          </label>
-          <label>
-            {tr('Minimum seats')}
-            <input inputMode="numeric" placeholder={tr('e.g. 5')} {...form.register('seats')} />
-            <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
-          </label>
-          <label>
-            {tr('Max daily price')}
-            <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
-            <span className="field-error">
-              {tr(form.formState.errors.maxDailyRate?.message ?? '')}
-            </span>
-          </label>
-          <label className="filter-grid-wide">
-            {tr('Branch')}
-            <input
-              list="vehicle-branches"
-              placeholder={tr('Any branch')}
-              {...form.register('branch')}
-            />
-            <datalist id="vehicle-branches">
-              {branchesQuery.data?.map((branch) => (
-                <option key={branch} value={branch} />
-              ))}
-            </datalist>
-          </label>
+          <div className="filter-grid">
+            <label>
+              {tr('Pick-up')}
+              <input type="datetime-local" {...form.register('startAt')} />
+              <span className="field-error">
+                {tr(form.formState.errors.startAt?.message ?? '')}
+              </span>
+            </label>
+            <label>
+              {tr('Return')}
+              <input type="datetime-local" {...form.register('endAt')} />
+              <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
+            </label>
+            <label>
+              {tr('Vehicle')}
+              <input placeholder="Skoda Octavia" {...form.register('query')} />
+            </label>
+            <label>
+              {tr('Category')}
+              <select {...form.register('category')}>
+                <option value="">{tr('Any')}</option>
+                <option value="ECONOMY">{tr('Economy')}</option>
+                <option value="COMPACT">{tr('Compact')}</option>
+                <option value="SUV">SUV</option>
+                <option value="VAN">{tr('Van')}</option>
+                <option value="PREMIUM">Premium</option>
+              </select>
+            </label>
+            <label>
+              {tr('Transmission')}
+              <select {...form.register('transmission')}>
+                <option value="">{tr('Any')}</option>
+                <option value="AUTOMATIC">{tr('Automatic')}</option>
+                <option value="MANUAL">{tr('Manual')}</option>
+              </select>
+            </label>
+            <label>
+              {tr('Fuel')}
+              <select {...form.register('fuelType')}>
+                <option value="">{tr('Any')}</option>
+                <option value="PETROL">{tr('Petrol')}</option>
+                <option value="DIESEL">Diesel</option>
+                <option value="HYBRID">{tr('Hybrid')}</option>
+                <option value="ELECTRIC">{tr('Electric')}</option>
+              </select>
+            </label>
+            <label>
+              {tr('Minimum seats')}
+              <input inputMode="numeric" placeholder={tr('e.g. 5')} {...form.register('seats')} />
+              <span className="field-error">{tr(form.formState.errors.seats?.message ?? '')}</span>
+            </label>
+            <label>
+              {tr('Max daily price')}
+              <input inputMode="decimal" placeholder="CZK" {...form.register('maxDailyRate')} />
+              <span className="field-error">
+                {tr(form.formState.errors.maxDailyRate?.message ?? '')}
+              </span>
+            </label>
+            <label>
+              {tr('Branch')}
+              <input
+                list="vehicle-branches"
+                placeholder={tr('Any branch')}
+                {...form.register('branch')}
+              />
+              <datalist id="vehicle-branches">
+                {branchesQuery.data?.map((branch) => (
+                  <option key={branch} value={branch} />
+                ))}
+              </datalist>
+            </label>
+          </div>
           <button className="wa-brand wa-filled" type="submit">
             <wa-icon name="magnifying-glass"></wa-icon>
             <span>{tr('Search cars')}</span>
@@ -218,6 +216,12 @@ export function VehicleSearchPage() {
           <wa-icon slot="icon" name="car-burst"></wa-icon>
           {tr('No car matches these filters and dates. Try widening the search.')}
         </wa-callout>
+      )}
+
+      {vehicles !== undefined && vehicles.length > 0 && (
+        <p className="muted" role="status">
+          {vehiclesQuery.data?.total ?? vehicles.length} {tr('available cars')}
+        </p>
       )}
 
       <section className="vehicle-grid" aria-label={tr('Available vehicles')}>

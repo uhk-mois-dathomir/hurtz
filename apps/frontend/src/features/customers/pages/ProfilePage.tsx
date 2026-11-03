@@ -11,6 +11,7 @@ import {
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
 import { getMyProfile, updateMyProfile } from '../api/customers.api';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const LICENSE_CATEGORIES = [
   'AM',
@@ -140,15 +141,12 @@ export function ProfilePage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section>
-        <p className="eyebrow">{tr('Customer area')}</p>
-        <h1>{tr('Driver profile')}</h1>
-        <p className="muted">
-          {tr(
-            'A current category B licence is required before a car can be handed over. Show your licence at the branch when you collect the car.',
-          )}
-        </p>
-      </section>
+      <PageHeader
+        title={tr('Driver profile')}
+        description={tr(
+          'A current category B licence is required before a car can be handed over. Show your licence at the branch when you collect the car.',
+        )}
+      />
 
       <QueryPanel
         isPending={profileQuery.isPending}
@@ -205,7 +203,7 @@ export function ProfilePage() {
                 </div>
 
                 <fieldset className="checkbox-grid">
-                  <legend className="eyebrow">{tr('Licence categories')}</legend>
+                  <legend>{tr('Licence categories')}</legend>
                   {LICENSE_CATEGORIES.map((category) => (
                     <label key={category}>
                       <input

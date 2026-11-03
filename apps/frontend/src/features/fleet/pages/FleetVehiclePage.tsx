@@ -28,6 +28,7 @@ import {
 } from '../api/fleet.api';
 import { EditFleetVehicleForm } from '../components/EditFleetVehicleForm';
 import { ServiceRecordForm } from '../components/ServiceRecordForm';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const MAX_IMAGES = 20;
 const HISTORY_PAGE_SIZE = 20;
@@ -144,17 +145,16 @@ export function FleetVehiclePage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="wa-split">
-        <div>
-          <p className="eyebrow">{tr('Admin · Fleet')}</p>
-          <h1>
-            {vehicle === undefined
-              ? 'Vehicle'
-              : `${vehicle.make} ${vehicle.model} · ${vehicle.registrationPlate}`}
-          </h1>
-          <BackLink to="/admin/fleet" label="Back to fleet" />
-        </div>
-      </section>
+      <div className="wa-stack wa-gap-s">
+        <BackLink to="/admin/fleet" label="Back to fleet" />
+        <PageHeader
+          title={
+            vehicle === undefined
+              ? tr('Vehicle')
+              : `${vehicle.make} ${vehicle.model} · ${vehicle.registrationPlate}`
+          }
+        />
+      </div>
 
       {actionError !== null && (
         <wa-callout variant="danger" role="alert">

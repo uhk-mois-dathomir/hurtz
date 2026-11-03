@@ -23,6 +23,7 @@ import {
 } from '../../reservations/api/reservation-admin.api';
 import { HandoverForm } from '../components/HandoverForm';
 import { ReservationBilling } from '../components/ReservationBilling';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 export function AdminReservationDetailPage() {
   const tr = useT();
@@ -85,13 +86,10 @@ export function AdminReservationDetailPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="wa-split">
-        <div>
-          <p className="eyebrow">{tr('Admin · Reservation')}</p>
-          <h1>{reservation?.reservationNumber ?? 'Reservation'}</h1>
-          <BackLink to="/admin/reservations" label="Back to reservations" />
-        </div>
-      </section>
+      <div className="wa-stack wa-gap-s">
+        <BackLink to="/admin/reservations" label="Back to reservations" />
+        <PageHeader title={reservation?.reservationNumber ?? tr('Reservation')} />
+      </div>
 
       {actionError !== null && (
         <wa-callout variant="danger" role="alert">

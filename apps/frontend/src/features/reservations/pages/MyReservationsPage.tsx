@@ -12,6 +12,7 @@ import { StatusTag } from '../../../shared/components/StatusTag';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import { getMyReservations } from '../api/reservations.api';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const MY_RESERVATIONS_PAGE_SIZE = 10;
 
@@ -42,13 +43,10 @@ export function MyReservationsPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section>
-        <p className="eyebrow">{tr('Customer area')}</p>
-        <h1>{tr('My reservations')}</h1>
-        <p className="muted">
-          {tr('Only reservations belonging to your signed-in account are shown.')}
-        </p>
-      </section>
+      <PageHeader
+        title={tr('My reservations')}
+        description={tr('Only reservations belonging to your signed-in account are shown.')}
+      />
       {reservationsQuery.isLoading && <LoadingPanel label={tr('Loading reservations…')} />}
       {reservationsQuery.isError && <ErrorPanel error={reservationsQuery.error} />}
       {reservations?.length === 0 && (

@@ -197,7 +197,7 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
         </div>
 
         <fieldset className="wa-stack wa-gap-m">
-          <legend className="eyebrow">{tr('Opening hours')}</legend>
+          <legend>{tr('Opening hours')}</legend>
           <label>
             <input type="checkbox" {...form.register('isUnrestricted')} />
             {tr('Open around the clock (no restriction)')}

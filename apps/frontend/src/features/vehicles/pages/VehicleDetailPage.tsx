@@ -98,10 +98,13 @@ export function VehicleDetailPage() {
         <wa-card>
           <div className="wa-stack wa-gap-m">
             <div>
-              <p className="eyebrow">{vehicle.branchName}</p>
               <h1>
                 {vehicle.make} {vehicle.model}
               </h1>
+              <p className="muted wa-cluster wa-gap-2xs">
+                <wa-icon name="location-dot"></wa-icon>
+                {vehicle.branchName}
+              </p>
             </div>
             <dl className="spec-grid">
               <div>
@@ -129,9 +132,9 @@ export function VehicleDetailPage() {
         </wa-card>
 
         <wa-card>
-          <div slot="header">
-            <p className="eyebrow">{tr('External service · Open-Meteo')}</p>
+          <div slot="header" className="wa-split">
             <h2>{tr('Weather near the car')}</h2>
+            <small className="muted">{tr('Source: Open-Meteo')}</small>
           </div>
           <div className="wa-stack wa-gap-s">
             {!hasLocation && (

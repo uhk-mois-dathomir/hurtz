@@ -7,6 +7,7 @@ import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { getAuditLogs, type AuditLogFilters } from '../api/audit.api';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const PAGE_SIZE = 50;
 
@@ -24,21 +25,16 @@ export function AuditPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="wa-split">
-        <div>
-          <p className="eyebrow">{tr('Admin · Audit')}</p>
-          <h1>{tr('Audit trail')}</h1>
-          <p className="muted">
-            {tr(
-              'Every write records its actor and source. MCP entries come from an external AI assistant, REST from this application.',
-            )}
-          </p>
-        </div>
-      </section>
+      <PageHeader
+        title={tr('Audit trail')}
+        description={tr(
+          'Every write records its actor and source. MCP entries come from an external AI assistant, REST from this application.',
+        )}
+      />
 
       <wa-card>
         <form
-          className="filter-grid"
+          className="filter-form"
           onSubmit={(event) => {
             event.preventDefault();
             setFilters({
@@ -50,32 +46,34 @@ export function AuditPage() {
             });
           }}
         >
-          <label>
-            {tr('Action')}{' '}
-            <input
-              maxLength={80}
-              placeholder="create_reservation"
-              value={action}
-              onChange={(event) => setAction(event.target.value)}
-            />
-          </label>
-          <label>
-            {tr('Entity type')}{' '}
-            <input
-              maxLength={80}
-              placeholder="reservation"
-              value={entityType}
-              onChange={(event) => setEntityType(event.target.value)}
-            />
-          </label>
-          <label>
-            {tr('Source')}{' '}
-            <select value={source} onChange={(event) => setSource(event.target.value)}>
-              <option value="">{tr('All')}</option>
-              <option value="REST">REST</option>
-              <option value="MCP">MCP</option>
-            </select>
-          </label>
+          <div className="filter-grid">
+            <label>
+              {tr('Action')}{' '}
+              <input
+                maxLength={80}
+                placeholder="create_reservation"
+                value={action}
+                onChange={(event) => setAction(event.target.value)}
+              />
+            </label>
+            <label>
+              {tr('Entity type')}{' '}
+              <input
+                maxLength={80}
+                placeholder="reservation"
+                value={entityType}
+                onChange={(event) => setEntityType(event.target.value)}
+              />
+            </label>
+            <label>
+              {tr('Source')}{' '}
+              <select value={source} onChange={(event) => setSource(event.target.value)}>
+                <option value="">{tr('All')}</option>
+                <option value="REST">REST</option>
+                <option value="MCP">MCP</option>
+              </select>
+            </label>
+          </div>
           <button className="wa-brand wa-filled" type="submit">
             <wa-icon name="filter"></wa-icon>
             <span>{tr('Apply filters')}</span>

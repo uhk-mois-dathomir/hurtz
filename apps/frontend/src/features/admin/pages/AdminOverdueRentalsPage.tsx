@@ -8,6 +8,7 @@ import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { getOverdueRentals } from '../api/admin.api';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const OVERDUE_PAGE_SIZE = 25;
 const MILLISECONDS_PER_HOUR = 3_600_000;
@@ -31,17 +32,12 @@ export function AdminOverdueRentalsPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="wa-split">
-        <div>
-          <p className="eyebrow">{tr('Admin · Operations')}</p>
-          <h1>{tr('Overdue rentals')}</h1>
-          <p className="muted">
-            {tr(
-              'Cars that were picked up and should already have been returned. Close a rental from its reservation detail.',
-            )}
-          </p>
-        </div>
-      </section>
+      <PageHeader
+        title={tr('Overdue rentals')}
+        description={tr(
+          'Cars that were picked up and should already have been returned. Close a rental from its reservation detail.',
+        )}
+      />
 
       <QueryPanel
         isPending={overdueQuery.isPending}

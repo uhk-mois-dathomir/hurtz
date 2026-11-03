@@ -294,6 +294,32 @@ wa-brand-yellow wa-light`).
 - Icons are Font Awesome Free through `<wa-icon name="…">`, resolved from the Font Awesome CDN.
   Never use an emoji or a text glyph (`←`, `→`) as an icon.
 - `<wa-breadcrumb>` crashes under happy-dom and is not used.
+
+### Page layout and navigation
+
+- Every page opens with `<PageHeader>`: a plain `<h1>`, one supporting line, and the page's
+  primary actions opposite it. No uppercase kicker or "eyebrow" line above a heading, no display
+  type, and no marketing hero band; the heading scale comes from the theme.
+- Customer sections live in the header bar. Administration lives in `<wa-page>`'s `navigation`
+  slot, which renders as a persistent sidebar on desktop and as the component's own drawer on
+  mobile. It is filled only for `ADMIN` accounts, so `--menu-width` stays `auto` for everyone
+  else and the empty column collapses. The `data-toggle-nav` button is rendered only when that
+  slot has content.
+- Form fields align along their top edge (`align-items: start` on `.form-grid` / `.filter-grid`),
+  so a field showing a validation error never pushes its neighbours out of line. `.field-error`
+  reserves one line of height to stop the layout jumping. A form's submit button belongs outside
+  the field grid, on a row of its own.
+
+### Simulated payment gateway
+
+`PaymentGatewayDialog` (`features/payments`) is a deliberately fake gateway for demonstrating the
+card flow without a payment provider.
+
+- It must stay unmistakably labelled as a simulation wherever it is visible.
+- Card details never leave the component: only the amount and the method `SIMULATED` reach the
+  backend, through the same `POST /api/payments` endpoint the manual form uses.
+- Recording a payment is `ADMIN`-only, so the gateway lives in the admin billing panel. A
+  customer-facing variant would need a new backend endpoint; do not fake persistence instead.
 - Specs do not register the custom elements, so an unregistered `wa-*` element renders its
   slotted light DOM and assertions read that. Drive `<wa-pagination>` through
   `src/test/pagination.ts`; React binds `onwa-*` props with `addEventListener`, so a test can

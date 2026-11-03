@@ -13,6 +13,7 @@ import type { ReservationStatus } from '../../../shared/api/types';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import { getAdminReservations, type AdminReservationFilters } from '../api/admin.api';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const ADMIN_PAGE_SIZE = 25;
 
@@ -70,44 +71,47 @@ export function AdminReservationsPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section>
-        <p className="eyebrow">{tr('Admin · Reservations')}</p>
-        <h1>{tr('Reservation management')}</h1>
-        <p className="muted">
-          {tr('Search bookings, narrow the operational queue and close finished rentals.')}
-        </p>
-      </section>
+      <PageHeader
+        title={tr('Reservation management')}
+        description={tr(
+          'Search bookings, narrow the operational queue and close finished rentals.',
+        )}
+      />
 
       <wa-card>
         <form
-          className="filter-grid"
+          className="filter-form"
           onSubmit={(event) => {
             void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
           }}
         >
-          <label>
-            {tr('Search')}
-            <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
-          </label>
-          <label>
-            {tr('Status')}
-            <select {...form.register('status')}>
-              <option value="">{tr('All')}</option>
-              <option value="CONFIRMED">{tr('Confirmed')}</option>
-              <option value="COMPLETED">{tr('Completed')}</option>
-              <option value="CANCELLED">{tr('Cancelled')}</option>
-              <option value="NO_SHOW">{tr('No-show')}</option>
-            </select>
-          </label>
-          <label>
-            {tr('Pick-up from')}
-            <input type="datetime-local" {...form.register('startFrom')} />
-          </label>
-          <label>
-            {tr('Pick-up to')}
-            <input type="datetime-local" {...form.register('startTo')} />
-            <span className="field-error">{tr(form.formState.errors.startTo?.message ?? '')}</span>
-          </label>
+          <div className="filter-grid">
+            <label>
+              {tr('Search')}
+              <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
+            </label>
+            <label>
+              {tr('Status')}
+              <select {...form.register('status')}>
+                <option value="">{tr('All')}</option>
+                <option value="CONFIRMED">{tr('Confirmed')}</option>
+                <option value="COMPLETED">{tr('Completed')}</option>
+                <option value="CANCELLED">{tr('Cancelled')}</option>
+                <option value="NO_SHOW">{tr('No-show')}</option>
+              </select>
+            </label>
+            <label>
+              {tr('Pick-up from')}
+              <input type="datetime-local" {...form.register('startFrom')} />
+            </label>
+            <label>
+              {tr('Pick-up to')}
+              <input type="datetime-local" {...form.register('startTo')} />
+              <span className="field-error">
+                {tr(form.formState.errors.startTo?.message ?? '')}
+              </span>
+            </label>
+          </div>
           <button className="wa-brand wa-filled" type="submit">
             <wa-icon name="filter"></wa-icon>
             <span>{tr('Apply filters')}</span>

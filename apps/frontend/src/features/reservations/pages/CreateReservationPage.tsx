@@ -138,12 +138,12 @@ export function CreateReservationPage() {
             {tr('CONFIRMED')}
           </wa-tag>
           <div>
-            <p className="eyebrow">
-              {tr('Reservation')} {reservation.reservationNumber}
-            </p>
             <h1>
               {vehicle.make} {vehicle.model}
             </h1>
+            <p className="muted">
+              {tr('Reservation')} {reservation.reservationNumber}
+            </p>
           </div>
           <Interval
             from={formatDateTime(reservation.startAt)}
@@ -177,10 +177,7 @@ export function CreateReservationPage() {
             void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
           }}
         >
-          <div>
-            <p className="eyebrow">{tr('Reservation details')}</p>
-            <h1>{tr('Book your car')}</h1>
-          </div>
+          <h1>{tr('Book your car')}</h1>
           <div className="form-grid">
             <label>
               {tr('Pick-up')}
@@ -282,7 +279,6 @@ export function CreateReservationPage() {
       <wa-card className="sticky-summary">
         <div className="wa-stack wa-gap-m">
           <div>
-            <p className="eyebrow">{tr('Your car')}</p>
             <h2>
               {vehicle.make} {vehicle.model}
             </h2>

@@ -9,6 +9,7 @@ import type { Branch } from '../../../shared/api/types';
 import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { createBranch, getAllBranches, updateBranch } from '../api/branches.api';
 import { BranchForm, WEEKDAYS, type BranchFormOutput } from '../components/BranchForm';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 function describeHours(branch: Branch, tr: (value: string) => string): string {
   if (branch.openingHours === null) return tr('Unrestricted');
@@ -71,17 +72,12 @@ export function BranchesPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="wa-split">
-        <div>
-          <p className="eyebrow">{tr('Admin · Branches')}</p>
-          <h1>{tr('Branches')}</h1>
-          <p className="muted">
-            {tr(
-              'Opening hours gate both quoting and hand-over. A booking outside them is rejected. Coordinates feed the weather forecast shown with a vehicle.',
-            )}
-          </p>
-        </div>
-      </section>
+      <PageHeader
+        title={tr('Branches')}
+        description={tr(
+          'Opening hours gate both quoting and hand-over. A booking outside them is rejected. Coordinates feed the weather forecast shown with a vehicle.',
+        )}
+      />
 
       {actionError !== null && (
         <wa-callout variant="danger" role="alert">

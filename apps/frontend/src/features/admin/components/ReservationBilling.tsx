@@ -15,6 +15,7 @@ import {
   createPayment,
   getReservationPayments,
   getReservationStatement,
+  PaymentGatewayDialog,
   setPaymentStatus,
 } from '../../payments';
 import { RefundPaymentForm } from './RefundPaymentForm';
@@ -39,6 +40,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
   const queryClient = useQueryClient();
   const [paymentPage, setPaymentPage] = useState(1);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isGatewayOpen, setGatewayOpen] = useState(false);
 
   const statementQuery = useQuery({
     queryKey: ['reservation-statement', reservationId],
@@ -92,6 +94,24 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
   });
 
   const statement = statementQuery.data;
+  const outstanding = statement?.rentalRemaining ?? 0;
+
+  /**
+   * The simulated gateway only reports an authorisation; the payment itself is
+   * recorded through the same endpoint the manual form uses, so the audit trail
+   * and the statement stay the single source of truth.
+   */
+  const recordGatewayPayment = async (): Promise<void> => {
+    setErrorMessage(null);
+    const payment = await createPayment({
+      reservationId,
+      kind: 'RENTAL',
+      method: 'SIMULATED',
+      amount: outstanding,
+    });
+    await setPaymentStatus(payment.id, { status: 'PAID' });
+    await refresh();
+  };
 
   return (
     <wa-card>
@@ -203,6 +223,39 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
             {errorMessage}
           </wa-callout>
         )}
+
+        {outstanding > 0 && (
+          <div className="wa-stack wa-gap-s wa-align-items-start">
+            <button
+              className="wa-brand wa-filled"
+              type="button"
+              onClick={() => {
+                setErrorMessage(null);
+                setGatewayOpen(true);
+              }}
+            >
+              <wa-icon name="credit-card"></wa-icon>
+              <span>
+                {tr('Pay by card')} ({formatMoney(outstanding, currency)})
+              </span>
+            </button>
+            <small className="muted">
+              {tr('Opens a simulated payment gateway. No real payment is taken.')}
+            </small>
+          </div>
+        )}
+
+        {isGatewayOpen && (
+          <PaymentGatewayDialog
+            amount={outstanding}
+            currency={currency}
+            reference={reservationId}
+            onApproved={recordGatewayPayment}
+            onClose={() => setGatewayOpen(false)}
+          />
+        )}
+
+        <wa-divider></wa-divider>
 
         <form
           className="wa-stack wa-gap-m"

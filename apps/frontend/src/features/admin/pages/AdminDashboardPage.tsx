@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import { getAdminDashboard, getAdminReservations } from '../api/admin.api';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const UPCOMING_PICKUP_COUNT = 5;
 /** Rounding keeps the query key stable so the list is not refetched every render. */
@@ -52,34 +53,23 @@ export function AdminDashboardPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="wa-split">
-        <div>
-          <p className="eyebrow">{tr('Admin · Overview')}</p>
-          <h1>{tr('Operations dashboard')}</h1>
-          <p className="muted">
-            {tr('Fleet state and reservation workload without loading full tables.')}
-          </p>
-          <p className="muted">
-            {tr(
-              'External AI assistants reach the same availability and booking services over MCP.',
-            )}
-          </p>
-        </div>
-        <div className="wa-cluster wa-gap-s">
-          <Link className="wa-button wa-neutral wa-outlined" to="/admin/reservations">
-            <wa-icon name="calendar-days"></wa-icon>
-            <span>{tr('Reservations')}</span>
-          </Link>
-          <Link className="wa-button wa-neutral wa-outlined" to="/admin/overdue">
-            <wa-icon name="clock"></wa-icon>
-            <span>{tr('Overdue')}</span>
-          </Link>
-          <Link className="wa-button wa-brand wa-filled" to="/admin/fleet">
-            <wa-icon name="car-side"></wa-icon>
-            <span>{tr('Fleet')}</span>
-          </Link>
-        </div>
-      </section>
+      <PageHeader
+        title={tr('Operations dashboard')}
+        description={tr('Fleet state and reservation workload without loading full tables.')}
+      >
+        <Link className="wa-button wa-neutral wa-outlined" to="/admin/reservations">
+          <wa-icon name="calendar-days"></wa-icon>
+          <span>{tr('Reservations')}</span>
+        </Link>
+        <Link className="wa-button wa-neutral wa-outlined" to="/admin/overdue">
+          <wa-icon name="clock"></wa-icon>
+          <span>{tr('Overdue')}</span>
+        </Link>
+        <Link className="wa-button wa-brand wa-filled" to="/admin/fleet">
+          <wa-icon name="car-side"></wa-icon>
+          <span>{tr('Fleet')}</span>
+        </Link>
+      </PageHeader>
 
       <section className="metric-grid" aria-label={tr('Operational metrics')}>
         <Metric
@@ -110,10 +100,7 @@ export function AdminDashboardPage() {
 
       <wa-card>
         <div slot="header" className="wa-split">
-          <div>
-            <p className="eyebrow">{tr('Next up')}</p>
-            <h2>{tr('Upcoming pick-ups')}</h2>
-          </div>
+          <h2>{tr('Upcoming pick-ups')}</h2>
           <Link to="/admin/reservations">{tr('View all')}</Link>
         </div>
 

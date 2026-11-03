@@ -129,7 +129,6 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
         }}
       >
         <div>
-          <p className="eyebrow">{tr('Fleet administration')}</p>
           <h2>{tr('Add vehicle')}</h2>
         </div>
         <div className="form-grid">

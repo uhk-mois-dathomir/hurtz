@@ -26,6 +26,7 @@ import {
   optionalCoordinateField,
   toOptionalNumber,
 } from '../components/vehicle-fields';
+import { PageHeader } from '../../../shared/components/PageHeader';
 
 const FLEET_PAGE_SIZE = 25;
 
@@ -135,38 +136,32 @@ export function FleetPage() {
 
   return (
     <div className="wa-stack wa-gap-xl">
-      <section className="wa-split">
-        <div>
-          <p className="eyebrow">{tr('Admin · Fleet management')}</p>
-          <h1>{tr('Fleet overview')}</h1>
-          <p className="muted">
-            {tr('Location, availability state and current odometer in one place.')}
-          </p>
-        </div>
-        <div className="wa-cluster wa-gap-s">
-          <button
-            className="wa-brand wa-filled"
-            type="button"
-            aria-expanded={isCreateOpen}
-            aria-controls="create-vehicle-form"
-            onClick={() => setCreateOpen((open) => !open)}
-          >
-            <wa-icon name={isCreateOpen ? 'xmark' : 'plus'}></wa-icon>
-            <span>{tr(isCreateOpen ? 'Close new vehicle form' : 'Add vehicle')}</span>
-          </button>
-          <wa-tag variant="neutral" appearance="filled" pill>
-            {fleetPage?.total ?? 0} {tr('vehicles')}
-          </wa-tag>
-          <wa-tag variant="success" appearance="filled" pill>
-            {vehicles.filter((vehicle) => vehicle.status === 'AVAILABLE').length}{' '}
-            {tr('available on this page')}
-          </wa-tag>
-          <wa-tag variant="warning" appearance="filled" pill>
-            {vehicles.filter((vehicle) => vehicle.status === 'MAINTENANCE').length}{' '}
-            {tr('maintenance on this page')}
-          </wa-tag>
-        </div>
-      </section>
+      <PageHeader
+        title={tr('Fleet overview')}
+        description={tr('Location, availability state and current odometer in one place.')}
+      >
+        <button
+          className="wa-brand wa-filled"
+          type="button"
+          aria-expanded={isCreateOpen}
+          aria-controls="create-vehicle-form"
+          onClick={() => setCreateOpen((open) => !open)}
+        >
+          <wa-icon name={isCreateOpen ? 'xmark' : 'plus'}></wa-icon>
+          <span>{tr(isCreateOpen ? 'Close new vehicle form' : 'Add vehicle')}</span>
+        </button>
+        <wa-tag variant="neutral" appearance="filled" pill>
+          {fleetPage?.total ?? 0} {tr('vehicles')}
+        </wa-tag>
+        <wa-tag variant="success" appearance="filled" pill>
+          {vehicles.filter((vehicle) => vehicle.status === 'AVAILABLE').length}{' '}
+          {tr('available on this page')}
+        </wa-tag>
+        <wa-tag variant="warning" appearance="filled" pill>
+          {vehicles.filter((vehicle) => vehicle.status === 'MAINTENANCE').length}{' '}
+          {tr('maintenance on this page')}
+        </wa-tag>
+      </PageHeader>
 
       {isCreateOpen && (
         <section id="create-vehicle-form">
@@ -201,7 +196,6 @@ export function FleetPage() {
             <wa-card>
               {selectedVehicle === undefined ? (
                 <div className="wa-stack wa-gap-2xs">
-                  <p className="eyebrow">{tr('Vehicle editor')}</p>
                   <h2>{tr('Select a car')}</h2>
                   <p className="muted">
                     {tr(
@@ -228,7 +222,6 @@ export function FleetPage() {
                   }}
                 >
                   <div>
-                    <p className="eyebrow">{tr('Vehicle editor')}</p>
                     <h2>
                       {selectedVehicle.make} {selectedVehicle.model}
                     </h2>
