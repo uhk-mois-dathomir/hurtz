@@ -1,6 +1,6 @@
 import { MAX_PAGE } from '../../../common/dto/pagination';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   Body,
@@ -24,7 +24,7 @@ import { RolesGuard } from '../../auth/guards/roles.guard';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { VehicleEventResponseDto } from '../../vehicles/dto/vehicle-event-response.dto';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
-import { FleetVehiclesQueryDto } from '../dto/fleet-vehicles-query.dto';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 import { FleetService } from '../services/fleet.service';
 
@@ -38,9 +38,7 @@ export class FleetController {
 
   @Get()
   @ApiPaginatedResponse(FleetVehicleResponseDto)
-  list(
-    @Query() query: FleetVehiclesQueryDto,
-  ): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
+  list(@Query() query: PaginationQueryDto): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
     return this.fleetService.listPage(query);
   }
 

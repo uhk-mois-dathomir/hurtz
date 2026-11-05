@@ -1,21 +1,15 @@
 import { MAX_PAGE } from './pagination';
-import { ApiProperty } from '@nestjs/swagger';
 
-export class PaginatedResponseDto<T> {
-  @ApiProperty({ type: 'array', items: { type: 'object' } })
-  items!: T[];
+export interface PaginatedResponseDto<T> {
+  items: T[];
 
-  @ApiProperty()
-  page!: number;
+  page: number;
 
-  @ApiProperty()
-  limit!: number;
+  limit: number;
 
-  @ApiProperty({ type: Number, nullable: true })
-  total!: number | null;
+  total: number | null;
 
-  @ApiProperty()
-  hasMore!: boolean;
+  hasMore: boolean;
 }
 
 export function toPage<T>(

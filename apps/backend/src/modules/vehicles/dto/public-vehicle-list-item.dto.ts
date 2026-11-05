@@ -1,13 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
-
 import { PublicVehicleResponseDto } from './public-vehicle-response.dto';
 import type { VehicleImage } from '../entities/vehicle-image.entity';
 
 export class VehicleThumbnailDto {
-  @ApiProperty()
   url!: string;
 
-  @ApiProperty()
   description!: string;
 }
 
@@ -18,7 +14,6 @@ type PublicVehicle = Parameters<typeof PublicVehicleResponseDto.fromEntity>[0];
  * Reservation snapshots keep the plain {@link PublicVehicleResponseDto} shape instead.
  */
 export class PublicVehicleListItemResponseDto extends PublicVehicleResponseDto {
-  @ApiProperty({ type: VehicleThumbnailDto, nullable: true })
   thumbnail!: VehicleThumbnailDto | null;
 
   static fromVehicle(

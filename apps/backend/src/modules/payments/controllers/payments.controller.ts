@@ -1,6 +1,6 @@
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
-import { PaymentsQueryDto } from '../dto/payments-query.dto';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
   Body,
@@ -36,7 +36,7 @@ export class PaymentsController {
   list(
     @Param('reservationId', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-    @Query() query: PaymentsQueryDto,
+    @Query() query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<PaymentResponseDto>> {
     return this.payments.list(id, user, query.page, query.limit, query.includeTotal);
   }

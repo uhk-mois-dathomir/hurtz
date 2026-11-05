@@ -1,7 +1,7 @@
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   Body,
   Controller,
@@ -32,9 +32,8 @@ import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
-import { OverdueRentalsQueryDto } from '../dto/overdue-rentals-query.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
-import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
+import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { ChangeReservationDto, QuoteReservationChangeDto } from '../dto/change-reservation.dto';
 import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
@@ -89,7 +88,7 @@ export class ReservationsController {
   @Roles(UserRole.ADMIN)
   @ApiPaginatedResponse(ReservationResponseDto)
   findOverdueRentalsForAdmin(
-    @Query() query: OverdueRentalsQueryDto,
+    @Query() query: ReservationsPageQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     return this.reservationsService.findOverdueRentalsForAdminPage(query.page, query.limit);
   }
@@ -146,7 +145,7 @@ export class ReservationsController {
   @ApiPaginatedResponse(ReservationResponseDto)
   findByCustomer(
     @CurrentUser() user: AuthenticatedUser,
-    @Query() query: CustomerReservationsQueryDto,
+    @Query() query: ReservationsPageQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     return this.reservationsService.findByCustomerPage(user.id, query);
   }

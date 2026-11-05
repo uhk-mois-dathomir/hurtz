@@ -4,9 +4,7 @@ import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
 import { Branch } from '../entities/branch.entity';
 
 export class BranchResponseDto {
-  @ApiProperty({ type: [BranchOpeningHoursDto], nullable: true }) openingHours!:
-    BranchOpeningHoursDto[] | null;
-  @ApiProperty({ type: String, nullable: true })
+  openingHours!: BranchOpeningHoursDto[] | null;
   afterHoursReturnInstructions!: string | null;
 
   @ApiProperty({ example: 'Europe/Prague' }) timeZone!: string;
@@ -15,13 +13,10 @@ export class BranchResponseDto {
   id!: string;
   name!: string;
 
-  @ApiProperty({ type: String, nullable: true })
   address!: string | null;
 
-  @ApiProperty({ type: Number, nullable: true })
   latitude!: number | null;
 
-  @ApiProperty({ type: Number, nullable: true })
   longitude!: number | null;
 
   isActive!: boolean;

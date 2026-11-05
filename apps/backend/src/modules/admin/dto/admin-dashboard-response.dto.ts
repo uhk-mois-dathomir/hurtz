@@ -1,19 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CurrencyRevenueDto {
-  @ApiProperty() currency!: string;
-  @ApiProperty() amount!: number;
+  currency!: string;
+  amount!: number;
 }
 
 export class AdminDashboardResponseDto {
-  @ApiProperty() totalVehicles!: number;
-  @ApiProperty() availableVehicles!: number;
-  @ApiProperty() rentedVehicles!: number;
-  @ApiProperty() maintenanceVehicles!: number;
-  @ApiProperty() inactiveVehicles!: number;
-  @ApiProperty() totalReservations!: number;
-  @ApiProperty() activeReservations!: number;
-  @ApiProperty() todayPickups!: number;
+  totalVehicles!: number;
+  availableVehicles!: number;
+  rentedVehicles!: number;
+  maintenanceVehicles!: number;
+  inactiveVehicles!: number;
+  totalReservations!: number;
+  activeReservations!: number;
+  todayPickups!: number;
   @ApiProperty({ description: 'Booked revenue in CZK only; no cross-currency addition.' })
   bookedRevenue!: number;
   @ApiProperty({ type: [CurrencyRevenueDto] })

@@ -33,7 +33,6 @@ export class UpdateFleetVehicleDto extends PartialType(
   vin?: string;
 
   @ApiPropertyOptional({
-    enum: [VehicleStatus.AVAILABLE, VehicleStatus.MAINTENANCE, VehicleStatus.INACTIVE],
     description: 'RENTED belongs to the reservation pick-up workflow and cannot be set here',
   })
   @IsOptional()

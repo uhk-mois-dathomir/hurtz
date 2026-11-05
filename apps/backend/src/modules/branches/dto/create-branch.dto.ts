@@ -17,11 +17,7 @@ import {
 } from 'class-validator';
 
 export class CreateBranchDto {
-  @ApiPropertyOptional({
-    type: [BranchOpeningHoursDto],
-    nullable: true,
-    description: 'null = unrestricted; [] = closed all week',
-  })
+  @ApiPropertyOptional({ description: 'null = unrestricted; [] = closed all week' })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(42)
@@ -30,8 +26,6 @@ export class CreateBranchDto {
   openingHours?: BranchOpeningHoursDto[] | null;
 
   @ApiPropertyOptional({
-    type: String,
-    nullable: true,
     description:
       'Public parking and key drop instructions. Set to null to disable after-hours returns.',
   })

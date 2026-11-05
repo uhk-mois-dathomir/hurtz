@@ -283,6 +283,24 @@
             }
           },
           {
+            "name": "createdFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
             "name": "actorUserId",
             "required": false,
             "in": "query",
@@ -327,24 +345,6 @@
             "in": "query",
             "schema": {
               "maxLength": 120,
-              "type": "string"
-            }
-          },
-          {
-            "name": "createdFrom",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "createdTo",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date-time",
               "type": "string"
             }
           }
@@ -879,20 +879,6 @@
             }
           },
           {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "CONFIRMED",
-                "CANCELLED",
-                "COMPLETED",
-                "NO_SHOW"
-              ]
-            }
-          },
-          {
             "name": "query",
             "required": false,
             "in": "query",
@@ -931,6 +917,20 @@
               "enum": [
                 "ASC",
                 "DESC"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED",
+                "CANCELLED",
+                "COMPLETED",
+                "NO_SHOW"
               ]
             }
           }
@@ -3026,6 +3026,10 @@
             "nullable": true,
             "format": "date"
           },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "driverLicenseCategories": {
             "type": "array",
             "items": {
@@ -3050,10 +3054,6 @@
               ]
             }
           },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "phone": {
             "type": "string",
             "nullable": true
@@ -3066,8 +3066,8 @@
         "required": [
           "dateOfBirth",
           "driverLicenseValidUntil",
-          "driverLicenseCategories",
           "userId",
+          "driverLicenseCategories",
           "phone",
           "driverLicenseNumber"
         ]
@@ -3092,7 +3092,6 @@
           "driverLicenseCategories": {
             "uniqueItems": true,
             "maxItems": 16,
-            "type": "array",
             "items": {
               "type": "string",
               "enum": [
@@ -3116,7 +3115,8 @@
             },
             "example": [
               "B"
-            ]
+            ],
+            "type": "array"
           },
           "phone": {
             "type": "string",
@@ -3137,12 +3137,6 @@
       "RegisterDto": {
         "type": "object",
         "properties": {
-          "fullName": {
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 120,
-            "example": "Dominik Tuzil"
-          },
           "email": {
             "type": "string",
             "maxLength": 254,
@@ -3153,12 +3147,18 @@
             "type": "string",
             "minLength": 10,
             "maxLength": 128
+          },
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Dominik Tuzil"
           }
         },
         "required": [
-          "fullName",
           "email",
-          "password"
+          "password",
+          "fullName"
         ]
       },
       "AuthUserResponseDto": {
@@ -3238,12 +3238,17 @@
             "type": "string",
             "format": "uuid"
           },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
           "source": {
+            "type": "string",
             "enum": [
               "MCP",
               "REST"
-            ],
-            "type": "string"
+            ]
           },
           "action": {
             "type": "string"
@@ -3255,24 +3260,19 @@
             "type": "string",
             "nullable": true
           },
-          "metadata": {
-            "type": "object",
-            "additionalProperties": true,
-            "nullable": true
-          },
           "createdAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "actorUserId",
+          "metadata",
           "source",
           "action",
           "entityType",
           "entityId",
-          "metadata",
           "createdAt"
         ]
       },
@@ -3285,6 +3285,11 @@
           },
           "reservationId": {
             "type": "string",
+            "format": "uuid"
+          },
+          "originalPaymentId": {
+            "type": "string",
+            "nullable": true,
             "format": "uuid"
           },
           "kind": {
@@ -3316,15 +3321,10 @@
           "currency": {
             "type": "string"
           },
-          "originalPaymentId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
           "paidAt": {
+            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "createdAt": {
             "format": "date-time",
@@ -3334,12 +3334,12 @@
         "required": [
           "id",
           "reservationId",
+          "originalPaymentId",
           "kind",
           "status",
           "method",
           "amount",
           "currency",
-          "originalPaymentId",
           "paidAt",
           "createdAt"
         ]
@@ -3395,12 +3395,12 @@
             "maximum": 99999999.99
           },
           "method": {
+            "type": "string",
             "enum": [
               "CASH",
               "BANK_TRANSFER",
               "SIMULATED"
-            ],
-            "type": "string"
+            ]
           }
         },
         "required": [
@@ -3456,6 +3456,15 @@
       "PublicVehicleListItemResponseDto": {
         "type": "object",
         "properties": {
+          "thumbnail": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleThumbnailDto"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -3502,18 +3511,10 @@
           },
           "branchName": {
             "type": "string"
-          },
-          "thumbnail": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/VehicleThumbnailDto"
-              }
-            ]
           }
         },
         "required": [
+          "thumbnail",
           "id",
           "make",
           "model",
@@ -3523,8 +3524,7 @@
           "seats",
           "dailyRate",
           "currency",
-          "branchName",
-          "thumbnail"
+          "branchName"
         ]
       },
       "PublicVehicleResponseDto": {
@@ -3641,27 +3641,27 @@
             "type": "string"
           },
           "cancelledAt": {
+            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "cancellationReason": {
             "type": "string",
             "nullable": true
           },
           "pickupAt": {
+            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "pickupOdometerKm": {
             "type": "number",
             "nullable": true
           },
           "returnAt": {
+            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "returnOdometerKm": {
             "type": "number",
@@ -3732,30 +3732,30 @@
             "type": "string",
             "format": "uuid"
           },
-          "driverLicenseNumber": {
-            "type": "string"
-          },
           "driverLicenseValidUntil": {
             "type": "string",
             "format": "date"
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "driverLicenseNumber": {
+            "type": "string"
           },
           "driverLicenseCategories": {
             "type": "array",
             "items": {
               "type": "string"
             }
-          },
-          "capturedAt": {
-            "type": "string",
-            "format": "date-time"
           }
         },
         "required": [
           "customerUserId",
-          "driverLicenseNumber",
           "driverLicenseValidUntil",
-          "driverLicenseCategories",
-          "capturedAt"
+          "capturedAt",
+          "driverLicenseNumber",
+          "driverLicenseCategories"
         ]
       },
       "DriverVerificationResponseDto": {
@@ -3783,6 +3783,12 @@
             "type": "string",
             "example": "HZ-100000",
             "readOnly": true
+          },
+          "customerUserId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Account the reservation belongs to; null for a deleted account"
           },
           "id": {
             "type": "string"
@@ -3826,27 +3832,27 @@
             "type": "string"
           },
           "cancelledAt": {
+            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "cancellationReason": {
             "type": "string",
             "nullable": true
           },
           "pickupAt": {
+            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "pickupOdometerKm": {
             "type": "number",
             "nullable": true
           },
           "returnAt": {
+            "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "format": "date-time"
+            "nullable": true
           },
           "returnOdometerKm": {
             "type": "number",
@@ -3879,16 +3885,11 @@
           "returnConditionNotes": {
             "type": "string",
             "nullable": true
-          },
-          "customerUserId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid",
-            "description": "Account the reservation belongs to; null for a deleted account"
           }
         },
         "required": [
           "reservationNumber",
+          "customerUserId",
           "id",
           "vehicle",
           "customerName",
@@ -3913,8 +3914,7 @@
           "pickupFuelPercent",
           "returnFuelPercent",
           "pickupConditionNotes",
-          "returnConditionNotes",
-          "customerUserId"
+          "returnConditionNotes"
         ]
       },
       "VehicleBlockResponseDto": {
@@ -3956,6 +3956,11 @@
       "CreateVehicleBlockDto": {
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
           "startAt": {
             "format": "date-time",
             "type": "string"
@@ -3963,17 +3968,12 @@
           "endAt": {
             "format": "date-time",
             "type": "string"
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 240
           }
         },
         "required": [
+          "reason",
           "startAt",
-          "endAt",
-          "reason"
+          "endAt"
         ]
       },
       "CreateReservationDto": {
@@ -3992,12 +3992,12 @@
             "format": "uuid"
           },
           "startAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "endAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -4009,6 +4009,10 @@
       "ReservationQuoteResponseDto": {
         "type": "object",
         "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
+          },
           "pickupBranchId": {
             "type": "string"
           },
@@ -4025,12 +4029,12 @@
             "$ref": "#/components/schemas/PublicVehicleResponseDto"
           },
           "startAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "endAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "dailyRate": {
             "type": "number"
@@ -4043,13 +4047,10 @@
           },
           "totalPrice": {
             "type": "number"
-          },
-          "fingerprint": {
-            "type": "string",
-            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
           }
         },
         "required": [
+          "fingerprint",
           "pickupBranchId",
           "returnBranchId",
           "pickupBranchName",
@@ -4060,13 +4061,17 @@
           "dailyRate",
           "rentalDays",
           "currency",
-          "totalPrice",
-          "fingerprint"
+          "totalPrice"
         ]
       },
       "ConfirmReservationDto": {
         "type": "object",
         "properties": {
+          "quoteFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Fingerprint received from POST /reservations/quote."
+          },
           "pickupBranchId": {
             "type": "string",
             "format": "uuid"
@@ -4080,36 +4085,31 @@
             "format": "uuid"
           },
           "startAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "endAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "quoteFingerprint": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$",
-            "description": "Fingerprint received from POST /reservations/quote."
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
+          "quoteFingerprint",
           "vehicleId",
           "startAt",
-          "endAt",
-          "quoteFingerprint"
+          "endAt"
         ]
       },
       "QuoteReservationChangeDto": {
         "type": "object",
         "properties": {
           "startAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "endAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -4120,6 +4120,33 @@
       "ReservationChangeQuoteResponseDto": {
         "type": "object",
         "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceDifference": {
+            "type": "number",
+            "description": "New total minus the previous one; negative means cheaper"
+          },
+          "totalPriceCents": {
+            "type": "number",
+            "description": "New total in minor currency units; replay it unchanged when confirming"
+          },
+          "previousStartAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "previousEndAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "previousTotalPrice": {
+            "type": "number"
+          },
           "pickupBranchId": {
             "type": "string"
           },
@@ -4136,12 +4163,12 @@
             "$ref": "#/components/schemas/PublicVehicleResponseDto"
           },
           "startAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "endAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "dailyRate": {
             "type": "number"
@@ -4154,36 +4181,16 @@
           },
           "totalPrice": {
             "type": "number"
-          },
-          "fingerprint": {
-            "type": "string",
-            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
-          },
-          "reservationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "previousStartAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "previousEndAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "previousTotalPrice": {
-            "type": "number"
-          },
-          "priceDifference": {
-            "type": "number",
-            "description": "New total minus the previous one; negative means cheaper"
-          },
-          "totalPriceCents": {
-            "type": "number",
-            "description": "New total in minor currency units; replay it unchanged when confirming"
           }
         },
         "required": [
+          "fingerprint",
+          "reservationId",
+          "priceDifference",
+          "totalPriceCents",
+          "previousStartAt",
+          "previousEndAt",
+          "previousTotalPrice",
           "pickupBranchId",
           "returnBranchId",
           "pickupBranchName",
@@ -4194,27 +4201,12 @@
           "dailyRate",
           "rentalDays",
           "currency",
-          "totalPrice",
-          "fingerprint",
-          "reservationId",
-          "previousStartAt",
-          "previousEndAt",
-          "previousTotalPrice",
-          "priceDifference",
-          "totalPriceCents"
+          "totalPrice"
         ]
       },
       "ChangeReservationDto": {
         "type": "object",
         "properties": {
-          "startAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endAt": {
-            "type": "string",
-            "format": "date-time"
-          },
           "quoteFingerprint": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$",
@@ -4229,14 +4221,22 @@
             "type": "string",
             "pattern": "^[A-Z]{3}$",
             "example": "CZK"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
-          "startAt",
-          "endAt",
           "quoteFingerprint",
           "quotedTotalPriceCents",
-          "quotedCurrency"
+          "quotedCurrency",
+          "startAt",
+          "endAt"
         ]
       },
       "PickupReservationDto": {
@@ -4248,14 +4248,14 @@
             "maximum": 100,
             "description": "Fuel or battery level in percent."
           },
-          "conditionNotes": {
-            "type": "string",
-            "maxLength": 2000
-          },
           "odometerKm": {
             "type": "number",
             "minimum": 0,
             "example": 42500
+          },
+          "conditionNotes": {
+            "type": "string",
+            "maxLength": 2000
           }
         },
         "required": [
@@ -4271,14 +4271,14 @@
             "maximum": 100,
             "description": "Fuel or battery level in percent."
           },
-          "conditionNotes": {
-            "type": "string",
-            "maxLength": 2000
-          },
           "odometerKm": {
             "type": "number",
             "minimum": 0,
             "example": 43120
+          },
+          "conditionNotes": {
+            "type": "string",
+            "maxLength": 2000
           }
         },
         "required": [
@@ -4325,6 +4325,14 @@
       "BranchResponseDto": {
         "type": "object",
         "properties": {
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "openingHours": {
             "nullable": true,
             "type": "array",
@@ -4336,13 +4344,8 @@
             "type": "string",
             "nullable": true
           },
-          "timeZone": {
-            "type": "string",
-            "example": "Europe/Prague"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
+          "name": {
+            "type": "string"
           },
           "address": {
             "type": "string",
@@ -4356,22 +4359,19 @@
             "type": "number",
             "nullable": true
           },
-          "name": {
-            "type": "string"
-          },
           "isActive": {
             "type": "boolean"
           }
         },
         "required": [
-          "openingHours",
-          "afterHoursReturnInstructions",
           "timeZone",
           "id",
+          "openingHours",
+          "afterHoursReturnInstructions",
+          "name",
           "address",
           "latitude",
           "longitude",
-          "name",
           "isActive"
         ]
       },
@@ -4485,13 +4485,13 @@
             "type": "string",
             "format": "uuid"
           },
-          "url": {
-            "type": "string"
-          },
           "position": {
             "type": "number",
             "minimum": 0,
             "maximum": 19
+          },
+          "url": {
+            "type": "string"
           },
           "description": {
             "type": "string"
@@ -4499,8 +4499,8 @@
         },
         "required": [
           "id",
-          "url",
           "position",
+          "url",
           "description"
         ]
       },
@@ -4544,6 +4544,37 @@
       "FleetVehicleResponseDto": {
         "type": "object",
         "properties": {
+          "vin": {
+            "type": "string",
+            "nullable": true,
+            "example": "TMBJG7NE7L0123456"
+          },
+          "registrationPlate": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "AVAILABLE",
+              "RENTED",
+              "MAINTENANCE",
+              "INACTIVE"
+            ],
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "odometerKm": {
+            "type": "number"
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -4552,14 +4583,6 @@
           },
           "model": {
             "type": "string"
-          },
-          "registrationPlate": {
-            "type": "string"
-          },
-          "vin": {
-            "type": "string",
-            "nullable": true,
-            "example": "TMBJG7NE7L0123456"
           },
           "category": {
             "enum": [
@@ -4596,82 +4619,59 @@
           "currency": {
             "type": "string"
           },
-          "status": {
-            "enum": [
-              "AVAILABLE",
-              "RENTED",
-              "MAINTENANCE",
-              "INACTIVE"
-            ],
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "odometerKm": {
-            "type": "number"
-          },
           "branchName": {
             "type": "string"
-          },
-          "latitude": {
-            "type": "number",
-            "nullable": true
-          },
-          "longitude": {
-            "type": "number",
-            "nullable": true
           }
         },
         "required": [
+          "vin",
+          "registrationPlate",
+          "status",
+          "isActive",
+          "odometerKm",
+          "latitude",
+          "longitude",
           "id",
           "make",
           "model",
-          "registrationPlate",
-          "vin",
           "category",
           "transmission",
           "fuelType",
           "seats",
           "dailyRate",
           "currency",
-          "status",
-          "isActive",
-          "odometerKm",
-          "branchName",
-          "latitude",
-          "longitude"
+          "branchName"
         ]
       },
       "VehicleEventResponseDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "eventType": {
-            "enum": [
-              "VEHICLE_CREATED",
-              "FLEET_UPDATED",
-              "RENTAL_PICKUP",
-              "RENTAL_RETURN"
-            ],
-            "type": "string"
-          },
           "actorUserId": {
             "type": "string",
             "nullable": true,
             "format": "uuid"
           },
+          "id": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_CREATED",
+              "FLEET_UPDATED",
+              "RENTAL_PICKUP",
+              "RENTAL_RETURN"
+            ]
+          },
           "status": {
+            "type": "string",
             "nullable": true,
             "enum": [
               "AVAILABLE",
               "RENTED",
               "MAINTENANCE",
               "INACTIVE"
-            ],
-            "type": "string"
+            ]
           },
           "odometerKm": {
             "type": "number",
@@ -4695,9 +4695,9 @@
           }
         },
         "required": [
+          "actorUserId",
           "id",
           "eventType",
-          "actorUserId",
           "status",
           "odometerKm",
           "branchName",
@@ -4732,32 +4732,6 @@
             "example": "TMBJG7NE7L0123456",
             "minLength": 17,
             "maxLength": 17
-          },
-          "category": {
-            "enum": [
-              "ECONOMY",
-              "COMPACT",
-              "SUV",
-              "VAN",
-              "PREMIUM"
-            ],
-            "type": "string"
-          },
-          "transmission": {
-            "enum": [
-              "MANUAL",
-              "AUTOMATIC"
-            ],
-            "type": "string"
-          },
-          "fuelType": {
-            "enum": [
-              "PETROL",
-              "DIESEL",
-              "HYBRID",
-              "ELECTRIC"
-            ],
-            "type": "string"
           },
           "seats": {
             "type": "number",
@@ -4810,6 +4784,32 @@
             "minimum": -180,
             "maximum": 180,
             "example": 14.4356
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ]
+          },
+          "transmission": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ]
+          },
+          "fuelType": {
+            "type": "string",
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ]
           }
         },
         "required": [
@@ -4817,13 +4817,13 @@
           "model",
           "registrationPlate",
           "vin",
-          "category",
-          "transmission",
-          "fuelType",
           "seats",
           "dailyRate",
           "odometerKm",
-          "branchName"
+          "branchName",
+          "category",
+          "transmission",
+          "fuelType"
         ]
       },
       "UpdateFleetVehicleDto": {
@@ -4846,32 +4846,6 @@
             "minLength": 2,
             "maxLength": 20,
             "example": "1AB 2345"
-          },
-          "category": {
-            "enum": [
-              "ECONOMY",
-              "COMPACT",
-              "SUV",
-              "VAN",
-              "PREMIUM"
-            ],
-            "type": "string"
-          },
-          "transmission": {
-            "enum": [
-              "MANUAL",
-              "AUTOMATIC"
-            ],
-            "type": "string"
-          },
-          "fuelType": {
-            "enum": [
-              "PETROL",
-              "DIESEL",
-              "HYBRID",
-              "ELECTRIC"
-            ],
-            "type": "string"
           },
           "seats": {
             "type": "number",
@@ -4909,6 +4883,32 @@
             "maximum": 180,
             "example": 14.4356
           },
+          "category": {
+            "enum": [
+              "ECONOMY",
+              "COMPACT",
+              "SUV",
+              "VAN",
+              "PREMIUM"
+            ],
+            "type": "string"
+          },
+          "transmission": {
+            "enum": [
+              "MANUAL",
+              "AUTOMATIC"
+            ],
+            "type": "string"
+          },
+          "fuelType": {
+            "enum": [
+              "PETROL",
+              "DIESEL",
+              "HYBRID",
+              "ELECTRIC"
+            ],
+            "type": "string"
+          },
           "vin": {
             "type": "string",
             "example": "TMBJG7NE7L0123456",
@@ -4943,8 +4943,8 @@
             "format": "uuid"
           },
           "completedAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "result": {
             "type": "string"
@@ -4963,8 +4963,8 @@
             "type": "number"
           },
           "createdAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -4988,8 +4988,8 @@
             "format": "uuid"
           },
           "completedAt": {
-            "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "type": "string"
           },
           "result": {
             "type": "string",
@@ -5037,6 +5037,16 @@
       "AdminDashboardResponseDto": {
         "type": "object",
         "properties": {
+          "bookedRevenue": {
+            "type": "number",
+            "description": "Booked revenue in CZK only; no cross-currency addition."
+          },
+          "bookedRevenueByCurrency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyRevenueDto"
+            }
+          },
           "totalVehicles": {
             "type": "number"
           },
@@ -5060,19 +5070,11 @@
           },
           "todayPickups": {
             "type": "number"
-          },
-          "bookedRevenue": {
-            "type": "number",
-            "description": "Booked revenue in CZK only; no cross-currency addition."
-          },
-          "bookedRevenueByCurrency": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CurrencyRevenueDto"
-            }
           }
         },
         "required": [
+          "bookedRevenue",
+          "bookedRevenueByCurrency",
           "totalVehicles",
           "availableVehicles",
           "rentedVehicles",
@@ -5080,9 +5082,7 @@
           "inactiveVehicles",
           "totalReservations",
           "activeReservations",
-          "todayPickups",
-          "bookedRevenue",
-          "bookedRevenueByCurrency"
+          "todayPickups"
         ]
       },
       "WeatherForecastDayDto": {
@@ -5117,9 +5117,6 @@
       "WeatherForecastResponseDto": {
         "type": "object",
         "properties": {
-          "source": {
-            "type": "string"
-          },
           "isStale": {
             "type": "boolean",
             "description": "True when serving cached data during a provider outage"
@@ -5128,6 +5125,9 @@
             "type": "string",
             "format": "date-time",
             "description": "When the provider response was fetched"
+          },
+          "source": {
+            "type": "string"
           },
           "days": {
             "type": "array",

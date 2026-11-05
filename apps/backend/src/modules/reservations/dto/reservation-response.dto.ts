@@ -6,79 +6,54 @@ import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 export class ReservationResponseDto {
   @ApiProperty({ example: 'HZ-100000', readOnly: true }) reservationNumber!: string;
 
-  @ApiProperty()
   id!: string;
 
-  @ApiProperty({ type: PublicVehicleResponseDto })
   vehicle!: PublicVehicleResponseDto;
 
-  @ApiProperty()
   customerName!: string;
 
-  @ApiProperty()
   customerEmail!: string;
 
-  @ApiProperty()
   startAt!: Date;
 
-  @ApiProperty()
   endAt!: Date;
 
-  @ApiProperty()
   dailyRateSnapshot!: number;
 
-  @ApiProperty()
   rentalDays!: number;
 
-  @ApiProperty()
   currency!: string;
 
-  @ApiProperty()
   totalPrice!: number;
 
-  @ApiProperty({ enum: ReservationStatus })
   status!: ReservationStatus;
 
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
   cancelledAt!: Date | null;
 
-  @ApiProperty({ type: String, nullable: true })
   cancellationReason!: string | null;
 
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
   pickupAt!: Date | null;
 
-  @ApiProperty({ type: Number, nullable: true })
   pickupOdometerKm!: number | null;
 
-  @ApiProperty({ type: String, format: 'date-time', nullable: true })
   returnAt!: Date | null;
 
-  @ApiProperty({ type: Number, nullable: true })
   returnOdometerKm!: number | null;
 
-  @ApiProperty()
   pickupBranchId!: string;
 
-  @ApiProperty()
   returnBranchId!: string;
 
-  @ApiProperty()
   pickupBranchNameSnapshot!: string;
 
-  @ApiProperty()
   returnBranchNameSnapshot!: string;
 
-  @ApiProperty({ type: Number, nullable: true })
   pickupFuelPercent!: number | null;
 
-  @ApiProperty({ type: Number, nullable: true })
   returnFuelPercent!: number | null;
 
-  @ApiProperty({ type: String, nullable: true })
   pickupConditionNotes!: string | null;
 
-  @ApiProperty({ type: String, nullable: true })
   returnConditionNotes!: string | null;
 
   static fromEntity(this: void, reservation: Reservation): ReservationResponseDto {

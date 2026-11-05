@@ -10,14 +10,14 @@ import {
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
-import { FleetVehiclesQueryDto } from '../dto/fleet-vehicles-query.dto';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { CreateVehicleServiceRecordDto } from '../dto/create-vehicle-service-record.dto';
 import { VehicleServiceRecordResponseDto } from '../dto/vehicle-service-record-response.dto';
 import { VehicleServiceRecordsService } from '../services/vehicle-service-records.service';
@@ -32,7 +32,7 @@ export class VehicleServiceRecordsController {
   @ApiPaginatedResponse(VehicleServiceRecordResponseDto)
   list(
     @Param('vehicleId', ParseUUIDPipe) id: string,
-    @Query() query: FleetVehiclesQueryDto,
+    @Query() query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<VehicleServiceRecordResponseDto>> {
     return this.records.list(id, query.page, query.limit, query.includeTotal);
   }

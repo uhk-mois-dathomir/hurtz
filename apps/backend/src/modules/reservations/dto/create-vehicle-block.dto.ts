@@ -1,17 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsDate, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsString, MaxLength, MinLength } from 'class-validator';
 
-export class CreateVehicleBlockDto {
-  @ApiProperty()
-  @Type(() => Date)
-  @IsDate()
-  startAt!: Date;
-  @ApiProperty()
-  @Type(() => Date)
-  @IsDate()
-  endAt!: Date;
-  @ApiProperty({ maxLength: 240 })
+import { ReservationPeriodDto } from './reservation-period.dto';
+
+export class CreateVehicleBlockDto extends ReservationPeriodDto {
   @IsString()
   @MinLength(1)
   @MaxLength(240)

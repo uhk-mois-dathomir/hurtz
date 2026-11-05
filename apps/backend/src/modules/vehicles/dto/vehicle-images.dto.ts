@@ -11,12 +11,12 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 
 export class VehicleImageInputDto {
-  @ApiProperty({ example: 'https://example.com/car.jpg', maxLength: 2048 })
+  @ApiProperty({ example: 'https://example.com/car.jpg' })
   @IsUrl({ protocols: ['https', 'http'], require_protocol: true, disallow_auth: true })
   @MaxLength(2048)
   url!: string;
 
-  @ApiProperty({ example: 'Front view', maxLength: 240 })
+  @ApiProperty({ example: 'Front view' })
   @IsString()
   @Matches(/\S/, { message: 'Description cannot be blank' })
   @MaxLength(240)
@@ -24,8 +24,6 @@ export class VehicleImageInputDto {
 }
 export class ReplaceVehicleImagesDto {
   @ApiProperty({
-    type: [VehicleImageInputDto],
-    maxItems: 20,
     description:
       'Complete gallery in display order; first image is the cover. Empty array clears the gallery.',
   })
@@ -37,7 +35,7 @@ export class ReplaceVehicleImagesDto {
 }
 export class VehicleImageResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty() url!: string;
+  url!: string;
   @ApiProperty({ minimum: 0, maximum: 19 }) position!: number;
-  @ApiProperty() description!: string;
+  description!: string;
 }

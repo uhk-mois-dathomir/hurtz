@@ -1,5 +1,5 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { ConflictException, Injectable } from '@nestjs/common';
 
 import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
@@ -13,7 +13,7 @@ import { VehicleEventResponseDto } from '../../vehicles/dto/vehicle-event-respon
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
-import { FleetVehiclesQueryDto } from '../dto/fleet-vehicles-query.dto';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class FleetService {
   ) {}
 
   async listPage(
-    query: FleetVehiclesQueryDto,
+    query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
     return loadPage(
       () => this.list(query),
@@ -50,7 +50,7 @@ export class FleetService {
     );
   }
 
-  async list(query: FleetVehiclesQueryDto): Promise<FleetVehicleResponseDto[]> {
+  async list(query: PaginationQueryDto): Promise<FleetVehicleResponseDto[]> {
     const vehicles = await this.vehiclesService.listFleet(
       query.page,
       query.limit,

@@ -9,22 +9,17 @@ export class AuditLogResponseDto {
   @ApiProperty({ format: 'uuid' })
   actorUserId!: string;
 
-  @ApiProperty({ enum: AuditSource })
   source!: AuditSource;
 
-  @ApiProperty()
   action!: string;
 
-  @ApiProperty()
   entityType!: string;
 
-  @ApiProperty({ type: String, nullable: true })
   entityId!: string | null;
 
   @ApiProperty({ type: 'object', additionalProperties: true, nullable: true })
   metadata!: Record<string, unknown> | null;
 
-  @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
   static fromEntity(this: void, entity: AuditLog): AuditLogResponseDto {

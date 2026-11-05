@@ -7,7 +7,6 @@ export class LoginDto {
   @MaxLength(254)
   email!: string;
 
-  @ApiProperty({ minLength: 10, maxLength: 128 })
   @IsString()
   @Length(10, 128)
   password!: string;
