@@ -9,10 +9,11 @@ import { z } from 'zod';
 import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
+import { API_PREFIX, buildSwaggerDocument } from './openapi/swagger-document';
 import { seedDemoFleet } from './database/seeds/seed-demo-fleet';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { ValidationProblemException } from './common/validation/validation-problem';
@@ -492,24 +493,10 @@ export async function bootstrap(
     }
   });
 
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix(API_PREFIX);
 
   if (config.getOrThrow<string>('NODE_ENV') !== 'production') {
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('Hurtz API')
-      .setDescription('Car rental and fleet management API')
-      .setVersion('0.1.0')
-      .addCookieAuth(
-        AUTH_COOKIE_NAME,
-        {
-          type: 'apiKey',
-          in: 'cookie',
-          description: 'Authenticated Hurtz session cookie',
-        },
-        'hurtz-session',
-      )
-      .build();
-    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+    SwaggerModule.setup('api/docs', app, buildSwaggerDocument(app));
   }
 
   app.enableShutdownHooks();

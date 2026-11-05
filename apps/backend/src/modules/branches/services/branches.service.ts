@@ -32,6 +32,10 @@ export class BranchesService {
     assertBranchOpen(branch, at);
   }
 
+  assertReturnAllowedAt(branch: BranchResponseDto, at: Date): void {
+    if (branch.afterHoursReturnInstructions == null) this.assertOpenAt(branch, at);
+  }
+
   async listActive(): Promise<BranchResponseDto[]> {
     const branches = await this.branchesRepository.findActive();
     return branches.map(BranchResponseDto.fromEntity);
@@ -88,6 +92,7 @@ export class BranchesService {
     const branch = this.branchesRepository.create(name);
     validateOpeningHours(dto.openingHours ?? null);
     branch.openingHours = dto.openingHours ?? null;
+    branch.afterHoursReturnInstructions = dto.afterHoursReturnInstructions?.trim() ?? null;
     branch.timeZone = dto.timeZone ?? 'Europe/Prague';
     branch.address = dto.address?.trim() ?? null;
     branch.latitude = dto.latitude ?? null;
@@ -163,6 +168,9 @@ export class BranchesService {
     if (dto.openingHours !== undefined) {
       validateOpeningHours(dto.openingHours);
       branch.openingHours = dto.openingHours;
+    }
+    if (dto.afterHoursReturnInstructions !== undefined) {
+      branch.afterHoursReturnInstructions = dto.afterHoursReturnInstructions?.trim() ?? null;
     }
     if (dto.timeZone !== undefined) branch.timeZone = dto.timeZone;
     if (dto.address !== undefined) branch.address = dto.address.trim();

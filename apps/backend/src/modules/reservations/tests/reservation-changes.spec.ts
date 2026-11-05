@@ -72,7 +72,11 @@ async function fixture(
       },
       {
         provide: BranchesService,
-        useValue: { getActiveById: async () => ({ id: 'branch' }), assertOpenAt: () => undefined },
+        useValue: {
+          getActiveById: async () => ({ id: 'branch' }),
+          assertOpenAt: () => undefined,
+          assertReturnAllowedAt: () => undefined,
+        },
       },
       {
         provide: VehicleBlocksRepository,

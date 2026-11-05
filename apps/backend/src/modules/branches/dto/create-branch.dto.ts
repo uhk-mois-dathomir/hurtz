@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
 import {
@@ -28,6 +28,21 @@ export class CreateBranchDto {
   @ValidateNested({ each: true })
   @Type(() => BranchOpeningHoursDto)
   openingHours?: BranchOpeningHoursDto[] | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    minLength: 1,
+    maxLength: 1000,
+    description:
+      'Public parking and key drop instructions. Set to null to disable after-hours returns.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  afterHoursReturnInstructions?: string | null;
 
   @ApiPropertyOptional({ example: 'Europe/Prague' })
   @ValidateIf((_object, value: unknown) => value !== undefined)

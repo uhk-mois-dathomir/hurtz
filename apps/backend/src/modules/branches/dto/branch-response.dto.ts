@@ -6,6 +6,9 @@ import { Branch } from '../entities/branch.entity';
 export class BranchResponseDto {
   @ApiProperty({ type: [BranchOpeningHoursDto], nullable: true }) openingHours!:
     BranchOpeningHoursDto[] | null;
+  @ApiProperty({ type: String, nullable: true })
+  afterHoursReturnInstructions!: string | null;
+
   @ApiProperty({ example: 'Europe/Prague' }) timeZone!: string;
 
   @ApiProperty({ format: 'uuid' })
@@ -29,6 +32,7 @@ export class BranchResponseDto {
     return {
       id: branch.id,
       openingHours: branch.openingHours ?? null,
+      afterHoursReturnInstructions: branch.afterHoursReturnInstructions ?? null,
       timeZone: branch.timeZone ?? 'Europe/Prague',
       name: branch.name,
       address: branch.address,

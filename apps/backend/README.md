@@ -85,11 +85,17 @@ Odpovědi rezervací obsahují `reservationNumber`, například `HZ-100000`. Gen
 
 Dny jsou číslované 1 = pondělí až 7 = neděle. Bez intervalu pro daný den je zavřeno. `null` znamená provoz bez časového omezení a zachovává dosavadní chování existujících poboček; `[]` znamená zavřeno celý týden. Interval zahrnuje čas otevření a nezahrnuje čas zavření. Nejvýše lze zadat 42 intervalů, nesmějí se překrývat. Čas `24:00` je dovolený jen pro zavření. Noční provoz rozdělte na dva dny. Časové pásmo zohledňuje letní čas. Svátky a výjimky pro konkrétní datum nejsou součástí tohoto týdenního rozvrhu.
 
-Cenová nabídka a vytvoření rezervace kontrolují plánované vyzvednutí i vrácení na příslušných pobočkách. Databázový trigger chrání také přímé zápisy plánovaných termínů. Při skutečném vyzvednutí se navíc kontroluje aktuální otevírací doba. Skutečné vrácení lze zaevidovat i mimo ni, aby bylo možné uzavřít opožděný pronájem. Změna rozvrhu nezruší existující rezervace; aktualizovaný rozvrh se použije pro další nabídky a skutečné vyzvednutí.
+Cenové nabídky, rezervace a změny termínu ověřují otevírací dobu příslušných poboček. Databázový trigger chrání také přímé zápisy plánovaných termínů. Při skutečném vyzvednutí se kontroluje aktuální otevírací doba. Demo pobočky mají v sobotu i v neděli otevřeno 09:00–13:00.
+
+### Vrácení mimo otevírací dobu
+
+Správce může přes `POST /api/branches` nebo `PATCH /api/branches/:name` nastavit `afterHoursReturnInstructions`. Do veřejných pokynů patří místo pro zaparkování a umístění zabezpečené schránky na klíče. Po nastavení lze pro tuto pobočku sjednat vrácení i mimo otevírací dobu, včetně prodloužení běžící výpůjčky před jejím koncem. Podmínky pro vyzvednutí se řídí otevírací dobou pobočky.
+
+Pokyny vrací seznam poboček i nástroj MCP `get_rental_instructions`. Správce po převzetí a kontrole vozidla použije stávající evidenci vrácení, která uloží stav tachometru a dokončí výpůjčku. Hodnota `null` vypne sjednávání dalších vrácení mimo otevírací dobu.
 
 ## Kontrola shody entit a databáze
 
-Nové migrace jsou `AddBirthDateReservationNumbersAndOpeningHours` a `StabilizeReservationNumberDefault`. Aplikujte je pomocí `pnpm db:migrate`. Automatickou synchronizaci schématu ponechte vypnutou; databázové funkce, sekvence a triggery vznikají přes migrace.
+Migraci `AddAfterHoursReturns` aplikujte pomocí `pnpm db:migrate`. U již založených demo poboček přidá neděli, pokud mají původní rozvrh. Automatickou synchronizaci schématu ponechte vypnutou; databázové funkce, sekvence a triggery vznikají přes migrace.
 
 `pnpm db:schema:check` porovná připojenou databázi s TypeORM metadaty: sloupce, výchozí hodnoty, cizí klíče, indexy a pravidla `CHECK` / `EXCLUDE`. Kontroluje také existenci indexů spravovaných SQL migracemi a výrazy omezení normalizuje přes PostgreSQL v dočasných tabulkách, které se následně zahodí. Triggery a funkce ověřují integrační testy; TypeORM pro ně nemá odpovídající dekorátory.
 

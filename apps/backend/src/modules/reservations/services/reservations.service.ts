@@ -372,7 +372,7 @@ export class ReservationsService {
         input.startAt,
       );
     }
-    this.branchesService.assertOpenAt(
+    this.branchesService.assertReturnAllowedAt(
       await this.branchesService.getActiveById(reservation.returnBranchId),
       input.endAt,
     );
@@ -974,7 +974,7 @@ export class ReservationsService {
         ? undefined
         : await this.branchesService.getActiveById(returnBranchId);
     this.branchesService.assertOpenAt(pickupBranch, startAt);
-    this.branchesService.assertOpenAt(returnBranch ?? pickupBranch, endAt);
+    this.branchesService.assertReturnAllowedAt(returnBranch ?? pickupBranch, endAt);
     if (
       await this.reservationsRepository.hasBranchConflict(
         vehicle.id,

@@ -289,6 +289,7 @@ describe('AI-approved quote revalidation', () => {
           useValue: {
             assertActive: async () => undefined,
             assertOpenAt: () => undefined,
+            assertReturnAllowedAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },
@@ -403,6 +404,7 @@ describe('advisory reservation quote', () => {
           useValue: {
             assertActive: async () => undefined,
             assertOpenAt: () => undefined,
+            assertReturnAllowedAt: () => undefined,
             getActiveById: async (id: string) => ({ id, name: 'Branch' }),
           },
         },

@@ -462,7 +462,7 @@ export class McpService implements OnModuleDestroy {
           'Use get_my_profile and update_my_profile for customer profile details; license details are checked on pickup. ' +
           'Use get_reservation_statement and list_reservation_payments for billing; no online payment links are available. ' +
           'For date changes or extensions use quote_reservation_change, present all new terms, obtain explicit approval, then change_reservation. ' +
-          'Use get_rental_instructions for branch opening hours and agreed pickup/return terms. ' +
+          'Use get_rental_instructions for branch opening hours, key drop instructions and agreed pickup/return terms. ' +
           'A booking is confirmed only after create_reservation returns successfully. ' +
           'If a tool returns RATE_LIMITED, wait retryAfterSeconds before retrying; do not immediately repeat the call. ' +
           'Do not ask the customer for their password, session token, or account ID: the OAuth login supplies identity.',
@@ -617,7 +617,7 @@ export class McpService implements OnModuleDestroy {
       'get_rental_instructions',
       {
         description:
-          'Read pickup and return dates, branch addresses, opening hours and time zones, agreed daily price and driver-license details for your own reservation. Does not record pickup or return. Null opening hours mean unspecified; do not invent hours or guarantee pickup eligibility.',
+          'Read pickup and return dates, branch addresses, opening hours, time zones, after-hours key drop instructions, agreed daily price and driver-license details for your own reservation. Does not record pickup or return. Null opening hours mean unspecified; do not invent hours or guarantee pickup eligibility.',
         inputSchema: reservationDetailsInput.strict(),
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       },

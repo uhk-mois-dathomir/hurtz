@@ -16,7 +16,7 @@
     "schema:check": "node -r ts-node/register src/database/scripts/check-schema.ts",
     "db:test:prepare": "node -r ts-node/register src/database/scripts/prepare-test-database.ts",
     "db:seed": "node -r ts-node/register src/database/seeds/seed-demo-fleet.ts",
-    "openapi:export": "node -r ts-node/register src/openapi/export-openapi.ts",
+    "openapi:export": "pnpm run build && node dist/openapi/export-openapi.js",
     "benchmark:search": "node -r ts-node/register src/database/scripts/benchmark-search.ts"
   },
   "dependencies": {
@@ -38,6 +38,7 @@
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "temporal-polyfill": "1.0.7",
     "typeorm": "^0.3.28",
     "zod": "^4.1.12",
     "@nestjs/throttler": "^6.7.1"

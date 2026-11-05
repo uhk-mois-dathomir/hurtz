@@ -20,6 +20,8 @@ import { NestFactory } from '@nestjs/core';
 import { QueryFailedError } from 'typeorm';
 
 import { AppModule } from '../../app.module';
+import { getLocalDayBounds } from '../../common/time/time-zone';
+import { getRentalDays } from '../../modules/reservations/domain/rental-days';
 import { ProblemDetailsFilter } from '../../common/filters/problem-details.filter';
 import {
   createOriginProtectionMiddleware,
@@ -1440,8 +1442,46 @@ describe('authenticated rental lifecycle e2e', () => {
     );
   });
 
+  it('matches PostgreSQL local day bounds and rental billing across both DST transitions', async () => {
+    const timeZone = 'Europe/Prague';
+    for (const [startAt, endAt, elapsedHours] of [
+      [new Date('2026-03-28T09:00:00Z'), new Date('2026-03-29T08:00:00Z'), 23],
+      [new Date('2026-10-24T08:00:00Z'), new Date('2026-10-25T09:00:00Z'), 25],
+    ] as const) {
+      const rows: unknown = await dataSource.query(
+        `SELECT local_midnight AT TIME ZONE $3 AS start,
+                (local_midnight + interval '1 day') AT TIME ZONE $3 AS end,
+                ceil(extract(epoch FROM (local_end - local_start)) / 86400)::integer AS days
+         FROM (
+           SELECT $1::timestamptz AT TIME ZONE $3 AS local_start,
+                  $2::timestamptz AT TIME ZONE $3 AS local_end,
+                  date_trunc('day', $2::timestamptz AT TIME ZONE $3) AS local_midnight
+         ) AS times`,
+        [startAt, endAt, timeZone],
+      );
+      assert.ok(Array.isArray(rows));
+      const expected = getObject(rows[0]);
+      const bounds = getLocalDayBounds(endAt, timeZone);
+      assert.deepEqual(bounds, { start: expected.start, end: expected.end });
+      assert.equal((bounds.end.getTime() - bounds.start.getTime()) / 3_600_000, elapsedHours);
+      assert.equal(getRentalDays(startAt, endAt, timeZone), expected.days);
+      assert.equal(expected.days, 1);
+    }
+  });
+
   it('validates weekly opening hours and enforces branch-local planned pickup and return times', async () => {
     const fixture = await createRentalFixture();
+    const mondays: unknown = await dataSource.query(`
+      SELECT (date_trunc('week', CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Prague')
+        + weeks * interval '1 week' + interval '8 hours') AT TIME ZONE 'Europe/Prague' AS opening
+      FROM generate_series(2, 5) AS weeks ORDER BY weeks
+    `);
+    assert.ok(Array.isArray(mondays));
+    const mondayAt = (week: number, minutesSinceOpening = 0) => {
+      const opening = getObject(mondays[week]).opening;
+      assert.ok(opening instanceof Date);
+      return new Date(opening.getTime() + minutesSinceOpening * 60_000).toISOString();
+    };
     const hours = [
       { dayOfWeek: 1, opensAt: '08:00', closesAt: '12:00' },
       { dayOfWeek: 1, opensAt: '13:00', closesAt: '18:00' },
@@ -1513,16 +1553,16 @@ describe('authenticated rental lifecycle e2e', () => {
           method: 'POST',
           body: {
             vehicleId: fixture.vehicleId,
-            startAt: '2026-11-02T07:00:00Z',
-            endAt: '2026-11-09T07:00:00Z',
+            startAt: mondayAt(0),
+            endAt: mondayAt(1),
             returnBranchId: destinationId,
           },
         })
       ).response.status,
       409,
     );
-    const startAt = '2026-11-02T07:00:00Z';
-    const endAt = '2026-11-09T07:00:00Z';
+    const startAt = mondayAt(0);
+    const endAt = mondayAt(1);
     const input = { vehicleId: fixture.vehicleId, startAt, endAt };
     const quote = await request('/reservations/quote', { method: 'POST', body: input });
     assert.equal(quote.response.status, 200);
@@ -1534,9 +1574,9 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(booked.response.status, 201);
     const bookingId = getObject(booked.body).id;
     for (const [start, end] of [
-      ['2026-11-16T06:59:00Z', '2026-11-23T07:00:00Z'],
-      ['2026-11-16T07:00:00Z', '2026-11-23T11:00:00Z'],
-      ['2026-11-16T07:00:00Z', '2026-11-23T17:00:00Z'],
+      [mondayAt(2, -1), mondayAt(3)],
+      [mondayAt(2), mondayAt(3, 4 * 60)],
+      [mondayAt(2), mondayAt(3, 10 * 60)],
     ])
       assert.equal(
         (
@@ -1549,8 +1589,53 @@ describe('authenticated rental lifecycle e2e', () => {
       );
     await assert.rejects(
       dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
-        '2026-11-02T06:59:00Z',
+        mondayAt(0, -1),
         bookingId,
+      ]),
+      (error) => hasConstraint(error, 'reservation_branch_open'),
+    );
+    const afterHours = {
+      vehicleId: fixture.vehicleId,
+      startAt: mondayAt(2),
+      endAt: mondayAt(2, 12 * 60),
+      returnBranchId: destinationId,
+    };
+    const configureKeyDrop = (afterHoursReturnInstructions: string | null) =>
+      request('/branches/Rental%20destination', {
+        method: 'PATCH',
+        cookie: fixture.admin,
+        body: { afterHoursReturnInstructions },
+      });
+    assert.equal((await configureKeyDrop('   ')).response.status, 400);
+    const instructions = 'Park in the marked return area and leave the key in the drop box.';
+    const enabled = await configureKeyDrop('  ' + instructions + '  ');
+    assert.equal(enabled.response.status, 200);
+    assert.equal(getObject(enabled.body).afterHoursReturnInstructions, instructions);
+    assert.equal(
+      (
+        await request('/reservations/quote', {
+          method: 'POST',
+          body: { ...afterHours, startAt: mondayAt(2, -1) },
+        })
+      ).response.status,
+      409,
+    );
+    const afterHoursQuote = await request('/reservations/quote', {
+      method: 'POST',
+      body: afterHours,
+    });
+    assert.equal(afterHoursQuote.response.status, 200);
+    const afterHoursBooking = await request('/reservations', {
+      method: 'POST',
+      cookie: fixture.customer,
+      body: { ...afterHours, quoteFingerprint: getObject(afterHoursQuote.body).fingerprint },
+    });
+    assert.equal(afterHoursBooking.response.status, 201);
+    assert.equal((await configureKeyDrop(null)).response.status, 200);
+    await assert.rejects(
+      dataSource.query('UPDATE reservations SET "endAt" = $1 WHERE id = $2', [
+        mondayAt(2, 13 * 60),
+        getObject(afterHoursBooking.body).id,
       ]),
       (error) => hasConstraint(error, 'reservation_branch_open'),
     );

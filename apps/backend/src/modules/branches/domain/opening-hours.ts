@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
+import { toZonedDateTime } from '../../../common/time/time-zone';
+
 export interface BranchOpeningHours {
   dayOfWeek: number;
   opensAt: string;
@@ -48,25 +50,12 @@ export function assertBranchOpen(
   at: Date,
 ): void {
   if (branch.openingHours == null) return;
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: branch.timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(at);
-  const values = new Map(parts.map((part) => [part.type, part.value]));
-  const date = new Date(
-    `${values.get('year')}-${values.get('month')}-${values.get('day')}T00:00:00Z`,
-  );
-  const dayOfWeek = date.getUTCDay() || 7;
-  const time = `${values.get('hour')}:${values.get('minute')}`;
+  const local = toZonedDateTime(at, branch.timeZone);
+  const time = local.toPlainTime().toString({ smallestUnit: 'minute' });
   if (
     !branch.openingHours.some(
       (period) =>
-        period.dayOfWeek === dayOfWeek && period.opensAt <= time && time < period.closesAt,
+        period.dayOfWeek === local.dayOfWeek && period.opensAt <= time && time < period.closesAt,
     )
   ) {
     throw new ConflictException({

@@ -4,6 +4,7 @@ import type { OpenAPIObject } from '@nestjs/swagger';
 
 import { AUTH_COOKIE_NAME } from '../modules/auth/guards/auth.guard';
 
+export const API_PREFIX = 'api';
 export const SWAGGER_SESSION_SECURITY_SCHEME = 'hurtz-session';
 
 /**
@@ -15,6 +16,7 @@ export function buildSwaggerDocument(app: INestApplication): OpenAPIObject {
     .setTitle('Hurtz API')
     .setDescription('Car rental and fleet management API')
     .setVersion('0.1.0')
+    .addServer('/' + API_PREFIX)
     .addCookieAuth(
       AUTH_COOKIE_NAME,
       {
@@ -26,5 +28,5 @@ export function buildSwaggerDocument(app: INestApplication): OpenAPIObject {
     )
     .build();
 
-  return SwaggerModule.createDocument(app, config);
+  return SwaggerModule.createDocument(app, config, { ignoreGlobalPrefix: true });
 }

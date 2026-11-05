@@ -57,7 +57,12 @@ const weekdayHours = [1, 2, 3, 4, 5].map((dayOfWeek) => ({
   opensAt: '08:00',
   closesAt: '18:00',
 }));
-const openingHours = [...weekdayHours, { dayOfWeek: 6, opensAt: '09:00', closesAt: '13:00' }];
+const weekendHours = [6, 7].map((dayOfWeek) => ({
+  dayOfWeek,
+  opensAt: '09:00',
+  closesAt: '13:00',
+}));
+const openingHours = [...weekdayHours, ...weekendHours];
 
 // These are fictional Hurtz locations near actual streets, not operating rental offices.
 // Coordinates are approximate demo map positions, not verified parking bays.
