@@ -22,7 +22,7 @@ import {
   parseAllowedOrigins,
 } from './common/security/origin-policy';
 import { createRateLimitMiddleware, PUBLIC_RATE_LIMIT_RULES } from './common/security/rate-limit';
-import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
+import { AUTH_COOKIE_NAME, readSessionCookie } from './modules/auth/security/session-cookie';
 import { AuthService } from './modules/auth/services/auth.service';
 import type { AuthenticatedUser } from './modules/auth/types/authenticated-user';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
@@ -52,25 +52,6 @@ function sendProblem(
     instance: request.originalUrl,
     requestId: request.requestId,
   });
-}
-
-function readCookie(cookieHeader: string | undefined, name: string): string | null {
-  if (cookieHeader === undefined) {
-    return null;
-  }
-
-  for (const pair of cookieHeader.split(';')) {
-    const [rawName, ...rawValue] = pair.trim().split('=');
-    if (rawName === name) {
-      try {
-        return decodeURIComponent(rawValue.join('='));
-      } catch {
-        return null;
-      }
-    }
-  }
-
-  return null;
 }
 
 export async function bootstrap(
@@ -251,7 +232,7 @@ export async function bootstrap(
       response.type('html');
     };
     const findSessionUser = async (request: Request): Promise<AuthenticatedUser | null> => {
-      const token = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+      const token = readSessionCookie(request.headers.cookie);
       if (token === null) return null;
       try {
         return await authService.authenticate(token);
@@ -363,7 +344,7 @@ export async function bootstrap(
         const ticket = request.query.ticket;
         if (typeof ticket !== 'string') throw new OAuthError('invalid_request');
         const authorization = await oauth.getPendingAuthorization(ticket);
-        const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+        const session = readSessionCookie(request.headers.cookie);
         if (session === null) throw new UnauthorizedException('Authentication required');
         const user = await authService.authenticate(session);
         setOAuthHtmlHeaders(response, authorization.redirectOrigin);
@@ -408,7 +389,7 @@ export async function bootstrap(
         } else if (hasCredentials) {
           redirect = await oauth.approve(form.ticket, true, email, password);
         } else {
-          const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+          const session = readSessionCookie(request.headers.cookie);
           if (session === null) throw new UnauthorizedException('Authentication required');
           const user = await authService.authenticate(session);
           redirect = await oauth.approveAuthenticated(form.ticket, user);
@@ -458,7 +439,7 @@ export async function bootstrap(
         if (config.getOrThrow<string>('NODE_ENV') === 'production') {
           throw new Error('OAuth bearer token required');
         }
-        const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+        const sessionToken = readSessionCookie(request.headers.cookie);
         if (sessionToken === null || sessionToken === '') throw new Error('Missing credential');
         user = await authService.authenticate(sessionToken);
       }

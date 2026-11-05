@@ -29,13 +29,6 @@ const MCP_TOOL_RULE: RateLimitRule = {
 };
 const MCP_WRITE_RULE: RateLimitRule = { ...MCP_TOOL_RULE, limit: 30 };
 
-const writeTools = new Set([
-  'create_reservation',
-  'cancel_reservation',
-  'update_my_profile',
-  'change_reservation',
-]);
-
 const emptyInput = z.object({}).strict();
 
 const vehicleDetailsInput = z.object({
@@ -45,6 +38,16 @@ const vehicleDetailsInput = z.object({
 const reservationDetailsInput = z.object({
   reservationId: z.uuid(),
 });
+
+const strictReservationDetailsInput = reservationDetailsInput.strict();
+
+const reservationPaymentsInput = reservationDetailsInput
+  .extend({
+    includeTotal: z.boolean().optional(),
+    page: z.number().int().min(1).max(MAX_PAGE).default(1),
+    limit: z.number().int().min(1).max(100).default(50),
+  })
+  .strict();
 
 const myReservationsInput = z.object({
   includeTotal: z.boolean().optional(),
@@ -109,12 +112,40 @@ export interface McpExecutionResult {
   readonly isError?: boolean;
 }
 
+interface CustomerTool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: z.ZodType<Record<string, unknown>>;
+  readonly annotations: {
+    readonly readOnlyHint: boolean;
+    readonly destructiveHint: boolean;
+    readonly idempotentHint?: boolean;
+  };
+  readonly execute: (rawInput: unknown) => Promise<McpExecutionResult>;
+}
+
+function defineCustomerTool<S extends CustomerTool['inputSchema']>(
+  definition: Omit<CustomerTool, 'inputSchema' | 'execute'> & {
+    readonly inputSchema: S;
+    readonly run: (input: z.output<S>) => Promise<McpExecutionResult>;
+  },
+): CustomerTool {
+  const { run, ...tool } = definition;
+  return {
+    ...tool,
+    execute: (rawInput) => run(tool.inputSchema.parse(rawInput)),
+  };
+}
+
 /**
  * MCP is a standalone entry point. Write-tool approval belongs to the MCP host,
  * not to an untrusted model-supplied "confirmed" parameter or the removed chat UI.
  */
 @Injectable()
 export class McpService implements OnModuleDestroy {
+  private readonly customerTools = new Map(
+    this.defineCustomerTools().map((tool) => [tool.name, tool]),
+  );
   private readonly toolLimiter: RateLimiter;
   private readonly handler = createMcpHandler(() => this.buildServer(), {
     responseMode: 'json',
@@ -137,7 +168,10 @@ export class McpService implements OnModuleDestroy {
 
   async executeTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
     const isAdminTool = this.adminTools.has(name);
-    const isWriteTool = isAdminTool ? this.adminTools.isWrite(name) : writeTools.has(name);
+    const customerTool = this.customerTools.get(name);
+    const isWriteTool = isAdminTool
+      ? this.adminTools.isWrite(name)
+      : customerTool?.annotations.readOnlyHint === false;
     this.authContext.requireScope(isWriteTool ? 'mcp:write' : 'mcp:read');
     const user = this.authContext.getRequired();
     if (isAdminTool && user.role !== UserRole.ADMIN) {
@@ -161,7 +195,10 @@ export class McpService implements OnModuleDestroy {
     }
     try {
       if (isAdminTool) return await this.adminTools.execute(name, rawInput, user.id);
-      return await this.dispatchTool(name, rawInput);
+      if (customerTool === undefined) {
+        return { text: `Unknown MCP tool: ${name}`, isError: true };
+      }
+      return await customerTool.execute(rawInput);
     } catch (error: unknown) {
       if (!(error instanceof WriteRateLimitException)) throw error;
       return {
@@ -172,49 +209,13 @@ export class McpService implements OnModuleDestroy {
     }
   }
 
-  private dispatchTool(name: string, rawInput: unknown): Promise<McpExecutionResult> {
-    switch (name) {
-      case 'quote_reservation_change':
-        return this.quoteReservationChange(rawInput);
-      case 'change_reservation':
-        return this.changeReservation(rawInput);
-      case 'get_my_profile':
-        return this.getMyProfile(rawInput);
-      case 'update_my_profile':
-        return this.updateMyProfile(rawInput);
-      case 'get_reservation_statement':
-        return this.getReservationStatement(rawInput);
-      case 'list_reservation_payments':
-        return this.listReservationPayments(rawInput);
-      case 'get_rental_instructions':
-        return this.getRentalInstructions(rawInput);
-      case 'list_branches':
-        return this.listBranches(rawInput);
-      case 'get_vehicle_details':
-        return this.getVehicleDetails(rawInput);
-      case 'list_my_reservations':
-        return this.listMyReservations(rawInput);
-      case 'get_reservation_details':
-        return this.getReservationDetails(rawInput);
-      case 'search_vehicles':
-        return this.searchVehicles(rawInput);
-      case 'quote_reservation':
-        return this.quoteReservation(rawInput);
-      case 'create_reservation':
-        return this.createReservation(rawInput);
-      case 'cancel_reservation':
-        return this.cancelReservation(rawInput);
-      default:
-        return Promise.resolve({ text: `Unknown MCP tool: ${name}`, isError: true });
-    }
-  }
-
   async onModuleDestroy(): Promise<void> {
     await this.handler.close();
   }
 
-  private async quoteReservationChange(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = changePeriodInput.parse(rawInput);
+  private async quoteReservationChange(
+    input: z.output<typeof changePeriodInput>,
+  ): Promise<McpExecutionResult> {
     const quote = await this.reservationsService.quoteChangeForCustomer(
       this.authContext.getRequired().id,
       {
@@ -226,8 +227,9 @@ export class McpService implements OnModuleDestroy {
     return { text: JSON.stringify(quote), structuredContent: { quote } };
   }
 
-  private async changeReservation(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = changeReservationInput.parse(rawInput);
+  private async changeReservation(
+    input: z.output<typeof changeReservationInput>,
+  ): Promise<McpExecutionResult> {
     const reservation = await this.reservationsService.changeForCustomer(
       this.authContext.getRequired().id,
       {
@@ -240,8 +242,7 @@ export class McpService implements OnModuleDestroy {
     return { text: JSON.stringify(reservation), structuredContent: { reservation } };
   }
 
-  private async getMyProfile(rawInput: unknown): Promise<McpExecutionResult> {
-    emptyInput.parse(rawInput);
+  private async getMyProfile(): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
     const profile = await this.customersService.getProfile(user.id);
     const result = {
@@ -256,29 +257,28 @@ export class McpService implements OnModuleDestroy {
     return { text: JSON.stringify(result), structuredContent: { profile: result } };
   }
 
-  private async updateMyProfile(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = updateCustomerProfileInput.parse(rawInput);
+  private async updateMyProfile(
+    input: z.output<typeof updateCustomerProfileInput>,
+  ): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
     await this.customersService.updateProfile(user.id, input, AuditSource.MCP);
-    return this.getMyProfile({});
+    return this.getMyProfile();
   }
 
-  private async getReservationStatement(rawInput: unknown): Promise<McpExecutionResult> {
-    const { reservationId } = reservationDetailsInput.strict().parse(rawInput);
+  private async getReservationStatement({
+    reservationId,
+  }: z.output<typeof strictReservationDetailsInput>): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
     const statement = await this.paymentsService.statement(reservationId, user);
     return { text: JSON.stringify(statement), structuredContent: { statement } };
   }
 
-  private async listReservationPayments(rawInput: unknown): Promise<McpExecutionResult> {
-    const { reservationId, page, limit, includeTotal } = reservationDetailsInput
-      .extend({
-        includeTotal: z.boolean().optional(),
-        page: z.number().int().min(1).max(MAX_PAGE).default(1),
-        limit: z.number().int().min(1).max(100).default(50),
-      })
-      .strict()
-      .parse(rawInput);
+  private async listReservationPayments({
+    reservationId,
+    page,
+    limit,
+    includeTotal,
+  }: z.output<typeof reservationPaymentsInput>): Promise<McpExecutionResult> {
     const payments = await this.paymentsService.list(
       reservationId,
       this.authContext.getRequired(),
@@ -289,8 +289,9 @@ export class McpService implements OnModuleDestroy {
     return { text: JSON.stringify(payments), structuredContent: { payments } };
   }
 
-  private async getRentalInstructions(rawInput: unknown): Promise<McpExecutionResult> {
-    const { reservationId } = reservationDetailsInput.strict().parse(rawInput);
+  private async getRentalInstructions({
+    reservationId,
+  }: z.output<typeof strictReservationDetailsInput>): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
     const reservation = await this.reservationsService.getByCustomerId(reservationId, user.id);
     const [pickupBranch, returnBranch, profile] = await Promise.all([
@@ -318,8 +319,7 @@ export class McpService implements OnModuleDestroy {
     return { text: JSON.stringify(instructions), structuredContent: { instructions } };
   }
 
-  private async listBranches(rawInput: unknown): Promise<McpExecutionResult> {
-    emptyInput.parse(rawInput);
+  private async listBranches(): Promise<McpExecutionResult> {
     const branches = await this.branchesService.listActive();
     return {
       text: JSON.stringify(branches),
@@ -327,8 +327,9 @@ export class McpService implements OnModuleDestroy {
     };
   }
 
-  private async getVehicleDetails(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = vehicleDetailsInput.parse(rawInput);
+  private async getVehicleDetails(
+    input: z.output<typeof vehicleDetailsInput>,
+  ): Promise<McpExecutionResult> {
     // Public DTO intentionally excludes internal fleet state, live GPS and odometer.
     const vehicle = await this.vehiclesService.getById(input.vehicleId);
     return {
@@ -337,8 +338,9 @@ export class McpService implements OnModuleDestroy {
     };
   }
 
-  private async listMyReservations(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = myReservationsInput.parse(rawInput);
+  private async listMyReservations(
+    input: z.output<typeof myReservationsInput>,
+  ): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
     const reservations = await this.reservationsService.findByCustomerPage(user.id, input);
     return {
@@ -347,8 +349,9 @@ export class McpService implements OnModuleDestroy {
     };
   }
 
-  private async getReservationDetails(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = reservationDetailsInput.parse(rawInput);
+  private async getReservationDetails(
+    input: z.output<typeof reservationDetailsInput>,
+  ): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
     const reservation = await this.reservationsService.getByCustomerId(
       input.reservationId,
@@ -360,8 +363,9 @@ export class McpService implements OnModuleDestroy {
     };
   }
 
-  private async searchVehicles(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = searchVehiclesInput.parse(rawInput);
+  private async searchVehicles(
+    input: z.output<typeof searchVehiclesInput>,
+  ): Promise<McpExecutionResult> {
     const vehicles = await this.reservationsService.findAvailableVehicles({
       startAt: new Date(input.startAt),
       endAt: new Date(input.endAt),
@@ -379,8 +383,9 @@ export class McpService implements OnModuleDestroy {
     return { text: JSON.stringify(vehicles), structuredContent: { vehicles } };
   }
 
-  private async quoteReservation(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = rentalPeriodInput.parse(rawInput);
+  private async quoteReservation(
+    input: z.output<typeof rentalPeriodInput>,
+  ): Promise<McpExecutionResult> {
     const quote = await this.reservationsService.quote({
       vehicleId: input.vehicleId,
       pickupBranchId: input.pickupBranchId,
@@ -394,8 +399,9 @@ export class McpService implements OnModuleDestroy {
     };
   }
 
-  private async createReservation(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = createReservationInput.parse(rawInput);
+  private async createReservation(
+    input: z.output<typeof createReservationInput>,
+  ): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
 
     const reservation = await this.reservationsService.create(
@@ -421,8 +427,9 @@ export class McpService implements OnModuleDestroy {
     };
   }
 
-  private async cancelReservation(rawInput: unknown): Promise<McpExecutionResult> {
-    const input = cancelReservationInput.parse(rawInput);
+  private async cancelReservation(
+    input: z.output<typeof cancelReservationInput>,
+  ): Promise<McpExecutionResult> {
     const user = this.authContext.getRequired();
     const reservation = await this.reservationsService.cancel(
       input.reservationId,
@@ -469,185 +476,150 @@ export class McpService implements OnModuleDestroy {
       },
     );
 
-    server.registerTool(
-      'list_branches',
-      {
+    for (const tool of this.customerTools.values()) {
+      server.registerTool(
+        tool.name,
+        {
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+          annotations: tool.annotations,
+        },
+        async (input) => this.toProtocolResult(await this.executeTool(tool.name, input)),
+      );
+    }
+    return server;
+  }
+
+  private defineCustomerTools(): CustomerTool[] {
+    return [
+      defineCustomerTool({
+        name: 'list_branches',
         description:
           'List currently active Hurtz rental locations (names and public addresses). ' +
           'Use this first when a customer asks about locations or is unsure which branch to choose. ' +
           'Use an exact returned branch name in search_vehicles.',
         inputSchema: emptyInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('list_branches', input)),
-    );
-
-    server.registerTool(
-      'get_vehicle_details',
-      {
+        run: () => this.listBranches(),
+      }),
+      defineCustomerTool({
+        name: 'get_vehicle_details',
         description:
           'Get public details for a vehicle identified by vehicleId from search_vehicles. ' +
           'Returns make, model, features, public branch and daily rate without admin GPS or odometer. ' +
           'This does NOT check availability for dates; use quote_reservation before booking.',
         inputSchema: vehicleDetailsInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('get_vehicle_details', input)),
-    );
-
-    server.registerTool(
-      'list_my_reservations',
-      {
+        run: (input) => this.getVehicleDetails(input),
+      }),
+      defineCustomerTool({
+        name: 'list_my_reservations',
         description:
           "List only the authenticated customer's reservations with pagination. " +
           'Use to answer booking-status questions or find a reservation ID before cancellation. ' +
           'Never request or supply a user ID or email.',
         inputSchema: myReservationsInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('list_my_reservations', input)),
-    );
-
-    server.registerTool(
-      'get_reservation_details',
-      {
+        run: (input) => this.listMyReservations(input),
+      }),
+      defineCustomerTool({
+        name: 'get_reservation_details',
         description:
           'Read one reservation belonging to the currently authenticated customer using reservationId. ' +
           "Unknown and other customers' reservations are unavailable. Read-only.",
         inputSchema: reservationDetailsInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) =>
-        this.toProtocolResult(await this.executeTool('get_reservation_details', input)),
-    );
-
-    server.registerTool(
-      'search_vehicles',
-      {
+        run: (input) => this.getReservationDetails(input),
+      }),
+      defineCustomerTool({
+        name: 'search_vehicles',
         description:
           'Search public rental vehicles actually available between startAt and endAt (ISO 8601 datetimes with timezone) and filter by branch, category, transmission, fuelType, seats, price or text. For valid pickup branches use list_branches. Paginate results; vehicle details alone do not guarantee availability.',
         inputSchema: searchVehiclesInput,
         annotations: { readOnlyHint: true, destructiveHint: false },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('search_vehicles', input)),
-    );
-
-    server.registerTool(
-      'quote_reservation',
-      {
+        run: (input) => this.searchVehicles(input),
+      }),
+      defineCustomerTool({
+        name: 'quote_reservation',
         description:
           'Obtain a server-calculated quote for vehicleId, startAt and endAt. Returns dates, public vehicle, rental price, currency and a fingerprint of quoted terms. Show the final rental price to the customer; pass exact quotedTotalPriceCents, quotedCurrency and quoteFingerprint to create_reservation after explicit approval. Quotes do not place holds.',
         inputSchema: rentalPeriodInput,
         annotations: { readOnlyHint: true, destructiveHint: false },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('quote_reservation', input)),
-    );
-
-    server.registerTool(
-      'create_reservation',
-      {
+        run: (input) => this.quoteReservation(input),
+      }),
+      defineCustomerTool({
+        name: 'create_reservation',
         description:
           'WRITE: Actually book the car for the OAuth-authenticated Hurtz customer. Before calling, obtain quote_reservation and explicit customer consent to the vehicle, branches, exact dates, final rental price. Pass the exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency; optionally a stable idempotencyKey for retries. The server rechecks pricing and availability. Do not claim a booking was made until this tool returns success.',
         inputSchema: createReservationInput,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('create_reservation', input)),
-    );
-
-    server.registerTool(
-      'cancel_reservation',
-      {
+        run: (input) => this.createReservation(input),
+      }),
+      defineCustomerTool({
+        name: 'cancel_reservation',
         description:
           'WRITE/DESTRUCTIVE: Cancel a reservation owned by the OAuth-authenticated customer. First locate it using list_my_reservations or get_reservation_details and obtain explicit confirmation in the MCP host. Cancellation is subject to rental status and pickup-time restrictions.',
         inputSchema: cancelReservationInput,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('cancel_reservation', input)),
-    );
-
-    server.registerTool(
-      'get_my_profile',
-      {
+        run: (input) => this.cancelReservation(input),
+      }),
+      defineCustomerTool({
+        name: 'get_my_profile',
         description:
           'Read your authenticated customer profile, contact details and driver-license details. Never supply a user ID. Does not verify a license.',
         inputSchema: emptyInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('get_my_profile', input)),
-    );
-    server.registerTool(
-      'update_my_profile',
-      {
+        run: () => this.getMyProfile(),
+      }),
+      defineCustomerTool({
+        name: 'update_my_profile',
         description:
           'WRITE: Update only your phone, date of birth or driver-license details after explicit customer approval. Null clears a field. The license must be valid at pickup. Cannot change identity, email, password or roles.',
         inputSchema: updateCustomerProfileInput,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('update_my_profile', input)),
-    );
-    server.registerTool(
-      'get_reservation_statement',
-      {
+        run: (input) => this.updateMyProfile(input),
+      }),
+      defineCustomerTool({
+        name: 'get_reservation_statement',
         description:
           'Read the billing statement for your own reservation: base rent, rental payments and remaining balance. Amounts are in major currency units.  Does not collect payments or issue refunds.',
-        inputSchema: reservationDetailsInput.strict(),
+        inputSchema: strictReservationDetailsInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) =>
-        this.toProtocolResult(await this.executeTool('get_reservation_statement', input)),
-    );
-    server.registerTool(
-      'list_reservation_payments',
-      {
+        run: (input) => this.getReservationStatement(input),
+      }),
+      defineCustomerTool({
+        name: 'list_reservation_payments',
         description:
           'Read payment and refund records for your own reservation, including status, method, amount and currency in major units. Does not initiate payment; Hurtz currently has no online payment-link provider.',
-        inputSchema: reservationDetailsInput
-          .extend({
-            includeTotal: z.boolean().optional(),
-            page: z.number().int().min(1).max(MAX_PAGE).default(1),
-            limit: z.number().int().min(1).max(100).default(50),
-          })
-          .strict(),
+        inputSchema: reservationPaymentsInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) =>
-        this.toProtocolResult(await this.executeTool('list_reservation_payments', input)),
-    );
-    server.registerTool(
-      'get_rental_instructions',
-      {
+        run: (input) => this.listReservationPayments(input),
+      }),
+      defineCustomerTool({
+        name: 'get_rental_instructions',
         description:
           'Read pickup and return dates, branch addresses, opening hours, time zones, after-hours key drop instructions, agreed daily price and driver-license details for your own reservation. Does not record pickup or return. Null opening hours mean unspecified; do not invent hours or guarantee pickup eligibility.',
-        inputSchema: reservationDetailsInput.strict(),
+        inputSchema: strictReservationDetailsInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) =>
-        this.toProtocolResult(await this.executeTool('get_rental_instructions', input)),
-    );
-
-    server.registerTool(
-      'quote_reservation_change',
-      {
+        run: (input) => this.getRentalInstructions(input),
+      }),
+      defineCustomerTool({
+        name: 'quote_reservation_change',
         description:
           'Read-only server quote for changing dates of your own reservation, keeping the vehicle and both branches. Before pickup you can reschedule; after pickup you can only extend endAt while retaining startAt. Expired, completed, cancelled and no-show rentals cannot change. Preserves the agreed daily rate. Returns previous and proposed dates, full new rental price, price difference and fingerprint. A lower price does not automatically issue a refund. No hold is placed.',
         inputSchema: changePeriodInput,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-      },
-      async (input) =>
-        this.toProtocolResult(await this.executeTool('quote_reservation_change', input)),
-    );
-    server.registerTool(
-      'change_reservation',
-      {
+        run: (input) => this.quoteReservationChange(input),
+      }),
+      defineCustomerTool({
+        name: 'change_reservation',
         description:
           'WRITE: Apply a quoted date change or extension to your own reservation. First call quote_reservation_change and show previous/proposed dates, full new total, price difference, currency. Obtain explicit customer approval and pass exact quoteFingerprint, quotedTotalPriceCents (minor currency units) and quotedCurrency. Server rechecks ownership, availability and terms transactionally. Does not charge or refund money. After a lost response read reservation details before retrying; stale quotes are rejected.',
         inputSchema: changeReservationInput,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
-      },
-      async (input) => this.toProtocolResult(await this.executeTool('change_reservation', input)),
-    );
-
-    return server;
+        run: (input) => this.changeReservation(input),
+      }),
+    ];
   }
 
   private toProtocolResult(result: McpExecutionResult) {

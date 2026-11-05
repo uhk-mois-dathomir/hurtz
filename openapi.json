@@ -4344,9 +4344,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "name": {
-            "type": "string"
-          },
           "address": {
             "type": "string",
             "nullable": true
@@ -4359,6 +4356,9 @@
             "type": "number",
             "nullable": true
           },
+          "name": {
+            "type": "string"
+          },
           "isActive": {
             "type": "boolean"
           }
@@ -4368,10 +4368,10 @@
           "afterHoursReturnInstructions",
           "timeZone",
           "id",
-          "name",
           "address",
           "latitude",
           "longitude",
+          "name",
           "isActive"
         ]
       },
@@ -4449,17 +4449,6 @@
             "type": "string",
             "example": "Europe/Prague"
           },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120,
-            "description": "New branch name; its identifier stays unchanged"
-          },
-          "address": {
-            "type": "string",
-            "maxLength": 240,
-            "example": "Wilsonova 300/8, 110 00 Praha 1"
-          },
           "latitude": {
             "type": "number",
             "minimum": -90,
@@ -4471,6 +4460,17 @@
             "minimum": -180,
             "maximum": 180,
             "example": 14.4356
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "New branch name; its identifier stays unchanged"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 240,
+            "example": "Wilsonova 300/8, 110 00 Praha 1"
           },
           "isActive": {
             "type": "boolean",

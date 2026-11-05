@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { OpenAPIObject } from '@nestjs/swagger';
 
-import { AUTH_COOKIE_NAME } from '../modules/auth/guards/auth.guard';
+import { AUTH_COOKIE_NAME } from '../modules/auth/security/session-cookie';
 
 export const API_PREFIX = 'api';
 export const SWAGGER_SESSION_SECURITY_SCHEME = 'hurtz-session';

@@ -32,8 +32,6 @@ export class CreateBranchDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    minLength: 1,
-    maxLength: 1000,
     description:
       'Public parking and key drop instructions. Set to null to disable after-hours returns.',
   })
@@ -49,19 +47,19 @@ export class CreateBranchDto {
   @IsTimeZone()
   timeZone?: string;
 
-  @ApiProperty({ minLength: 1, maxLength: 120, example: 'Praha – Hlavní nádraží' })
+  @ApiProperty({ example: 'Praha – Hlavní nádraží' })
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   name!: string;
 
-  @ApiPropertyOptional({ maxLength: 240, example: 'Wilsonova 300/8, 110 00 Praha 1' })
+  @ApiPropertyOptional({ example: 'Wilsonova 300/8, 110 00 Praha 1' })
   @IsOptional()
   @IsString()
   @MaxLength(240)
   address?: string;
 
-  @ApiPropertyOptional({ minimum: -90, maximum: 90, example: 50.0832 })
+  @ApiPropertyOptional({ example: 50.0832 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -69,7 +67,7 @@ export class CreateBranchDto {
   @Max(90)
   latitude?: number;
 
-  @ApiPropertyOptional({ minimum: -180, maximum: 180, example: 14.4356 })
+  @ApiPropertyOptional({ example: 14.4356 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

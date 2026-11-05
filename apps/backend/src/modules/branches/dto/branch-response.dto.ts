@@ -13,7 +13,6 @@ export class BranchResponseDto {
 
   @ApiProperty({ format: 'uuid' })
   id!: string;
-  @ApiProperty()
   name!: string;
 
   @ApiProperty({ type: String, nullable: true })
@@ -25,7 +24,6 @@ export class BranchResponseDto {
   @ApiProperty({ type: Number, nullable: true })
   longitude!: number | null;
 
-  @ApiProperty()
   isActive!: boolean;
 
   static fromEntity(this: void, branch: Branch): BranchResponseDto {

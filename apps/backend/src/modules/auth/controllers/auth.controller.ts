@@ -8,7 +8,8 @@ import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
-import { AUTH_COOKIE_NAME, AuthGuard } from '../guards/auth.guard';
+import { AuthGuard } from '../guards/auth.guard';
+import { AUTH_COOKIE_NAME, readSessionCookie } from '../security/session-cookie';
 import { AuthService } from '../services/auth.service';
 import type { AuthenticatedUser } from '../types/authenticated-user';
 
@@ -49,7 +50,7 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    const token = this.readSessionCookie(request);
+    const token = readSessionCookie(request.headers.cookie);
     if (token !== null) {
       await this.authService.logout(token);
     }
@@ -106,25 +107,5 @@ export class AuthController {
       sameSite: 'strict' as const,
       path: '/',
     };
-  }
-
-  private readSessionCookie(request: Request): string | null {
-    const cookieHeader = request.headers.cookie;
-    if (cookieHeader === undefined) {
-      return null;
-    }
-
-    for (const pair of cookieHeader.split(';')) {
-      const [name, ...value] = pair.trim().split('=');
-      if (name === AUTH_COOKIE_NAME) {
-        try {
-          return decodeURIComponent(value.join('='));
-        } catch {
-          return null;
-        }
-      }
-    }
-
-    return null;
   }
 }
