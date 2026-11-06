@@ -1,3 +1,5 @@
+import { parseCookie } from 'cookie';
+
 /**
  * OAuth is served by Express rather than Vite. These script-free pages intentionally
  * mirror the Hurtz React shell (colours, brand, cards, buttons and responsive layout).
@@ -109,18 +111,13 @@ export function resolveOAuthLanguage(input: {
   readonly query?: unknown;
   readonly posted?: unknown;
   readonly cookieHeader?: string;
-  readonly acceptLanguage?: string;
+  readonly browserLanguage?: string | false;
 }): OAuthLanguage {
   if (input.query === 'cs' || input.query === 'en') return input.query;
   if (input.posted === 'cs' || input.posted === 'en') return input.posted;
-  const languageCookie = input.cookieHeader
-    ?.split(';')
-    .map((pair) => pair.trim())
-    .find((pair) => pair.startsWith('hurtz-language='))
-    ?.slice('hurtz-language='.length);
+  const languageCookie = parseCookie(input.cookieHeader ?? '')['hurtz-language'];
   if (languageCookie === 'cs' || languageCookie === 'en') return languageCookie;
-  const preferred = input.acceptLanguage?.split(',')[0]?.trim().toLowerCase();
-  return preferred === 'en' || preferred?.startsWith('en-') ? 'en' : 'cs';
+  return input.browserLanguage === 'en' ? 'en' : 'cs';
 }
 
 function languageUrl(pageUrl: string, language: OAuthLanguage): string {

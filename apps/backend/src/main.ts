@@ -222,7 +222,7 @@ export async function bootstrap(
         query,
         posted,
         cookieHeader: request.headers.cookie,
-        acceptLanguage: request.header('accept-language'),
+        browserLanguage: request.acceptsLanguages('cs', 'en'),
       });
     };
     const setOAuthHtmlHeaders = (response: Response, redirectOrigin?: string) => {
@@ -399,16 +399,7 @@ export async function bootstrap(
         handleOAuthError(error, response);
       }
     });
-    expressApp.post('/oauth/token', async (request: Request, response: Response) => {
-      try {
-        const result = await oauth.token(request.body);
-        response.setHeader('cache-control', 'no-store');
-        response.setHeader('pragma', 'no-cache');
-        response.json(result);
-      } catch (error: unknown) {
-        handleOAuthError(error, response);
-      }
-    });
+    expressApp.post('/oauth/token', oauth.createTokenHandler());
     expressApp.post('/oauth/revoke', async (request: Request, response: Response) => {
       try {
         const body: unknown = request.body;

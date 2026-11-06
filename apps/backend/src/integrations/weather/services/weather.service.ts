@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { LRUCache } from 'lru-cache';
 
 import { WeatherClient } from '../clients/weather.client';
 import { WeatherForecastResponseDto } from '../dto/weather-forecast-response.dto';
@@ -12,7 +13,6 @@ import { WeatherForecastResponseDto } from '../dto/weather-forecast-response.dto
 interface CachedForecast {
   readonly value: WeatherForecastResponseDto;
   readonly expiresAt: number;
-  readonly staleUntil: number;
 }
 
 const MAX_CACHED_FORECASTS = 100;
@@ -21,7 +21,12 @@ const PROVIDER_RETRY_DELAY_MS = 30_000;
 @Injectable()
 export class WeatherService {
   private readonly logger = new Logger(WeatherService.name);
-  private readonly cache = new Map<string, CachedForecast>();
+  private readonly cache = new LRUCache<string, CachedForecast>({
+    max: MAX_CACHED_FORECASTS,
+    ttlAutopurge: true,
+    ttlResolution: 0,
+    perf: { now: () => Date.now() },
+  });
   private readonly inFlight = new Map<string, Promise<WeatherForecastResponseDto>>();
   private retryAt = 0;
 
@@ -33,11 +38,10 @@ export class WeatherService {
   async getForecast(latitude: number, longitude: number): Promise<WeatherForecastResponseDto> {
     const key = `${latitude.toFixed(4)}:${longitude.toFixed(4)}`;
     const now = Date.now();
-    this.cleanupExpired(now);
-    const cached = this.cache.get(key);
+    const cached = this.cache.peek(key);
     if (cached !== undefined && cached.expiresAt > now) {
-      this.cache.delete(key);
-      this.cache.set(key, cached);
+      // Only serving a fresh forecast updates its recency.
+      this.cache.get(key);
       return cached.value;
     }
     const pending = this.inFlight.get(key);
@@ -70,38 +74,25 @@ export class WeatherService {
     }
     this.retryAt = 0;
     const fetchedAt = Date.now();
-    const expiresAt =
-      fetchedAt + this.config.getOrThrow<number>('WEATHER_CACHE_TTL_SECONDS') * 1000;
+    const freshTtlMs = this.config.getOrThrow<number>('WEATHER_CACHE_TTL_SECONDS') * 1000;
     const value = { ...forecast, isStale: false, fetchedAt: new Date(fetchedAt).toISOString() };
-    this.cache.delete(key);
-    this.cache.set(key, {
-      value,
-      expiresAt,
-      staleUntil: expiresAt + this.config.getOrThrow<number>('WEATHER_STALE_TTL_SECONDS') * 1000,
-    });
-    this.cleanupExpired(fetchedAt);
+    const staleTtlMs = this.config.getOrThrow<number>('WEATHER_STALE_TTL_SECONDS') * 1000;
+    this.cache.set(
+      key,
+      { value, expiresAt: fetchedAt + freshTtlMs },
+      { start: fetchedAt, ttl: freshTtlMs + staleTtlMs },
+    );
     return value;
   }
 
   private getFallback(key: string): WeatherForecastResponseDto {
-    const cached = this.cache.get(key);
-    if (cached !== undefined && cached.staleUntil > Date.now()) {
+    const cached = this.cache.peek(key);
+    if (cached !== undefined && this.cache.getRemainingTTL(key) > 0) {
       return { ...cached.value, isStale: true };
     }
     throw new ServiceUnavailableException({
       message: 'Weather forecast is temporarily unavailable',
       code: 'WEATHER_FORECAST_UNAVAILABLE',
     });
-  }
-
-  private cleanupExpired(now: number): void {
-    for (const [key, entry] of this.cache) {
-      if (entry.staleUntil <= now) this.cache.delete(key);
-    }
-    while (this.cache.size > MAX_CACHED_FORECASTS) {
-      const oldestKey = this.cache.keys().next().value;
-      if (oldestKey === undefined) break;
-      this.cache.delete(oldestKey);
-    }
   }
 }

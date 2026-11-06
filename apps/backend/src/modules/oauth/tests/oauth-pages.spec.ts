@@ -84,7 +84,11 @@ describe('Hurtz OAuth pages', () => {
     );
     assert.equal(resolveOAuthLanguage({ posted: 'en', cookieHeader: 'hurtz-language=cs' }), 'en');
     assert.equal(resolveOAuthLanguage({ cookieHeader: 'other=a; hurtz-language=en' }), 'en');
-    assert.equal(resolveOAuthLanguage({ acceptLanguage: 'en-US,en;q=0.8' }), 'en');
-    assert.equal(resolveOAuthLanguage({ acceptLanguage: 'cs-CZ,cs;q=0.8' }), 'cs');
+    assert.equal(
+      resolveOAuthLanguage({ cookieHeader: 'hurtz-language=cs', browserLanguage: 'en' }),
+      'cs',
+    );
+    assert.equal(resolveOAuthLanguage({ browserLanguage: 'en' }), 'en');
+    assert.equal(resolveOAuthLanguage({ browserLanguage: false }), 'cs');
   });
 });

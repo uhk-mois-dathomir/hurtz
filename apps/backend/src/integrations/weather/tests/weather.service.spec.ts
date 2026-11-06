@@ -22,7 +22,7 @@ const forecast: WeatherForecastResponseDto = {
   ],
 };
 
-async function createService(getForecast: () => Promise<WeatherForecastResponseDto>) {
+async function createService(getForecast: WeatherClient['getForecast']) {
   const module = await Test.createTestingModule({
     providers: [
       WeatherService,
@@ -101,7 +101,7 @@ describe('weather outage resilience', () => {
       return forecast;
     });
     await service.getForecast(50, 15);
-    now += 3001;
+    now += 3000;
     hasFailed = true;
     await assert.rejects(() => service.getForecast(50, 15), ServiceUnavailableException);
   });
@@ -123,6 +123,25 @@ describe('weather outage resilience', () => {
     const results = await Promise.all([first, second]);
     assert.equal(calls, 1);
     assert.deepEqual(results[0], results[1]);
+  });
+
+  it('evicts the least recently used forecast when the cache reaches capacity', async (t) => {
+    t.mock.method(Date, 'now', () => 1_000_000);
+    const requests: number[] = [];
+    const service = await createService(async (latitude) => {
+      requests.push(latitude);
+      return forecast;
+    });
+    for (let index = 0; index < 100; index++) {
+      await service.getForecast(50 + index / 1000, 15);
+    }
+    await service.getForecast(50, 15);
+    await service.getForecast(51, 15);
+    await service.getForecast(50, 15);
+    await service.getForecast(50.001, 15);
+
+    assert.equal(requests.length, 102);
+    assert.deepEqual(requests.slice(-2), [51, 50.001]);
   });
 
   it('does not hide unrelated programming errors behind stale data', async (t) => {

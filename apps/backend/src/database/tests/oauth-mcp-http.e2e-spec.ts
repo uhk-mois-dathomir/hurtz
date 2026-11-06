@@ -12,6 +12,7 @@ import { AuditLog, AuditSource } from '../../modules/audit/entities/audit-log.en
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
 import { OAuthGrant, OAuthGrantType } from '../../modules/oauth/entities/oauth-grant.entity';
 import { OAuthClient } from '../../modules/oauth/entities/oauth-client.entity';
+import { OAuthRepository } from '../../modules/oauth/repositories/oauth.repository';
 import { OAuthService } from '../../modules/oauth/services/oauth.service';
 import { User, UserRole } from '../../modules/auth/entities/user.entity';
 import { bootstrap } from '../../main';
@@ -79,6 +80,7 @@ async function authorize(clientId: string, scope = 'mcp:read mcp:write') {
   });
   const response = await fetch(url + '/oauth/authorize?' + params.toString(), {
     redirect: 'manual',
+    headers: { 'accept-language': 'cs;q=0.1, en-US;q=0.9' },
   });
   assert.equal(response.status, 200);
   // Browsers derive the consent POST's Origin from this; no-referrer makes it `null`.
@@ -89,6 +91,7 @@ async function authorize(clientId: string, scope = 'mcp:read mcp:write') {
     /form-action 'self' http:\/\/127\.0\.0\.1:9999;/,
   );
   const html = await response.text();
+  assert.match(html, /<html lang="en">/);
   const ticket = /name="ticket" value="([A-Za-z0-9_-]{43})"/.exec(html)?.[1];
   assert.ok(ticket);
   return { ticket, verifier, html };
@@ -355,6 +358,107 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     const code = new URL(approved.headers.get('location') ?? '').searchParams.get('code');
     assert.ok(code);
     assert.equal((await exchange(clientId, code, verifier)).status, 200);
+  });
+
+  it('rejects an incorrect PKCE verifier and revokes the family after concurrent refresh reuse', async () => {
+    const clientId = await newClient();
+    const cookie = await registerUser('oauth-replay@example.com');
+    const { ticket, verifier } = await authorize(clientId, 'mcp:read offline_access');
+    const approved = await post('/oauth/consent', { ticket, approved: 'yes' }, cookie);
+    const code = new URL(approved.headers.get('location') ?? '').searchParams.get('code');
+    assert.ok(code);
+    const malformed = await exchange(clientId, code, 'short');
+    assert.equal(malformed.status, 400);
+    assert.deepEqual(await malformed.json(), { error: 'invalid_grant' });
+    const rejected = await fetch(url + '/oauth/token', {
+      method: 'POST',
+      headers: { accept: 'text/html', origin: issuer },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        code,
+        code_verifier: 'z'.repeat(43),
+        redirect_uri: callback,
+        resource,
+      }),
+    });
+    assert.equal(rejected.status, 400);
+    assert.match(rejected.headers.get('content-type') ?? '', /^application\/json/);
+    assert.equal(
+      z.object({ error: z.string() }).parse(await rejected.json()).error,
+      'invalid_grant',
+    );
+
+    const issued = await fetch(url + '/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: issuer },
+      body: JSON.stringify({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        code,
+        code_verifier: verifier,
+        redirect_uri: callback,
+        resource,
+      }),
+    });
+    assert.equal(issued.status, 200);
+    const { refresh_token: refreshToken } = z
+      .object({ refresh_token: z.string() })
+      .parse(await issued.json());
+    const refresh = () =>
+      post('/oauth/token', {
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: refreshToken,
+        resource,
+      });
+    const responses = await Promise.all([refresh(), refresh()]);
+    const success = responses.find((response) => response.status === 200);
+    const replay = responses.find((response) => response.status === 400);
+    assert.ok(success);
+    assert.ok(replay);
+    assert.equal(z.object({ error: z.string() }).parse(await replay.json()).error, 'invalid_grant');
+    const { access_token: accessToken } = z
+      .object({ access_token: z.string() })
+      .parse(await success.json());
+    const mcp = await fetch(url + '/mcp', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + accessToken },
+    });
+    assert.equal(mcp.status, 401);
+  });
+
+  it('rolls back code consumption and access token issuance when saving the refresh token fails', async (t) => {
+    const clientId = await newClient();
+    const cookie = await registerUser('oauth-rollback@example.com');
+    const { ticket, verifier } = await authorize(clientId, 'mcp:read offline_access');
+    const approved = await post('/oauth/consent', { ticket, approved: 'yes' }, cookie);
+    const code = new URL(approved.headers.get('location') ?? '').searchParams.get('code');
+    assert.ok(code);
+
+    const repository = app.get(OAuthRepository);
+    const saveGrant = repository.saveGrant.bind(repository);
+    const failedWrite = t.mock.method(repository, 'saveGrant', async (grant: OAuthGrant) => {
+      if (grant.type === OAuthGrantType.REFRESH) throw new Error('Simulated refresh write failure');
+      return saveGrant(grant);
+    });
+    try {
+      const response = await exchange(clientId, code, verifier);
+      assert.equal(response.status, 500);
+      assert.deepEqual(await response.json(), { error: 'server_error' });
+      const rows = await dataSource.getRepository(OAuthGrant).findBy({ clientId });
+      assert.deepEqual(
+        rows.map((row) => row.type),
+        [OAuthGrantType.CODE],
+      );
+      assert.equal(failedWrite.mock.callCount(), 2);
+    } finally {
+      failedWrite.mock.restore();
+    }
+    const retried = await exchange(clientId, code, verifier);
+    assert.equal(retried.status, 200);
+    const tokens = z.object({ access_token: z.string(), refresh_token: z.string() });
+    tokens.parse(await retried.json());
   });
 
   it('deletes expired orphaned clients but retains clients with grants', async () => {
