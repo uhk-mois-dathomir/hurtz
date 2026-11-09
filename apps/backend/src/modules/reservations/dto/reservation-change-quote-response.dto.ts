@@ -8,13 +8,10 @@ export class ReservationChangeQuoteResponseDto extends ReservationQuoteResponseD
   @ApiProperty({ format: 'uuid' })
   reservationId!: string;
 
-  @ApiProperty({ type: String, format: 'date-time' })
   previousStartAt!: Date;
 
-  @ApiProperty({ type: String, format: 'date-time' })
   previousEndAt!: Date;
 
-  @ApiProperty()
   previousTotalPrice!: number;
 
   @ApiProperty({ description: 'New total minus the previous one; negative means cheaper' })

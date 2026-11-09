@@ -47,6 +47,19 @@ describe('fleet VIN validation and serialization', () => {
     );
   });
 
+  it('validates shared PATCH fields without assigning create defaults', async () => {
+    const input = plainToInstance(UpdateFleetVehicleDto, { seats: '5', latitude: null });
+    assert.deepEqual(await validate(input, { whitelist: true, forbidNonWhitelisted: true }), []);
+    assert.equal(input.seats, 5);
+    assert.equal(input.latitude, null);
+    assert.equal(input.status, undefined);
+    assert.equal('currency' in input, false);
+
+    const invalid = plainToInstance(UpdateFleetVehicleDto, { seats: 0, currency: 'CZK' });
+    const errors = await validate(invalid, { whitelist: true, forbidNonWhitelisted: true });
+    assert.deepEqual(errors.map(({ property }) => property).sort(), ['currency', 'seats']);
+  });
+
   it('exposes VIN to fleet admins only, not the public vehicle DTO', () => {
     const vehicle = Object.assign(new Vehicle(), {
       id: '11111111-1111-4111-8111-111111111111',

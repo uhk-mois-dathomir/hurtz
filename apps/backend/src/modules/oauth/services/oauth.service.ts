@@ -1,6 +1,6 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
 import { OAuthRepository } from '../repositories/oauth.repository';
+import { createOAuthTokenHandler } from './oauth-token-handler';
 
 const authInput = z.object({
   response_type: z.literal('code'),
@@ -29,16 +30,6 @@ const registrationInput = z
     token_endpoint_auth_method: z.literal('none').optional(),
   })
   .passthrough();
-const tokenInput = z.object({
-  grant_type: z.enum(['authorization_code', 'refresh_token']),
-  client_id: z.uuid(),
-  resource: z.url(),
-  code: z.string().optional(),
-  code_verifier: z.string().optional(),
-  redirect_uri: z.url().optional(),
-  refresh_token: z.string().optional(),
-});
-
 const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
 const secret = (): string => randomBytes(32).toString('base64url');
 const scopeAllowed = (value: string): boolean =>
@@ -66,6 +57,9 @@ export class OAuthError extends Error {
 export interface OAuthBearer {
   readonly user: AuthenticatedUser;
   readonly scope: ReadonlySet<string>;
+  readonly clientId: string;
+  readonly expiresAt: number;
+  readonly resource: string;
 }
 
 @Injectable()
@@ -232,103 +226,14 @@ export class OAuthService {
     });
   }
 
-  async token(input: unknown) {
-    const parsed = tokenInput.safeParse(input);
-    if (!parsed.success || parsed.data.resource !== this.resource())
-      throw new OAuthError('invalid_request');
-    const args = parsed.data;
-    const client = await this.repository.findClient(args.client_id);
-    if (client === null) throw new OAuthError('invalid_client');
-    const issued = await this.txHost.withTransaction(async () => {
-      const isCode = args.grant_type === 'authorization_code';
-      const value = isCode ? args.code : args.refresh_token;
-      if (value === undefined) throw new OAuthError('invalid_request');
-      const grant = await this.repository.consumeGrant(
-        isCode ? OAuthGrantType.CODE : OAuthGrantType.REFRESH,
-        hash(value),
-      );
-      if (
-        grant === null ||
-        grant.clientId !== client.clientId ||
-        grant.resource !== this.resource() ||
-        grant.userId === null
-      )
-        throw new OAuthError('invalid_grant');
-      if (isCode) {
-        if (
-          !args.code_verifier ||
-          !/^[A-Za-z0-9._~-]{43,128}$/.test(args.code_verifier) ||
-          args.redirect_uri !== grant.redirectUri ||
-          grant.codeChallenge === null
-        )
-          throw new OAuthError('invalid_grant');
-        const challenge = createHash('sha256').update(args.code_verifier).digest('base64url');
-        const expected = Buffer.from(grant.codeChallenge);
-        const received = Buffer.from(challenge);
-        if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
-          throw new OAuthError('invalid_grant');
-        }
-      }
-      const version = await this.auth.getActiveCredentialVersion(grant.userId);
-      if (version === null || grant.authVersion !== version) throw new OAuthError('invalid_grant');
-      if (!isCode && grant.usedAt !== null) {
-        // Commit the revocation; raising here would roll back the deletion.
-        if (grant.familyId === null)
-          await this.repository.revokeClientForUser(grant.userId, grant.clientId);
-        else await this.repository.revokeFamily(grant.familyId, grant.userId, grant.clientId);
-        return { replayed: true as const };
-      }
-      const familyId = isCode ? randomUUID() : (grant.familyId ?? randomUUID());
-      const access = secret();
-      await this.repository.saveGrant(
-        Object.assign(new OAuthGrant(), {
-          tokenHash: hash(access),
-          type: OAuthGrantType.ACCESS,
-          clientId: client.clientId,
-          userId: grant.userId,
-          resource: grant.resource,
-          scope: grant.scope,
-          redirectUri: null,
-          codeChallenge: null,
-          state: null,
-          authVersion: version,
-          familyId,
-          usedAt: null,
-          expiresAt: new Date(Date.now() + 3_600_000),
-        }),
-      );
-      const result: {
-        access_token: string;
-        token_type: string;
-        expires_in: number;
-        scope: string;
-        refresh_token?: string;
-      } = { access_token: access, token_type: 'Bearer', expires_in: 3600, scope: grant.scope };
-      if (grant.scope.split(' ').includes('offline_access')) {
-        const refresh = secret();
-        await this.repository.saveGrant(
-          Object.assign(new OAuthGrant(), {
-            tokenHash: hash(refresh),
-            type: OAuthGrantType.REFRESH,
-            clientId: client.clientId,
-            userId: grant.userId,
-            resource: grant.resource,
-            scope: grant.scope,
-            redirectUri: null,
-            codeChallenge: null,
-            state: null,
-            authVersion: version,
-            familyId,
-            usedAt: null,
-            expiresAt: new Date(Date.now() + 30 * 86_400_000),
-          }),
-        );
-        result.refresh_token = refresh;
-      }
-      return { replayed: false as const, result };
-    });
-    if (issued.replayed) throw new OAuthError('invalid_grant');
-    return issued.result;
+  createTokenHandler() {
+    return createOAuthTokenHandler(
+      this.issuer(),
+      this.resource(),
+      this.repository,
+      this.txHost,
+      this.auth,
+    );
   }
 
   async authenticate(header: string | undefined): Promise<OAuthBearer> {
@@ -350,7 +255,13 @@ export class OAuthService {
     if (user === null || version === null || version !== grant.authVersion) {
       throw new UnauthorizedException('Token has been revoked');
     }
-    return { user, scope: new Set(grant.scope.split(' ')) };
+    return {
+      user,
+      scope: new Set(grant.scope.split(' ')),
+      clientId: grant.clientId,
+      expiresAt: grant.expiresAt.getTime() / 1000,
+      resource: grant.resource,
+    };
   }
 
   async listConnectedApps(
@@ -361,7 +272,10 @@ export class OAuthService {
   }
 
   async revokeConnectedApp(userId: string, clientId: string): Promise<void> {
-    await this.repository.revokeClientForUser(userId, clientId);
+    await this.txHost.withTransaction(async () => {
+      await this.repository.lockClientForUser(userId, clientId);
+      await this.repository.revokeClientForUser(userId, clientId);
+    });
   }
 
   async revoke(clientId: string, token: string): Promise<void> {

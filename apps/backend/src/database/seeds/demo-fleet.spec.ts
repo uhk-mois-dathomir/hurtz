@@ -20,6 +20,13 @@ describe('demo fleet seed fixtures', () => {
       assert.match(branch.address ?? '', /Hradec Králové/);
       assert.ok(branch.latitude !== null && branch.longitude !== null);
       validateOpeningHours(branch.openingHours);
+      assert.deepEqual(
+        branch.openingHours?.filter(({ dayOfWeek }) => dayOfWeek >= 6),
+        [
+          { dayOfWeek: 6, opensAt: '09:00', closesAt: '13:00' },
+          { dayOfWeek: 7, opensAt: '09:00', closesAt: '13:00' },
+        ],
+      );
     }
   });
 

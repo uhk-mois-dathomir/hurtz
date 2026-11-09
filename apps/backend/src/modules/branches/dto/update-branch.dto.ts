@@ -1,72 +1,26 @@
-import { Type } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
-import {
-  IsBoolean,
-  IsNumber,
-  IsArray,
-  ArrayMaxSize,
-  ValidateNested,
-  IsTimeZone,
-  ValidateIf,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-} from 'class-validator';
+import { ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
-export class UpdateBranchDto {
+import { CreateBranchDto } from './create-branch.dto';
+
+export class UpdateBranchDto extends PartialType(
+  OmitType(CreateBranchDto, ['name', 'address'] as const),
+  { skipNullProperties: false },
+) {
   @ApiPropertyOptional({
-    type: [BranchOpeningHoursDto],
-    nullable: true,
-    description: 'null = unrestricted; [] = closed all week',
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(42)
-  @ValidateNested({ each: true })
-  @Type(() => BranchOpeningHoursDto)
-  openingHours?: BranchOpeningHoursDto[] | null;
-
-  @ApiPropertyOptional({ example: 'Europe/Prague' })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsTimeZone()
-  timeZone?: string;
-
-  @ApiPropertyOptional({
-    minLength: 1,
-    maxLength: 120,
     description: 'New branch name; its identifier stays unchanged',
   })
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   name?: string;
 
-  @ApiPropertyOptional({ maxLength: 240, example: 'Wilsonova 300/8, 110 00 Praha 1' })
-  @IsOptional()
+  @ApiPropertyOptional({ example: 'Wilsonova 300/8, 110 00 Praha 1' })
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MaxLength(240)
   address?: string;
-
-  @ApiPropertyOptional({ minimum: -90, maximum: 90, example: 50.0832 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(-90)
-  @Max(90)
-  latitude?: number;
-
-  @ApiPropertyOptional({ minimum: -180, maximum: 180, example: 14.4356 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(-180)
-  @Max(180)
-  longitude?: number;
 
   @ApiPropertyOptional({ description: 'Deactivated branches stay bookable for existing rentals' })
   @IsOptional()

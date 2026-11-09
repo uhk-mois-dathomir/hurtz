@@ -34,7 +34,18 @@ export class OAuthRepository {
     return this.grants.findOneBy({ type, tokenHash });
   }
 
-  findGrantForUpdate(type: OAuthGrantType, tokenHash: string): Promise<OAuthGrant | null> {
+  async lockClientForUser(userId: string, clientId: string): Promise<void> {
+    // Serialize token writes and revocation across different tokens for the same app.
+    await this.txHost.tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      `hurtz-oauth:${userId}:${clientId}`,
+    ]);
+  }
+
+  async findGrantForUpdate(type: OAuthGrantType, tokenHash: string): Promise<OAuthGrant | null> {
+    const candidate = await this.findGrant(type, tokenHash);
+    if (candidate === null) return null;
+    if (candidate.userId !== null)
+      await this.lockClientForUser(candidate.userId, candidate.clientId);
     return this.txHost.tx.getRepository(OAuthGrant).findOne({
       where: { type, tokenHash },
       lock: { mode: 'pessimistic_write' },

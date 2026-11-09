@@ -3,14 +3,14 @@ import { Payment, PaymentKind, PaymentMethod, PaymentStatus } from '../entities/
 export class PaymentResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) reservationId!: string;
-  @ApiProperty({ enum: PaymentKind }) kind!: PaymentKind;
-  @ApiProperty({ enum: PaymentStatus }) status!: PaymentStatus;
-  @ApiProperty({ enum: PaymentMethod }) method!: PaymentMethod;
-  @ApiProperty() amount!: number;
-  @ApiProperty() currency!: string;
-  @ApiProperty({ type: String, format: 'uuid', nullable: true }) originalPaymentId!: string | null;
-  @ApiProperty({ type: String, format: 'date-time', nullable: true }) paidAt!: Date | null;
-  @ApiProperty() createdAt!: Date;
+  kind!: PaymentKind;
+  status!: PaymentStatus;
+  method!: PaymentMethod;
+  amount!: number;
+  currency!: string;
+  @ApiProperty({ format: 'uuid' }) originalPaymentId!: string | null;
+  paidAt!: Date | null;
+  createdAt!: Date;
   static fromEntity(this: void, payment: Payment): PaymentResponseDto {
     return {
       id: payment.id,

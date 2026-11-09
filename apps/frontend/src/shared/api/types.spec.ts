@@ -82,6 +82,7 @@ describe('branchSchema', () => {
       longitude: 15.8,
       isActive: true,
       timeZone: 'Europe/Prague',
+      afterHoursReturnInstructions: null,
       openingHours: [{ dayOfWeek: 7, opensAt: '08:00', closesAt: '24:00' }],
     });
 
@@ -97,6 +98,7 @@ describe('branchSchema', () => {
       longitude: null,
       isActive: true,
       timeZone: 'Europe/Prague',
+      afterHoursReturnInstructions: null,
       openingHours: [{ dayOfWeek: 0, opensAt: '08:00', closesAt: '18:00' }],
     });
 

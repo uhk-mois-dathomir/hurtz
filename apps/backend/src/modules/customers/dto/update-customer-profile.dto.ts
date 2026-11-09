@@ -15,18 +15,18 @@ import {
 } from 'class-validator';
 
 export class UpdateCustomerProfileDto {
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true, example: '2000-05-20' })
+  @ApiPropertyOptional({ format: 'date', example: '2000-05-20' })
   @IsOptional()
   @IsDateString({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   dateOfBirth?: string | null;
 
-  @ApiPropertyOptional({ type: String, format: 'date', nullable: true, example: '2030-12-31' })
+  @ApiPropertyOptional({ format: 'date', example: '2030-12-31' })
   @IsOptional()
   @IsDateString({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   driverLicenseValidUntil?: string | null;
-  @ApiPropertyOptional({ enum: DriverLicenseCategory, isArray: true, example: ['B'] })
+  @ApiPropertyOptional({ example: ['B'] })
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsArray()
   @ArrayMaxSize(16)
@@ -34,13 +34,12 @@ export class UpdateCustomerProfileDto {
   @IsEnum(DriverLicenseCategory, { each: true })
   driverLicenseCategories?: DriverLicenseCategory[];
 
-  @ApiPropertyOptional({ type: String, nullable: true, example: '+420 777 123 456' })
+  @ApiPropertyOptional({ example: '+420 777 123 456' })
   @IsOptional()
   @IsString()
   @MaxLength(32)
   @Matches(/^\+?[0-9][0-9 ()-]{5,30}[0-9]$/)
   phone?: string | null;
-  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   @MinLength(5)

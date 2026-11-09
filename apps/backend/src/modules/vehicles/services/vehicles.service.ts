@@ -1,5 +1,5 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   ConflictException,

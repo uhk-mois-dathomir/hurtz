@@ -6,13 +6,9 @@ export class VehicleBlockResponseDto {
   id!: string;
   @ApiProperty({ format: 'uuid' })
   vehicleId!: string;
-  @ApiProperty()
   startAt!: Date;
-  @ApiProperty()
   endAt!: Date;
-  @ApiProperty()
   reason!: string;
-  @ApiProperty()
   createdAt!: Date;
 
   static fromEntity(this: void, block: VehicleBlock): VehicleBlockResponseDto {

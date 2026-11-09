@@ -1,4 +1,4 @@
-import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { AuditLogResponseDto } from '../dto/audit-log-response.dto';

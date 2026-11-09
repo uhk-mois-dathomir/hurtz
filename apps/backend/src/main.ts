@@ -1,6 +1,9 @@
 import { NestRateLimiter } from './common/security/nestjs-rate-limiter';
 import { randomUUID } from 'node:crypto';
 
+import { mcpAuthMetadataRouter } from '@modelcontextprotocol/express';
+import { buildOAuthProtectedResourceMetadata } from '@modelcontextprotocol/server';
+
 import { ConflictException, Logger, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
 import type { INestApplication } from '@nestjs/common';
@@ -9,10 +12,11 @@ import { z } from 'zod';
 import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 
 import { AppModule } from './app.module';
+import { API_PREFIX, buildSwaggerDocument } from './openapi/swagger-document';
 import { seedDemoFleet } from './database/seeds/seed-demo-fleet';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { ValidationProblemException } from './common/validation/validation-problem';
@@ -21,10 +25,12 @@ import {
   parseAllowedOrigins,
 } from './common/security/origin-policy';
 import { createRateLimitMiddleware, PUBLIC_RATE_LIMIT_RULES } from './common/security/rate-limit';
-import { AUTH_COOKIE_NAME } from './modules/auth/guards/auth.guard';
+import { AUTH_COOKIE_NAME, readSessionCookie } from './modules/auth/security/session-cookie';
 import { AuthService } from './modules/auth/services/auth.service';
 import type { AuthenticatedUser } from './modules/auth/types/authenticated-user';
 import { RequestAuthContextService } from './modules/auth/services/request-auth-context.service';
+import { createSecurityHeadersMiddleware } from './common/security/security-headers';
+import { createMcpBearerMiddleware } from './modules/mcp/services/mcp-authentication';
 import { McpService } from './modules/mcp/services/mcp.service';
 import { OAuthService, OAuthError } from './modules/oauth/services/oauth.service';
 import {
@@ -53,25 +59,6 @@ function sendProblem(
   });
 }
 
-function readCookie(cookieHeader: string | undefined, name: string): string | null {
-  if (cookieHeader === undefined) {
-    return null;
-  }
-
-  for (const pair of cookieHeader.split(';')) {
-    const [rawName, ...rawValue] = pair.trim().split('=');
-    if (rawName === name) {
-      try {
-        return decodeURIComponent(rawValue.join('='));
-      } catch {
-        return null;
-      }
-    }
-  }
-
-  return null;
-}
-
 export async function bootstrap(
   options: { readonly port?: number; readonly host?: string } = {},
 ): Promise<INestApplication> {
@@ -94,6 +81,7 @@ export async function bootstrap(
 
   // OAuth and MCP are registered directly on Express before Nest initialization.
   // Install parsers first so their JSON and URL-encoded request bodies are available.
+  app.use(createSecurityHeadersMiddleware(config.getOrThrow<boolean>('AUTH_COOKIE_SECURE')));
   app.useBodyParser('json');
   app.useBodyParser('urlencoded', { extended: true });
 
@@ -107,13 +95,7 @@ export async function bootstrap(
 
     request.requestId = requestId;
     response.setHeader('x-request-id', requestId);
-    response.setHeader('x-content-type-options', 'nosniff');
-    response.setHeader('x-frame-options', 'DENY');
-    // Not no-referrer: browsers then send `Origin: null` on same-origin form POSTs
-    // (OAuth consent/registration), which the origin protection rejects.
-    response.setHeader('referrer-policy', 'same-origin');
     response.setHeader('permissions-policy', 'camera=(), microphone=(), geolocation=()');
-    response.setHeader('cross-origin-opener-policy', 'same-origin');
     // Covers private data, authentication failures, OAuth redirects and MCP streams.
     // Public REST responses also stay out of intermediary caches by default.
     response.setHeader('cache-control', 'no-store');
@@ -172,19 +154,11 @@ export async function bootstrap(
   } else if (config.getOrThrow<boolean>('TRUST_PROXY')) {
     expressApp.set('trust proxy', 1);
   }
-  if (config.getOrThrow<boolean>('AUTH_COOKIE_SECURE')) {
-    app.use((_request: Request, response: Response, next: NextFunction) => {
-      response.setHeader('strict-transport-security', 'max-age=31536000; includeSubDomains');
-      next();
-    });
-  }
 
   const mcpService = app.get(McpService);
   const authService = app.get(AuthService);
   const authContext = app.get(RequestAuthContextService);
   const oauth = app.get(OAuthService);
-
-  expressApp.disable('x-powered-by');
 
   const publicMcpUrl = config.get<string>('MCP_PUBLIC_URL');
   const oauthIssuer = config.get<string>('MCP_OAUTH_ISSUER');
@@ -204,19 +178,18 @@ export async function bootstrap(
       code_challenge_methods_supported: ['S256'],
       scopes_supported: ['mcp:read', 'mcp:write', 'offline_access'],
     };
-    const resourceMetadata = {
-      resource,
-      authorization_servers: [issuer],
-      bearer_methods_supported: ['header'],
-      scopes_supported: ['mcp:read', 'mcp:write'],
+    const metadataOptions = {
+      oauthMetadata: authorizationMetadata,
+      resourceServerUrl: new URL(resource),
+      scopesSupported: ['mcp:read', 'mcp:write'],
     };
+    expressApp.use(mcpAuthMetadataRouter(metadataOptions));
+    // Retain the root discovery alias used by existing clients.
     expressApp.get(
-      ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'],
-      (_request: Request, response: Response) => response.json(resourceMetadata),
-    );
-    expressApp.get(
-      '/.well-known/oauth-authorization-server',
-      (_request: Request, response: Response) => response.json(authorizationMetadata),
+      '/.well-known/oauth-protected-resource',
+      (_request: Request, response: Response) => {
+        response.json(buildOAuthProtectedResourceMetadata(metadataOptions));
+      },
     );
 
     const handleOAuthError = (error: unknown, response: Response): void => {
@@ -240,7 +213,7 @@ export async function bootstrap(
         query,
         posted,
         cookieHeader: request.headers.cookie,
-        acceptLanguage: request.header('accept-language'),
+        browserLanguage: request.acceptsLanguages('cs', 'en'),
       });
     };
     const setOAuthHtmlHeaders = (response: Response, redirectOrigin?: string) => {
@@ -250,7 +223,7 @@ export async function bootstrap(
       response.type('html');
     };
     const findSessionUser = async (request: Request): Promise<AuthenticatedUser | null> => {
-      const token = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+      const token = readSessionCookie(request.headers.cookie);
       if (token === null) return null;
       try {
         return await authService.authenticate(token);
@@ -362,7 +335,7 @@ export async function bootstrap(
         const ticket = request.query.ticket;
         if (typeof ticket !== 'string') throw new OAuthError('invalid_request');
         const authorization = await oauth.getPendingAuthorization(ticket);
-        const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+        const session = readSessionCookie(request.headers.cookie);
         if (session === null) throw new UnauthorizedException('Authentication required');
         const user = await authService.authenticate(session);
         setOAuthHtmlHeaders(response, authorization.redirectOrigin);
@@ -407,7 +380,7 @@ export async function bootstrap(
         } else if (hasCredentials) {
           redirect = await oauth.approve(form.ticket, true, email, password);
         } else {
-          const session = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
+          const session = readSessionCookie(request.headers.cookie);
           if (session === null) throw new UnauthorizedException('Authentication required');
           const user = await authService.authenticate(session);
           redirect = await oauth.approveAuthenticated(form.ticket, user);
@@ -417,16 +390,7 @@ export async function bootstrap(
         handleOAuthError(error, response);
       }
     });
-    expressApp.post('/oauth/token', async (request: Request, response: Response) => {
-      try {
-        const result = await oauth.token(request.body);
-        response.setHeader('cache-control', 'no-store');
-        response.setHeader('pragma', 'no-cache');
-        response.json(result);
-      } catch (error: unknown) {
-        handleOAuthError(error, response);
-      }
-    });
+    expressApp.post('/oauth/token', oauth.createTokenHandler());
     expressApp.post('/oauth/revoke', async (request: Request, response: Response) => {
       try {
         const body: unknown = request.body;
@@ -442,46 +406,39 @@ export async function bootstrap(
     });
   }
 
-  expressApp.all('/mcp', async (request: Request, response: Response) => {
-    let user: AuthenticatedUser;
-    let scopes: ReadonlySet<string> = new Set(['mcp:read', 'mcp:write']);
-    try {
-      const bearer = request.header('authorization');
-      if (publicMcpUrl !== undefined && oauthIssuer !== undefined && bearer !== undefined) {
-        const authorized = await oauth.authenticate(bearer);
-        user = authorized.user;
-        scopes = authorized.scope;
-      } else {
-        // Production remote MCP clients must use OAuth bearer tokens. Session
-        // cookie authentication is only a local development/testing convenience.
-        if (config.getOrThrow<string>('NODE_ENV') === 'production') {
-          throw new Error('OAuth bearer token required');
-        }
-        const sessionToken = readCookie(request.headers.cookie, AUTH_COOKIE_NAME);
-        if (sessionToken === null || sessionToken === '') throw new Error('Missing credential');
-        user = await authService.authenticate(sessionToken);
-      }
-    } catch {
-      if (publicMcpUrl !== undefined && oauthIssuer !== undefined) {
-        const origin = new URL(publicMcpUrl).origin;
-        response.setHeader(
-          'WWW-Authenticate',
-          `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
-        );
-      }
+  const bearerMiddleware =
+    publicMcpUrl !== undefined && oauthIssuer !== undefined
+      ? createMcpBearerMiddleware(oauth, authContext, new URL(publicMcpUrl))
+      : undefined;
+  const isProduction = config.getOrThrow<string>('NODE_ENV') === 'production';
+  expressApp.all('/mcp', (request: Request, response: Response, next: NextFunction) => {
+    const sessionToken = readSessionCookie(request.headers.cookie);
+    if (
+      bearerMiddleware !== undefined &&
+      (request.header('authorization') !== undefined || isProduction || !sessionToken)
+    ) {
+      return bearerMiddleware(request, response, next);
+    }
+    // Cookie authentication remains a local development/testing convenience.
+    if (isProduction || !sessionToken) {
       sendProblem(response, request, 401, 'Authentication is required', 'AUTH_REQUIRED');
       return;
     }
+    return authService.authenticate(sessionToken).then(
+      (user) => authContext.run(user, next),
+      () => {
+        if (bearerMiddleware !== undefined) return bearerMiddleware(request, response, next);
+        sendProblem(response, request, 401, 'Authentication is required', 'AUTH_REQUIRED');
+      },
+    );
+  });
 
+  expressApp.all('/mcp', async (request: Request, response: Response) => {
     try {
       // Express has already consumed the JSON stream. Await protocol errors rather
       // than losing rejected promises or reporting handler failures as HTTP 401.
       const parsedBody: unknown = request.body;
-      await authContext.run(
-        user,
-        () => mcpService.nodeHandler(request, response, parsedBody),
-        scopes,
-      );
+      await mcpService.nodeHandler(request, response, parsedBody);
     } catch (error: unknown) {
       logger.error('MCP request failed', error instanceof Error ? error.stack : undefined);
       if (!response.headersSent) {
@@ -492,24 +449,10 @@ export async function bootstrap(
     }
   });
 
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix(API_PREFIX);
 
   if (config.getOrThrow<string>('NODE_ENV') !== 'production') {
-    const swaggerConfig = new DocumentBuilder()
-      .setTitle('Hurtz API')
-      .setDescription('Car rental and fleet management API')
-      .setVersion('0.1.0')
-      .addCookieAuth(
-        AUTH_COOKIE_NAME,
-        {
-          type: 'apiKey',
-          in: 'cookie',
-          description: 'Authenticated Hurtz session cookie',
-        },
-        'hurtz-session',
-      )
-      .build();
-    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+    SwaggerModule.setup('api/docs', app, buildSwaggerDocument(app));
   }
 
   app.enableShutdownHooks();

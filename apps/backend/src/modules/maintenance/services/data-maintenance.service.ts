@@ -1,10 +1,12 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Interval } from '@nestjs/schedule';
 
 import { AuthService } from '../../auth/services/auth.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { OAuthService } from '../../oauth/services/oauth.service';
 
+export const DATA_CLEANUP_INTERVAL = 'data-cleanup';
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 const IDEMPOTENCY_BATCH_SIZE = 500;
 const MAX_CLEANUP_BATCHES = 20;
@@ -13,7 +15,6 @@ const DAY_MS = 86_400_000;
 @Injectable()
 export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DataMaintenanceService.name);
-  private interval?: ReturnType<typeof setInterval>;
   private cleanup?: Promise<void>;
   private isStopping = false;
 
@@ -26,13 +27,10 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     this.startCleanup();
-    this.interval = setInterval(() => this.startCleanup(), CLEANUP_INTERVAL_MS);
-    this.interval.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
     this.isStopping = true;
-    if (this.interval !== undefined) clearInterval(this.interval);
     // Finish the active run before TypeORM closes its connection pool.
     await this.cleanup;
   }
@@ -56,7 +54,8 @@ export class DataMaintenanceService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`Unused OAuth clients removed: ${removedClients}`);
   }
 
-  private startCleanup(): void {
+  @Interval(DATA_CLEANUP_INTERVAL, CLEANUP_INTERVAL_MS)
+  startCleanup(): void {
     if (this.isStopping || this.cleanup !== undefined) return;
     this.cleanup = this.runSafe().finally(() => {
       this.cleanup = undefined;

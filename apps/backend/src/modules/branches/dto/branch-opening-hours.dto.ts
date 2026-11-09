@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, Matches, Max, Min } from 'class-validator';
 
 export class BranchOpeningHoursDto {
-  @ApiProperty({ minimum: 1, maximum: 7, description: 'ISO weekday: Monday = 1, Sunday = 7' })
+  @ApiProperty({ description: 'ISO weekday: Monday = 1, Sunday = 7' })
   @IsInt()
   @Min(1)
   @Max(7)

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { loadPage } from './paginated-response.dto';
-import { OptionalTotalQueryDto } from './optional-total-query.dto';
+import { PaginationQueryDto } from './pagination-query.dto';
 
 describe('optional exact counts', () => {
   const forbiddenCount = async (): Promise<number> => {
@@ -45,14 +45,13 @@ describe('optional exact counts', () => {
   it('accepts only actual boolean query values', async () => {
     for (const value of ['false', 'true', false, true]) {
       assert.deepEqual(
-        await validate(plainToInstance(OptionalTotalQueryDto, { includeTotal: value })),
+        await validate(plainToInstance(PaginationQueryDto, { includeTotal: value })),
         [],
       );
     }
     for (const value of ['0', 'anything', 1])
       assert.ok(
-        (await validate(plainToInstance(OptionalTotalQueryDto, { includeTotal: value }))).length >
-          0,
+        (await validate(plainToInstance(PaginationQueryDto, { includeTotal: value }))).length > 0,
       );
   });
 });

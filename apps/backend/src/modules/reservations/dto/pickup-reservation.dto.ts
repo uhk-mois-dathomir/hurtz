@@ -1,28 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, Min, Max, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 
-export class PickupReservationDto {
-  @ApiPropertyOptional({
-    minimum: 0,
-    maximum: 100,
-    description: 'Fuel or battery level in percent.',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(100)
-  fuelPercent?: number;
-  @ApiPropertyOptional({ maxLength: 2000 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  conditionNotes?: string;
+import { VehicleHandoverDto } from './vehicle-handover.dto';
 
-  @ApiProperty({ minimum: 0, example: 42500 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  odometerKm!: number;
+export class PickupReservationDto extends VehicleHandoverDto {
+  @ApiProperty({ example: 42500 })
+  declare odometerKm: number;
 }

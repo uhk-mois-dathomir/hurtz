@@ -23,19 +23,19 @@ import {
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 
 export class CreateFleetVehicleDto {
-  @ApiProperty({ minLength: 1, maxLength: 80, example: 'Skoda' })
+  @ApiProperty({ example: 'Skoda' })
   @IsString()
   @MinLength(1)
   @MaxLength(80)
   make!: string;
 
-  @ApiProperty({ minLength: 1, maxLength: 80, example: 'Octavia' })
+  @ApiProperty({ example: 'Octavia' })
   @IsString()
   @MinLength(1)
   @MaxLength(80)
   model!: string;
 
-  @ApiProperty({ minLength: 2, maxLength: 20, example: '1AB 2345' })
+  @ApiProperty({ example: '1AB 2345' })
   @IsString()
   @MinLength(2)
   @MaxLength(20)
@@ -49,41 +49,36 @@ export class CreateFleetVehicleDto {
   @Matches(VIN_PATTERN, { message: 'VIN must be exactly 17 characters without I, O or Q' })
   vin!: string;
 
-  @ApiProperty({ enum: VehicleCategory })
   @IsEnum(VehicleCategory)
   category!: VehicleCategory;
 
-  @ApiProperty({ enum: Transmission })
   @IsEnum(Transmission)
   transmission!: Transmission;
 
-  @ApiProperty({ enum: FuelType })
   @IsEnum(FuelType)
   fuelType!: FuelType;
 
-  @ApiProperty({ type: Number, minimum: 1, maximum: 20, example: 5 })
+  @ApiProperty({ example: 5 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(20)
   seats!: number;
 
-  @ApiProperty({ type: Number, minimum: 0, maximum: 99999999.99, example: 1290 })
+  @ApiProperty({ example: 1290 })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(99_999_999.99)
   dailyRate!: number;
 
-  @ApiPropertyOptional({ pattern: '^[A-Z]{3}$', default: 'CZK', example: 'CZK' })
+  @ApiPropertyOptional({ example: 'CZK' })
   @IsOptional()
   @IsString()
   @Matches(/^[A-Z]{3}$/)
   currency: string = 'CZK';
 
   @ApiPropertyOptional({
-    enum: [VehicleStatus.AVAILABLE, VehicleStatus.MAINTENANCE, VehicleStatus.INACTIVE],
-    default: VehicleStatus.AVAILABLE,
     description: 'RENTED belongs to the reservation pick-up workflow and cannot be set here',
   })
   @IsOptional()
@@ -91,20 +86,20 @@ export class CreateFleetVehicleDto {
   @IsIn([VehicleStatus.AVAILABLE, VehicleStatus.MAINTENANCE, VehicleStatus.INACTIVE])
   status: VehicleStatus = VehicleStatus.AVAILABLE;
 
-  @ApiProperty({ type: Number, minimum: 0, maximum: 2147483647, example: 12500 })
+  @ApiProperty({ example: 12500 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(2_147_483_647)
   odometerKm!: number;
 
-  @ApiProperty({ minLength: 1, maxLength: 120, example: 'Praha' })
+  @ApiProperty({ example: 'Praha' })
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   branchName!: string;
 
-  @ApiPropertyOptional({ type: Number, minimum: -90, maximum: 90, example: 50.0832 })
+  @ApiPropertyOptional({ example: 50.0832 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -112,7 +107,7 @@ export class CreateFleetVehicleDto {
   @Max(90)
   latitude?: number;
 
-  @ApiPropertyOptional({ type: Number, minimum: -180, maximum: 180, example: 14.4356 })
+  @ApiPropertyOptional({ example: 14.4356 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

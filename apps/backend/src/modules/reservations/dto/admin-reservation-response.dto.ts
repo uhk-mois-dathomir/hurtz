@@ -11,9 +11,7 @@ import { Reservation } from '../entities/reservation.entity';
  */
 export class AdminReservationResponseDto extends ReservationResponseDto {
   @ApiProperty({
-    type: String,
     format: 'uuid',
-    nullable: true,
     description: 'Account the reservation belongs to; null for a deleted account',
   })
   customerUserId!: string | null;

@@ -4,7 +4,7 @@ import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { CustomersService } from '../../customers/services/customers.service';
-import { PaginatedResponseDto, loadPage } from '../../../common/dto/paginated-response.dto';
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { createHash } from 'node:crypto';
 
 import {
@@ -29,7 +29,7 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
-import { CustomerReservationsQueryDto } from '../dto/customer-reservations-query.dto';
+import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
@@ -133,7 +133,7 @@ export class ReservationsService {
 
   async findByCustomerPage(
     userId: string,
-    query: CustomerReservationsQueryDto,
+    query: ReservationsPageQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     return loadPage(
       () => this.findByCustomerUserId(userId, query),
@@ -372,7 +372,7 @@ export class ReservationsService {
         input.startAt,
       );
     }
-    this.branchesService.assertOpenAt(
+    this.branchesService.assertReturnAllowedAt(
       await this.branchesService.getActiveById(reservation.returnBranchId),
       input.endAt,
     );
@@ -589,7 +589,7 @@ export class ReservationsService {
 
   async findByCustomerUserId(
     customerUserId: string,
-    query: CustomerReservationsQueryDto = new CustomerReservationsQueryDto(),
+    query: ReservationsPageQueryDto = new ReservationsPageQueryDto(),
   ): Promise<ReservationResponseDto[]> {
     const reservations = await this.reservationsRepository.findByCustomerUserId(
       customerUserId,
@@ -974,7 +974,7 @@ export class ReservationsService {
         ? undefined
         : await this.branchesService.getActiveById(returnBranchId);
     this.branchesService.assertOpenAt(pickupBranch, startAt);
-    this.branchesService.assertOpenAt(returnBranch ?? pickupBranch, endAt);
+    this.branchesService.assertReturnAllowedAt(returnBranch ?? pickupBranch, endAt);
     if (
       await this.reservationsRepository.hasBranchConflict(
         vehicle.id,

@@ -1,10 +1,13 @@
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { describe, it } from 'node:test';
 
 import { UnauthorizedException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { z } from 'zod';
 
 import type { AuthService } from '../../auth/services/auth.service';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -20,7 +23,7 @@ const VERIFIER = 'v'.repeat(43);
 const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
-function createFixture() {
+function createFixture({ expireOnConsume = false } = {}) {
   const clients = new Map<string, OAuthClient>();
   const grants = new Map<string, OAuthGrant>();
   const user = {
@@ -43,6 +46,7 @@ function createFixture() {
       const grant = grants.get(token);
       return grant?.type === type ? grant : null;
     },
+    lockClientForUser: async () => {},
     findGrantForUpdate: async (type: OAuthGrantType, token: string) => {
       const grant = grants.get(token);
       return grant?.type === type ? grant : null;
@@ -50,6 +54,7 @@ function createFixture() {
     consumeGrant: async (type: OAuthGrantType, token: string) => {
       const grant = grants.get(token);
       if (grant?.type !== type || grant.expiresAt.getTime() <= Date.now()) return null;
+      if (expireOnConsume && type === OAuthGrantType.CODE) return null;
       if (type === OAuthGrantType.REFRESH) {
         const before = { ...grant };
         if (grant.usedAt === null) grant.usedAt = new Date();
@@ -116,6 +121,8 @@ function createFixture() {
   );
   return {
     service,
+    exchangeToken: (input: Record<string, string | null | undefined>) =>
+      exchangeToken(service, input),
     grants,
     clients,
     user,
@@ -125,10 +132,45 @@ function createFixture() {
   };
 }
 
-async function begin(service: OAuthService, scope = 'mcp:read mcp:write offline_access') {
+async function exchangeToken(
+  service: OAuthService,
+  input: Record<string, string | null | undefined>,
+) {
+  const handle = service.createTokenHandler();
+  const server = createServer((request, response) => {
+    request.once('end', () => {
+      void handle(Object.assign(request, { body: input }), response);
+    });
+    request.resume();
+  });
+  server.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const response = await fetch(`http://127.0.0.1:${address.port}/oauth/token`, {
+      method: 'POST',
+      body: new URLSearchParams(),
+    });
+    const payload: unknown = await response.json();
+    if (!response.ok)
+      throw new OAuthError(z.object({ error: z.string() }).parse(payload).error, response.status);
+    return z
+      .object({ access_token: z.string(), refresh_token: z.string().optional() })
+      .parse(payload);
+  } finally {
+    server.close();
+  }
+}
+
+async function begin(
+  service: OAuthService,
+  scope = 'mcp:read mcp:write offline_access',
+  redirectUri = 'http://localhost:4444/callback',
+) {
   const client = await service.register({
     client_name: 'AI test',
-    redirect_uris: ['http://localhost:4444/callback'],
+    redirect_uris: [redirectUri],
     token_endpoint_auth_method: 'none',
   });
   const authorization = await service.authorize({
@@ -213,13 +255,13 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('retains the OAuth client, scopes and state after post-registration approval', async () => {
-    const { service, user } = createFixture();
+    const { service, user, exchangeToken } = createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user));
     assert.equal(redirect.searchParams.get('state'), 'csrf-state');
     const code = redirect.searchParams.get('code');
     assert.ok(code);
-    const token = await service.token({
+    const token = await exchangeToken({
       grant_type: 'authorization_code',
       client_id: client.client_id,
       resource: RESOURCE,
@@ -230,8 +272,51 @@ describe('OAuth authorization for external MCP clients', () => {
     assert.ok(token.access_token);
   });
 
+  it('exchanges codes for a legacy callback with an empty fragment using an exact match', async () => {
+    const { service, user, exchangeToken } = createFixture();
+    const callback = 'http://localhost:4444/callback#';
+    const { client, authorization } = await begin(service, 'mcp:read', callback);
+    const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user));
+    const input = {
+      grant_type: 'authorization_code',
+      client_id: client.client_id,
+      resource: RESOURCE,
+      code: redirect.searchParams.get('code'),
+      code_verifier: VERIFIER,
+    };
+    await assert.rejects(
+      () => exchangeToken({ ...input, redirect_uri: callback.slice(0, -1) }),
+      (error: unknown) => error instanceof OAuthError && error.code === 'invalid_grant',
+    );
+    const token = await exchangeToken({ ...input, redirect_uri: callback });
+    assert.ok(token.access_token);
+  });
+
+  it('returns invalid_grant when a code expires between validation and consumption', async () => {
+    const { service, user, exchangeToken, grants } = createFixture({ expireOnConsume: true });
+    const { client, authorization } = await begin(service);
+    const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user));
+    await assert.rejects(
+      () =>
+        exchangeToken({
+          grant_type: 'authorization_code',
+          client_id: client.client_id,
+          resource: RESOURCE,
+          code: redirect.searchParams.get('code'),
+          code_verifier: VERIFIER,
+          redirect_uri: client.redirect_uris[0],
+        }),
+      (error: unknown) =>
+        error instanceof OAuthError && error.status === 400 && error.code === 'invalid_grant',
+    );
+    assert.deepEqual(
+      [...grants.values()].map((grant) => grant.type),
+      [OAuthGrantType.CODE],
+    );
+  });
+
   it('issues a user-bound bearer after explicit consent and PKCE verification', async () => {
-    const { service, user } = createFixture();
+    const { service, user, exchangeToken } = createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
@@ -239,7 +324,7 @@ describe('OAuth authorization for external MCP clients', () => {
     assert.equal(redirect.searchParams.get('state'), 'csrf-state');
     const code = redirect.searchParams.get('code');
     assert.ok(code);
-    const token = await service.token({
+    const token = await exchangeToken({
       grant_type: 'authorization_code',
       client_id: client.client_id,
       code,
@@ -258,7 +343,7 @@ describe('OAuth authorization for external MCP clients', () => {
     );
     await assert.rejects(
       () =>
-        service.token({
+        exchangeToken({
           grant_type: 'authorization_code',
           client_id: client.client_id,
           code,
@@ -268,7 +353,7 @@ describe('OAuth authorization for external MCP clients', () => {
         }),
       (error: unknown) => error instanceof OAuthError && error.code === 'invalid_grant',
     );
-    const rotated = await service.token({
+    const rotated = await exchangeToken({
       grant_type: 'refresh_token',
       client_id: client.client_id,
       refresh_token: token.refresh_token,
@@ -283,12 +368,12 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('revokes the access and rotated refresh tokens when any family token is revoked', async () => {
-    const { service, user } = createFixture();
+    const { service, user, exchangeToken } = createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
     );
-    const initial = await service.token({
+    const initial = await exchangeToken({
       grant_type: 'authorization_code',
       client_id: client.client_id,
       code: redirect.searchParams.get('code'),
@@ -296,7 +381,7 @@ describe('OAuth authorization for external MCP clients', () => {
       redirect_uri: client.redirect_uris[0],
       resource: RESOURCE,
     });
-    const rotated = await service.token({
+    const rotated = await exchangeToken({
       grant_type: 'refresh_token',
       client_id: client.client_id,
       refresh_token: initial.refresh_token,
@@ -316,7 +401,7 @@ describe('OAuth authorization for external MCP clients', () => {
     );
     await assert.rejects(
       () =>
-        service.token({
+        exchangeToken({
           grant_type: 'refresh_token',
           client_id: client.client_id,
           refresh_token: rotated.refresh_token,
@@ -328,12 +413,12 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('does not revoke another client when given a token from a different client', async () => {
-    const { service, user } = createFixture();
+    const { service, user, exchangeToken } = createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
     );
-    const token = await service.token({
+    const token = await exchangeToken({
       grant_type: 'authorization_code',
       client_id: client.client_id,
       code: redirect.searchParams.get('code'),
@@ -355,12 +440,12 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('revokes all tokens in a family after refresh-token reuse', async () => {
-    const { service, user } = createFixture();
+    const { service, user, exchangeToken } = createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
     );
-    const initial = await service.token({
+    const initial = await exchangeToken({
       grant_type: 'authorization_code',
       client_id: client.client_id,
       code: redirect.searchParams.get('code'),
@@ -368,7 +453,7 @@ describe('OAuth authorization for external MCP clients', () => {
       redirect_uri: client.redirect_uris[0],
       resource: RESOURCE,
     });
-    const rotated = await service.token({
+    const rotated = await exchangeToken({
       grant_type: 'refresh_token',
       client_id: client.client_id,
       refresh_token: initial.refresh_token,
@@ -376,7 +461,7 @@ describe('OAuth authorization for external MCP clients', () => {
     });
     await assert.rejects(
       () =>
-        service.token({
+        exchangeToken({
           grant_type: 'refresh_token',
           client_id: client.client_id,
           refresh_token: initial.refresh_token,
@@ -392,12 +477,12 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('invalidates access and refresh tokens on an account credential change', async () => {
-    const { service, user, invalidateCredentials } = createFixture();
+    const { service, user, invalidateCredentials, exchangeToken } = createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
     );
-    const initial = await service.token({
+    const initial = await exchangeToken({
       grant_type: 'authorization_code',
       client_id: client.client_id,
       code: redirect.searchParams.get('code'),
@@ -412,7 +497,7 @@ describe('OAuth authorization for external MCP clients', () => {
     );
     await assert.rejects(
       () =>
-        service.token({
+        exchangeToken({
           grant_type: 'refresh_token',
           client_id: client.client_id,
           refresh_token: initial.refresh_token,
@@ -423,12 +508,12 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('lists and disconnects only the authenticated customers clients', async () => {
-    const { service, user } = createFixture();
+    const { service, user, exchangeToken } = createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
     );
-    const token = await service.token({
+    const token = await exchangeToken({
       grant_type: 'authorization_code',
       client_id: client.client_id,
       code: redirect.searchParams.get('code'),

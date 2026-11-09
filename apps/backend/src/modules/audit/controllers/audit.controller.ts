@@ -1,5 +1,5 @@
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 

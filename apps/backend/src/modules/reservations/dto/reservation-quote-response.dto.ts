@@ -4,30 +4,23 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import type { ReservationQuote } from '../domain/reservation-quote';
 
 export class ReservationQuoteResponseDto {
-  @ApiProperty() pickupBranchId!: string;
-  @ApiProperty() returnBranchId!: string;
-  @ApiProperty() pickupBranchName!: string;
-  @ApiProperty() returnBranchName!: string;
+  pickupBranchId!: string;
+  returnBranchId!: string;
+  pickupBranchName!: string;
+  returnBranchName!: string;
 
-  @ApiProperty({ type: PublicVehicleResponseDto })
   vehicle!: PublicVehicleResponseDto;
 
-  @ApiProperty({ type: String, format: 'date-time' })
   startAt!: Date;
 
-  @ApiProperty({ type: String, format: 'date-time' })
   endAt!: Date;
 
-  @ApiProperty()
   dailyRate!: number;
 
-  @ApiProperty()
   rentalDays!: number;
 
-  @ApiProperty()
   currency!: string;
 
-  @ApiProperty()
   totalPrice!: number;
 
   @ApiProperty({
