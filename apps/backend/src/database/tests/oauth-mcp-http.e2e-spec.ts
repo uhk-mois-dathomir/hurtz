@@ -488,6 +488,30 @@ describe('real HTTP OAuth and MCP endpoints', () => {
       'access_denied',
     );
   });
+  it('preserves local session authentication and never falls back from an invalid bearer', async () => {
+    const cookie = await registerUser('oauth-local-mcp@example.com');
+    const options = {
+      method: 'POST',
+      headers: {
+        origin: issuer,
+        cookie,
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+        'mcp-protocol-version': '2025-11-25',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    };
+    const local = await fetch(url + '/mcp', options);
+    assert.equal(local.status, 200);
+    await local.arrayBuffer();
+    const rejected = await fetch(url + '/mcp', {
+      ...options,
+      headers: { ...options.headers, authorization: 'Bearer invalid' },
+    });
+    assert.equal(rejected.status, 401);
+    await rejected.arrayBuffer();
+  });
+
   it('publishes OAuth discovery and an authentication challenge for remote assistants', async () => {
     const unauthorized = await fetch(url + '/mcp', {
       method: 'POST',
@@ -495,16 +519,28 @@ describe('real HTTP OAuth and MCP endpoints', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
     });
     assert.equal(unauthorized.status, 401);
+    assert.match(unauthorized.headers.get('www-authenticate') ?? '', /^Bearer /);
+    assert.ok(
+      unauthorized.headers
+        .get('www-authenticate')
+        ?.includes(`resource_metadata="${issuer}/.well-known/oauth-protected-resource/mcp"`),
+    );
     assert.equal(
-      unauthorized.headers.get('www-authenticate'),
-      `Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource/mcp"`,
+      z.object({ error: z.string() }).parse(await unauthorized.json()).error,
+      'invalid_token',
     );
     const metadata = await fetch(url + '/.well-known/oauth-protected-resource/mcp');
     assert.equal(metadata.status, 200);
     assert.deepEqual(await metadata.json(), {
       resource,
       authorization_servers: [issuer],
-      bearer_methods_supported: ['header'],
+      scopes_supported: ['mcp:read', 'mcp:write'],
+    });
+    const rootMetadata = await fetch(url + '/.well-known/oauth-protected-resource');
+    assert.equal(rootMetadata.status, 200);
+    assert.deepEqual(await rootMetadata.json(), {
+      resource,
+      authorization_servers: [issuer],
       scopes_supported: ['mcp:read', 'mcp:write'],
     });
     const response = await fetch(url + '/.well-known/oauth-authorization-server');

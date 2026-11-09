@@ -144,6 +144,95 @@ describe('weather outage resilience', () => {
     assert.deepEqual(requests.slice(-2), [51, 50.001]);
   });
 
+  it('shares a failed refresh and never extends the maximum stale age during cooldown', async (t) => {
+    let now = 1_000_000;
+    t.mock.method(Date, 'now', () => now);
+    let calls = 0;
+    const service = await createService(async () => {
+      calls++;
+      if (calls > 1) throw new BadGatewayException();
+      return forecast;
+    });
+    const original = await service.getForecast(50, 15);
+    now += 1100;
+    const results = await Promise.all([service.getForecast(50, 15), service.getForecast(50, 15)]);
+    assert.equal(calls, 2);
+    for (const result of results) {
+      assert.equal(result.isStale, true);
+      assert.equal(result.fetchedAt, original.fetchedAt);
+    }
+    now += 1000;
+    assert.equal((await service.getForecast(50, 15)).isStale, true);
+    now += 1000;
+    await assert.rejects(() => service.getForecast(50, 15), ServiceUnavailableException);
+    assert.equal(calls, 2);
+  });
+
+  it('shares and caches a refresh even when the previous forecast expires while waiting', async (t) => {
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000_000 });
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    const service = await createService(async () => {
+      if (++calls > 1) await pending;
+      return forecast;
+    });
+    await service.getForecast(50, 15);
+    t.mock.timers.tick(1100);
+    const refresh = service.getForecast(50, 15);
+    t.mock.timers.tick(2000);
+    const simultaneous = service.getForecast(50, 15);
+    release();
+    const [result, shared] = await Promise.all([refresh, simultaneous]);
+    assert.equal(result.isStale, false);
+    assert.equal(result.fetchedAt, new Date(Date.now()).toISOString());
+    assert.deepEqual(shared, result);
+    assert.deepEqual(await service.getForecast(50, 15), result);
+    assert.equal(calls, 2);
+  });
+
+  it('does not evict cached fallbacks for uncached locations during provider cooldown', async (t) => {
+    let now = 1_000_000;
+    t.mock.method(Date, 'now', () => now);
+    let calls = 0;
+    const service = await createService(async () => {
+      if (++calls > 100) throw new ServiceUnavailableException();
+      return forecast;
+    });
+    for (let index = 0; index < 100; index++) {
+      await service.getForecast(50 + index / 1000, 15);
+    }
+    now += 1100;
+    assert.equal((await service.getForecast(50.099, 15)).isStale, true);
+    await assert.rejects(() => service.getForecast(51, 15), ServiceUnavailableException);
+    assert.equal((await service.getForecast(50, 15)).isStale, true);
+    assert.equal(calls, 101);
+  });
+
+  it('keeps sharing an in-flight forecast when another location opens provider cooldown', async () => {
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    const service = await createService(async (latitude) => {
+      calls++;
+      if (latitude === 51) throw new ServiceUnavailableException();
+      await pending;
+      return forecast;
+    });
+    const first = service.getForecast(50, 15);
+    await assert.rejects(() => service.getForecast(51, 15), ServiceUnavailableException);
+    const second = service.getForecast(50, 15);
+    release();
+    const [original, shared] = await Promise.all([first, second]);
+    assert.deepEqual(shared, original);
+    assert.equal(shared.isStale, false);
+    assert.equal(calls, 2);
+  });
+
   it('does not hide unrelated programming errors behind stale data', async (t) => {
     let now = 1_000_000;
     t.mock.method(Date, 'now', () => now);

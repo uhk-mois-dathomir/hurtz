@@ -57,6 +57,9 @@ export class OAuthError extends Error {
 export interface OAuthBearer {
   readonly user: AuthenticatedUser;
   readonly scope: ReadonlySet<string>;
+  readonly clientId: string;
+  readonly expiresAt: number;
+  readonly resource: string;
 }
 
 @Injectable()
@@ -252,7 +255,13 @@ export class OAuthService {
     if (user === null || version === null || version !== grant.authVersion) {
       throw new UnauthorizedException('Token has been revoked');
     }
-    return { user, scope: new Set(grant.scope.split(' ')) };
+    return {
+      user,
+      scope: new Set(grant.scope.split(' ')),
+      clientId: grant.clientId,
+      expiresAt: grant.expiresAt.getTime() / 1000,
+      resource: grant.resource,
+    };
   }
 
   async listConnectedApps(

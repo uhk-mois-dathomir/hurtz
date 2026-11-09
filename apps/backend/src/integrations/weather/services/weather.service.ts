@@ -18,16 +18,31 @@ interface CachedForecast {
 const MAX_CACHED_FORECASTS = 100;
 const PROVIDER_RETRY_DELAY_MS = 30_000;
 
+interface ForecastCoordinates {
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
 @Injectable()
 export class WeatherService {
   private readonly logger = new Logger(WeatherService.name);
-  private readonly cache = new LRUCache<string, CachedForecast>({
+  private readonly cache = new LRUCache<string, CachedForecast, ForecastCoordinates>({
     max: MAX_CACHED_FORECASTS,
-    ttlAutopurge: true,
+    // max bounds memory; TTL checks reject expired data without deleting an active refresh.
+    noDeleteOnFetchRejection: true,
+    // Eviction must not fail a caller already waiting for the provider.
+    ignoreFetchAbort: true,
     ttlResolution: 0,
     perf: { now: () => Date.now() },
+    fetchMethod: async (_key, _cached, { context, options }) => {
+      if (this.retryAt > Date.now()) throw this.unavailable();
+      const forecast = await this.refreshForecast(context.latitude, context.longitude);
+      options.ttl =
+        this.config.getOrThrow<number>('WEATHER_CACHE_TTL_SECONDS') * 1000 +
+        this.config.getOrThrow<number>('WEATHER_STALE_TTL_SECONDS') * 1000;
+      return forecast;
+    },
   });
-  private readonly inFlight = new Map<string, Promise<WeatherForecastResponseDto>>();
   private retryAt = 0;
 
   constructor(
@@ -40,28 +55,30 @@ export class WeatherService {
     const now = Date.now();
     const cached = this.cache.peek(key);
     if (cached !== undefined && cached.expiresAt > now) {
-      // Only serving a fresh forecast updates its recency.
+      // Serving a fresh forecast updates its recency.
       this.cache.get(key);
       return cached.value;
     }
-    const pending = this.inFlight.get(key);
-    if (pending !== undefined) return pending;
-    if (this.retryAt > now) return this.getFallback(key);
-
-    const request = this.refreshForecast(key, latitude, longitude);
-    this.inFlight.set(key, request);
+    // A rejected fetch still inserts a placeholder and can evict useful fallbacks.
+    // Existing entries include in-flight fetches, which callers must keep sharing.
+    if (this.retryAt > now && this.cache.getRemainingTTL(key) === 0) {
+      throw this.unavailable();
+    }
     try {
-      return await request;
-    } finally {
-      this.inFlight.delete(key);
+      const refreshed = await this.cache.fetch(key, {
+        forceRefresh: true,
+        context: { latitude, longitude },
+      });
+      if (refreshed === undefined) throw this.unavailable();
+      return refreshed.value;
+    } catch (error: unknown) {
+      if (!(error instanceof BadGatewayException || error instanceof ServiceUnavailableException))
+        throw error;
+      return this.getFallback(key);
     }
   }
 
-  private async refreshForecast(
-    key: string,
-    latitude: number,
-    longitude: number,
-  ): Promise<WeatherForecastResponseDto> {
+  private async refreshForecast(latitude: number, longitude: number): Promise<CachedForecast> {
     let forecast: WeatherForecastResponseDto;
     try {
       forecast = await this.weatherClient.getForecast(latitude, longitude);
@@ -70,19 +87,13 @@ export class WeatherService {
         throw error;
       this.retryAt = Date.now() + PROVIDER_RETRY_DELAY_MS;
       this.logger.warn('Weather provider unavailable; using cached data when possible');
-      return this.getFallback(key);
+      throw error;
     }
     this.retryAt = 0;
     const fetchedAt = Date.now();
     const freshTtlMs = this.config.getOrThrow<number>('WEATHER_CACHE_TTL_SECONDS') * 1000;
     const value = { ...forecast, isStale: false, fetchedAt: new Date(fetchedAt).toISOString() };
-    const staleTtlMs = this.config.getOrThrow<number>('WEATHER_STALE_TTL_SECONDS') * 1000;
-    this.cache.set(
-      key,
-      { value, expiresAt: fetchedAt + freshTtlMs },
-      { start: fetchedAt, ttl: freshTtlMs + staleTtlMs },
-    );
-    return value;
+    return { value, expiresAt: fetchedAt + freshTtlMs };
   }
 
   private getFallback(key: string): WeatherForecastResponseDto {
@@ -90,7 +101,11 @@ export class WeatherService {
     if (cached !== undefined && this.cache.getRemainingTTL(key) > 0) {
       return { ...cached.value, isStale: true };
     }
-    throw new ServiceUnavailableException({
+    throw this.unavailable();
+  }
+
+  private unavailable(): ServiceUnavailableException {
+    return new ServiceUnavailableException({
       message: 'Weather forecast is temporarily unavailable',
       code: 'WEATHER_FORECAST_UNAVAILABLE',
     });
