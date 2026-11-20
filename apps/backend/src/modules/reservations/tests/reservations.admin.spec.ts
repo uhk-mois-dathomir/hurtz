@@ -21,7 +21,11 @@ import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
+import { RentalLifecycleService } from '../services/rental-lifecycle.service';
+import { ReservationChangeService } from '../services/reservation-change.service';
+import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
+import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 const vehicle = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -70,6 +74,10 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        ReservationQuoteService,
+        ReservationChangeService,
+        RentalLifecycleService,
+        VehicleBlocksService,
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -118,6 +126,10 @@ describe('ReservationsService admin operations', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        ReservationQuoteService,
+        ReservationChangeService,
+        RentalLifecycleService,
+        VehicleBlocksService,
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -174,6 +186,10 @@ describe('ReservationsService admin audit', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        ReservationQuoteService,
+        ReservationChangeService,
+        RentalLifecycleService,
+        VehicleBlocksService,
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
@@ -254,6 +270,10 @@ describe('ReservationsService admin audit', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        ReservationQuoteService,
+        ReservationChangeService,
+        RentalLifecycleService,
+        VehicleBlocksService,
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },

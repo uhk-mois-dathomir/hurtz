@@ -19,7 +19,11 @@ import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
+import { RentalLifecycleService } from '../services/rental-lifecycle.service';
+import { ReservationChangeService } from '../services/reservation-change.service';
+import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
+import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 const OWNER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const RESERVATION_ID = '33333333-3333-4333-8333-333333333333';
@@ -65,6 +69,10 @@ async function createService(findById: () => Promise<unknown>): Promise<Reservat
   const moduleRef = await Test.createTestingModule({
     providers: [
       ReservationsService,
+      ReservationQuoteService,
+      ReservationChangeService,
+      RentalLifecycleService,
+      VehicleBlocksService,
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       { provide: CustomersService, useValue: {} },
       { provide: TransactionHost, useValue: createTestTransactionHost({}) },

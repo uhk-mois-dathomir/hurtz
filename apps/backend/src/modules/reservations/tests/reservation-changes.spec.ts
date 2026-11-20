@@ -17,7 +17,11 @@ import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
+import { RentalLifecycleService } from '../services/rental-lifecycle.service';
+import { ReservationChangeService } from '../services/reservation-change.service';
+import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
+import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 const day = 86_400_000;
 async function fixture(
@@ -58,6 +62,10 @@ async function fixture(
   const module = await Test.createTestingModule({
     providers: [
       ReservationsService,
+      ReservationQuoteService,
+      ReservationChangeService,
+      RentalLifecycleService,
+      VehicleBlocksService,
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       {
         provide: TransactionHost,
