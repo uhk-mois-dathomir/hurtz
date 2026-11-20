@@ -1,6 +1,6 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { getBusinessTimeZone } from '../../../common/time/time-zone';
@@ -40,7 +40,7 @@ export class ReservationQuoteService {
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
-    @Optional() private readonly config?: ConfigService,
+    private readonly config: ConfigService,
   ) {}
 
   async quote(input: {

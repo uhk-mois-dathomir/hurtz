@@ -6,6 +6,7 @@ import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { BranchesService } from '../../branches/services/branches.service';
 import { AuditService } from '../../audit/services/audit.service';
@@ -78,6 +79,8 @@ describe('ReservationsService admin operations', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -130,6 +133,8 @@ describe('ReservationsService admin operations', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -190,6 +195,7 @@ describe('ReservationsService admin audit', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
@@ -274,6 +280,7 @@ describe('ReservationsService admin audit', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },

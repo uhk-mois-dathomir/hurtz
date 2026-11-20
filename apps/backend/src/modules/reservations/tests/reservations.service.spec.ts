@@ -8,7 +8,9 @@ import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 
 import {
@@ -74,6 +76,8 @@ describe('ReservationsService', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
@@ -106,6 +110,8 @@ describe('ReservationsService', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -180,6 +186,8 @@ describe('ReservationsService', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -236,6 +244,8 @@ describe('ReservationsService', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -306,6 +316,8 @@ describe('AI-approved quote revalidation', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
@@ -380,6 +392,8 @@ describe('Customer reservation paging', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
@@ -420,6 +434,8 @@ describe('advisory reservation quote', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: {} },
         {
@@ -485,6 +501,8 @@ describe('shared reservation mutation budget', () => {
         ReservationChangeService,
         RentalLifecycleService,
         VehicleBlocksService,
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         ...[
           CustomersService,

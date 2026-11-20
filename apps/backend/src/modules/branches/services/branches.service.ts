@@ -5,7 +5,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  Optional,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -25,7 +24,7 @@ import { BranchesRepository } from '../repositories/branches.repository';
 export class BranchesService {
   constructor(
     private readonly branchesRepository: BranchesRepository,
-    @Optional() private readonly auditService?: AuditService,
+    private readonly auditService: AuditService,
   ) {}
 
   assertOpenAt(branch: BranchResponseDto, at: Date): void {
@@ -181,7 +180,7 @@ export class BranchesService {
     branch.updatedAt = new Date();
 
     const saved = await this.branchesRepository.save(branch);
-    if (actorUserId !== undefined && this.auditService !== undefined) {
+    if (actorUserId !== undefined) {
       await this.auditService.record({
         actorUserId,
         source: AuditSource.REST,
@@ -200,7 +199,7 @@ export class BranchesService {
     actorUserId?: string,
   ): Promise<BranchResponseDto> {
     const saved = await this.branchesRepository.save(branch);
-    if (actorUserId !== undefined && this.auditService !== undefined) {
+    if (actorUserId !== undefined) {
       await this.auditService.record({
         actorUserId,
         source: AuditSource.REST,

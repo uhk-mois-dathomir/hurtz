@@ -6,7 +6,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
@@ -67,8 +66,8 @@ export class ReservationChangeService {
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     private readonly quoteService: ReservationQuoteService,
     rateLimiter: NestRateLimiter,
-    @Optional() private readonly config?: ConfigService,
-    @Optional() private readonly auditService?: AuditService,
+    private readonly config: ConfigService,
+    private readonly auditService: AuditService,
   ) {
     this.writeLimiter = new UserWriteRateLimiter(rateLimiter);
   }
@@ -135,9 +134,6 @@ export class ReservationChangeService {
     reservation.rentalDays = quote.rentalDays;
     reservation.totalPrice = quote.totalPrice;
     await this.reservationsRepository.save(reservation);
-    if (this.auditService === undefined) {
-      throw new Error('AuditService is required for reservation changes');
-    }
     await this.auditService.record({
       actorUserId: customerUserId,
       source,

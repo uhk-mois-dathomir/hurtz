@@ -4,7 +4,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 
@@ -30,7 +29,7 @@ export class VehicleBlocksService {
     private readonly vehiclesService: VehiclesService,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
-    @Optional() private readonly auditService?: AuditService,
+    private readonly auditService: AuditService,
   ) {}
 
   findActiveMaintenanceVehicleIds(vehicleIds: readonly string[]): Promise<Set<string>> {
@@ -193,9 +192,6 @@ export class VehicleBlocksService {
   ): Promise<void> {
     // Keep the write and its audit entry in the same transaction.
     if (actorUserId !== undefined) {
-      if (this.auditService === undefined) {
-        throw new Error('AuditService is required for authenticated admin writes');
-      }
       await this.auditService.record({
         actorUserId,
         source: AuditSource.REST,

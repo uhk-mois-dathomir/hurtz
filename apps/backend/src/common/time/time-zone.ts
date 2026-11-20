@@ -3,8 +3,8 @@ import { Temporal } from 'temporal-polyfill';
 
 export const DEFAULT_BUSINESS_TIME_ZONE = 'Europe/Prague';
 
-export function getBusinessTimeZone(config?: ConfigService): string {
-  return config?.get<string>('BUSINESS_TIME_ZONE') ?? DEFAULT_BUSINESS_TIME_ZONE;
+export function getBusinessTimeZone(config: ConfigService): string {
+  return config.getOrThrow<string>('BUSINESS_TIME_ZONE');
 }
 
 export function toZonedDateTime(date: Date, timeZone: string): Temporal.ZonedDateTime {

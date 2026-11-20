@@ -4,6 +4,7 @@ import { DriverLicenseCategory } from '../types/driver-license-category';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuthService } from '../../auth/services/auth.service';
@@ -44,6 +45,7 @@ async function fixture(): Promise<{ service: CustomersService; profile: Customer
         },
       },
       { provide: AuditService, useValue: { record: async () => undefined } },
+      { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
     ],
   }).compile();
   return { service: module.get(CustomersService), profile };

@@ -4,7 +4,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 
 import { ConfigService } from '@nestjs/config';
@@ -24,7 +23,7 @@ export class CustomersService {
     private readonly profiles: CustomerProfilesRepository,
     private readonly auth: AuthService,
     private readonly audit: AuditService,
-    @Optional() private readonly config?: ConfigService,
+    private readonly config: ConfigService,
   ) {}
   async assertCanDrive(userId: string | null, at: Date): Promise<void> {
     if (userId === null)

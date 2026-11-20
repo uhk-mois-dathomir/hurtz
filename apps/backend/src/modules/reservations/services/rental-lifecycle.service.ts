@@ -4,7 +4,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 
 import { AuditSource } from '../../audit/entities/audit-log.entity';
@@ -32,7 +31,7 @@ export class RentalLifecycleService {
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     private readonly customers: CustomersService,
     private readonly quoteService: ReservationQuoteService,
-    @Optional() private readonly auditService?: AuditService,
+    private readonly auditService: AuditService,
   ) {}
 
   @Transactional()
@@ -253,9 +252,6 @@ export class RentalLifecycleService {
   ): Promise<void> {
     // Keep the write and its audit entry in the same transaction.
     if (actorUserId !== undefined) {
-      if (this.auditService === undefined) {
-        throw new Error('AuditService is required for authenticated admin writes');
-      }
       await this.auditService.record({
         actorUserId,
         source: AuditSource.REST,

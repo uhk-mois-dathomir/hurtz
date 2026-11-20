@@ -1,29 +1,27 @@
-import { ClsModule } from 'nestjs-cls';
+import { resolve } from 'node:path';
 import { ClsPluginTransactional } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { RateLimitsModule } from './modules/rate-limits/rate-limits.module';
-import { SlowQueryLogger } from './common/database/slow-query.logger';
-import { resolve } from 'node:path';
-
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { getDataSourceToken, TypeOrmModule } from '@nestjs/typeorm';
+import { ClsModule } from 'nestjs-cls';
 
-import { CustomersModule } from './modules/customers/customers.module';
-import { PaymentsModule } from './modules/payments/payments.module';
-
+import { SlowQueryLogger } from './common/database/slow-query.logger';
 import { environmentSchema } from './config/environment.schema';
 import { initializeDataSource } from './database/initialize-data-source';
-import { HealthModule } from './modules/health/health.module';
 import { WeatherModule } from './integrations/weather/weather.module';
-import { MaintenanceModule } from './modules/maintenance/maintenance.module';
-import { McpModule } from './modules/mcp/mcp.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BranchesModule } from './modules/branches/branches.module';
+import { CustomersModule } from './modules/customers/customers.module';
 import { FleetModule } from './modules/fleet/fleet.module';
-import { ReservationsModule } from './modules/reservations/reservations.module';
+import { HealthModule } from './modules/health/health.module';
+import { MaintenanceModule } from './modules/maintenance/maintenance.module';
+import { McpModule } from './modules/mcp/mcp.module';
 import { OAuthModule } from './modules/oauth/oauth.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { RateLimitsModule } from './modules/rate-limits/rate-limits.module';
+import { ReservationsModule } from './modules/reservations/reservations.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 
 @Module({

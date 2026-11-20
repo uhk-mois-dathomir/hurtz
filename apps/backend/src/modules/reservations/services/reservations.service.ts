@@ -6,7 +6,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
@@ -102,8 +101,8 @@ export class ReservationsService {
     private readonly lifecycleService: RentalLifecycleService,
     private readonly vehicleBlocksService: VehicleBlocksService,
     rateLimiter: NestRateLimiter,
-    @Optional() private readonly config?: ConfigService,
-    @Optional() private readonly auditService?: AuditService,
+    private readonly config: ConfigService,
+    private readonly auditService: AuditService,
   ) {
     this.writeLimiter = new UserWriteRateLimiter(rateLimiter);
   }
@@ -519,16 +518,14 @@ export class ReservationsService {
       totalPrice: quote.totalPrice,
     });
     // Audit all entry points inside the reservation transaction.
-    if (this.auditService !== undefined) {
-      await this.auditService.record({
-        actorUserId: dto.customerUserId,
-        source,
-        action: 'create_reservation',
-        entityType: 'reservation',
-        entityId: reservation.id,
-        metadata: { vehicleId: quote.vehicleId },
-      });
-    }
+    await this.auditService.record({
+      actorUserId: dto.customerUserId,
+      source,
+      action: 'create_reservation',
+      entityType: 'reservation',
+      entityId: reservation.id,
+      metadata: { vehicleId: quote.vehicleId },
+    });
 
     if (dto.idempotencyKey !== undefined) {
       await this.reservationsRepository.completeIdempotencyKey(
@@ -589,18 +586,16 @@ export class ReservationsService {
     reservation.cancelledAt = new Date();
     reservation.cancellationReason = cancellationReason?.trim() ?? null;
     await this.reservationsRepository.save(reservation);
-    if (this.auditService !== undefined) {
-      await this.auditService.record({
-        actorUserId: customerUserId,
-        source,
-        action: 'cancel_reservation',
-        entityType: 'reservation',
-        entityId: reservation.id,
-        metadata: {
-          vehicleId: reservation.vehicleId,
-          cancellationReason: reservation.cancellationReason,
-        },
-      });
-    }
+    await this.auditService.record({
+      actorUserId: customerUserId,
+      source,
+      action: 'cancel_reservation',
+      entityType: 'reservation',
+      entityId: reservation.id,
+      metadata: {
+        vehicleId: reservation.vehicleId,
+        cancellationReason: reservation.cancellationReason,
+      },
+    });
   }
 }

@@ -7,6 +7,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test } from '@nestjs/testing';
 import { QueryFailedError } from 'typeorm';
 
+import { AuditService } from '../../audit/services/audit.service';
 import { BranchesRepository } from '../repositories/branches.repository';
 import { BranchesService } from '../services/branches.service';
 import { Branch } from '../entities/branch.entity';
@@ -16,6 +17,7 @@ describe('BranchesService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         BranchesService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: BranchesRepository, useValue: {} },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
       ],
@@ -34,6 +36,7 @@ describe('BranchesService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         BranchesService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: BranchesRepository,
           useValue: {
@@ -107,6 +110,7 @@ describe('BranchesService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         BranchesService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: BranchesRepository, useValue: mocks.repository },
         { provide: TransactionHost, useValue: createTestTransactionHost(mocks.dataSource) },
       ],
@@ -131,6 +135,7 @@ describe('BranchesService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         BranchesService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: BranchesRepository, useValue: mocks.repository },
         { provide: TransactionHost, useValue: createTestTransactionHost(mocks.dataSource) },
       ],
@@ -160,6 +165,7 @@ describe('BranchesService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         BranchesService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: BranchesRepository, useValue: repository },
         {
           provide: TransactionHost,
@@ -181,6 +187,7 @@ describe('BranchesService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         BranchesService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: BranchesRepository, useValue: mocks.repository },
         { provide: TransactionHost, useValue: createTestTransactionHost(mocks.dataSource) },
       ],

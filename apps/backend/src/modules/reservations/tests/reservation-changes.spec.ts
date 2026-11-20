@@ -5,6 +5,7 @@ import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
@@ -66,6 +67,7 @@ async function fixture(
       ReservationChangeService,
       RentalLifecycleService,
       VehicleBlocksService,
+      { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       {
         provide: TransactionHost,

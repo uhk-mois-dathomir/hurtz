@@ -2,11 +2,13 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
+import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import {
@@ -73,6 +75,8 @@ async function createService(findById: () => Promise<unknown>): Promise<Reservat
       ReservationChangeService,
       RentalLifecycleService,
       VehicleBlocksService,
+      { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+      { provide: AuditService, useValue: { record: async () => undefined } },
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       { provide: CustomersService, useValue: {} },
       { provide: TransactionHost, useValue: createTestTransactionHost({}) },
