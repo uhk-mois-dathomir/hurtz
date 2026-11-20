@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { ConfigService } from '@nestjs/config';
-import { getLocalDate } from '../../../common/time/time-zone';
+import { getBusinessTimeZone, getLocalDate } from '../../../common/time/time-zone';
 import { DriverLicenseCategory } from '../types/driver-license-category';
 import { AuthService } from '../../auth/services/auth.service';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -34,10 +34,7 @@ export class CustomersService {
       });
     await this.requireCustomer(userId);
     const profile = await this.profiles.lock(userId);
-    const localDate = getLocalDate(
-      at,
-      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
-    );
+    const localDate = getLocalDate(at, getBusinessTimeZone(this.config));
     if (
       !profile.driverLicenseNumber ||
       profile.driverLicenseValidUntil === null ||

@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { z } from 'zod';
 
 import { parseAllowedOrigins } from '../common/security/origin-policy';
+import { DEFAULT_BUSINESS_TIME_ZONE } from '../common/time/time-zone';
 
 export const environmentSchema = z
   .object({
@@ -66,7 +67,7 @@ export const environmentSchema = z
           return false;
         }
       }, 'BUSINESS_TIME_ZONE must be a valid IANA time zone')
-      .default('Europe/Prague'),
+      .default(DEFAULT_BUSINESS_TIME_ZONE),
     WEATHER_API_BASE_URL: z.url().default('https://api.open-meteo.com/v1/forecast'),
     WEATHER_TIMEOUT_MS: z.coerce.number().int().positive().max(30000).default(5000),
     WEATHER_STALE_TTL_SECONDS: z.coerce.number().int().positive().max(86400).default(3600),

@@ -1,9 +1,11 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
+
+import { sha256Hex } from '../../../common/security/hash';
 
 import { AuthService, type LoginResult } from '../../auth/services/auth.service';
 import type { RegisterDto } from '../../auth/dto/register.dto';
@@ -30,7 +32,6 @@ const registrationInput = z
     token_endpoint_auth_method: z.literal('none').optional(),
   })
   .passthrough();
-const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
 const secret = (): string => randomBytes(32).toString('base64url');
 const scopeAllowed = (value: string): boolean =>
   value.split(' ').every((scope) => ['mcp:read', 'mcp:write', 'offline_access'].includes(scope));
@@ -117,7 +118,7 @@ export class OAuthService {
     const ticket = secret();
     await this.repository.saveGrant(
       Object.assign(new OAuthGrant(), {
-        tokenHash: hash(ticket),
+        tokenHash: sha256Hex(ticket),
         type: OAuthGrantType.AUTH_REQUEST,
         clientId: client.clientId,
         userId: null,
@@ -147,7 +148,7 @@ export class OAuthService {
     readonly redirectOrigin: string;
   }> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
-    const request = await this.repository.findGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket));
+    const request = await this.repository.findGrant(OAuthGrantType.AUTH_REQUEST, sha256Hex(ticket));
     if (
       request === null ||
       request.expiresAt.getTime() <= Date.now() ||
@@ -196,7 +197,10 @@ export class OAuthService {
     const authVersion = user === null ? null : await this.auth.getActiveCredentialVersion(user.id);
     if (user !== null && authVersion === null) throw new OAuthError('access_denied');
     return this.txHost.withTransaction(async () => {
-      const grant = await this.repository.consumeGrant(OAuthGrantType.AUTH_REQUEST, hash(ticket));
+      const grant = await this.repository.consumeGrant(
+        OAuthGrantType.AUTH_REQUEST,
+        sha256Hex(ticket),
+      );
       if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
       const redirect = new URL(grant.redirectUri);
       if (user === null) redirect.searchParams.set('error', 'access_denied');
@@ -204,7 +208,7 @@ export class OAuthService {
         const code = secret();
         await this.repository.saveGrant(
           Object.assign(new OAuthGrant(), {
-            tokenHash: hash(code),
+            tokenHash: sha256Hex(code),
             type: OAuthGrantType.CODE,
             clientId: grant.clientId,
             userId: user.id,
@@ -240,7 +244,7 @@ export class OAuthService {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(header ?? '');
     if (match === null || match[1] === undefined)
       throw new UnauthorizedException('OAuth bearer token required');
-    const grant = await this.repository.findGrant(OAuthGrantType.ACCESS, hash(match[1]));
+    const grant = await this.repository.findGrant(OAuthGrantType.ACCESS, sha256Hex(match[1]));
     if (
       grant === null ||
       grant.expiresAt.getTime() <= Date.now() ||
@@ -285,7 +289,7 @@ export class OAuthService {
 
     // Unknown tokens must not disclose whether a grant ever existed.
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
-    const tokenHash = hash(token);
+    const tokenHash = sha256Hex(token);
     await this.txHost.withTransaction(async () => {
       for (const type of [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH]) {
         const grant = await this.repository.findGrantForUpdate(type, tokenHash);

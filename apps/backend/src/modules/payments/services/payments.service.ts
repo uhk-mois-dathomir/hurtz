@@ -2,13 +2,9 @@ import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
+import { amountToCents, centsToMoney, moneyToCents } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
@@ -18,6 +14,11 @@ import { PaymentKind, PaymentStatus, Payment } from '../entities/payment.entity'
 import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { PaymentResponseDto } from '../dto/payment-response.dto';
 import { PaymentsRepository } from '../repositories/payments.repository';
+
+const PAYMENT_INVALID_AMOUNT_ERROR = {
+  message: 'Amount must be positive with at most two decimal places.',
+  code: 'PAYMENT_INVALID_AMOUNT',
+};
 
 @Injectable()
 export class PaymentsService {
@@ -53,7 +54,7 @@ export class PaymentsService {
     return this.readStatement(reservationId);
   }
   async create(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
-    this.toCents(input.amount);
+    const amountCents = moneyToCents(input.amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
     return this.write(async () => {
       const reservation = await this.reservations.getPaymentContext(input.reservationId);
       if (!reservation.canCollectPayment) {
@@ -62,11 +63,7 @@ export class PaymentsService {
           code: 'PAYMENT_RESERVATION_CLOSED',
         });
       }
-      await this.assertRentalPaymentFits(
-        input.reservationId,
-        this.toCents(input.amount),
-        reservation,
-      );
+      await this.assertRentalPaymentFits(input.reservationId, amountCents, reservation);
       const payment = await this.payments.insert({
         reservationId: input.reservationId,
         kind: input.kind,
@@ -110,7 +107,7 @@ export class PaymentsService {
         }
         await this.assertRentalPaymentFits(
           payment.reservationId,
-          this.toCents(payment.amount),
+          moneyToCents(payment.amount, false, PAYMENT_INVALID_AMOUNT_ERROR),
           reservation,
         );
       }
@@ -123,7 +120,7 @@ export class PaymentsService {
     });
   }
   async refund(id: string, amount: number, actorUserId: string): Promise<PaymentResponseDto> {
-    const cents = this.toCents(amount);
+    const cents = moneyToCents(amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
     const candidate = await this.payments.findById(id);
     if (candidate === null)
       throw new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
@@ -139,7 +136,9 @@ export class PaymentsService {
         });
       }
       const refunded = await this.payments.refundedAmount(id);
-      const remainingCents = this.toCents(original.amount) - Math.round(refunded * 100);
+      const remainingCents =
+        moneyToCents(original.amount, false, PAYMENT_INVALID_AMOUNT_ERROR) -
+        amountToCents(refunded);
       if (cents > remainingCents) {
         throw new ConflictException({
           message: `Refund ${this.formatCents(cents, original.currency)} exceeds the refundable amount ${this.formatCents(remainingCents, original.currency)}.`,
@@ -168,7 +167,7 @@ export class PaymentsService {
     reservation: { readonly totalPrice: number; readonly currency: string },
   ): Promise<void> {
     const paidCents = await this.payments.rentalPaidCents(reservationId);
-    const remainingCents = Math.max(0, Math.round(reservation.totalPrice * 100) - paidCents);
+    const remainingCents = Math.max(0, amountToCents(reservation.totalPrice) - paidCents);
     if (amountCents > remainingCents) {
       throw new ConflictException({
         message: `Payment ${this.formatCents(amountCents, reservation.currency)} exceeds the remaining balance ${this.formatCents(remainingCents, reservation.currency)}. Enter a smaller amount or refresh the payment summary.`,
@@ -179,23 +178,7 @@ export class PaymentsService {
   }
 
   private formatCents(cents: number, currency: string): string {
-    return `${(cents / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
-  }
-
-  private toCents(amount: number): number {
-    const cents = Math.round(amount * 100);
-    if (
-      !Number.isFinite(amount) ||
-      amount <= 0 ||
-      amount > 99999999.99 ||
-      Math.abs(amount * 100 - cents) > 0.000001
-    ) {
-      throw new BadRequestException({
-        message: 'Amount must be positive with at most two decimal places.',
-        code: 'PAYMENT_INVALID_AMOUNT',
-      });
-    }
-    return cents;
+    return `${centsToMoney(cents).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
   }
   private async write<T>(operation: () => Promise<T>): Promise<T> {
     try {
@@ -250,8 +233,8 @@ export class PaymentsService {
       currency: context.currency,
       baseRent: context.totalPrice,
       totalDue: context.totalPrice,
-      rentalPaid: paidCents / 100,
-      rentalRemaining: Math.max(0, Math.round(context.totalPrice * 100) - paidCents) / 100,
+      rentalPaid: centsToMoney(paidCents),
+      rentalRemaining: centsToMoney(Math.max(0, amountToCents(context.totalPrice) - paidCents)),
     };
   }
 }

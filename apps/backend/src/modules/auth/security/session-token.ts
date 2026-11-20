@@ -1,4 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+
+import { sha256Hex } from '../../../common/security/hash';
 
 const SESSION_TOKEN_BYTES = 32;
 
@@ -7,5 +9,5 @@ export function createSessionToken(): string {
 }
 
 export function hashSessionToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
+  return sha256Hex(token);
 }

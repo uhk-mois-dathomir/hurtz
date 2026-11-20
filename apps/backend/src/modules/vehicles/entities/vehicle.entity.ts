@@ -20,6 +20,14 @@ export enum VehicleStatus {
   INACTIVE = 'INACTIVE',
 }
 
+export function isVehicleBookable(vehicle: Pick<Vehicle, 'isActive' | 'status'>): boolean {
+  return (
+    vehicle.isActive &&
+    vehicle.status !== VehicleStatus.INACTIVE &&
+    vehicle.status !== VehicleStatus.MAINTENANCE
+  );
+}
+
 export enum Transmission {
   MANUAL = 'MANUAL',
   AUTOMATIC = 'AUTOMATIC',

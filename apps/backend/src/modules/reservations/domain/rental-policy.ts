@@ -1,12 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
 
+import { MAX_MONEY_CENTS } from '../../../common/validation/money';
 import { getRentalDays } from './rental-days';
 
 const MILLISECONDS_PER_DAY = 86_400_000;
 export const MAX_RENTAL_DAYS = 90;
 export const MAX_BOOKING_AHEAD_DAYS = 365;
-// PostgreSQL numeric(10,2) accepts up to 99,999,999.99.
-export const MAX_TOTAL_PRICE_CENTS = 9_999_999_999;
+export const MAX_TOTAL_PRICE_CENTS = MAX_MONEY_CENTS;
 
 export function validateRentalWindow(
   startAt: Date,

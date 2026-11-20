@@ -76,7 +76,24 @@ describe('PaymentsService', () => {
     const { service } = await fixture();
     assert.equal((await service.refund('original', 0.2, 'admin')).amount, 0.2);
     await assert.rejects(service.refund('original', 0.21, 'admin'), ConflictException);
-    await assert.rejects(service.refund('original', 0.001, 'admin'), BadRequestException);
+    await assert.rejects(
+      service.refund('original', 0.001, 'admin'),
+      (error: unknown) =>
+        error instanceof BadRequestException &&
+        (error.getResponse() as { code?: string }).code === 'PAYMENT_INVALID_AMOUNT',
+    );
+    await assert.rejects(
+      service.refund('original', 0, 'admin'),
+      (error: unknown) =>
+        error instanceof BadRequestException &&
+        (error.getResponse() as { code?: string }).code === 'PAYMENT_INVALID_AMOUNT',
+    );
+    await assert.rejects(
+      service.refund('original', 100_000_000, 'admin'),
+      (error: unknown) =>
+        error instanceof BadRequestException &&
+        (error.getResponse() as { code?: string }).code === 'PAYMENT_INVALID_AMOUNT',
+    );
   });
   it('rejects unpaid sources and refunds of refunds', async () => {
     const { service, payment } = await fixture();

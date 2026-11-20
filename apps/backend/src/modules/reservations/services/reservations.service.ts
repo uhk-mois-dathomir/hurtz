@@ -17,7 +17,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { QueryFailedError } from 'typeorm';
 
-import { getLocalDayBounds } from '../../../common/time/time-zone';
+import { getBusinessTimeZone, getLocalDayBounds } from '../../../common/time/time-zone';
+import { amountToCents, centsToMoney } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { validateRentalWindow, MAX_TOTAL_PRICE_CENTS } from '../domain/rental-policy';
@@ -26,7 +27,7 @@ import type { ReservationQuote } from '../domain/reservation-quote';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
-import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
+import { isVehicleBookable } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
@@ -180,12 +181,7 @@ export class ReservationsService {
   async findAvailableVehicles(
     query: AvailabilityQueryDto,
   ): Promise<PublicVehicleListItemResponseDto[]> {
-    validateRentalWindow(
-      query.startAt,
-      query.endAt,
-      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
-      new Date(),
-    );
+    validateRentalWindow(query.startAt, query.endAt, getBusinessTimeZone(this.config), new Date());
 
     return this.vehiclesService.searchAvailable(
       {
@@ -215,7 +211,7 @@ export class ReservationsService {
     const rentalDays = validateRentalWindow(
       input.startAt,
       input.endAt,
-      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+      getBusinessTimeZone(this.config),
       new Date(),
     );
     // A quote is advisory. Booking revalidates these rules under the vehicle lock.
@@ -315,17 +311,13 @@ export class ReservationsService {
     const rentalDays = validateRentalWindow(
       input.startAt,
       input.endAt,
-      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+      getBusinessTimeZone(this.config),
       isPickedUp ? new Date(reservation.startAt.getTime() - 1) : now,
     );
     const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
       reservation.vehicleId,
     );
-    if (
-      !vehicle.isActive ||
-      vehicle.status === VehicleStatus.INACTIVE ||
-      vehicle.status === VehicleStatus.MAINTENANCE
-    ) {
+    if (!isVehicleBookable(vehicle)) {
       throw new ConflictException({
         message: 'Vehicle is not available',
         code: 'RESERVATION_VEHICLE_UNAVAILABLE',
@@ -392,7 +384,7 @@ export class ReservationsService {
       });
     }
     // Preserve the agreed daily rate when dates are changed.
-    const totalPriceCents = Math.round(reservation.dailyRateSnapshot * 100) * rentalDays;
+    const totalPriceCents = amountToCents(reservation.dailyRateSnapshot) * rentalDays;
     if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
       throw new BadRequestException({
         message: 'Rental price exceeds the supported maximum',
@@ -412,7 +404,7 @@ export class ReservationsService {
       rentalDays,
       currency: reservation.currency,
       totalPriceCents,
-      totalPrice: totalPriceCents / 100,
+      totalPrice: centsToMoney(totalPriceCents),
     };
     const fingerprint = createHash('sha256')
       .update(
@@ -435,7 +427,7 @@ export class ReservationsService {
         previousStartAt: reservation.startAt,
         previousEndAt: reservation.endAt,
         previousTotalPrice: reservation.totalPrice,
-        priceDifference: (totalPriceCents - Math.round(reservation.totalPrice * 100)) / 100,
+        priceDifference: centsToMoney(totalPriceCents - amountToCents(reservation.totalPrice)),
       },
     };
   }
@@ -639,7 +631,7 @@ export class ReservationsService {
   }
 
   getAdminStats(): Promise<ReservationAdminStats> {
-    const timeZone = this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague';
+    const timeZone = getBusinessTimeZone(this.config);
     const { start, end } = getLocalDayBounds(new Date(), timeZone);
     return this.reservationsRepository.getAdminStats(start, end);
   }
@@ -930,11 +922,7 @@ export class ReservationsService {
       });
     }
     await this.branchesService.assertActive(vehicle.branchName);
-    if (
-      !vehicle.isActive ||
-      vehicle.status === VehicleStatus.INACTIVE ||
-      vehicle.status === VehicleStatus.MAINTENANCE
-    ) {
+    if (!isVehicleBookable(vehicle)) {
       throw new ConflictException({
         message: 'Vehicle is unavailable for the selected rental period.',
         code: 'RESERVATION_VEHICLE_UNAVAILABLE',
@@ -989,7 +977,7 @@ export class ReservationsService {
         code: 'RESERVATION_BRANCH_CONFLICT',
       });
     }
-    const dailyRateCents = Math.round(vehicle.dailyRate * 100);
+    const dailyRateCents = amountToCents(vehicle.dailyRate);
     const totalPriceCents = dailyRateCents * rentalDays;
     if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
       throw new BadRequestException({
@@ -1013,7 +1001,7 @@ export class ReservationsService {
       rentalDays,
       currency: vehicle.currency,
       totalPriceCents,
-      totalPrice: totalPriceCents / 100,
+      totalPrice: centsToMoney(totalPriceCents),
     };
     return { ...quote, fingerprint: createReservationQuoteFingerprint(quote) };
   }
@@ -1189,7 +1177,7 @@ export class ReservationsService {
     const rentalDays = validateRentalWindow(
       dto.startAt,
       dto.endAt,
-      this.config?.get<string>('BUSINESS_TIME_ZONE') ?? 'Europe/Prague',
+      getBusinessTimeZone(this.config),
       new Date(),
     );
     const quote = await this.prepareQuote(

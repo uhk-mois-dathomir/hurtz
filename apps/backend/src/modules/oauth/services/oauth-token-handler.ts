@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type { TransactionHost } from '@nestjs-cls/transactional';
@@ -7,6 +7,8 @@ import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adap
 import { Logger } from '@nestjs/common';
 import Provider, { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
 import { z } from 'zod';
+
+import { sha256Hex } from '../../../common/security/hash';
 
 import type { AuthService } from '../../auth/services/auth.service';
 import type { OAuthClient } from '../entities/oauth-client.entity';
@@ -24,8 +26,6 @@ const tokenInput = z.object({
   redirect_uri: z.url().optional(),
   refresh_token: z.string().optional(),
 });
-
-const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
 
 interface Exchange {
   readonly source: OAuthGrant;
@@ -74,7 +74,7 @@ function findModel(
     return grant;
   }
   const sourceModel = source.type === OAuthGrantType.CODE ? 'AuthorizationCode' : 'RefreshToken';
-  if (model !== sourceModel || hash(id) !== source.tokenHash) return undefined;
+  if (model !== sourceModel || sha256Hex(id) !== source.tokenHash) return undefined;
   return {
     ...payload,
     grantId: familyId,
@@ -112,7 +112,7 @@ export function createOAuthTokenHandler(
         }
         await repository.saveGrant(
           Object.assign(new OAuthGrant(), {
-            tokenHash: hash(id),
+            tokenHash: sha256Hex(id),
             type: model === 'AccessToken' ? OAuthGrantType.ACCESS : OAuthGrantType.REFRESH,
             clientId: current.source.clientId,
             userId: current.accountId,
@@ -130,7 +130,7 @@ export function createOAuthTokenHandler(
       },
       async consume(id) {
         const current = exchange.getStore();
-        if (current === undefined || hash(id) !== current.source.tokenHash) {
+        if (current === undefined || sha256Hex(id) !== current.source.tokenHash) {
           throw new Error('Unexpected OAuth token consumption');
         }
         const consumed = await repository.consumeGrant(
@@ -212,7 +212,7 @@ export function createOAuthTokenHandler(
       }
       await txHost.withTransaction(async () => {
         const type = isCode ? OAuthGrantType.CODE : OAuthGrantType.REFRESH;
-        const source = await repository.findGrantForUpdate(type, hash(value));
+        const source = await repository.findGrantForUpdate(type, sha256Hex(value));
         if (
           source === null ||
           source.expiresAt.getTime() <= Date.now() ||
