@@ -10,6 +10,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { AdminModule } from '../admin/admin.module';
 import { FleetModule } from '../fleet/fleet.module';
 import { AdminMcpTools } from './services/admin-mcp-tools';
+import { CustomerMcpTools } from './services/customer-mcp-tools';
 import { McpService } from './services/mcp.service';
 
 @Module({
@@ -24,7 +25,7 @@ import { McpService } from './services/mcp.service';
     AdminModule,
     FleetModule,
   ],
-  providers: [McpService, AdminMcpTools],
+  providers: [McpService, AdminMcpTools, CustomerMcpTools],
   exports: [McpService],
 })
 export class McpModule {}

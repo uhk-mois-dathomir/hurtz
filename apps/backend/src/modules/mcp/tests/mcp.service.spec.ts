@@ -8,6 +8,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { AdminMcpTools } from '../services/admin-mcp-tools';
+import { CustomerMcpTools } from '../services/customer-mcp-tools';
 import { McpService } from '../services/mcp.service';
 import { AdminService } from '../../admin/services/admin.service';
 import { FleetService } from '../../fleet/services/fleet.service';
@@ -56,6 +57,7 @@ async function setup(
     providers: [
       McpService,
       AdminMcpTools,
+      CustomerMcpTools,
       { provide: AdminService, useValue: options.admin ?? {} },
       { provide: FleetService, useValue: options.fleet ?? {} },
       { provide: VehicleImagesService, useValue: options.images ?? {} },
