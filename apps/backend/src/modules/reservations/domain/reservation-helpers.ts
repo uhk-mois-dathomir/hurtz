@@ -1,5 +1,8 @@
 import { NotFoundException } from '@nestjs/common';
 
+import { AuditSource } from '../../audit/entities/audit-log.entity';
+import type { AuditService } from '../../audit/services/audit.service';
+import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import type { Reservation } from '../entities/reservation.entity';
 import type { ReservationsRepository } from '../repositories/reservations.repository';
 
@@ -22,6 +25,13 @@ export async function findReservationOrThrow(
     throw reservationNotFoundException();
   }
   return reservation;
+}
+
+export async function findReservationDtoOrThrow(
+  repository: Pick<ReservationsRepository, 'findById'>,
+  id: string,
+): Promise<ReservationResponseDto> {
+  return ReservationResponseDto.fromEntity(await findReservationOrThrow(repository, id));
 }
 
 export async function findReservationForUpdateOrThrow(
@@ -57,4 +67,24 @@ export async function findCustomerReservationForUpdateOrThrow(
     throw reservationNotFoundException();
   }
   return reservation;
+}
+
+/** Records a REST administrator audit entry inside the active transaction when an actor is present. */
+export async function recordOptionalAdminAudit(
+  auditService: Pick<AuditService, 'record'>,
+  actorUserId: string | undefined,
+  action: string,
+  entityType: string,
+  entityId: string,
+  metadata: Record<string, unknown>,
+): Promise<void> {
+  if (actorUserId === undefined) return;
+  await auditService.record({
+    actorUserId,
+    source: AuditSource.REST,
+    action,
+    entityType,
+    entityId,
+    metadata,
+  });
 }

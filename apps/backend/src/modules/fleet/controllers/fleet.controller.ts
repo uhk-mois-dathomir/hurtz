@@ -1,6 +1,3 @@
-import { MAX_PAGE } from '../../../common/dto/pagination';
-import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   Body,
@@ -15,16 +12,19 @@ import {
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { DEFAULT_PAGE, MAX_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
-import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
+import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { VehicleEventResponseDto } from '../../vehicles/dto/vehicle-event-response.dto';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 import { FleetService } from '../services/fleet.service';
 
@@ -55,15 +55,15 @@ export class FleetController {
     @Query('page') pageValue?: string,
     @Query('limit') limitValue?: string,
   ): Promise<PaginatedResponseDto<VehicleEventResponseDto>> {
-    const page = pageValue === undefined ? 1 : Number(pageValue);
-    const limit = limitValue === undefined ? 100 : Number(limitValue);
+    const page = pageValue === undefined ? DEFAULT_PAGE : Number(pageValue);
+    const limit = limitValue === undefined ? MAX_PAGE_LIMIT : Number(limitValue);
     if (
       !Number.isInteger(page) ||
-      page < 1 ||
+      page < DEFAULT_PAGE ||
       page > MAX_PAGE ||
       !Number.isInteger(limit) ||
       limit < 1 ||
-      limit > 100
+      limit > MAX_PAGE_LIMIT
     ) {
       throw new BadRequestException('Invalid vehicle history pagination');
     }

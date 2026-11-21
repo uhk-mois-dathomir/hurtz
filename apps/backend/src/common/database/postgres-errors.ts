@@ -22,14 +22,20 @@ export function isExclusionViolation(error: unknown): boolean {
   return hasDatabaseErrorCode(error, PG_EXCLUSION_VIOLATION);
 }
 
+/** Return the database constraint name attached to a TypeORM QueryFailedError, if any. */
+export function getDatabaseConstraintName(error: unknown): string | undefined {
+  const driverError = getDriverError(error);
+  return driverError !== null &&
+    'constraint' in driverError &&
+    typeof driverError.constraint === 'string'
+    ? driverError.constraint
+    : undefined;
+}
+
 /** Convert only the expected PostgreSQL unique constraint into a domain conflict. */
 export function isUniqueConstraintViolation(error: unknown, constraint: string): boolean {
-  const driverError = getDriverError(error);
   return (
-    driverError !== null &&
-    'code' in driverError &&
-    driverError.code === PG_UNIQUE_VIOLATION &&
-    'constraint' in driverError &&
-    driverError.constraint === constraint
+    hasDatabaseErrorCode(error, PG_UNIQUE_VIOLATION) &&
+    getDatabaseConstraintName(error) === constraint
   );
 }

@@ -9,12 +9,16 @@ import Provider, { errors, type Adapter, type AdapterPayload } from 'oidc-provid
 import { z } from 'zod';
 
 import { sha256Hex } from '../../../common/security/hash';
-
 import type { AuthService } from '../../auth/services/auth.service';
 import type { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
 import type { OAuthRepository } from '../repositories/oauth.repository';
 
+export const OAUTH_OPAQUE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+export const OAUTH_SCOPES = ['mcp:read', 'mcp:write', 'offline_access'] as const;
+
+const ACCESS_TOKEN_TTL_SECONDS = 3600;
+const REFRESH_TOKEN_TTL_SECONDS = 30 * 86_400;
 const tokenPath = '/oauth/token';
 const pkceVerifier = z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/);
 const tokenInput = z.object({
@@ -146,9 +150,11 @@ export function createOAuthTokenHandler(
         const current = exchange.getStore();
         if (model !== 'RefreshToken' || current === undefined || current.familyId !== id) return;
         const { source, accountId } = current;
-        if (source.familyId === null)
+        if (source.familyId === null) {
           await repository.revokeClientForUser(accountId, source.clientId);
-        else await repository.revokeFamily(source.familyId, accountId, source.clientId);
+        } else {
+          await repository.revokeFamily(source.familyId, accountId, source.clientId);
+        }
         current.didRevokeFamily = true;
       },
       async findByUid() {},
@@ -168,14 +174,14 @@ export function createOAuthTokenHandler(
       userinfo: { enabled: false },
       resourceIndicators: {
         enabled: true,
-        getResourceServerInfo: () => ({ scope: 'mcp:read mcp:write offline_access' }),
+        getResourceServerInfo: () => ({ scope: OAUTH_SCOPES.join(' ') }),
       },
     },
     clientAuthMethods: ['none'],
-    scopes: ['mcp:read', 'mcp:write', 'offline_access'],
+    scopes: [...OAUTH_SCOPES],
     pkce: { required: () => true },
     formats: { bitsOfOpaqueRandomness: 256 },
-    ttl: { AccessToken: 3600, RefreshToken: 30 * 86400 },
+    ttl: { AccessToken: ACCESS_TOKEN_TTL_SECONDS, RefreshToken: REFRESH_TOKEN_TTL_SECONDS },
     rotateRefreshToken: true,
     issueRefreshToken: (_ctx, _client, source) => source.scopes.has('offline_access'),
     findAccount: (_ctx, accountId) => ({ accountId, claims: () => ({ sub: accountId }) }),

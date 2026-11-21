@@ -9,18 +9,20 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
+
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { Roles } from '../../auth/decorators/roles.decorator';
+import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
-import { Roles } from '../../auth/decorators/roles.decorator';
-import { CurrentUser } from '../../auth/decorators/current-user.decorator';
-import { UserRole } from '../../auth/entities/user.entity';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { CreateVehicleServiceRecordDto } from '../dto/create-vehicle-service-record.dto';
 import { VehicleServiceRecordResponseDto } from '../dto/vehicle-service-record-response.dto';
 import { VehicleServiceRecordsService } from '../services/vehicle-service-records.service';
+
 @ApiTags('fleet service history')
 @ApiCookieAuth('hurtz-session')
 @UseGuards(AuthGuard, RolesGuard)
@@ -28,6 +30,7 @@ import { VehicleServiceRecordsService } from '../services/vehicle-service-record
 @Controller('fleet/:vehicleId/service-records')
 export class VehicleServiceRecordsController {
   constructor(private readonly records: VehicleServiceRecordsService) {}
+
   @Get()
   @ApiPaginatedResponse(VehicleServiceRecordResponseDto)
   list(
@@ -36,6 +39,7 @@ export class VehicleServiceRecordsController {
   ): Promise<PaginatedResponseDto<VehicleServiceRecordResponseDto>> {
     return this.records.list(id, query.page, query.limit, query.includeTotal);
   }
+
   @Post()
   @ApiCreatedResponse({ type: VehicleServiceRecordResponseDto })
   create(

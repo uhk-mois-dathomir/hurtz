@@ -1,13 +1,9 @@
-import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
-import { CancelReservationDto } from '../dto/cancel-reservation.dto';
-import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   Body,
   Controller,
-  Headers,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -24,6 +20,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -33,18 +31,20 @@ import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
-import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
+import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { ChangeReservationDto, QuoteReservationChangeDto } from '../dto/change-reservation.dto';
-import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
-import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { ConfirmReservationDto } from '../dto/confirm-reservation.dto';
-import { PickupReservationDto } from '../dto/pickup-reservation.dto';
-import { ReservationResponseDto } from '../dto/reservation-response.dto';
-import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.dto';
+import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
-import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
+import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
+import { PickupReservationDto } from '../dto/pickup-reservation.dto';
+import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
+import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.dto';
+import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
+import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { RentalLifecycleService } from '../services/rental-lifecycle.service';
 import { ReservationChangeService } from '../services/reservation-change.service';
 import { ReservationQuoteService } from '../services/reservation-quote.service';

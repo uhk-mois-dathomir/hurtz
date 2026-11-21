@@ -2,8 +2,10 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import { In, type Repository } from 'typeorm';
-import { VehicleImage } from '../entities/vehicle-image.entity';
+
 import type { VehicleImageInputDto } from '../dto/vehicle-images.dto';
+import { VehicleImage } from '../entities/vehicle-image.entity';
+
 // Catalog cards show the photo an administrator ordered first.
 const PRIMARY_IMAGE_POSITION = 0;
 
@@ -29,8 +31,9 @@ export class VehicleImagesRepository {
       order: { position: 'ASC' },
     });
   }
+
   async replace(vehicleId: string, images: VehicleImageInputDto[]): Promise<VehicleImage[]> {
-    const repository = this.txHost.tx.getRepository(VehicleImage);
+    const repository = this.repository;
     await repository.delete({ vehicleId });
     if (images.length === 0) return [];
     return repository.save(

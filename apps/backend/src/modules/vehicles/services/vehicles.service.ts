@@ -45,7 +45,7 @@ export interface FleetVehicleUpdate {
   readonly longitude?: number;
 }
 
-function vehicleNotFoundException(): NotFoundException {
+export function vehicleNotFoundException(): NotFoundException {
   return new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
 }
 
@@ -112,24 +112,27 @@ const DIRECT_UPDATE_FIELDS = [
   'longitude',
 ] as const;
 
-export interface ReservationVehicleSnapshot {
-  readonly branchId: string;
-  readonly id: string;
-  readonly make: string;
-  readonly model: string;
-  readonly category: VehicleCategory;
-  readonly transmission: Transmission;
-  readonly fuelType: FuelType;
-  readonly seats: number;
-  readonly dailyRate: number;
-  readonly odometerKm: number;
-  readonly currency: string;
-  readonly status: VehicleStatus;
-  readonly isActive: boolean;
-  readonly branchName: string;
-  readonly registrationPlate: string;
-  readonly vin: string | null;
-}
+export type ReservationVehicleSnapshot = Readonly<
+  Pick<
+    Vehicle,
+    | 'id'
+    | 'make'
+    | 'model'
+    | 'category'
+    | 'transmission'
+    | 'fuelType'
+    | 'seats'
+    | 'dailyRate'
+    | 'odometerKm'
+    | 'currency'
+    | 'status'
+    | 'isActive'
+    | 'branchName'
+    | 'branchId'
+    | 'registrationPlate'
+    | 'vin'
+  >
+>;
 
 @Injectable()
 export class VehiclesService {
@@ -181,30 +184,12 @@ export class VehiclesService {
     return this.withThumbnails(await this.vehiclesRepository.findAvailable(query, startAt, endAt));
   }
 
-  async getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {
+  getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {
     return this.findVehicleOrThrow(id);
   }
 
-  async getReservationVehicleForUpdate(id: string): Promise<ReservationVehicleSnapshot> {
-    const vehicle = await this.findVehicleForUpdateOrThrow(id);
-    return {
-      id: vehicle.id,
-      make: vehicle.make,
-      model: vehicle.model,
-      category: vehicle.category,
-      transmission: vehicle.transmission,
-      fuelType: vehicle.fuelType,
-      seats: vehicle.seats,
-      dailyRate: vehicle.dailyRate,
-      odometerKm: vehicle.odometerKm,
-      currency: vehicle.currency,
-      status: vehicle.status,
-      isActive: vehicle.isActive,
-      branchName: vehicle.branchName,
-      branchId: vehicle.branchId,
-      registrationPlate: vehicle.registrationPlate,
-      vin: vehicle.vin,
-    };
+  getReservationVehicleForUpdate(id: string): Promise<ReservationVehicleSnapshot> {
+    return this.findVehicleForUpdateOrThrow(id);
   }
 
   async checkOutForRental(
@@ -236,13 +221,7 @@ export class VehiclesService {
     vehicle.odometerKm = odometerKm;
     vehicle.status = VehicleStatus.RENTED;
     vehicle.updatedAt = new Date();
-    await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      vehicle,
-      VehicleEventType.RENTAL_PICKUP,
-      undefined,
-      actorUserId,
-    );
+    await this.saveWithEvent(vehicle, VehicleEventType.RENTAL_PICKUP, actorUserId);
   }
 
   async checkInFromRental(
@@ -275,13 +254,7 @@ export class VehiclesService {
     vehicle.status = VehicleStatus.AVAILABLE;
     vehicle.isActive = true;
     vehicle.updatedAt = new Date();
-    await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      vehicle,
-      VehicleEventType.RENTAL_RETURN,
-      undefined,
-      actorUserId,
-    );
+    await this.saveWithEvent(vehicle, VehicleEventType.RENTAL_RETURN, actorUserId);
   }
 
   async getById(id: string): Promise<PublicVehicleResponseDto> {
@@ -375,13 +348,7 @@ export class VehiclesService {
     assertCoordinates(vehicle.latitude, vehicle.longitude);
     vehicle.updatedAt = new Date();
 
-    const saved = await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      saved,
-      VehicleEventType.FLEET_UPDATED,
-      undefined,
-      actorUserId,
-    );
+    const saved = await this.saveWithEvent(vehicle, VehicleEventType.FLEET_UPDATED, actorUserId);
     return FleetVehicleResponseDto.fromEntity(saved);
   }
 
@@ -412,13 +379,17 @@ export class VehiclesService {
     vehicle: ReturnType<VehiclesRepository['create']>,
     actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
-    const saved = await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      saved,
-      VehicleEventType.VEHICLE_CREATED,
-      undefined,
-      actorUserId,
-    );
+    const saved = await this.saveWithEvent(vehicle, VehicleEventType.VEHICLE_CREATED, actorUserId);
     return FleetVehicleResponseDto.fromEntity(saved);
+  }
+
+  private async saveWithEvent(
+    vehicle: Vehicle,
+    eventType: VehicleEventType,
+    actorUserId?: string,
+  ): Promise<Vehicle> {
+    const saved = await this.vehiclesRepository.save(vehicle);
+    await this.vehicleEventsRepository.record(saved, eventType, undefined, actorUserId);
+    return saved;
   }
 }

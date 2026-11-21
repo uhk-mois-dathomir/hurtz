@@ -20,6 +20,10 @@ export interface McpRoutesOptions {
   readonly logger: Logger;
 }
 
+function sendAuthRequired(response: Response, request: Request): void {
+  sendProblem(response, request, 401, 'Authentication is required', { code: 'AUTH_REQUIRED' });
+}
+
 export function registerMcpRoutes(expressApp: Express, options: McpRoutesOptions): void {
   const {
     publicMcpUrl,
@@ -38,24 +42,23 @@ export function registerMcpRoutes(expressApp: Express, options: McpRoutesOptions
 
   expressApp.all('/mcp', (request: Request, response: Response, next: NextFunction) => {
     const sessionToken = readSessionCookie(request.headers.cookie);
+    const hasAuthorizationHeader = request.header('authorization') !== undefined;
     if (
       bearerMiddleware !== undefined &&
-      (request.header('authorization') !== undefined || isProduction || !sessionToken)
+      (hasAuthorizationHeader || isProduction || !sessionToken)
     ) {
       return bearerMiddleware(request, response, next);
     }
     // Cookie authentication remains a local development/testing convenience.
     if (isProduction || !sessionToken) {
-      sendProblem(response, request, 401, 'Authentication is required', { code: 'AUTH_REQUIRED' });
+      sendAuthRequired(response, request);
       return;
     }
     return authService.authenticate(sessionToken).then(
       (user) => authContext.run(user, next),
       () => {
         if (bearerMiddleware !== undefined) return bearerMiddleware(request, response, next);
-        sendProblem(response, request, 401, 'Authentication is required', {
-          code: 'AUTH_REQUIRED',
-        });
+        sendAuthRequired(response, request);
       },
     );
   });

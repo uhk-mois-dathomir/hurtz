@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
+
 import { VehicleBlock } from '../entities/vehicle-block.entity';
 
 @Injectable()
@@ -13,12 +14,11 @@ export class VehicleBlocksRepository {
   }
 
   findById(id: string, vehicleId: string): Promise<VehicleBlock | null> {
-    return this.txHost.tx.getRepository(VehicleBlock).findOneBy({ id, vehicleId });
+    return this.repository.findOneBy({ id, vehicleId });
   }
 
   hasOverlap(vehicleId: string, startAt: Date, endAt: Date): Promise<boolean> {
-    return this.txHost.tx
-      .getRepository(VehicleBlock)
+    return this.repository
       .createQueryBuilder('block')
       .where('block.vehicleId = :vehicleId', { vehicleId })
       .andWhere('block.startAt < :endAt', { endAt })
@@ -50,12 +50,12 @@ export class VehicleBlocksRepository {
     endAt: Date,
     reason: string,
   ): Promise<VehicleBlock> {
-    const repository = this.txHost.tx.getRepository(VehicleBlock);
+    const repository = this.repository;
     return repository.save(repository.create({ vehicleId, startAt, endAt, reason }));
   }
 
   async delete(id: string, vehicleId: string): Promise<VehicleBlock | null> {
-    const repository = this.txHost.tx.getRepository(VehicleBlock);
+    const repository = this.repository;
     const block = await repository.findOne({
       where: { id, vehicleId },
       lock: { mode: 'pessimistic_write' },

@@ -86,11 +86,8 @@ export class AuthController {
   @UseGuards(AuthGuard)
   @ApiCookieAuth('hurtz-session')
   @ApiOkResponse({ type: AuthUserResponseDto })
-  me(@Req() request: Request): AuthUserResponseDto {
-    if (request.authUser === undefined) {
-      throw new Error('AuthGuard did not attach an authenticated user');
-    }
-    return request.authUser;
+  me(@CurrentUser() user: AuthenticatedUser): AuthUserResponseDto {
+    return user;
   }
 
   private setSessionCookie(response: Response, token: string, expiresAt: Date): void {

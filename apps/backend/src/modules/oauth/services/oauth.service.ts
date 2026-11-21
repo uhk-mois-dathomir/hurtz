@@ -1,25 +1,36 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 
 import { sha256Hex } from '../../../common/security/hash';
-
-import { AuthService, type LoginResult } from '../../auth/services/auth.service';
 import type { RegisterDto } from '../../auth/dto/register.dto';
+import { AuthService, type LoginResult } from '../../auth/services/auth.service';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
 import { OAuthRepository } from '../repositories/oauth.repository';
-import { createOAuthTokenHandler } from './oauth-token-handler';
+import {
+  createOAuthTokenHandler,
+  OAUTH_OPAQUE_TOKEN_PATTERN,
+  OAUTH_SCOPES,
+} from './oauth-token-handler';
+
+export { OAUTH_OPAQUE_TOKEN_PATTERN, OAUTH_SCOPES };
+
+const AUTH_REQUEST_TTL_MS = 10 * 60 * 1000;
+const AUTH_CODE_TTL_MS = 5 * 60 * 1000;
+const SUPPORTED_SCOPE_SET: ReadonlySet<string> = new Set(OAUTH_SCOPES);
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 const authInput = z.object({
   response_type: z.literal('code'),
   client_id: z.uuid(),
   redirect_uri: z.url(),
-  code_challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  code_challenge: z.string().regex(OAUTH_OPAQUE_TOKEN_PATTERN),
   code_challenge_method: z.literal('S256'),
   resource: z.url(),
   scope: z.string().max(255).optional(),
@@ -32,17 +43,17 @@ const registrationInput = z
     token_endpoint_auth_method: z.literal('none').optional(),
   })
   .passthrough();
+
 const secret = (): string => randomBytes(32).toString('base64url');
 const scopeAllowed = (value: string): boolean =>
-  value.split(' ').every((scope) => ['mcp:read', 'mcp:write', 'offline_access'].includes(scope));
+  value.split(' ').every((scope) => SUPPORTED_SCOPE_SET.has(scope));
 const safeRedirect = (value: string): boolean => {
-  const u = new URL(value);
+  const url = new URL(value);
   return (
-    !u.hash &&
-    !u.username &&
-    !u.password &&
-    (u.protocol === 'https:' ||
-      (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)))
+    !url.hash &&
+    !url.username &&
+    !url.password &&
+    (url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname)))
   );
 };
 
@@ -63,6 +74,21 @@ export interface OAuthBearer {
   readonly resource: string;
 }
 
+export interface PendingAuthorization {
+  readonly clientName: string;
+  readonly scope: string;
+  readonly redirectOrigin: string;
+}
+
+export interface AuthorizationRequestDetails extends PendingAuthorization {
+  readonly ticket: string;
+}
+
+export interface ConnectedApp {
+  readonly clientId: string;
+  readonly clientName: string;
+}
+
 @Injectable()
 export class OAuthService {
   constructor(
@@ -73,13 +99,15 @@ export class OAuthService {
   ) {}
 
   resource(): string {
-    const value = this.config.get<string>('MCP_PUBLIC_URL');
-    if (value === undefined) throw new OAuthError('server_error', 503);
-    return value.replace(/\/$/, '');
+    return this.requireUrlConfig('MCP_PUBLIC_URL');
   }
 
   issuer(): string {
-    const value = this.config.get<string>('MCP_OAUTH_ISSUER');
+    return this.requireUrlConfig('MCP_OAUTH_ISSUER');
+  }
+
+  private requireUrlConfig(key: 'MCP_PUBLIC_URL' | 'MCP_OAUTH_ISSUER'): string {
+    const value = this.config.get<string>(key);
     if (value === undefined) throw new OAuthError('server_error', 503);
     return value.replace(/\/$/, '');
   }
@@ -105,14 +133,15 @@ export class OAuthService {
     };
   }
 
-  async authorize(input: unknown) {
+  async authorize(input: unknown): Promise<AuthorizationRequestDetails> {
     const parsed = authInput.safeParse(input);
     if (!parsed.success) throw new OAuthError('invalid_request');
     const args = parsed.data;
     if (args.resource !== this.resource()) throw new OAuthError('invalid_target');
     const client = await this.repository.findClient(args.client_id);
-    if (client === null || !client.redirectUris.includes(args.redirect_uri))
+    if (client === null || !client.redirectUris.includes(args.redirect_uri)) {
       throw new OAuthError('invalid_client');
+    }
     const scope = args.scope ?? 'mcp:read';
     if (!scopeAllowed(scope) || !scope.includes('mcp:read')) throw new OAuthError('invalid_scope');
     const ticket = secret();
@@ -130,7 +159,7 @@ export class OAuthService {
         familyId: null,
         usedAt: null,
         state: args.state ?? null,
-        expiresAt: new Date(Date.now() + 600_000),
+        expiresAt: new Date(Date.now() + AUTH_REQUEST_TTL_MS),
       }),
     );
     return {
@@ -142,12 +171,8 @@ export class OAuthService {
   }
 
   /** Never trust an unverified ticket: only a live authorization request may enter registration. */
-  async getPendingAuthorization(ticket: string): Promise<{
-    readonly clientName: string;
-    readonly scope: string;
-    readonly redirectOrigin: string;
-  }> {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
+  async getPendingAuthorization(ticket: string): Promise<PendingAuthorization> {
+    if (!OAUTH_OPAQUE_TOKEN_PATTERN.test(ticket)) throw new OAuthError('invalid_request');
     const request = await this.repository.findGrant(OAuthGrantType.AUTH_REQUEST, sha256Hex(ticket));
     if (
       request === null ||
@@ -192,7 +217,7 @@ export class OAuthService {
     ticket: string,
     user: AuthenticatedUser | null,
   ): Promise<string> {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) throw new OAuthError('invalid_request');
+    if (!OAUTH_OPAQUE_TOKEN_PATTERN.test(ticket)) throw new OAuthError('invalid_request');
 
     const authVersion = user === null ? null : await this.auth.getActiveCredentialVersion(user.id);
     if (user !== null && authVersion === null) throw new OAuthError('access_denied');
@@ -203,8 +228,9 @@ export class OAuthService {
       );
       if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
       const redirect = new URL(grant.redirectUri);
-      if (user === null) redirect.searchParams.set('error', 'access_denied');
-      else {
+      if (user === null) {
+        redirect.searchParams.set('error', 'access_denied');
+      } else {
         const code = secret();
         await this.repository.saveGrant(
           Object.assign(new OAuthGrant(), {
@@ -220,7 +246,7 @@ export class OAuthService {
             familyId: null,
             usedAt: null,
             state: null,
-            expiresAt: new Date(Date.now() + 300_000),
+            expiresAt: new Date(Date.now() + AUTH_CODE_TTL_MS),
           }),
         );
         redirect.searchParams.set('code', code);
@@ -242,16 +268,18 @@ export class OAuthService {
 
   async authenticate(header: string | undefined): Promise<OAuthBearer> {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(header ?? '');
-    if (match === null || match[1] === undefined)
+    if (match === null || match[1] === undefined) {
       throw new UnauthorizedException('OAuth bearer token required');
+    }
     const grant = await this.repository.findGrant(OAuthGrantType.ACCESS, sha256Hex(match[1]));
     if (
       grant === null ||
       grant.expiresAt.getTime() <= Date.now() ||
       grant.resource !== this.resource() ||
       grant.userId === null
-    )
+    ) {
       throw new UnauthorizedException('Invalid token');
+    }
     const [user, version] = await Promise.all([
       this.auth.findActiveUser(grant.userId),
       this.auth.getActiveCredentialVersion(grant.userId),
@@ -268,9 +296,7 @@ export class OAuthService {
     };
   }
 
-  async listConnectedApps(
-    userId: string,
-  ): Promise<readonly { clientId: string; clientName: string }[]> {
+  async listConnectedApps(userId: string): Promise<readonly ConnectedApp[]> {
     const clients = await this.repository.listConnectedClients(userId);
     return clients.map(({ clientId, clientName }) => ({ clientId, clientName }));
   }
@@ -288,7 +314,7 @@ export class OAuthService {
     if (client === null) throw new OAuthError('invalid_client');
 
     // Unknown tokens must not disclose whether a grant ever existed.
-    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
+    if (!OAUTH_OPAQUE_TOKEN_PATTERN.test(token)) return;
     const tokenHash = sha256Hex(token);
     await this.txHost.withTransaction(async () => {
       for (const type of [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH]) {

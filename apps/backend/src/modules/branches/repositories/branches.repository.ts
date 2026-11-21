@@ -17,7 +17,7 @@ export class BranchesRepository {
     if (this.txHost.isTransactionActive()) {
       // Hold a shared lock until the booking transaction commits.
       // A concurrent branch deactivation must wait for the booking to finish.
-      return this.txHost.tx.getRepository(Branch).findOne({
+      return this.repository.findOne({
         where: { name },
         lock: { mode: 'pessimistic_read' },
       });
@@ -26,7 +26,7 @@ export class BranchesRepository {
   }
 
   findByNameForUpdate(name: string): Promise<Branch | null> {
-    return this.txHost.tx.getRepository(Branch).findOne({
+    return this.repository.findOne({
       where: { name },
       lock: { mode: 'pessimistic_write' },
     });

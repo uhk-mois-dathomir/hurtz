@@ -7,7 +7,12 @@ import { z } from 'zod';
 import { AUTH_COOKIE_NAME, readSessionCookie } from '../auth/security/session-cookie';
 import type { AuthService } from '../auth/services/auth.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user';
-import { OAuthError, type OAuthService } from './services/oauth.service';
+import {
+  OAUTH_OPAQUE_TOKEN_PATTERN,
+  OAUTH_SCOPES,
+  OAuthError,
+  type OAuthService,
+} from './services/oauth.service';
 import {
   oauthHtmlCsp,
   renderOAuthConsentPage,
@@ -17,7 +22,7 @@ import {
 } from './views/oauth-pages';
 
 const oauthAccountRegistrationSchema = z.object({
-  ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  ticket: z.string().regex(OAUTH_OPAQUE_TOKEN_PATTERN),
   fullName: z.string().trim().min(2).max(120),
   email: z.email().max(254),
   password: z.string().min(10).max(128),
@@ -46,7 +51,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
     grant_types_supported: ['authorization_code', 'refresh_token'],
     token_endpoint_auth_methods_supported: ['none'],
     code_challenge_methods_supported: ['S256'],
-    scopes_supported: ['mcp:read', 'mcp:write', 'offline_access'],
+    scopes_supported: [...OAUTH_SCOPES],
   };
   const metadataOptions = {
     oauthMetadata: authorizationMetadata,
@@ -185,7 +190,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         response.status(409).send(
           renderOAuthRegistrationConflict({
             language: getOAuthLanguage(request),
-            ticket: /^[A-Za-z0-9_-]{43}$/.test(ticket) ? ticket : '',
+            ticket: OAUTH_OPAQUE_TOKEN_PATTERN.test(ticket) ? ticket : '',
           }),
         );
       } else {

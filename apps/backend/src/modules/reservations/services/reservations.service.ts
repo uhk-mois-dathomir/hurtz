@@ -17,10 +17,11 @@ import { validateRentalWindow } from '../domain/rental-policy';
 import {
   findCustomerReservationForUpdateOrThrow,
   findCustomerReservationOrThrow,
+  findReservationDtoOrThrow,
+  findReservationForUpdateOrThrow,
   findReservationOrThrow,
   IDEMPOTENCY_KEY_PATTERN,
   MAX_CANCELLATION_REASON_LENGTH,
-  reservationNotFoundException,
 } from '../domain/reservation-helpers';
 import type { ReservationQuote } from '../domain/reservation-quote';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
@@ -51,6 +52,15 @@ export interface CreateReservationInput {
   readonly customerEmail: string;
   readonly startAt: Date;
   readonly endAt: Date;
+}
+
+export interface ReservationPaymentContext {
+  readonly id: string;
+  readonly currency: string;
+  readonly totalPrice: number;
+  readonly canCollectPayment: boolean;
+  readonly isCompleted: boolean;
+  readonly customerUserId: string | null;
 }
 
 function reservationRequestHash(input: CreateReservationInput): string {
@@ -200,7 +210,7 @@ export class ReservationsService {
     try {
       const reservationId = await this.insertReservation(dto, source);
 
-      return this.getRequiredById(reservationId);
+      return findReservationDtoOrThrow(this.reservationsRepository, reservationId);
     } catch (error: unknown) {
       if (isExclusionViolation(error)) {
         throw new ConflictException(
@@ -292,23 +302,14 @@ export class ReservationsService {
     }
 
     await this.cancelReservation(id, customerUserId, cancellationReason, source);
-    return this.getRequiredById(id);
+    return findReservationDtoOrThrow(this.reservationsRepository, id);
   }
 
-  async getPaymentContext(id: string): Promise<{
-    readonly id: string;
-    readonly currency: string;
-    readonly totalPrice: number;
-    readonly canCollectPayment: boolean;
-    readonly isCompleted: boolean;
-    readonly customerUserId: string | null;
-  }> {
+  /** Inside a transaction the reservation row is locked so payment writes serialize per booking. */
+  async getPaymentContext(id: string): Promise<ReservationPaymentContext> {
     const reservation = this.txHost.isTransactionActive()
-      ? await this.reservationsRepository.findByIdForUpdate(id)
-      : await this.reservationsRepository.findById(id);
-    if (reservation === null) {
-      throw reservationNotFoundException();
-    }
+      ? await findReservationForUpdateOrThrow(this.reservationsRepository, id)
+      : await findReservationOrThrow(this.reservationsRepository, id);
     return {
       id: reservation.id,
       currency: reservation.currency,
@@ -319,11 +320,6 @@ export class ReservationsService {
       customerUserId: reservation.customerUserId,
       isCompleted: reservation.status === ReservationStatus.COMPLETED,
     };
-  }
-
-  private async getRequiredById(id: string): Promise<ReservationResponseDto> {
-    const reservation = await findReservationOrThrow(this.reservationsRepository, id);
-    return ReservationResponseDto.fromEntity(reservation);
   }
 
   @Transactional()

@@ -227,8 +227,7 @@ export class VehiclesRepository {
   }
 
   async findByIdForUpdate(id: string): Promise<Vehicle | null> {
-    return this.txHost.tx
-      .getRepository(Vehicle)
+    return this.repository
       .createQueryBuilder('vehicle')
       .setLock('pessimistic_write')
       .where('vehicle.id = :id', { id })

@@ -3,7 +3,11 @@ import { createMcpHandler, type McpServer } from '@modelcontextprotocol/server';
 import { ForbiddenException, Injectable, OnModuleDestroy } from '@nestjs/common';
 
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
-import type { RateLimitRule, RateLimiter } from '../../../common/security/rate-limit';
+import type {
+  RateLimitDecision,
+  RateLimitRule,
+  RateLimiter,
+} from '../../../common/security/rate-limit';
 import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
 import { UserRole } from '../../auth/entities/user.entity';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
@@ -22,6 +26,14 @@ export interface McpExecutionResult {
   readonly text: string;
   readonly structuredContent?: Record<string, unknown>;
   readonly isError?: boolean;
+}
+
+function rateLimitedResult(text: string, retryAfterSeconds: number): McpExecutionResult {
+  return {
+    text,
+    structuredContent: { code: 'RATE_LIMITED', retryAfterSeconds },
+    isError: true,
+  };
 }
 
 /**
@@ -53,40 +65,52 @@ export class McpService implements OnModuleDestroy {
       : this.customerTools.isWrite(name);
     this.authContext.requireScope(isWriteTool ? 'mcp:write' : 'mcp:read');
     const user = this.authContext.getRequired();
-    if (isAdminTool && user.role !== UserRole.ADMIN) {
-      throw new ForbiddenException('Admin MCP tools are available only to administrators');
-    }
-    if (!isAdminTool && user.role !== UserRole.CUSTOMER) {
-      throw new ForbiddenException('Customer MCP tools are available only to customers');
-    }
-    // Count actual tool executions, independently of REST, transport handshakes,
-    // IP addresses and OAuth token rotation. All clients of one account share a budget.
-    let decision = await this.toolLimiter.consume(`tools:${user.id}`, MCP_TOOL_RULE, Date.now());
-    if (decision.status === 'allowed' && isWriteTool) {
-      decision = await this.toolLimiter.consume(`writes:${user.id}`, MCP_WRITE_RULE, Date.now());
-    }
+    this.assertToolRoleAllowed(isAdminTool, user.role);
+
+    const decision = await this.consumeToolRateLimit(user.id, isWriteTool);
     if (decision.status === 'throttled') {
-      return {
-        text: `Too many MCP tool calls. Wait ${decision.retryAfterSeconds} seconds before retrying.`,
-        structuredContent: { code: 'RATE_LIMITED', retryAfterSeconds: decision.retryAfterSeconds },
-        isError: true,
-      };
+      return rateLimitedResult(
+        `Too many MCP tool calls. Wait ${decision.retryAfterSeconds} seconds before retrying.`,
+        decision.retryAfterSeconds,
+      );
     }
+
     try {
       if (isAdminTool) return await this.adminTools.execute(name, rawInput, user.id);
       return await this.customerTools.execute(name, rawInput, user);
     } catch (error: unknown) {
       if (!(error instanceof WriteRateLimitException)) throw error;
-      return {
-        text: error.message,
-        structuredContent: { code: 'RATE_LIMITED', retryAfterSeconds: error.retryAfterSeconds },
-        isError: true,
-      };
+      return rateLimitedResult(error.message, error.retryAfterSeconds);
     }
   }
 
   async onModuleDestroy(): Promise<void> {
     await this.handler.close();
+  }
+
+  private assertToolRoleAllowed(isAdminTool: boolean, role: UserRole): void {
+    if (isAdminTool && role !== UserRole.ADMIN) {
+      throw new ForbiddenException('Admin MCP tools are available only to administrators');
+    }
+    if (!isAdminTool && role !== UserRole.CUSTOMER) {
+      throw new ForbiddenException('Customer MCP tools are available only to customers');
+    }
+  }
+
+  /**
+   * Count actual tool executions independently of REST, transport handshakes,
+   * IP addresses and OAuth token rotation. All clients of one account share a budget.
+   */
+  private async consumeToolRateLimit(
+    userId: string,
+    isWriteTool: boolean,
+  ): Promise<RateLimitDecision> {
+    const now = Date.now();
+    const toolDecision = await this.toolLimiter.consume(`tools:${userId}`, MCP_TOOL_RULE, now);
+    if (toolDecision.status !== 'allowed' || !isWriteTool) {
+      return toolDecision;
+    }
+    return this.toolLimiter.consume(`writes:${userId}`, MCP_WRITE_RULE, now);
   }
 
   // The handler builds a server per request inside the authenticated context, so each

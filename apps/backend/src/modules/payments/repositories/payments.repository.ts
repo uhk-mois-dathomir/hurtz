@@ -2,7 +2,9 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
+
 import { Payment, PaymentKind, PaymentStatus } from '../entities/payment.entity';
+
 @Injectable()
 export class PaymentsRepository {
   constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
@@ -14,11 +16,11 @@ export class PaymentsRepository {
   findById(id: string): Promise<Payment | null> {
     return this.repository.findOneBy({ id });
   }
+
   findForUpdate(id: string): Promise<Payment | null> {
-    return this.txHost.tx
-      .getRepository(Payment)
-      .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+    return this.repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
   }
+
   list(
     reservationId: string,
     page: number,
@@ -38,8 +40,7 @@ export class PaymentsRepository {
   }
 
   async rentalPaidCents(reservationId: string): Promise<number> {
-    const row = await this.txHost.tx
-      .getRepository(Payment)
+    const row = await this.repository
       .createQueryBuilder('payment')
       .leftJoin(Payment, 'original', 'original.id = payment.originalPaymentId')
       .select(
@@ -55,9 +56,9 @@ export class PaymentsRepository {
       .getRawOne<{ cents: string }>();
     return Number(row?.cents ?? 0);
   }
+
   async refundedAmount(originalPaymentId: string): Promise<number> {
-    const row = await this.txHost.tx
-      .getRepository(Payment)
+    const row = await this.repository
       .createQueryBuilder('payment')
       .select('COALESCE(SUM(payment.amount), 0)', 'amount')
       .where('payment.originalPaymentId = :originalPaymentId', { originalPaymentId })
@@ -65,11 +66,13 @@ export class PaymentsRepository {
       .getRawOne<{ amount: string }>();
     return Number(row?.amount ?? 0);
   }
+
   insert(input: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>): Promise<Payment> {
-    const repository = this.txHost.tx.getRepository(Payment);
+    const repository = this.repository;
     return repository.save(repository.create(input));
   }
+
   save(payment: Payment): Promise<Payment> {
-    return this.txHost.tx.getRepository(Payment).save(payment);
+    return this.repository.save(payment);
   }
 }

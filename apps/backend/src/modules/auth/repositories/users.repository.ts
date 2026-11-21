@@ -29,7 +29,7 @@ export class UsersRepository {
   }
 
   findByIdForUpdate(id: string): Promise<User | null> {
-    return this.txHost.tx.getRepository(User).findOne({
+    return this.repository.findOne({
       where: { id },
       lock: { mode: 'pessimistic_write' },
     });

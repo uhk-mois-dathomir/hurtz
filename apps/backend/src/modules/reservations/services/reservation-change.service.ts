@@ -20,11 +20,11 @@ import {
 import { validateRentalWindow } from '../domain/rental-policy';
 import {
   findCustomerReservationForUpdateOrThrow,
-  findReservationOrThrow,
+  findReservationDtoOrThrow,
 } from '../domain/reservation-helpers';
 import type { ReservationQuote } from '../domain/reservation-quote';
 import { createReservationQuoteFingerprint } from '../domain/reservation-quote-fingerprint';
-import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import type { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReservationStatus, type Reservation } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
@@ -138,8 +138,7 @@ export class ReservationChangeService {
         totalPrice: quote.totalPrice,
       },
     });
-    const updated = await findReservationOrThrow(this.reservationsRepository, reservation.id);
-    return ReservationResponseDto.fromEntity(updated);
+    return findReservationDtoOrThrow(this.reservationsRepository, reservation.id);
   }
 
   private async prepareChange(
