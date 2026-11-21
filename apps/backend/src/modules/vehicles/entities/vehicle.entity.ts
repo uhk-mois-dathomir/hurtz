@@ -147,4 +147,8 @@ export class Vehicle {
 
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   updatedAt!: Date;
+
+  isBookable(): boolean {
+    return isVehicleBookable(this);
+  }
 }

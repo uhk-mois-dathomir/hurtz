@@ -35,10 +35,14 @@ export function moneyToCents(
 }
 
 /** Converts an already-validated database or domain monetary amount to integer cents. */
-export function amountToCents(amount: number): number {
+export function toMoneyCents(amount: number): number {
   return Math.round(amount * 100);
 }
 
-export function centsToMoney(cents: number): number {
+export function fromMoneyCents(cents: number): number {
   return cents / 100;
+}
+
+export function roundMoneyAmount(amount: number): number {
+  return fromMoneyCents(toMoneyCents(amount));
 }

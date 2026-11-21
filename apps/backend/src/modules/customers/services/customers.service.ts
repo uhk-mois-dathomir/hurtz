@@ -58,7 +58,7 @@ export class CustomersService {
 
   async getProfile(userId: string): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);
-    return CustomerProfileResponseDto.fromProfile(userId, await this.profiles.findByUserId(userId));
+    return CustomerProfileResponseDto.fromEntity(userId, await this.profiles.findByUserId(userId));
   }
 
   async updateProfile(
@@ -119,6 +119,6 @@ export class CustomersService {
       entityId: userId,
       metadata: { changedFields: Object.keys(input) },
     });
-    return CustomerProfileResponseDto.fromProfile(userId, saved);
+    return CustomerProfileResponseDto.fromEntity(userId, saved);
   }
 }

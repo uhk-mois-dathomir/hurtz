@@ -27,24 +27,22 @@ import {
 } from '../../vehicles/entities/vehicle.entity';
 import { VehicleImagesService } from '../../vehicles/services/vehicle-images.service';
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
-import { emptyObjectInput, MCP_ANNOTATIONS } from './mcp-tool-helpers';
+import { emptyObjectInput, jsonResult, MCP_ANNOTATIONS } from './mcp-tool-helpers';
 import type { McpExecutionResult } from './mcp.service';
 
 const pageFields = {
+  includeTotal: z.boolean().default(true),
   page: z.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
   limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
 };
 
 const vehicleIdInput = z.object({ vehicleId: z.uuid() }).strict();
 const reservationIdInput = z.object({ reservationId: z.uuid() }).strict();
-const fleetListInput = z
-  .object({ ...pageFields, includeTotal: z.boolean().default(true) })
-  .strict();
+const fleetListInput = z.object(pageFields).strict();
 const overdueRentalsInput = z.object(pageFields).strict();
 const reservationsListInput = z
   .object({
     ...pageFields,
-    includeTotal: z.boolean().default(true),
     status: z.enum(ReservationStatus).optional(),
     query: z.string().max(120).optional(),
     startFrom: z.iso.datetime({ offset: true }).optional(),
@@ -111,7 +109,7 @@ interface AdminTool {
   readonly access: AdminToolAccess;
   readonly description: string;
   readonly inputSchema: z.ZodType<Record<string, unknown>>;
-  readonly execute: (rawInput: unknown, actorUserId: string) => Promise<Record<string, unknown>>;
+  readonly execute: (rawInput: unknown, actorUserId: string) => Promise<McpExecutionResult>;
 }
 
 function defineAdminTool<S extends z.ZodType<Record<string, unknown>>>(definition: {
@@ -119,7 +117,7 @@ function defineAdminTool<S extends z.ZodType<Record<string, unknown>>>(definitio
   readonly access: AdminToolAccess;
   readonly description: string;
   readonly inputSchema: S;
-  readonly run: (input: z.output<S>, actorUserId: string) => Promise<Record<string, unknown>>;
+  readonly run: (input: z.output<S>, actorUserId: string) => Promise<McpExecutionResult>;
 }): AdminTool {
   return {
     name: definition.name,
@@ -169,8 +167,7 @@ export class AdminMcpTools {
   async execute(name: string, rawInput: unknown, actorUserId: string): Promise<McpExecutionResult> {
     const tool = this.tools.get(name);
     if (tool === undefined) return { text: `Unknown MCP tool: ${name}`, isError: true };
-    const result = await tool.execute(rawInput, actorUserId);
-    return { text: JSON.stringify(result), structuredContent: result };
+    return tool.execute(rawInput, actorUserId);
   }
 
   buildServer(callTool: (name: string, input: unknown) => Promise<CallToolResult>): McpServer {
@@ -203,7 +200,7 @@ export class AdminMcpTools {
         description:
           'Read fleet and reservation statistics shown on the Hurtz admin dashboard. Read-only.',
         inputSchema: emptyObjectInput,
-        run: async () => ({ dashboard: await this.adminService.getDashboard() }),
+        run: async () => jsonResult('dashboard', await this.adminService.getDashboard()),
       }),
       defineAdminTool({
         name: 'admin_list_fleet',
@@ -211,14 +208,15 @@ export class AdminMcpTools {
         description:
           'List fleet vehicles with internal data: status (maintenance blocks applied), branch, odometer, GPS, VIN and plate. Paginated.',
         inputSchema: fleetListInput,
-        run: async (input) => ({ vehicles: await this.fleetService.listPage(input) }),
+        run: async (input) => jsonResult('vehicles', await this.fleetService.listPage(input)),
       }),
       defineAdminTool({
         name: 'admin_get_fleet_vehicle',
         access: 'read',
         description: 'Read one fleet vehicle with internal fleet data by vehicleId. Read-only.',
         inputSchema: vehicleIdInput,
-        run: async ({ vehicleId }) => ({ vehicle: await this.fleetService.getById(vehicleId) }),
+        run: async ({ vehicleId }) =>
+          jsonResult('vehicle', await this.fleetService.getById(vehicleId)),
       }),
       defineAdminTool({
         name: 'admin_update_fleet_vehicle',
@@ -228,9 +226,11 @@ export class AdminMcpTools {
           'Status can be AVAILABLE, MAINTENANCE or INACTIVE (never RENTED). Odometer cannot decrease or change while rented. ' +
           'Specifications, VIN, plate and branch are locked during active or future bookings. dailyRate is in major currency units.',
         inputSchema: updateFleetVehicleInput,
-        run: async ({ vehicleId, ...changes }, actorUserId) => ({
-          vehicle: await this.fleetService.update(vehicleId, changes, actorUserId, AuditSource.MCP),
-        }),
+        run: async ({ vehicleId, ...changes }, actorUserId) =>
+          jsonResult(
+            'vehicle',
+            await this.fleetService.update(vehicleId, changes, actorUserId, AuditSource.MCP),
+          ),
       }),
       defineAdminTool({
         name: 'admin_list_vehicle_images',
@@ -238,9 +238,8 @@ export class AdminMcpTools {
         description:
           'List the photo gallery of a vehicle in display order (position 0 is the cover). Read-only.',
         inputSchema: vehicleIdInput,
-        run: async ({ vehicleId }) => ({
-          images: await this.vehicleImagesService.list(vehicleId, true),
-        }),
+        run: async ({ vehicleId }) =>
+          jsonResult('images', await this.vehicleImagesService.list(vehicleId, true)),
       }),
       defineAdminTool({
         name: 'admin_set_vehicle_images',
@@ -251,14 +250,16 @@ export class AdminMcpTools {
           'Photos not in the list are removed; an empty list clears the gallery. ' +
           'Each photo needs a publicly reachable http(s) image URL and a short description. File upload is not supported.',
         inputSchema: setVehicleImagesInput,
-        run: async ({ vehicleId, images }, actorUserId) => ({
-          images: await this.vehicleImagesService.replace(
-            vehicleId,
-            { images },
-            actorUserId,
-            AuditSource.MCP,
+        run: async ({ vehicleId, images }, actorUserId) =>
+          jsonResult(
+            'images',
+            await this.vehicleImagesService.replace(
+              vehicleId,
+              { images },
+              actorUserId,
+              AuditSource.MCP,
+            ),
           ),
-        }),
       }),
       defineAdminTool({
         name: 'admin_list_reservations',
@@ -266,9 +267,8 @@ export class AdminMcpTools {
         description:
           'List all reservations with optional status, text query (customer name/e-mail, vehicle make/model) and pick-up time range. Ordered by pick-up time. Paginated.',
         inputSchema: reservationsListInput,
-        run: async (input) => ({
-          reservations: await this.reservationsService.findForAdminPage(input),
-        }),
+        run: async (input) =>
+          jsonResult('reservations', await this.reservationsService.findForAdminPage(input)),
       }),
       defineAdminTool({
         name: 'admin_get_reservation',
@@ -276,18 +276,23 @@ export class AdminMcpTools {
         description:
           'Read one reservation with customer, vehicle, pick-up and return details by reservationId. Read-only.',
         inputSchema: reservationIdInput,
-        run: async ({ reservationId }) => ({
-          reservation: await this.reservationsService.getForAdmin(reservationId),
-        }),
+        run: async ({ reservationId }) =>
+          jsonResult('reservation', await this.reservationsService.getForAdmin(reservationId)),
       }),
       defineAdminTool({
         name: 'admin_list_overdue_rentals',
         access: 'read',
         description: 'List picked-up rentals whose scheduled return time has passed. Paginated.',
         inputSchema: overdueRentalsInput,
-        run: async ({ page, limit }) => ({
-          reservations: await this.reservationsService.findOverdueRentalsForAdminPage(page, limit),
-        }),
+        run: async ({ page, limit, includeTotal }) =>
+          jsonResult(
+            'reservations',
+            await this.reservationsService.findOverdueRentalsForAdminPage(
+              page,
+              limit,
+              includeTotal,
+            ),
+          ),
       }),
     ];
   }

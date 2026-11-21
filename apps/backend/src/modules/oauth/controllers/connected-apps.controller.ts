@@ -1,19 +1,12 @@
 import { Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
+import { ConnectedAppResponseDto } from '../dto/connected-app-response.dto';
 import { OAuthService } from '../services/oauth.service';
-
-class ConnectedAppResponseDto {
-  @ApiProperty()
-  clientId!: string;
-
-  @ApiProperty()
-  clientName!: string;
-}
 
 @ApiTags('auth')
 @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)

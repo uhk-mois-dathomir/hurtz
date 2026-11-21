@@ -1,3 +1,4 @@
+import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -6,14 +7,15 @@ import { createServer } from 'node:http';
 import { describe, it } from 'node:test';
 
 import { UnauthorizedException } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
 import { z } from 'zod';
 
-import type { AuthService } from '../../auth/services/auth.service';
+import { AuthService } from '../../auth/services/auth.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import type { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
-import type { OAuthRepository } from '../repositories/oauth.repository';
+import { OAuthRepository } from '../repositories/oauth.repository';
 import { OAuthError, OAuthService } from '../services/oauth.service';
 
 const RESOURCE = 'https://hurtz.example/mcp';
@@ -23,7 +25,7 @@ const VERIFIER = 'v'.repeat(43);
 const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
-function createFixture({ expireOnConsume = false } = {}) {
+async function createFixture({ expireOnConsume = false } = {}) {
   const clients = new Map<string, OAuthClient>();
   const grants = new Map<string, OAuthGrant>();
   const user = {
@@ -116,12 +118,16 @@ function createFixture({ expireOnConsume = false } = {}) {
     get: (key: string) =>
       key === 'MCP_PUBLIC_URL' ? RESOURCE : key === 'MCP_OAUTH_ISSUER' ? ISSUER : undefined,
   };
-  const service = new OAuthService(
-    repository as unknown as OAuthRepository,
-    createTestTransactionHost(repository),
-    auth as unknown as AuthService,
-    config as unknown as ConfigService,
-  );
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      OAuthService,
+      { provide: OAuthRepository, useValue: repository },
+      { provide: TransactionHost, useValue: createTestTransactionHost(repository) },
+      { provide: AuthService, useValue: auth },
+      { provide: ConfigService, useValue: config },
+    ],
+  }).compile();
+  const service = moduleRef.get(OAuthService);
   return {
     service,
     exchangeToken: (input: Record<string, string | null | undefined>) =>
@@ -191,7 +197,7 @@ async function begin(
 
 describe('OAuth authorization for external MCP clients', () => {
   it('defaults omitted scopes to read-only access', async () => {
-    const { service } = createFixture();
+    const { service } = await createFixture();
     const client = await service.register({
       client_name: 'Read-only client',
       redirect_uris: ['http://localhost:4444/callback'],
@@ -210,7 +216,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('registers a new customer with a valid ticket but requires separate OAuth consent', async () => {
-    const { service, grants } = createFixture();
+    const { service, grants } = await createFixture();
     const { authorization } = await begin(service);
     const pending = await service.getPendingAuthorization(authorization.ticket);
     assert.equal(pending.clientName, 'AI test');
@@ -231,7 +237,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('rejects registration on consumed, malformed and expired authorization tickets', async () => {
-    const { service, grants } = createFixture();
+    const { service, grants } = await createFixture();
     const { authorization } = await begin(service);
     await assert.rejects(
       () =>
@@ -258,7 +264,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('retains the OAuth client, scopes and state after post-registration approval', async () => {
-    const { service, user, exchangeToken } = createFixture();
+    const { service, user, exchangeToken } = await createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user));
     assert.equal(redirect.searchParams.get('state'), 'csrf-state');
@@ -276,7 +282,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('exchanges codes for a legacy callback with an empty fragment using an exact match', async () => {
-    const { service, user, exchangeToken } = createFixture();
+    const { service, user, exchangeToken } = await createFixture();
     const callback = 'http://localhost:4444/callback#';
     const { client, authorization } = await begin(service, 'mcp:read', callback);
     const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user));
@@ -296,7 +302,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('returns invalid_grant when a code expires between validation and consumption', async () => {
-    const { service, user, exchangeToken, grants } = createFixture({ expireOnConsume: true });
+    const { service, user, exchangeToken, grants } = await createFixture({ expireOnConsume: true });
     const { client, authorization } = await begin(service);
     const redirect = new URL(await service.approveAuthenticated(authorization.ticket, user));
     await assert.rejects(
@@ -319,7 +325,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('issues a user-bound bearer after explicit consent and PKCE verification', async () => {
-    const { service, user, exchangeToken } = createFixture();
+    const { service, user, exchangeToken } = await createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
@@ -371,7 +377,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('revokes the access and rotated refresh tokens when any family token is revoked', async () => {
-    const { service, user, exchangeToken } = createFixture();
+    const { service, user, exchangeToken } = await createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
@@ -416,7 +422,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('does not revoke another client when given a token from a different client', async () => {
-    const { service, user, exchangeToken } = createFixture();
+    const { service, user, exchangeToken } = await createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
@@ -443,7 +449,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('revokes all tokens in a family after refresh-token reuse', async () => {
-    const { service, user, exchangeToken } = createFixture();
+    const { service, user, exchangeToken } = await createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
@@ -480,7 +486,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('invalidates access and refresh tokens on an account credential change', async () => {
-    const { service, user, invalidateCredentials, exchangeToken } = createFixture();
+    const { service, user, invalidateCredentials, exchangeToken } = await createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
@@ -511,7 +517,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('lists and disconnects only the authenticated customers clients', async () => {
-    const { service, user, exchangeToken } = createFixture();
+    const { service, user, exchangeToken } = await createFixture();
     const { client, authorization } = await begin(service);
     const redirect = new URL(
       await service.approve(authorization.ticket, true, user.email, 'password'),
@@ -537,7 +543,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('does not issue a token for another resource or a missing consent', async () => {
-    const { service, user } = createFixture();
+    const { service, user } = await createFixture();
     const { client, authorization } = await begin(service);
     await assert.rejects(
       () =>
@@ -561,7 +567,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('rejects unsafe callback schemes', async () => {
-    const { service } = createFixture();
+    const { service } = await createFixture();
     await assert.rejects(
       () =>
         service.register({
@@ -573,7 +579,7 @@ describe('OAuth authorization for external MCP clients', () => {
   });
 
   it('cannot authenticate an expired access grant', async () => {
-    const { service, grants } = createFixture();
+    const { service, grants } = await createFixture();
     const token = 'x'.repeat(43);
     const grant = Object.assign(new OAuthGrant(), {
       tokenHash: hash(token),

@@ -1,5 +1,4 @@
-import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -17,10 +16,10 @@ import {
   findCustomerReservationForUpdateOrThrow,
   findCustomerReservationOrThrow,
   findReservationDtoOrThrow,
-  findReservationForUpdateOrThrow,
   findReservationOrThrow,
   IDEMPOTENCY_KEY_PATTERN,
   MAX_CANCELLATION_REASON_LENGTH,
+  reservationNotFoundException,
 } from '../domain/reservation-helpers';
 import type { ReservationQuote } from '../domain/reservation-quote';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
@@ -36,6 +35,8 @@ import {
   type ReservationAdminStats,
 } from '../repositories/reservations.repository';
 import { ReservationQuoteService } from './reservation-quote.service';
+
+export { IDEMPOTENCY_KEY_PATTERN };
 
 export interface CreateReservationInput {
   readonly pickupBranchId?: string;
@@ -101,7 +102,6 @@ function parseAdminReservationsFilter(query: AdminReservationsQueryDto): AdminRe
 @Injectable()
 export class ReservationsService {
   constructor(
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
     private readonly quoteService: ReservationQuoteService,
@@ -236,7 +236,7 @@ export class ReservationsService {
   /** Administrator lookup: no ownership filter, so it must stay behind RolesGuard. */
   async getForAdmin(id: string): Promise<AdminReservationResponseDto> {
     const reservation = await findReservationOrThrow(this.reservationsRepository, id);
-    return AdminReservationResponseDto.fromReservation(reservation);
+    return AdminReservationResponseDto.fromEntity(reservation);
   }
 
   async findByCustomerUserId(
@@ -264,7 +264,7 @@ export class ReservationsService {
 
   async getDriverVerificationForAdmin(id: string): Promise<DriverVerificationResponseDto> {
     const reservation = await findReservationOrThrow(this.reservationsRepository, id);
-    return { snapshot: reservation.driverVerificationSnapshot ?? null };
+    return DriverVerificationResponseDto.fromEntity(reservation);
   }
 
   async cancel(
@@ -291,9 +291,10 @@ export class ReservationsService {
 
   /** Inside a transaction the reservation row is locked so payment writes serialize per booking. */
   async getPaymentContext(id: string): Promise<ReservationPaymentContext> {
-    const reservation = this.txHost.isTransactionActive()
-      ? await findReservationForUpdateOrThrow(this.reservationsRepository, id)
-      : await findReservationOrThrow(this.reservationsRepository, id);
+    const reservation = await this.reservationsRepository.findByIdForPayment(id);
+    if (reservation === null) {
+      throw reservationNotFoundException();
+    }
     return {
       id: reservation.id,
       currency: reservation.currency,
@@ -310,7 +311,7 @@ export class ReservationsService {
     source: AuditSource,
   ): Promise<string> {
     if (dto.idempotencyKey !== undefined) {
-      const priorReservationId = await this.reservationsRepository.claimIdempotencyKey(
+      const priorReservationId = await this.claimIdempotencyKey(
         dto.customerUserId,
         dto.idempotencyKey,
         reservationRequestHash(dto),
@@ -369,6 +370,20 @@ export class ReservationsService {
       );
     }
     return reservation.id;
+  }
+
+  private async claimIdempotencyKey(
+    userId: string,
+    key: string,
+    requestHash: string,
+  ): Promise<string | null> {
+    const claim = await this.reservationsRepository.claimIdempotencyKey(userId, key, requestHash);
+    if (claim.requestHash !== requestHash) {
+      throw new ConflictException(
+        'Idempotency-Key was already used with different reservation details',
+      );
+    }
+    return claim.reservationId;
   }
 
   private assertApprovedQuoteMatches(dto: CreateReservationInput, quote: ReservationQuote): void {

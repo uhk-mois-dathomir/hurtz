@@ -4,7 +4,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { getDatabaseConstraintName } from '../../../common/database/postgres-errors';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { DEFAULT_PAGE, DEFAULT_PAGE_LIMIT } from '../../../common/dto/pagination';
-import { amountToCents, centsToMoney, moneyToCents } from '../../../common/validation/money';
+import { fromMoneyCents, moneyToCents, toMoneyCents } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -44,11 +44,11 @@ function findPaymentConstraintMessage(error: unknown): string | undefined {
 }
 
 function calculateRemainingRentalCents(totalPrice: number, paidCents: number): number {
-  return Math.max(0, amountToCents(totalPrice) - paidCents);
+  return Math.max(0, toMoneyCents(totalPrice) - paidCents);
 }
 
 function formatMoney(cents: number, currency: string): string {
-  const amount = centsToMoney(cents).toLocaleString('en-GB', {
+  const amount = fromMoneyCents(cents).toLocaleString('en-GB', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -242,7 +242,7 @@ export class PaymentsService {
     }
     await this.assertRentalPaymentFits(
       payment.reservationId,
-      amountToCents(payment.amount),
+      toMoneyCents(payment.amount),
       reservation,
     );
   }
@@ -266,7 +266,7 @@ export class PaymentsService {
 
   private async assertRefundFits(original: Payment, refundCents: number): Promise<void> {
     const alreadyRefunded = await this.payments.refundedAmount(original.id);
-    const remainingCents = amountToCents(original.amount) - amountToCents(alreadyRefunded);
+    const remainingCents = toMoneyCents(original.amount) - toMoneyCents(alreadyRefunded);
     if (refundCents <= remainingCents) return;
 
     const { currency } = original;
@@ -314,8 +314,8 @@ export class PaymentsService {
       currency: context.currency,
       baseRent: context.totalPrice,
       totalDue: context.totalPrice,
-      rentalPaid: centsToMoney(paidCents),
-      rentalRemaining: centsToMoney(calculateRemainingRentalCents(context.totalPrice, paidCents)),
+      rentalPaid: fromMoneyCents(paidCents),
+      rentalRemaining: fromMoneyCents(calculateRemainingRentalCents(context.totalPrice, paidCents)),
     };
   }
 }

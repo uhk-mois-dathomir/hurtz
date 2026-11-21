@@ -17,6 +17,7 @@ import { BranchesService } from '../../branches/services/branches.service';
 import {
   FuelType,
   Transmission,
+  Vehicle,
   VehicleCategory,
   VehicleStatus,
 } from '../../vehicles/entities/vehicle.entity';
@@ -28,7 +29,7 @@ import { ReservationChangeService } from '../services/reservation-change.service
 import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
 
-const firstVehicle = {
+const firstVehicle = Object.assign(new Vehicle(), {
   id: '11111111-1111-4111-8111-111111111111',
   make: 'Skoda',
   model: 'Octavia',
@@ -39,12 +40,13 @@ const firstVehicle = {
   dailyRate: 1290,
   currency: 'CZK',
   status: VehicleStatus.AVAILABLE,
+  isActive: true,
   odometerKm: 10_000,
   branchId: '22222222-2222-4222-8222-222222222222',
   branchName: 'Hradec Kralove',
   latitude: 50.2,
   longitude: 15.8,
-};
+});
 
 describe('ReservationsService', () => {
   it('returns a reservation only to its customer owner', async () => {
@@ -71,21 +73,13 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        ReservationQuoteService,
+        { provide: ReservationQuoteService, useValue: {} },
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         UserWriteRateLimiter,
-        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: ReservationsRepository, useValue: { findById: async () => reservation } },
-        {
-          provide: VehiclesService,
-          useValue: {
-            getReservationVehicleForUpdate: async () => ({ id: 'vehicle', branchId: 'branch' }),
-          },
-        },
-        { provide: BranchesService, useValue: {} },
-        { provide: VehicleBlocksRepository, useValue: {} },
+        { provide: VehiclesService, useValue: {} },
       ],
     }).compile();
     const service = moduleRef.get(ReservationsService);
@@ -102,21 +96,11 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        ReservationQuoteService,
+        { provide: ReservationQuoteService, useValue: {} },
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         UserWriteRateLimiter,
-        {
-          provide: BranchesService,
-          useValue: {
-            assertActive: async () => undefined,
-            assertOpenAt: () => undefined,
-            getActiveById: async (id: string) => ({ id, name: 'Branch' }),
-          },
-        },
-        { provide: VehicleBlocksRepository, useValue: { hasOverlap: async () => false } },
-        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         {
           provide: VehiclesService,
           useValue: {
@@ -254,14 +238,15 @@ describe('ReservationsService', () => {
         {
           provide: VehiclesService,
           useValue: {
-            getReservationVehicleForUpdate: async () => ({
-              id: firstVehicle.id,
-              dailyRate: 1290,
-              currency: 'CZK',
-              isActive: true,
-              status: VehicleStatus.RENTED,
-              branchName: 'Hradec Kralove',
-            }),
+            getReservationVehicleForUpdate: async () =>
+              Object.assign(new Vehicle(), {
+                id: firstVehicle.id,
+                dailyRate: 1290,
+                currency: 'CZK',
+                isActive: true,
+                status: VehicleStatus.RENTED,
+                branchName: 'Hradec Kralove',
+              }),
           },
         },
         {
@@ -323,15 +308,16 @@ describe('AI-approved quote revalidation', () => {
         {
           provide: VehiclesService,
           useValue: {
-            getReservationVehicleForUpdate: async () => ({
-              id: firstVehicle.id,
-              dailyRate: 1500,
-              currency: 'CZK',
-              isActive: true,
-              status: VehicleStatus.AVAILABLE,
-              branchId: firstVehicle.branchId,
-              branchName: firstVehicle.branchName,
-            }),
+            getReservationVehicleForUpdate: async () =>
+              Object.assign(new Vehicle(), {
+                id: firstVehicle.id,
+                dailyRate: 1500,
+                currency: 'CZK',
+                isActive: true,
+                status: VehicleStatus.AVAILABLE,
+                branchId: firstVehicle.branchId,
+                branchName: firstVehicle.branchName,
+              }),
           },
         },
         {
@@ -372,20 +358,12 @@ describe('Customer reservation paging', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
-        ReservationQuoteService,
+        { provide: ReservationQuoteService, useValue: {} },
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         UserWriteRateLimiter,
-        { provide: TransactionHost, useValue: createTestTransactionHost({}) },
-        { provide: BranchesService, useValue: {} },
-        {
-          provide: VehiclesService,
-          useValue: {
-            getReservationVehicleForUpdate: async () => ({ id: 'vehicle', branchId: 'branch' }),
-          },
-        },
-        { provide: VehicleBlocksRepository, useValue: {} },
+        { provide: VehiclesService, useValue: {} },
         {
           provide: ReservationsRepository,
           useValue: {
@@ -410,12 +388,8 @@ describe('advisory reservation quote', () => {
     const manager = {};
     const moduleRef = await Test.createTestingModule({
       providers: [
-        ReservationsService,
         ReservationQuoteService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
-        { provide: AuditService, useValue: { record: async () => undefined } },
-        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
-        UserWriteRateLimiter,
         {
           provide: TransactionHost,
           useValue: createTestTransactionHost({
@@ -440,7 +414,7 @@ describe('advisory reservation quote', () => {
           useValue: {
             getReservationVehicle: async () => {
               assert.equal(TransactionHost.getInstance().tx, manager);
-              return { ...firstVehicle, isActive: true };
+              return Object.assign(new Vehicle(), firstVehicle, { isActive: true });
             },
             getReservationVehicleForUpdate: async () => {
               throw new Error('Quote must not lock the vehicle');
@@ -481,13 +455,9 @@ describe('shared reservation mutation budget', () => {
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         UserWriteRateLimiter,
-        ...[
-          TransactionHost,
-          BranchesService,
-          VehicleBlocksRepository,
-          VehiclesService,
-          ReservationsRepository,
-        ].map((provide) => ({ provide, useValue: {} })),
+        ...[BranchesService, VehicleBlocksRepository, VehiclesService, ReservationsRepository].map(
+          (provide) => ({ provide, useValue: {} }),
+        ),
       ],
     }).compile();
     const service = module.get(ReservationsService);

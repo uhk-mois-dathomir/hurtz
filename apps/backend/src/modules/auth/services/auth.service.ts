@@ -2,10 +2,7 @@ import { Transactional } from '@nestjs-cls/transactional';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import {
-  hasDatabaseErrorCode,
-  PG_UNIQUE_VIOLATION,
-} from '../../../common/database/postgres-errors';
+import { isUniqueViolation } from '../../../common/database/postgres-errors';
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
@@ -64,7 +61,7 @@ export class AuthService {
     try {
       return await this.registerAccount(dto, email, passwordHash);
     } catch (error: unknown) {
-      if (hasDatabaseErrorCode(error, PG_UNIQUE_VIOLATION)) {
+      if (isUniqueViolation(error)) {
         throw emailExistsException();
       }
       throw error;

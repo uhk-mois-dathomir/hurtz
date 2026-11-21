@@ -13,10 +13,12 @@ import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { PaymentsService } from '../../payments/services/payments.service';
-import { IDEMPOTENCY_KEY_PATTERN } from '../../reservations/domain/reservation-helpers';
 import { ReservationChangeService } from '../../reservations/services/reservation-change.service';
 import { ReservationQuoteService } from '../../reservations/services/reservation-quote.service';
-import { ReservationsService } from '../../reservations/services/reservations.service';
+import {
+  IDEMPOTENCY_KEY_PATTERN,
+  ReservationsService,
+} from '../../reservations/services/reservations.service';
 import { FuelType, Transmission, VehicleCategory } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { updateCustomerProfileInput } from '../schemas/customer-profile.schema';

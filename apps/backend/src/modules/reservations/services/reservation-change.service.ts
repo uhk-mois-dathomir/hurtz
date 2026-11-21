@@ -6,12 +6,11 @@ import { isExclusionViolation } from '../../../common/database/postgres-errors';
 import { sha256Hex } from '../../../common/security/hash';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { getBusinessTimeZone } from '../../../common/time/time-zone';
-import { amountToCents, centsToMoney } from '../../../common/validation/money';
+import { fromMoneyCents, toMoneyCents } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
-import { isVehicleBookable } from '../../vehicles/entities/vehicle.entity';
 import {
   VehiclesService,
   type ReservationVehicleSnapshot,
@@ -214,7 +213,7 @@ export class ReservationChangeService {
     reservation: Reservation,
     input: ReservationChangeInput,
   ): Promise<void> {
-    if (!isVehicleBookable(vehicle)) {
+    if (!vehicle.isBookable()) {
       throw new ConflictException({
         message: 'Vehicle is not available',
         code: 'RESERVATION_VEHICLE_UNAVAILABLE',
@@ -311,7 +310,7 @@ export class ReservationChangeService {
       rentalDays,
       currency: reservation.currency,
       totalPriceCents,
-      totalPrice: centsToMoney(totalPriceCents),
+      totalPrice: fromMoneyCents(totalPriceCents),
     };
     const fingerprint = sha256Hex(
       JSON.stringify({
@@ -330,7 +329,7 @@ export class ReservationChangeService {
       previousStartAt: reservation.startAt,
       previousEndAt: reservation.endAt,
       previousTotalPrice: reservation.totalPrice,
-      priceDifference: centsToMoney(totalPriceCents - amountToCents(reservation.totalPrice)),
+      priceDifference: fromMoneyCents(totalPriceCents - toMoneyCents(reservation.totalPrice)),
     };
   }
 }

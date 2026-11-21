@@ -19,7 +19,7 @@ export class CustomerProfileResponseDto {
 
   driverLicenseCategories!: DriverLicenseCategory[];
 
-  static fromProfile(userId: string, profile: CustomerProfile | null): CustomerProfileResponseDto {
+  static fromEntity(userId: string, profile: CustomerProfile | null): CustomerProfileResponseDto {
     return {
       userId,
       dateOfBirth: profile?.dateOfBirth ?? null,

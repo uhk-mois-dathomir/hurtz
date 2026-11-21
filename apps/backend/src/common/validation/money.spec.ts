@@ -3,11 +3,12 @@ import { describe, it } from 'node:test';
 import { BadRequestException } from '@nestjs/common';
 
 import {
-  amountToCents,
-  centsToMoney,
+  fromMoneyCents,
   MAX_MONEY_AMOUNT,
   MAX_MONEY_CENTS,
   moneyToCents,
+  roundMoneyAmount,
+  toMoneyCents,
   tryMoneyToCents,
 } from './money';
 
@@ -17,10 +18,11 @@ describe('money helpers', () => {
     assert.equal(moneyToCents(19.99), 1999);
     assert.equal(moneyToCents(MAX_MONEY_AMOUNT), MAX_MONEY_CENTS);
     assert.equal(moneyToCents(0, true), 0);
-    assert.equal(centsToMoney(1999), 19.99);
-    assert.equal(centsToMoney(MAX_MONEY_CENTS), MAX_MONEY_AMOUNT);
-    assert.equal(amountToCents(0), 0);
-    assert.equal(amountToCents(0.3), 30);
+    assert.equal(fromMoneyCents(1999), 19.99);
+    assert.equal(fromMoneyCents(MAX_MONEY_CENTS), MAX_MONEY_AMOUNT);
+    assert.equal(toMoneyCents(0), 0);
+    assert.equal(toMoneyCents(0.3), 30);
+    assert.equal(roundMoneyAmount(0.1 + 0.2), 0.3);
   });
 
   it('rejects zero by default, negative values, excessive precision, and amounts above max', () => {

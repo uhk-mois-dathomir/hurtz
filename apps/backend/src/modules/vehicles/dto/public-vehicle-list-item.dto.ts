@@ -16,10 +16,10 @@ type PublicVehicle = Parameters<typeof PublicVehicleResponseDto.fromEntity>[0];
 export class PublicVehicleListItemResponseDto extends PublicVehicleResponseDto {
   thumbnail!: VehicleThumbnailDto | null;
 
-  static fromVehicle(
+  static override fromEntity(
     this: void,
     vehicle: PublicVehicle,
-    thumbnail: Pick<VehicleImage, 'url' | 'description'> | null,
+    thumbnail: Pick<VehicleImage, 'url' | 'description'> | null = null,
   ): PublicVehicleListItemResponseDto {
     return {
       ...PublicVehicleResponseDto.fromEntity(vehicle),

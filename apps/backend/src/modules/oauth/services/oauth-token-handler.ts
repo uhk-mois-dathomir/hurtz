@@ -2,8 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import type { TransactionHost } from '@nestjs-cls/transactional';
-import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Logger } from '@nestjs/common';
 import Provider, { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
 import { z } from 'zod';
@@ -95,7 +93,7 @@ export function createOAuthTokenHandler(
   issuer: string,
   resource: string,
   repository: OAuthRepository,
-  txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+  runInTransaction: <T>(operation: () => Promise<T>) => Promise<T>,
   auth: AuthService,
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
   const exchange = new AsyncLocalStorage<Exchange>();
@@ -216,7 +214,7 @@ export function createOAuthTokenHandler(
         ctx.body = { error: 'invalid_client' };
         return;
       }
-      await txHost.withTransaction(async () => {
+      await runInTransaction(async () => {
         const type = isCode ? OAuthGrantType.CODE : OAuthGrantType.REFRESH;
         const source = await repository.findGrantForUpdate(type, sha256Hex(value));
         if (

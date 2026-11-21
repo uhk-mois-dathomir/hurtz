@@ -1,7 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
-import { TransactionHost } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
@@ -10,6 +9,7 @@ import { sha256Hex } from '../../../common/security/hash';
 import type { RegisterDto } from '../../auth/dto/register.dto';
 import { AuthService, type LoginResult } from '../../auth/services/auth.service';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
+import { ConnectedAppResponseDto } from '../dto/connected-app-response.dto';
 import { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
 import { OAuthRepository } from '../repositories/oauth.repository';
@@ -84,16 +84,10 @@ export interface AuthorizationRequestDetails extends PendingAuthorization {
   readonly ticket: string;
 }
 
-export interface ConnectedApp {
-  readonly clientId: string;
-  readonly clientName: string;
-}
-
 @Injectable()
 export class OAuthService {
   constructor(
     private readonly repository: OAuthRepository,
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly auth: AuthService,
     private readonly config: ConfigService,
   ) {}
@@ -221,39 +215,46 @@ export class OAuthService {
 
     const authVersion = user === null ? null : await this.auth.getActiveCredentialVersion(user.id);
     if (user !== null && authVersion === null) throw new OAuthError('access_denied');
-    return this.txHost.withTransaction(async () => {
-      const grant = await this.repository.consumeGrant(
-        OAuthGrantType.AUTH_REQUEST,
-        sha256Hex(ticket),
+    return this.consumeAuthorizationRequest(ticket, user, authVersion);
+  }
+
+  @Transactional()
+  private async consumeAuthorizationRequest(
+    ticket: string,
+    user: AuthenticatedUser | null,
+    authVersion: number | null,
+  ): Promise<string> {
+    const grant = await this.repository.consumeGrant(
+      OAuthGrantType.AUTH_REQUEST,
+      sha256Hex(ticket),
+    );
+    if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
+    const redirect = new URL(grant.redirectUri);
+    if (user === null) {
+      redirect.searchParams.set('error', 'access_denied');
+    } else {
+      const code = secret();
+      await this.repository.saveGrant(
+        Object.assign(new OAuthGrant(), {
+          tokenHash: sha256Hex(code),
+          type: OAuthGrantType.CODE,
+          clientId: grant.clientId,
+          userId: user.id,
+          resource: grant.resource,
+          scope: grant.scope,
+          redirectUri: grant.redirectUri,
+          codeChallenge: grant.codeChallenge,
+          authVersion,
+          familyId: null,
+          usedAt: null,
+          state: null,
+          expiresAt: new Date(Date.now() + AUTH_CODE_TTL_MS),
+        }),
       );
-      if (grant === null || grant.redirectUri === null) throw new OAuthError('invalid_request');
-      const redirect = new URL(grant.redirectUri);
-      if (user === null) {
-        redirect.searchParams.set('error', 'access_denied');
-      } else {
-        const code = secret();
-        await this.repository.saveGrant(
-          Object.assign(new OAuthGrant(), {
-            tokenHash: sha256Hex(code),
-            type: OAuthGrantType.CODE,
-            clientId: grant.clientId,
-            userId: user.id,
-            resource: grant.resource,
-            scope: grant.scope,
-            redirectUri: grant.redirectUri,
-            codeChallenge: grant.codeChallenge,
-            authVersion,
-            familyId: null,
-            usedAt: null,
-            state: null,
-            expiresAt: new Date(Date.now() + AUTH_CODE_TTL_MS),
-          }),
-        );
-        redirect.searchParams.set('code', code);
-      }
-      if (grant.state !== null) redirect.searchParams.set('state', grant.state);
-      return redirect.toString();
-    });
+      redirect.searchParams.set('code', code);
+    }
+    if (grant.state !== null) redirect.searchParams.set('state', grant.state);
+    return redirect.toString();
   }
 
   createTokenHandler() {
@@ -261,9 +262,14 @@ export class OAuthService {
       this.issuer(),
       this.resource(),
       this.repository,
-      this.txHost,
+      (operation) => this.runTokenExchange(operation),
       this.auth,
     );
+  }
+
+  @Transactional()
+  private runTokenExchange<T>(operation: () => Promise<T>): Promise<T> {
+    return operation();
   }
 
   async authenticate(header: string | undefined): Promise<OAuthBearer> {
@@ -293,16 +299,15 @@ export class OAuthService {
     };
   }
 
-  async listConnectedApps(userId: string): Promise<readonly ConnectedApp[]> {
+  async listConnectedApps(userId: string): Promise<readonly ConnectedAppResponseDto[]> {
     const clients = await this.repository.listConnectedClients(userId);
-    return clients.map(({ clientId, clientName }) => ({ clientId, clientName }));
+    return clients.map(ConnectedAppResponseDto.fromEntity);
   }
 
+  @Transactional()
   async revokeConnectedApp(userId: string, clientId: string): Promise<void> {
-    await this.txHost.withTransaction(async () => {
-      await this.repository.lockClientForUser(userId, clientId);
-      await this.repository.revokeClientForUser(userId, clientId);
-    });
+    await this.repository.lockClientForUser(userId, clientId);
+    await this.repository.revokeClientForUser(userId, clientId);
   }
 
   async revoke(clientId: string, token: string): Promise<void> {
@@ -312,22 +317,24 @@ export class OAuthService {
 
     // Unknown tokens must not disclose whether a grant ever existed.
     if (!OAUTH_OPAQUE_TOKEN_PATTERN.test(token)) return;
-    const tokenHash = sha256Hex(token);
-    await this.txHost.withTransaction(async () => {
-      for (const type of [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH]) {
-        const grant = await this.repository.findGrantForUpdate(type, tokenHash);
-        if (grant === null || grant.clientId !== client.clientId) continue;
+    await this.revokeClientToken(client.clientId, sha256Hex(token));
+  }
 
-        // A refresh token can already have been rotated. Revoke its entire
-        // family, including issued access tokens, instead of this row alone.
-        if (grant.familyId !== null && grant.userId !== null) {
-          await this.repository.revokeFamily(grant.familyId, grant.userId, grant.clientId);
-        } else {
-          await this.repository.deleteGrant(type, tokenHash);
-        }
-        return;
+  @Transactional()
+  private async revokeClientToken(clientId: string, tokenHash: string): Promise<void> {
+    for (const type of [OAuthGrantType.ACCESS, OAuthGrantType.REFRESH]) {
+      const grant = await this.repository.findGrantForUpdate(type, tokenHash);
+      if (grant === null || grant.clientId !== clientId) continue;
+
+      // A refresh token can already have been rotated. Revoke its entire
+      // family, including issued access tokens, instead of this row alone.
+      if (grant.familyId !== null && grant.userId !== null) {
+        await this.repository.revokeFamily(grant.familyId, grant.userId, grant.clientId);
+      } else {
+        await this.repository.deleteGrant(type, tokenHash);
       }
-    });
+      return;
+    }
   }
 
   cleanupExpired(now = new Date()): Promise<number> {

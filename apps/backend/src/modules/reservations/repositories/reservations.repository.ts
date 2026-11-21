@@ -1,6 +1,6 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { findSearchAnchor } from '../../../common/database/search-anchor';
@@ -93,7 +93,7 @@ export class ReservationsRepository {
     userId: string,
     key: string,
     requestHash: string,
-  ): Promise<string | null> {
+  ): Promise<ReservationIdempotency> {
     const repository = this.idempotencyRepository;
     // PostgreSQL waits for a concurrent insertion of the same unique key.
     // Both claim and booking complete in a single transaction.
@@ -104,17 +104,11 @@ export class ReservationsRepository {
       .orIgnore()
       .execute();
 
-    const request = await repository
+    return repository
       .createQueryBuilder('request')
       .setLock('pessimistic_write')
       .where('request.userId = :userId AND request.key = :key', { userId, key })
       .getOneOrFail();
-    if (request.requestHash !== requestHash) {
-      throw new ConflictException(
-        'Idempotency-Key was already used with different reservation details',
-      );
-    }
-    return request.reservationId;
   }
 
   async completeIdempotencyKey(userId: string, key: string, reservationId: string): Promise<void> {
@@ -237,6 +231,11 @@ export class ReservationsRepository {
       .setLock('pessimistic_write')
       .where('reservation.id = :id', { id })
       .getOne();
+  }
+
+  /** Inside an active transaction, locks the reservation row so payment writes serialize per booking. */
+  findByIdForPayment(id: string): Promise<Reservation | null> {
+    return this.txHost.isTransactionActive() ? this.findByIdForUpdate(id) : this.findById(id);
   }
 
   countByCustomerUserId(customerUserId: string): Promise<number> {

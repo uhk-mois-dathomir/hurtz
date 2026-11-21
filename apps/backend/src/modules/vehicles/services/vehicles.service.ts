@@ -110,6 +110,7 @@ export type ReservationVehicleSnapshot = Readonly<
     | 'branchId'
     | 'registrationPlate'
     | 'vin'
+    | 'isBookable'
   >
 >;
 
@@ -147,7 +148,7 @@ export class VehiclesService {
     );
     const byVehicleId = new Map(thumbnails.map((image) => [image.vehicleId, image]));
     return vehicles.map((vehicle) =>
-      PublicVehicleListItemResponseDto.fromVehicle(vehicle, byVehicleId.get(vehicle.id) ?? null),
+      PublicVehicleListItemResponseDto.fromEntity(vehicle, byVehicleId.get(vehicle.id) ?? null),
     );
   }
 
