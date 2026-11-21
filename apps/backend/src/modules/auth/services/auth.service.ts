@@ -1,8 +1,10 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { QueryFailedError } from 'typeorm';
-
+import {
+  hasDatabaseErrorCode,
+  PG_UNIQUE_VIOLATION,
+} from '../../../common/database/postgres-errors';
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
@@ -13,22 +15,6 @@ import { UsersRepository } from '../repositories/users.repository';
 import { hashPassword, verifyPassword } from '../security/password-hash';
 import { createSessionToken, hashSessionToken } from '../security/session-token';
 import type { AuthenticatedUser } from '../types/authenticated-user';
-
-const UNIQUE_VIOLATION_SQLSTATE = '23505';
-
-function hasDatabaseErrorCode(error: unknown, code: string): boolean {
-  if (!(error instanceof QueryFailedError)) {
-    return false;
-  }
-
-  const driverError: unknown = error.driverError;
-  return (
-    typeof driverError === 'object' &&
-    driverError !== null &&
-    'code' in driverError &&
-    driverError.code === code
-  );
-}
 
 export interface LoginResult {
   readonly user: AuthUserResponseDto;
@@ -59,7 +45,7 @@ export class AuthService {
     try {
       return await this.registerAccount(dto, email, passwordHash);
     } catch (error: unknown) {
-      if (hasDatabaseErrorCode(error, UNIQUE_VIOLATION_SQLSTATE)) {
+      if (hasDatabaseErrorCode(error, PG_UNIQUE_VIOLATION)) {
         throw new ConflictException({
           message: 'An account with this email already exists.',
           code: 'AUTH_EMAIL_EXISTS',

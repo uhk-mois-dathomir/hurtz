@@ -5,8 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
-
+import { isExclusionViolation } from '../../../common/database/postgres-errors';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
@@ -14,14 +13,6 @@ import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
-
-const RESERVATION_OVERLAP_SQLSTATE = '23P01';
-
-function hasDatabaseErrorCode(error: unknown): error is { code: string } {
-  return (
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-  );
-}
 
 @Injectable()
 export class VehicleBlocksService {
@@ -79,11 +70,7 @@ export class VehicleBlocksService {
     try {
       return await this.insertVehicleBlock(vehicleId, dto, actorUserId);
     } catch (error: unknown) {
-      if (
-        error instanceof QueryFailedError &&
-        hasDatabaseErrorCode(error.driverError) &&
-        error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
-      ) {
+      if (isExclusionViolation(error)) {
         throw new ConflictException({
           message: 'Planned maintenance overlaps another block',
           code: 'MAINTENANCE_BLOCK_OVERLAP',

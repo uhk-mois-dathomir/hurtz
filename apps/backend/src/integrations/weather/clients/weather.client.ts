@@ -8,6 +8,12 @@ import {
 } from '../dto/weather-forecast-response.dto';
 
 const FORECAST_DAYS = 5;
+const DAILY_FIELDS = [
+  'weather_code',
+  'temperature_2m_min',
+  'temperature_2m_max',
+  'precipitation_probability_max',
+] as const;
 
 const openMeteoResponseSchema = z.object({
   daily: z
@@ -30,27 +36,37 @@ const openMeteoResponseSchema = z.object({
     ),
 });
 
+type OpenMeteoDaily = z.infer<typeof openMeteoResponseSchema>['daily'];
+
 @Injectable()
 export class WeatherClient {
   constructor(private readonly config: ConfigService) {}
 
   async getForecast(latitude: number, longitude: number): Promise<WeatherForecastResponseDto> {
-    const baseUrl = this.config.getOrThrow<string>('WEATHER_API_BASE_URL');
-    const url = new URL(baseUrl);
+    const url = this.buildUrl(latitude, longitude);
+    const payload = await this.fetchJson(url);
+    const parsed = openMeteoResponseSchema.safeParse(payload);
+    if (!parsed.success) {
+      throw new BadGatewayException({
+        message: 'Weather provider returned invalid data',
+        code: 'WEATHER_PROVIDER_INVALID_RESPONSE',
+      });
+    }
+
+    return { source: 'Open-Meteo', days: this.toForecastDays(parsed.data.daily) };
+  }
+
+  private buildUrl(latitude: number, longitude: number): URL {
+    const url = new URL(this.config.getOrThrow<string>('WEATHER_API_BASE_URL'));
     url.searchParams.set('latitude', String(latitude));
     url.searchParams.set('longitude', String(longitude));
-    url.searchParams.set(
-      'daily',
-      [
-        'weather_code',
-        'temperature_2m_min',
-        'temperature_2m_max',
-        'precipitation_probability_max',
-      ].join(','),
-    );
+    url.searchParams.set('daily', DAILY_FIELDS.join(','));
     url.searchParams.set('timezone', 'auto');
     url.searchParams.set('forecast_days', String(FORECAST_DAYS));
+    return url;
+  }
 
+  private async fetchJson(url: URL): Promise<unknown> {
     let response: Response;
     try {
       response = await fetch(url, {
@@ -71,9 +87,8 @@ export class WeatherClient {
       });
     }
 
-    let payload: unknown;
     try {
-      payload = await response.json();
+      return await response.json();
     } catch (error: unknown) {
       if (error instanceof SyntaxError) {
         throw new BadGatewayException({
@@ -86,18 +101,10 @@ export class WeatherClient {
         code: 'WEATHER_PROVIDER_UNREADABLE_RESPONSE',
       });
     }
-    const parsed = openMeteoResponseSchema.safeParse(payload);
-    if (!parsed.success) {
-      throw new BadGatewayException({
-        message: 'Weather provider returned invalid data',
-        code: 'WEATHER_PROVIDER_INVALID_RESPONSE',
-      });
-    }
+  }
 
-    const { daily } = parsed.data;
-    const days: WeatherForecastDayDto[] = [];
-
-    for (const [index, date] of daily.time.entries()) {
+  private toForecastDays(daily: OpenMeteoDaily): WeatherForecastDayDto[] {
+    return daily.time.map((date, index) => {
       const weatherCode = daily.weather_code[index];
       const temperatureMin = daily.temperature_2m_min[index];
       const temperatureMax = daily.temperature_2m_max[index];
@@ -115,15 +122,13 @@ export class WeatherClient {
         });
       }
 
-      days.push({
+      return {
         date,
         weatherCode,
         temperatureMin,
         temperatureMax,
         precipitationProbabilityMax,
-      });
-    }
-
-    return { source: 'Open-Meteo', days };
+      };
+    });
   }
 }

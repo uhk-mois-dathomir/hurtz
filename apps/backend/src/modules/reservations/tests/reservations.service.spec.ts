@@ -2,7 +2,10 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
-import { WriteRateLimitException } from '../../../common/security/user-write-rate-limiter';
+import {
+  UserWriteRateLimiter,
+  WriteRateLimitException,
+} from '../../../common/security/user-write-rate-limiter';
 import { BadRequestException } from '@nestjs/common';
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
@@ -79,6 +82,7 @@ describe('ReservationsService', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: ReservationsRepository, useValue: { findById: async () => reservation } },
@@ -113,6 +117,7 @@ describe('ReservationsService', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -189,6 +194,7 @@ describe('ReservationsService', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -247,6 +253,7 @@ describe('ReservationsService', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -319,6 +326,7 @@ describe('AI-approved quote revalidation', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -395,6 +403,7 @@ describe('Customer reservation paging', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
@@ -437,6 +446,7 @@ describe('advisory reservation quote', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: {} },
         {
           provide: TransactionHost,
@@ -481,7 +491,7 @@ describe('advisory reservation quote', () => {
       ],
     }).compile();
     const startAt = new Date(Date.now() + 2 * 86_400_000);
-    const quote = await moduleRef.get(ReservationsService).quote({
+    const quote = await moduleRef.get(ReservationQuoteService).quote({
       vehicleId: firstVehicle.id,
       startAt,
       endAt: new Date(startAt.getTime() + 86_400_000),
@@ -504,6 +514,7 @@ describe('shared reservation mutation budget', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         ...[
           CustomersService,
           TransactionHost,
@@ -515,6 +526,7 @@ describe('shared reservation mutation budget', () => {
       ],
     }).compile();
     const service = module.get(ReservationsService);
+    const changeService = module.get(ReservationChangeService);
     const customerUserId = 'customer';
     for (let count = 0; count < 30; count += 1) {
       await assert.rejects(
@@ -534,7 +546,7 @@ describe('shared reservation mutation budget', () => {
     await assert.rejects(() => service.cancel('booking', customerUserId), WriteRateLimitException);
     await assert.rejects(
       () =>
-        service.changeForCustomer(customerUserId, {
+        changeService.changeForCustomer(customerUserId, {
           reservationId: 'booking',
           startAt: new Date(),
           endAt: new Date(),

@@ -8,6 +8,7 @@ import { Test } from '@nestjs/testing';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { FleetService } from '../services/fleet.service';
@@ -54,6 +55,10 @@ describe('FleetService', () => {
           },
         },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
       ],
     }).compile();
 
@@ -109,6 +114,10 @@ describe('FleetService', () => {
             hasFutureConfirmedReservation: async () => true,
           },
         },
+        {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
       ],
     }).compile();
     const service = moduleRef.get(FleetService);
@@ -157,6 +166,10 @@ describe('FleetService identity integrity', () => {
           },
         },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
         {
           provide: ReservationsService,
           useValue: {
@@ -223,6 +236,10 @@ describe('FleetService booked vehicle specification changes', () => {
         },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
         {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
+        {
           provide: ReservationsService,
           useValue: { hasFutureConfirmedReservation: async () => true },
         },
@@ -257,8 +274,9 @@ describe('FleetService effective maintenance status', () => {
             listFleet: async () => vehicles,
           },
         },
+        { provide: ReservationsService, useValue: {} },
         {
-          provide: ReservationsService,
+          provide: VehicleBlocksService,
           useValue: {
             findActiveMaintenanceVehicleIds: async (ids: string[]) => {
               calls.push(ids);
@@ -288,8 +306,9 @@ describe('FleetService effective maintenance status', () => {
         { provide: TransactionHost, useValue: createTestTransactionHost({}) },
         { provide: BranchesService, useValue: {} },
         { provide: VehiclesService, useValue: { getFleetVehicleById: async () => vehicle } },
+        { provide: ReservationsService, useValue: {} },
         {
-          provide: ReservationsService,
+          provide: VehicleBlocksService,
           useValue: {
             findActiveMaintenanceVehicleIds: async () => new Set([id]),
           },

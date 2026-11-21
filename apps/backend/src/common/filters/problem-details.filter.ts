@@ -1,3 +1,4 @@
+import { getDefaultProblemCode, sendProblem } from '../http/problem-details';
 import { WriteRateLimitException } from '../security/user-write-rate-limiter';
 import {
   ArgumentsHost,
@@ -10,19 +11,6 @@ import {
 import type { Request, Response } from 'express';
 
 import { ValidationProblemException } from '../validation/validation-problem';
-
-interface ProblemDetails {
-  readonly type: string;
-  readonly title: string;
-  readonly status: number;
-  readonly detail: string;
-  readonly code: string;
-  readonly params?: Readonly<Record<string, string | number | boolean>>;
-  readonly instance: string;
-  readonly requestId?: string;
-  /** Present for request validation failures, keyed by property path. */
-  readonly errors?: Readonly<Record<string, readonly string[]>>;
-}
 
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
@@ -37,21 +25,6 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const status =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const detail = this.getDetail(exception);
-    const title = this.getTitle(status);
-
-    const body: ProblemDetails = {
-      type: 'about:blank',
-      title,
-      status,
-      detail,
-      code: this.getCode(exception, status),
-      ...(this.getParameters(exception) !== undefined
-        ? { params: this.getParameters(exception) }
-        : {}),
-      instance: request.originalUrl,
-      requestId: request.requestId,
-      ...(exception instanceof ValidationProblemException ? { errors: exception.fieldErrors } : {}),
-    };
 
     // This filter replaces Nest's default handler, which would otherwise log the
     // stack trace. Unexpected failures must stay diagnosable from the logs alone.
@@ -70,24 +43,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (exception instanceof WriteRateLimitException) {
       response.setHeader('retry-after', exception.retryAfterSeconds);
     }
-    response.status(status).type('application/problem+json').json(body);
-  }
-
-  private getTitle(status: number): string {
-    const titles: Readonly<Record<number, string>> = {
-      [HttpStatus.BAD_REQUEST]: 'Bad Request',
-      [HttpStatus.UNAUTHORIZED]: 'Unauthorized',
-      [HttpStatus.FORBIDDEN]: 'Forbidden',
-      [HttpStatus.NOT_FOUND]: 'Not Found',
-      [HttpStatus.CONFLICT]: 'Conflict',
-      [HttpStatus.TOO_MANY_REQUESTS]: 'Too Many Requests',
-    };
-    return (
-      titles[status] ??
-      (status >= Number(HttpStatus.INTERNAL_SERVER_ERROR)
-        ? 'Internal Server Error'
-        : 'Request Failed')
-    );
+    sendProblem(response, request, status, detail, {
+      code: this.getCode(exception, status),
+      params: this.getParameters(exception),
+      errors: exception instanceof ValidationProblemException ? exception.fieldErrors : undefined,
+    });
   }
 
   private getCode(exception: unknown, status: number): string {
@@ -103,18 +63,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       )
         return body.code;
     }
-    const codes: Readonly<Record<number, string>> = {
-      [HttpStatus.BAD_REQUEST]: 'BAD_REQUEST',
-      [HttpStatus.UNAUTHORIZED]: 'AUTH_REQUIRED',
-      [HttpStatus.FORBIDDEN]: 'FORBIDDEN',
-      [HttpStatus.NOT_FOUND]: 'NOT_FOUND',
-      [HttpStatus.CONFLICT]: 'CONFLICT',
-      [HttpStatus.TOO_MANY_REQUESTS]: 'RATE_LIMITED',
-    };
-    return (
-      codes[status] ??
-      (status >= Number(HttpStatus.INTERNAL_SERVER_ERROR) ? 'INTERNAL_ERROR' : 'HTTP_ERROR')
-    );
+    return getDefaultProblemCode(status);
   }
 
   private getParameters(

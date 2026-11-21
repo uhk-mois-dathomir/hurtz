@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -69,6 +70,7 @@ async function fixture(
       VehicleBlocksService,
       { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+      UserWriteRateLimiter,
       {
         provide: TransactionHost,
         useValue: createTestTransactionHost({
@@ -123,7 +125,7 @@ async function fixture(
     ],
   }).compile();
   return {
-    service: module.get(ReservationsService),
+    service: module.get(ReservationChangeService),
     reservation,
     input: {
       reservationId: reservation.id,

@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -83,6 +84,7 @@ describe('ReservationsService rental lifecycle', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -122,7 +124,7 @@ describe('ReservationsService rental lifecycle', () => {
       ],
     }).compile();
 
-    const service = moduleRef.get(ReservationsService);
+    const service = moduleRef.get(RentalLifecycleService);
     const result = await service.pickupForAdmin(reservation.id, {
       odometerKm: 10_100,
     });
@@ -154,6 +156,7 @@ describe('ReservationsService rental lifecycle', () => {
           { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
           { provide: AuditService, useValue: { record: async () => undefined } },
           { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+          UserWriteRateLimiter,
           { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
           {
             provide: BranchesService,
@@ -196,7 +199,7 @@ describe('ReservationsService rental lifecycle', () => {
         ],
       }).compile();
       const pending = moduleRef
-        .get(ReservationsService)
+        .get(RentalLifecycleService)
         .pickupForAdmin(reservation.id, { odometerKm: 10_100 });
       if (scenario.allowed) {
         assert.ok((await pending).pickupAt instanceof Date);
@@ -222,6 +225,7 @@ describe('ReservationsService rental lifecycle', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -250,7 +254,7 @@ describe('ReservationsService rental lifecycle', () => {
       ],
     }).compile();
 
-    const service = moduleRef.get(ReservationsService);
+    const service = moduleRef.get(RentalLifecycleService);
 
     await assert.rejects(
       () => service.returnForAdmin(reservation.id, { odometerKm: 10_099 }),

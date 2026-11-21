@@ -1,26 +1,44 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { ConflictException, Injectable } from '@nestjs/common';
 
 import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
-
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { VehicleEventResponseDto } from '../../vehicles/dto/vehicle-event-response.dto';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
+
+function rethrowVehicleUniqueConflict(error: unknown): never {
+  if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
+    throw new ConflictException({
+      message: 'A vehicle with this registration plate already exists.',
+      code: 'VEHICLE_PLATE_EXISTS',
+    });
+  }
+  if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
+    throw new ConflictException({
+      message: 'A vehicle with this VIN already exists.',
+      code: 'VEHICLE_VIN_EXISTS',
+    });
+  }
+  throw error;
+}
 
 @Injectable()
 export class FleetService {
   constructor(
     private readonly vehiclesService: VehiclesService,
     private readonly reservationsService: ReservationsService,
+    private readonly vehicleBlocksService: VehicleBlocksService,
     private readonly branchesService: BranchesService,
     private readonly auditService: AuditService,
   ) {}
@@ -56,7 +74,7 @@ export class FleetService {
       query.limit,
       query.includeTotal,
     );
-    const blocked = await this.reservationsService.findActiveMaintenanceVehicleIds(
+    const blocked = await this.vehicleBlocksService.findActiveMaintenanceVehicleIds(
       vehicles
         .filter((vehicle) => vehicle.status === VehicleStatus.AVAILABLE)
         .map((vehicle) => vehicle.id),
@@ -68,26 +86,14 @@ export class FleetService {
     try {
       return await this.createVehicle(dto, actorUserId);
     } catch (error: unknown) {
-      if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
-        throw new ConflictException({
-          message: 'A vehicle with this registration plate already exists.',
-          code: 'VEHICLE_PLATE_EXISTS',
-        });
-      }
-      if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
-        throw new ConflictException({
-          message: 'A vehicle with this VIN already exists.',
-          code: 'VEHICLE_VIN_EXISTS',
-        });
-      }
-      throw error;
+      rethrowVehicleUniqueConflict(error);
     }
   }
 
   async getById(id: string): Promise<FleetVehicleResponseDto> {
     const vehicle = await this.vehiclesService.getFleetVehicleById(id);
     if (vehicle.status !== VehicleStatus.AVAILABLE) return vehicle;
-    const blocked = await this.reservationsService.findActiveMaintenanceVehicleIds([id]);
+    const blocked = await this.vehicleBlocksService.findActiveMaintenanceVehicleIds([id]);
     return this.withEffectiveStatus(vehicle, blocked);
   }
 
@@ -101,7 +107,11 @@ export class FleetService {
     return vehicle;
   }
 
-  history(id: string, page = 1, limit = 100): Promise<VehicleEventResponseDto[]> {
+  history(
+    id: string,
+    page = DEFAULT_PAGE,
+    limit = MAX_PAGE_LIMIT,
+  ): Promise<VehicleEventResponseDto[]> {
     return this.vehiclesService.getHistory(id, page, limit);
   }
 
@@ -114,19 +124,7 @@ export class FleetService {
     try {
       return await this.updateVehicle(id, dto, actorUserId, source);
     } catch (error: unknown) {
-      if (isUniqueConstraintViolation(error, 'idx_vehicles_registration_plate')) {
-        throw new ConflictException({
-          message: 'A vehicle with this registration plate already exists.',
-          code: 'VEHICLE_PLATE_EXISTS',
-        });
-      }
-      if (isUniqueConstraintViolation(error, 'idx_vehicles_vin')) {
-        throw new ConflictException({
-          message: 'A vehicle with this VIN already exists.',
-          code: 'VEHICLE_VIN_EXISTS',
-        });
-      }
-      throw error;
+      rethrowVehicleUniqueConflict(error);
     }
   }
 
@@ -174,15 +172,19 @@ export class FleetService {
         code: 'VEHICLE_ODOMETER_LOCKED',
       });
     }
-    const registrationPlateChanged =
-      dto.registrationPlate !== undefined &&
-      dto.registrationPlate.trim().toUpperCase() !== vehicle.registrationPlate;
-    const vinChanged = dto.vin !== undefined && dto.vin.trim().toUpperCase() !== vehicle.vin;
-    if (
-      (registrationPlateChanged || vinChanged) &&
-      (vehicle.status === VehicleStatus.RENTED ||
-        (await this.reservationsService.hasFutureConfirmedReservation(id)))
-    ) {
+
+    // Lazily query upcoming reservations at most once across all guarded field checks.
+    let futureReservationCheck: Promise<boolean> | undefined;
+    const hasFutureReservation = (): Promise<boolean> =>
+      (futureReservationCheck ??= this.reservationsService.hasFutureConfirmedReservation(id));
+    const hasActiveOrUpcomingBookings = async (): Promise<boolean> =>
+      vehicle.status === VehicleStatus.RENTED || (await hasFutureReservation());
+
+    const identifiersChanged =
+      (dto.registrationPlate !== undefined &&
+        dto.registrationPlate.trim().toUpperCase() !== vehicle.registrationPlate) ||
+      (dto.vin !== undefined && dto.vin.trim().toUpperCase() !== vehicle.vin);
+    if (identifiersChanged && (await hasActiveOrUpcomingBookings())) {
       throw new ConflictException({
         message:
           'VIN and registration plate cannot change while the vehicle has active or upcoming rentals',
@@ -197,12 +199,7 @@ export class FleetService {
       (dto.transmission !== undefined && dto.transmission !== vehicle.transmission) ||
       (dto.fuelType !== undefined && dto.fuelType !== vehicle.fuelType) ||
       (dto.seats !== undefined && dto.seats !== vehicle.seats);
-
-    if (
-      characteristicsChanged &&
-      (vehicle.status === VehicleStatus.RENTED ||
-        (await this.reservationsService.hasFutureConfirmedReservation(id)))
-    ) {
+    if (characteristicsChanged && (await hasActiveOrUpcomingBookings())) {
       throw new ConflictException({
         message: 'Vehicle specifications cannot change during active or future bookings',
         code: 'FLEET_SPECIFICATIONS_LOCKED',
@@ -211,10 +208,7 @@ export class FleetService {
 
     if (dto.branchName !== undefined && dto.branchName.trim() !== vehicle.branchName) {
       await this.branchesService.assertActive(dto.branchName);
-      if (
-        vehicle.status === VehicleStatus.RENTED ||
-        (await this.reservationsService.hasFutureConfirmedReservation(id))
-      ) {
+      if (await hasActiveOrUpcomingBookings()) {
         throw new ConflictException({
           message: 'Vehicle with active or future bookings cannot change branches',
           code: 'FLEET_BRANCH_LOCKED',
@@ -222,14 +216,14 @@ export class FleetService {
       }
     }
 
-    if (dto.status === VehicleStatus.MAINTENANCE || dto.status === VehicleStatus.INACTIVE) {
-      const hasFutureReservation = await this.reservationsService.hasFutureConfirmedReservation(id);
-      if (hasFutureReservation) {
-        throw new ConflictException({
-          message: 'Vehicle has an active or future confirmed reservation',
-          code: 'FLEET_HAS_ACTIVE_RESERVATIONS',
-        });
-      }
+    if (
+      (dto.status === VehicleStatus.MAINTENANCE || dto.status === VehicleStatus.INACTIVE) &&
+      (await hasFutureReservation())
+    ) {
+      throw new ConflictException({
+        message: 'Vehicle has an active or future confirmed reservation',
+        code: 'FLEET_HAS_ACTIVE_RESERVATIONS',
+      });
     }
 
     const updated = await this.vehiclesService.updateFleetVehicle(id, dto, actorUserId);

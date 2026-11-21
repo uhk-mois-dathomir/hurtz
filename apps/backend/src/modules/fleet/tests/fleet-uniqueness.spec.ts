@@ -9,6 +9,7 @@ import { QueryFailedError } from 'typeorm';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { FleetService } from '../services/fleet.service';
@@ -49,6 +50,10 @@ describe('FleetService unique registration plate errors', () => {
           useValue: { hasFutureConfirmedReservation: async () => false },
         },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
       ],
     }).compile();
     await assert.rejects(
@@ -81,6 +86,10 @@ describe('FleetService unique registration plate errors', () => {
           useValue: { hasFutureConfirmedReservation: async () => false },
         },
         { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
       ],
     }).compile();
     await assert.rejects(
@@ -120,6 +129,10 @@ describe('FleetService unique registration plate errors', () => {
           useValue: { hasFutureConfirmedReservation: async () => false },
         },
         { provide: BranchesService, useValue: {} },
+        {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
       ],
     }).compile();
     await assert.rejects(
@@ -159,6 +172,10 @@ describe('FleetService unique registration plate errors', () => {
           useValue: { hasFutureConfirmedReservation: async () => false },
         },
         { provide: BranchesService, useValue: {} },
+        {
+          provide: VehicleBlocksService,
+          useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
+        },
       ],
     }).compile();
     await assert.rejects(

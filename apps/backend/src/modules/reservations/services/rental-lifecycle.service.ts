@@ -1,16 +1,15 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import {
+  findReservationForUpdateOrThrow,
+  findReservationOrThrow,
+} from '../domain/reservation-helpers';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
@@ -133,25 +132,12 @@ export class RentalLifecycleService {
     return this.getRequiredById(id);
   }
 
-  private async loadReservationForUpdate(id: string): Promise<Reservation> {
-    const reservation = await this.reservationsRepository.findByIdForUpdate(id);
-    if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return reservation;
+  private loadReservationForUpdate(id: string): Promise<Reservation> {
+    return findReservationForUpdateOrThrow(this.reservationsRepository, id);
   }
 
   private async getRequiredById(id: string): Promise<ReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
+    const reservation = await findReservationOrThrow(this.reservationsRepository, id);
     return ReservationResponseDto.fromEntity(reservation);
   }
 

@@ -45,12 +45,22 @@ import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.d
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
+import { RentalLifecycleService } from '../services/rental-lifecycle.service';
+import { ReservationChangeService } from '../services/reservation-change.service';
+import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
+import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 @ApiTags('reservations')
 @Controller('reservations')
 export class ReservationsController {
-  constructor(private readonly reservationsService: ReservationsService) {}
+  constructor(
+    private readonly reservationsService: ReservationsService,
+    private readonly quoteService: ReservationQuoteService,
+    private readonly changeService: ReservationChangeService,
+    private readonly lifecycleService: RentalLifecycleService,
+    private readonly vehicleBlocksService: VehicleBlocksService,
+  ) {}
 
   @Get('availability')
   @ApiPaginatedResponse(PublicVehicleListItemResponseDto)
@@ -110,7 +120,7 @@ export class ReservationsController {
   listMaintenance(
     @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
   ): Promise<VehicleBlockResponseDto[]> {
-    return this.reservationsService.listVehicleBlocksForAdmin(vehicleId);
+    return this.vehicleBlocksService.listVehicleBlocksForAdmin(vehicleId);
   }
 
   @Post('admin/vehicles/:vehicleId/maintenance')
@@ -123,7 +133,7 @@ export class ReservationsController {
     @Body() dto: CreateVehicleBlockDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<VehicleBlockResponseDto> {
-    return this.reservationsService.createVehicleBlockForAdmin(vehicleId, dto, user.id);
+    return this.vehicleBlocksService.createVehicleBlockForAdmin(vehicleId, dto, user.id);
   }
 
   @Delete('admin/vehicles/:vehicleId/maintenance/:blockId')
@@ -136,7 +146,7 @@ export class ReservationsController {
     @Param('blockId', ParseUUIDPipe) blockId: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    return this.reservationsService.deleteVehicleBlockForAdmin(vehicleId, blockId, user.id);
+    return this.vehicleBlocksService.deleteVehicleBlockForAdmin(vehicleId, blockId, user.id);
   }
 
   @Get()
@@ -165,7 +175,7 @@ export class ReservationsController {
   @HttpCode(200)
   @ApiOkResponse({ type: ReservationQuoteResponseDto })
   async quote(@Body() dto: CreateReservationDto): Promise<ReservationQuoteResponseDto> {
-    return ReservationQuoteResponseDto.fromQuote(await this.reservationsService.quote(dto));
+    return ReservationQuoteResponseDto.fromQuote(await this.quoteService.quote(dto));
   }
 
   @Post()
@@ -203,7 +213,7 @@ export class ReservationsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationChangeQuoteResponseDto> {
     return ReservationChangeQuoteResponseDto.fromChangeQuote(
-      await this.reservationsService.quoteChangeForCustomer(user.id, {
+      await this.changeService.quoteChangeForCustomer(user.id, {
         reservationId: id,
         startAt: dto.startAt,
         endAt: dto.endAt,
@@ -220,7 +230,7 @@ export class ReservationsController {
     @Body() dto: ChangeReservationDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.changeForCustomer(user.id, {
+    return this.changeService.changeForCustomer(user.id, {
       reservationId: id,
       startAt: dto.startAt,
       endAt: dto.endAt,
@@ -240,7 +250,7 @@ export class ReservationsController {
     @Body() dto: PickupReservationDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.pickupForAdmin(id, dto, user.id);
+    return this.lifecycleService.pickupForAdmin(id, dto, user.id);
   }
 
   @Patch('admin/:id/return')
@@ -253,7 +263,7 @@ export class ReservationsController {
     @Body() dto: ReturnReservationDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.returnForAdmin(id, dto, user.id);
+    return this.lifecycleService.returnForAdmin(id, dto, user.id);
   }
 
   @Patch('admin/:id/no-show')
@@ -265,7 +275,7 @@ export class ReservationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.markNoShowForAdmin(id, user.id);
+    return this.lifecycleService.markNoShowForAdmin(id, user.id);
   }
 
   @Patch(':id/cancel')

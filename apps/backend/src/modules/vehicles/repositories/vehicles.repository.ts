@@ -3,9 +3,10 @@ import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-t
 import { Injectable } from '@nestjs/common';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 
-import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
+import { ReservationStatus } from '../../reservations/entities/reservation.entity';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
 import { Vehicle, VehicleStatus } from '../entities/vehicle.entity';
+import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 
 const VEHICLE_SELECT = [
   'vehicle.id',
@@ -30,6 +31,11 @@ const VEHICLE_SELECT = [
   'vehicle.updatedAt',
 ] as const;
 
+interface AvailabilityInterval {
+  readonly startAt: Date;
+  readonly endAt: Date;
+}
+
 export interface FleetStats {
   readonly totalVehicles: number;
   readonly availableVehicles: number;
@@ -48,15 +54,17 @@ export class VehiclesRepository {
 
   private buildPublicSearchQuery(
     query: SearchVehiclesQueryDto,
-    interval?: { readonly startAt: Date; readonly endAt: Date },
+    interval?: AvailabilityInterval,
+    now = new Date(),
   ): SelectQueryBuilder<Vehicle> {
     const plannedBranchId =
       interval === undefined
         ? 'vehicle."branchId"'
         : `COALESCE((SELECT previous."returnBranchId" FROM reservations previous
-      WHERE previous."vehicleId" = vehicle.id AND previous.status = 'CONFIRMED' AND previous."endAt" <= :startAt
+      WHERE previous."vehicleId" = vehicle.id AND previous.status = :confirmedStatus AND previous."endAt" <= :startAt
       ORDER BY previous."endAt" DESC LIMIT 1), vehicle."branchId")`;
     const plannedBranchName = `(SELECT planned.name FROM branches planned WHERE planned.id = ${plannedBranchId})`;
+
     const qb = this.repository
       .createQueryBuilder('vehicle')
       .select([...VEHICLE_SELECT])
@@ -69,12 +77,29 @@ export class VehiclesRepository {
       );
 
     if (interval !== undefined) {
-      const { startAt, endAt } = interval;
-      qb.addSelect(plannedBranchId, 'planned_branch_id').addSelect(
-        plannedBranchName,
-        'planned_branch_name',
-      );
-      qb.andWhere(
+      this.applyAvailability(qb, plannedBranchId, plannedBranchName, interval, now);
+    }
+    this.applyFilters(qb, query, plannedBranchName);
+
+    return qb;
+  }
+
+  /**
+   * Availability predicates intentionally mirror ReservationsRepository.hasOverlap,
+   * ReservationsRepository.hasOverdueOpenRental, and VehicleBlocksRepository.hasOverlap
+   * so catalog search and booking enforce identical availability rules.
+   */
+  private applyAvailability(
+    qb: SelectQueryBuilder<Vehicle>,
+    plannedBranchId: string,
+    plannedBranchName: string,
+    interval: AvailabilityInterval,
+    now: Date,
+  ): void {
+    const { startAt, endAt } = interval;
+    qb.addSelect(plannedBranchId, 'planned_branch_id')
+      .addSelect(plannedBranchName, 'planned_branch_name')
+      .andWhere(
         `NOT EXISTS (
         SELECT 1 FROM reservations r
         WHERE r."vehicleId" = vehicle.id
@@ -82,28 +107,33 @@ export class VehiclesRepository {
           AND LEAST(r."startAt", r."pickupAt") < :endAt
           AND r."endAt" > :startAt
       )`,
-        { confirmedStatus: 'CONFIRMED', startAt, endAt },
+        { confirmedStatus: ReservationStatus.CONFIRMED, startAt, endAt },
       )
-        .andWhere(
-          `NOT EXISTS (
+      .andWhere(
+        `NOT EXISTS (
         SELECT 1 FROM vehicle_blocks b
         WHERE b."vehicleId" = vehicle.id
           AND b."startAt" < :endAt
           AND b."endAt" > :startAt
       )`,
-        )
-        .andWhere(
-          `NOT EXISTS (
+      )
+      .andWhere(
+        `NOT EXISTS (
         SELECT 1 FROM reservations overdue
         WHERE overdue."vehicleId" = vehicle.id
           AND overdue."pickupAt" IS NOT NULL
           AND overdue."returnAt" IS NULL
           AND overdue."endAt" <= :now
       )`,
-          { now: new Date() },
-        );
-    }
+        { now },
+      );
+  }
 
+  private applyFilters(
+    qb: SelectQueryBuilder<Vehicle>,
+    query: SearchVehiclesQueryDto,
+    plannedBranchName: string,
+  ): void {
     const searchText = query.query?.trim();
     if (searchText) {
       qb.andWhere("(vehicle.make || ' ' || vehicle.model) ILIKE :searchText", {
@@ -125,11 +155,10 @@ export class VehiclesRepository {
     if (query.maxDailyRate !== undefined) {
       qb.andWhere('vehicle.dailyRate <= :maxDailyRate', { maxDailyRate: query.maxDailyRate });
     }
-    if (query.branch?.trim()) {
-      qb.andWhere(`${plannedBranchName} = :branch`, { branch: query.branch.trim() });
+    const branch = query.branch?.trim();
+    if (branch) {
+      qb.andWhere(`${plannedBranchName} = :branch`, { branch });
     }
-
-    return qb;
   }
 
   countSearch(query: SearchVehiclesQueryDto): Promise<number> {
@@ -150,7 +179,7 @@ export class VehiclesRepository {
   }
 
   countAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<number> {
-    return this.buildPublicSearchQuery(query, { startAt, endAt }).getCount();
+    return this.buildPublicSearchQuery(query, { startAt, endAt }, new Date()).getCount();
   }
 
   async findAvailable(
@@ -158,7 +187,7 @@ export class VehiclesRepository {
     startAt: Date,
     endAt: Date,
   ): Promise<Vehicle[]> {
-    const result = await this.buildPublicSearchQuery(query, { startAt, endAt })
+    const result = await this.buildPublicSearchQuery(query, { startAt, endAt }, new Date())
       .orderBy('vehicle.dailyRate', 'ASC')
       .addOrderBy('vehicle.id', 'ASC')
       .skip((query.page - 1) * query.limit)

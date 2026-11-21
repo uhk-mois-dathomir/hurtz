@@ -37,6 +37,12 @@ import { VehicleBlocksService } from './services/vehicle-blocks.service';
     VehicleBlocksService,
     ReservationsService,
   ],
-  exports: [ReservationsService],
+  exports: [
+    ReservationsService,
+    ReservationQuoteService,
+    ReservationChangeService,
+    RentalLifecycleService,
+    VehicleBlocksService,
+  ],
 })
 export class ReservationsModule {}

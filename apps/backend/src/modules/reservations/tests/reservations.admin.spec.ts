@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { CustomersService } from '../../customers/services/customers.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -82,6 +83,7 @@ describe('ReservationsService admin operations', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -117,7 +119,7 @@ describe('ReservationsService admin operations', () => {
       ],
     }).compile();
 
-    const service = moduleRef.get(ReservationsService);
+    const service = moduleRef.get(RentalLifecycleService);
     const result = await service.markNoShowForAdmin(reservation.id);
 
     assert.equal(result.status, ReservationStatus.NO_SHOW);
@@ -136,6 +138,7 @@ describe('ReservationsService admin operations', () => {
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -169,7 +172,7 @@ describe('ReservationsService admin operations', () => {
       ],
     }).compile();
 
-    const service = moduleRef.get(ReservationsService);
+    const service = moduleRef.get(RentalLifecycleService);
 
     await assert.rejects(() => service.markNoShowForAdmin(reservation.id), ConflictException);
   });
@@ -197,6 +200,7 @@ describe('ReservationsService admin audit', () => {
         VehicleBlocksService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
@@ -249,7 +253,7 @@ describe('ReservationsService admin audit', () => {
     }).compile();
 
     const result = await moduleRef
-      .get(ReservationsService)
+      .get(RentalLifecycleService)
       .markNoShowForAdmin(reservation.id, actorUserId);
     assert.equal(result.status, ReservationStatus.NO_SHOW);
     assert.deepEqual(events, ['begin', 'save', 'audit', 'commit']);
@@ -282,6 +286,7 @@ describe('ReservationsService admin audit', () => {
         VehicleBlocksService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
@@ -326,7 +331,7 @@ describe('ReservationsService admin audit', () => {
     }).compile();
 
     await assert.rejects(
-      () => moduleRef.get(ReservationsService).markNoShowForAdmin(reservation.id, actorUserId),
+      () => moduleRef.get(RentalLifecycleService).markNoShowForAdmin(reservation.id, actorUserId),
       /Audit unavailable/,
     );
     assert.equal(reservation.status, ReservationStatus.CONFIRMED);

@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
-import { MAX_PAGE } from '../../../common/dto/pagination';
+import {
+  DEFAULT_PAGE,
+  DEFAULT_PAGE_LIMIT,
+  MAX_PAGE,
+  MAX_PAGE_LIMIT,
+} from '../../../common/dto/pagination';
 import { AdminService } from '../../admin/services/admin.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { FleetService } from '../../fleet/services/fleet.service';
@@ -16,24 +21,19 @@ import {
 } from '../../vehicles/entities/vehicle.entity';
 import { VehicleImagesService } from '../../vehicles/services/vehicle-images.service';
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
+import { emptyObjectInput, MCP_ANNOTATIONS } from './mcp-tool-helpers';
 import type { McpExecutionResult } from './mcp.service';
 
 // Mirrors ReplaceVehicleImagesDto and the vehicle_images CHECK constraints.
 const MAX_VEHICLE_IMAGES = 20;
 const MAX_IMAGE_URL_LENGTH = 2048;
 const MAX_IMAGE_DESCRIPTION_LENGTH = 240;
-const MAX_ADMIN_PAGE_SIZE = 100;
-const DEFAULT_ADMIN_PAGE_SIZE = 50;
-
-const READ_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true };
-const WRITE_ANNOTATIONS = { readOnlyHint: false, destructiveHint: true, idempotentHint: true };
 
 const pageFields = {
-  page: z.number().int().min(1).max(MAX_PAGE).default(1),
-  limit: z.number().int().min(1).max(MAX_ADMIN_PAGE_SIZE).default(DEFAULT_ADMIN_PAGE_SIZE),
+  page: z.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
+  limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
 };
 
-const emptyInput = z.object({}).strict();
 const vehicleIdInput = z.object({ vehicleId: z.uuid() }).strict();
 const reservationIdInput = z.object({ reservationId: z.uuid() }).strict();
 const fleetListInput = z
@@ -183,7 +183,10 @@ export class AdminMcpTools {
         {
           description: tool.description,
           inputSchema: tool.inputSchema,
-          annotations: tool.access === 'write' ? WRITE_ANNOTATIONS : READ_ANNOTATIONS,
+          annotations:
+            tool.access === 'write'
+              ? MCP_ANNOTATIONS.writeDestructiveIdempotent
+              : MCP_ANNOTATIONS.readOnlyIdempotent,
         },
         (input) => callTool(tool.name, input),
       );
@@ -198,7 +201,7 @@ export class AdminMcpTools {
         access: 'read',
         description:
           'Read fleet and reservation statistics shown on the Hurtz admin dashboard. Read-only.',
-        inputSchema: emptyInput,
+        inputSchema: emptyObjectInput,
         run: async () => ({ dashboard: await this.adminService.getDashboard() }),
       }),
       defineAdminTool({

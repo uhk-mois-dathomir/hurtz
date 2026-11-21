@@ -17,6 +17,8 @@ import { BranchesService } from '../../branches/services/branches.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
 import { UserRole } from '../../auth/entities/user.entity';
+import { ReservationChangeService } from '../../reservations/services/reservation-change.service';
+import { ReservationQuoteService } from '../../reservations/services/reservation-quote.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 
 import { CustomersService } from '../../customers/services/customers.service';
@@ -65,6 +67,8 @@ async function setup(
       { provide: CustomersService, useValue: options.customers ?? {} },
       { provide: PaymentsService, useValue: options.payments ?? {} },
       { provide: ReservationsService, useValue: reservations },
+      { provide: ReservationQuoteService, useValue: reservations },
+      { provide: ReservationChangeService, useValue: reservations },
       { provide: BranchesService, useValue: options.branches ?? {} },
       { provide: VehiclesService, useValue: options.vehicles ?? {} },
       {

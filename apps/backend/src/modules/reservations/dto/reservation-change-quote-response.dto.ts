@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 import { ReservationQuoteResponseDto } from './reservation-quote-response.dto';
-import type { ReservationChangeQuote } from '../services/reservations.service';
+import type { ReservationChangeQuote } from '../services/reservation-change.service';
 
 /** The quote for moving an existing rental, alongside the terms it replaces. */
 export class ReservationChangeQuoteResponseDto extends ReservationQuoteResponseDto {

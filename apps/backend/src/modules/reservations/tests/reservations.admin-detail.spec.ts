@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
@@ -78,6 +79,7 @@ async function createService(findById: () => Promise<unknown>): Promise<Reservat
       { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
       { provide: AuditService, useValue: { record: async () => undefined } },
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+      UserWriteRateLimiter,
       { provide: CustomersService, useValue: {} },
       { provide: TransactionHost, useValue: createTestTransactionHost({}) },
       { provide: ReservationsRepository, useValue: { findById } },

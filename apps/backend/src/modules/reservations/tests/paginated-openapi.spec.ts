@@ -15,7 +15,11 @@ import { FleetService } from '../../fleet/services/fleet.service';
 import { VehiclesController } from '../../vehicles/controllers/vehicles.controller';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ReservationsController } from '../controllers/reservations.controller';
+import { RentalLifecycleService } from '../services/rental-lifecycle.service';
+import { ReservationChangeService } from '../services/reservation-change.service';
+import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
+import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 describe('OpenAPI pagination contracts', () => {
   it('registers the exact item DTO for every paginated list', async () => {
@@ -32,6 +36,10 @@ describe('OpenAPI pagination contracts', () => {
         { provide: VehiclesService, useValue: {} },
         { provide: FleetService, useValue: {} },
         { provide: ReservationsService, useValue: {} },
+        { provide: ReservationQuoteService, useValue: {} },
+        { provide: ReservationChangeService, useValue: {} },
+        { provide: RentalLifecycleService, useValue: {} },
+        { provide: VehicleBlocksService, useValue: {} },
         { provide: AuditService, useValue: {} },
         { provide: AuthGuard, useValue: { canActivate: () => true } },
         { provide: RolesGuard, useValue: { canActivate: () => true } },

@@ -7,7 +7,7 @@ import { AuditService } from '../../audit/services/audit.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
-import { ReservationsService } from '../../reservations/services/reservations.service';
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import { VehicleServiceRecordsRepository } from '../repositories/vehicle-service-records.repository';
 import { CreateVehicleServiceRecordDto } from '../dto/create-vehicle-service-record.dto';
 import { VehicleServiceRecordResponseDto } from '../dto/vehicle-service-record-response.dto';
@@ -16,7 +16,7 @@ export class VehicleServiceRecordsService {
   constructor(
     private readonly records: VehicleServiceRecordsRepository,
     private readonly vehicles: VehiclesService,
-    private readonly reservations: ReservationsService,
+    private readonly vehicleBlocks: VehicleBlocksService,
     private readonly audit: AuditService,
   ) {}
   async list(
@@ -88,7 +88,7 @@ export class VehicleServiceRecordsService {
         code: 'SERVICE_VEHICLE_RENTED',
       });
     if (input.vehicleBlockId !== undefined) {
-      const block = await this.reservations.getVehicleBlockForServiceRecord(
+      const block = await this.vehicleBlocks.getVehicleBlockForServiceRecord(
         vehicleId,
         input.vehicleBlockId,
       );
