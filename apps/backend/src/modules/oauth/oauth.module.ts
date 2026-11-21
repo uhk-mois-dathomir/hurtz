@@ -1,9 +1,8 @@
 import { Module } from '@nestjs/common';
-
-import { ConnectedAppsController } from './controllers/connected-apps.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from '../auth/auth.module';
+import { ConnectedAppsController } from './controllers/connected-apps.controller';
 import { OAuthClient } from './entities/oauth-client.entity';
 import { OAuthGrant } from './entities/oauth-grant.entity';
 import { OAuthRepository } from './repositories/oauth.repository';

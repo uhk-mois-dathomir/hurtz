@@ -280,11 +280,8 @@ export class OAuthService {
     ) {
       throw new UnauthorizedException('Invalid token');
     }
-    const [user, version] = await Promise.all([
-      this.auth.findActiveUser(grant.userId),
-      this.auth.getActiveCredentialVersion(grant.userId),
-    ]);
-    if (user === null || version === null || version !== grant.authVersion) {
+    const user = await this.auth.findActiveUser(grant.userId, grant.authVersion);
+    if (user === null) {
       throw new UnauthorizedException('Token has been revoked');
     }
     return {

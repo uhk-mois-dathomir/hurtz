@@ -283,6 +283,7 @@ export class ReservationsRepository {
     now: Date,
     page = DEFAULT_PAGE,
     limit = MAX_PAGE_LIMIT,
+    includeTotal = true,
   ): Promise<Reservation[]> {
     return this.repository
       .createQueryBuilder('reservation')
@@ -294,7 +295,7 @@ export class ReservationsRepository {
       .orderBy('reservation.endAt', 'ASC')
       .addOrderBy('reservation.id', 'ASC')
       .skip((page - 1) * limit)
-      .take(limit)
+      .take(limit + (includeTotal ? 0 : 1))
       .getMany();
   }
 

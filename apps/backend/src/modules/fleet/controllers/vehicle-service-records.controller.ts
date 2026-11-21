@@ -13,6 +13,7 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -24,7 +25,7 @@ import { VehicleServiceRecordResponseDto } from '../dto/vehicle-service-record-r
 import { VehicleServiceRecordsService } from '../services/vehicle-service-records.service';
 
 @ApiTags('fleet service history')
-@ApiCookieAuth('hurtz-session')
+@ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 @Controller('fleet/:vehicleId/service-records')

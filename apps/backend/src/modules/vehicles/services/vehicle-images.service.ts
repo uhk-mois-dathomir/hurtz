@@ -4,19 +4,9 @@ import { Injectable } from '@nestjs/common';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { ReplaceVehicleImagesDto, VehicleImageResponseDto } from '../dto/vehicle-images.dto';
-import type { VehicleImage } from '../entities/vehicle-image.entity';
 import { VehicleImagesRepository } from '../repositories/vehicle-images.repository';
 import { VehiclesRepository } from '../repositories/vehicles.repository';
 import { vehicleNotFoundException } from './vehicles.service';
-
-function toResponse(image: VehicleImage): VehicleImageResponseDto {
-  return {
-    id: image.id,
-    url: image.url,
-    description: image.description,
-    position: image.position,
-  };
-}
 
 @Injectable()
 export class VehicleImagesService {
@@ -31,7 +21,7 @@ export class VehicleImagesService {
       ? await this.vehicles.findById(vehicleId)
       : await this.vehicles.findPublicById(vehicleId);
     if (vehicle === null) throw vehicleNotFoundException();
-    return (await this.images.list(vehicleId)).map(toResponse);
+    return (await this.images.list(vehicleId)).map(VehicleImageResponseDto.fromEntity);
   }
 
   @Transactional()
@@ -53,6 +43,6 @@ export class VehicleImagesService {
       entityId: vehicleId,
       metadata: { imageCount: images.length },
     });
-    return images.map(toResponse);
+    return images.map(VehicleImageResponseDto.fromEntity);
   }
 }

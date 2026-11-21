@@ -59,12 +59,14 @@ export class FleetService {
     id: string,
     page: number,
     limit: number,
+    includeTotal = true,
   ): Promise<PaginatedResponseDto<VehicleEventResponseDto>> {
     return loadPage(
-      () => this.history(id, page, limit),
+      () => this.history(id, page, limit, includeTotal),
       () => this.vehiclesService.countHistory(id),
       page,
       limit,
+      includeTotal,
     );
   }
 
@@ -111,8 +113,9 @@ export class FleetService {
     id: string,
     page = DEFAULT_PAGE,
     limit = MAX_PAGE_LIMIT,
+    includeTotal = true,
   ): Promise<VehicleEventResponseDto[]> {
-    return this.vehiclesService.getHistory(id, page, limit);
+    return this.vehiclesService.getHistory(id, page, limit, includeTotal);
   }
 
   async update(

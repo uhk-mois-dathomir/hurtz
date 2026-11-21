@@ -1,5 +1,4 @@
-import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -62,7 +61,6 @@ function rentalWindowReferenceTime(reservation: Reservation, isPickedUp: boolean
 @Injectable()
 export class ReservationChangeService {
   constructor(
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
@@ -73,13 +71,12 @@ export class ReservationChangeService {
     private readonly auditService: AuditService,
   ) {}
 
+  @Transactional()
   async quoteChangeForCustomer(
     customerUserId: string,
     input: ReservationChangeInput,
   ): Promise<ReservationChangeQuote> {
-    return this.txHost.withTransaction(
-      async () => (await this.prepareChange(customerUserId, input)).quote,
-    );
+    return (await this.prepareChange(customerUserId, input)).quote;
   }
 
   async changeForCustomer(

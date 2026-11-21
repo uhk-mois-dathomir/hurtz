@@ -44,11 +44,6 @@ export class AuditService {
     );
   }
 
-  async list(query: AuditLogsQueryDto): Promise<AuditLogResponseDto[]> {
-    const logs = await this.auditRepository.list(parseAuditLogsFilter(query));
-    return logs.map(AuditLogResponseDto.fromEntity);
-  }
-
   record(input: CreateAuditLogInput): Promise<void> {
     return this.auditRepository.create(input);
   }

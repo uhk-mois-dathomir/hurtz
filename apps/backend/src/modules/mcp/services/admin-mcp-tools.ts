@@ -8,11 +8,17 @@ import {
   MAX_PAGE,
   MAX_PAGE_LIMIT,
 } from '../../../common/dto/pagination';
+import { MAX_MONEY_AMOUNT } from '../../../common/validation/money';
 import { AdminService } from '../../admin/services/admin.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { FleetService } from '../../fleet/services/fleet.service';
 import { ReservationStatus } from '../../reservations/entities/reservation.entity';
 import { ReservationsService } from '../../reservations/services/reservations.service';
+import {
+  MAX_IMAGE_DESCRIPTION_LENGTH,
+  MAX_IMAGE_URL_LENGTH,
+  MAX_VEHICLE_IMAGES,
+} from '../../vehicles/dto/vehicle-images.dto';
 import {
   FuelType,
   Transmission,
@@ -23,11 +29,6 @@ import { VehicleImagesService } from '../../vehicles/services/vehicle-images.ser
 import { normalizeVin, VIN_PATTERN } from '../../vehicles/validation/vin';
 import { emptyObjectInput, MCP_ANNOTATIONS } from './mcp-tool-helpers';
 import type { McpExecutionResult } from './mcp.service';
-
-// Mirrors ReplaceVehicleImagesDto and the vehicle_images CHECK constraints.
-const MAX_VEHICLE_IMAGES = 20;
-const MAX_IMAGE_URL_LENGTH = 2048;
-const MAX_IMAGE_DESCRIPTION_LENGTH = 240;
 
 const pageFields = {
   page: z.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
@@ -88,7 +89,7 @@ const updateFleetVehicleInput = vehicleIdInput
     transmission: z.enum(Transmission).optional(),
     fuelType: z.enum(FuelType).optional(),
     seats: z.number().int().min(1).max(20).optional(),
-    dailyRate: z.number().min(0).max(99_999_999.99).multipleOf(0.01).optional(),
+    dailyRate: z.number().min(0).max(MAX_MONEY_AMOUNT).multipleOf(0.01).optional(),
     branchName: z.string().min(1).max(120).optional(),
     odometerKm: z.number().int().min(0).max(2_147_483_647).optional(),
     // RENTED belongs to the reservation pick-up/return workflow.

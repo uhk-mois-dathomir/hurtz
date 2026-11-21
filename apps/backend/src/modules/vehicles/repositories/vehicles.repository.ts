@@ -211,6 +211,7 @@ export class VehiclesRepository {
   async findPublicById(id: string): Promise<Vehicle | null> {
     return this.repository
       .createQueryBuilder('vehicle')
+      .select([...VEHICLE_SELECT])
       .where('vehicle.id = :id', { id })
       .andWhere('vehicle.isActive = true')
       .andWhere('vehicle.status NOT IN (:...unavailableStatuses)', {

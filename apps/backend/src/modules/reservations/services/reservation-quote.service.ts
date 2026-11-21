@@ -1,5 +1,5 @@
-import { TransactionHost } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
+import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -35,7 +35,6 @@ export interface PrepareQuoteInput {
 @Injectable()
 export class ReservationQuoteService {
   constructor(
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
@@ -56,18 +55,22 @@ export class ReservationQuoteService {
       getBusinessTimeZone(this.config),
       new Date(),
     );
-    // A quote is advisory. Booking revalidates these rules under the vehicle lock.
-    return this.txHost.withTransaction({ isolationLevel: 'REPEATABLE READ' }, () =>
-      this.prepareQuote({
-        vehicleId: input.vehicleId,
-        startAt: input.startAt,
-        endAt: input.endAt,
-        rentalDays,
-        pickupBranchId: input.pickupBranchId,
-        returnBranchId: input.returnBranchId,
-        lockStrategy: 'read',
-      }),
-    );
+    return this.prepareAdvisoryQuote({
+      vehicleId: input.vehicleId,
+      startAt: input.startAt,
+      endAt: input.endAt,
+      rentalDays,
+      pickupBranchId: input.pickupBranchId,
+      returnBranchId: input.returnBranchId,
+    });
+  }
+
+  /** A quote is advisory. Booking revalidates these rules under the vehicle lock. */
+  @Transactional<TransactionalAdapterTypeOrm>({ isolationLevel: 'REPEATABLE READ' })
+  private prepareAdvisoryQuote(
+    input: Omit<PrepareQuoteInput, 'lockStrategy'>,
+  ): Promise<ReservationQuote> {
+    return this.prepareQuote({ ...input, lockStrategy: 'read' });
   }
 
   async prepareQuote(input: PrepareQuoteInput): Promise<ReservationQuote> {

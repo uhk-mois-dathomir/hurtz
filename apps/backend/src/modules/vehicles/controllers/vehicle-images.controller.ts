@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Put, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -23,7 +24,7 @@ export class PublicVehicleImagesController {
 }
 
 @ApiTags('fleet')
-@ApiCookieAuth('hurtz-session')
+@ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 @Controller('fleet')

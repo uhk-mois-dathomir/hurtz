@@ -1,5 +1,6 @@
+import { Check, Column, Entity, ForeignKey, PrimaryColumn } from 'typeorm';
+
 import type { DriverLicenseCategory } from '../types/driver-license-category';
-import { Check, Column, Entity, PrimaryColumn, ForeignKey } from 'typeorm';
 
 @Entity({ name: 'customer_profiles' })
 @Check('chk_customer_birth_date', '"dateOfBirth" <= (CURRENT_TIMESTAMP AT TIME ZONE \'UTC\')::date')
@@ -24,11 +25,22 @@ export class CustomerProfile {
   })
   @PrimaryColumn({ type: 'uuid' })
   userId!: string;
-  @Column({ type: 'date', nullable: true }) dateOfBirth!: string | null;
-  @Column({ type: 'varchar', length: 32, nullable: true }) phone!: string | null;
-  @Column({ type: 'varchar', length: 40, nullable: true }) driverLicenseNumber!: string | null;
-  @Column({ type: 'date', nullable: true }) driverLicenseValidUntil!: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  dateOfBirth!: string | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  phone!: string | null;
+
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  driverLicenseNumber!: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  driverLicenseValidUntil!: string | null;
+
   @Column({ type: 'varchar', length: 4, array: true, default: () => "'{}'" })
   driverLicenseCategories!: DriverLicenseCategory[];
-  @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' }) updatedAt!: Date;
+
+  @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
+  updatedAt!: Date;
 }

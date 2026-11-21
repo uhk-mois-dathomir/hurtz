@@ -44,15 +44,6 @@ function sessionRequiredException(): UnauthorizedException {
   });
 }
 
-function toAuthenticatedUser(user: User): AuthenticatedUser {
-  return {
-    id: user.id,
-    fullName: user.fullName,
-    email: user.email,
-    role: user.role,
-  };
-}
-
 @Injectable()
 export class AuthService {
   constructor(
@@ -89,7 +80,7 @@ export class AuthService {
   }
 
   async authenticateCredentials(email: string, password: string): Promise<AuthenticatedUser> {
-    return toAuthenticatedUser(await this.verifyEmailAndPassword(email, password));
+    return AuthUserResponseDto.fromEntity(await this.verifyEmailAndPassword(email, password));
   }
 
   async getActiveCredentialVersion(userId: string): Promise<number | null> {
@@ -97,10 +88,19 @@ export class AuthService {
     return user !== null && user.isActive ? user.authVersion : null;
   }
 
-  async findActiveUser(userId: string): Promise<AuthenticatedUser | null> {
+  async findActiveUser(
+    userId: string,
+    requiredAuthVersion?: number | null,
+  ): Promise<AuthenticatedUser | null> {
     const user = await this.usersRepository.findById(userId);
-    if (user === null || !user.isActive) return null;
-    return toAuthenticatedUser(user);
+    if (
+      user === null ||
+      !user.isActive ||
+      (requiredAuthVersion !== undefined && user.authVersion !== requiredAuthVersion)
+    ) {
+      return null;
+    }
+    return AuthUserResponseDto.fromEntity(user);
   }
 
   async authenticate(sessionToken: string): Promise<AuthenticatedUser> {
@@ -114,7 +114,7 @@ export class AuthService {
       throw sessionRequiredException();
     }
 
-    return toAuthenticatedUser(session.user);
+    return AuthUserResponseDto.fromEntity(session.user);
   }
 
   @Transactional()

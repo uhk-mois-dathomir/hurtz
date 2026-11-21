@@ -1,5 +1,3 @@
-import { getDefaultProblemCode, sendProblem } from '../http/problem-details';
-import { WriteRateLimitException } from '../security/user-write-rate-limiter';
 import {
   ArgumentsHost,
   Catch,
@@ -10,6 +8,8 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+import { getDefaultProblemCode, sendProblem } from '../http/problem-details';
+import { WriteRateLimitException } from '../security/user-write-rate-limiter';
 import { ValidationProblemException } from '../validation/validation-problem';
 
 @Catch()
@@ -21,14 +21,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const response = http.getResponse<Response>();
     const request = http.getRequest<Request>();
 
-    const internalServerError: number = HttpStatus.INTERNAL_SERVER_ERROR;
     const status =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const detail = this.getDetail(exception);
 
     // This filter replaces Nest's default handler, which would otherwise log the
     // stack trace. Unexpected failures must stay diagnosable from the logs alone.
-    if (status >= internalServerError) {
+    if (status >= Number(HttpStatus.INTERNAL_SERVER_ERROR)) {
       this.logger.error(
         JSON.stringify({
           requestId: request.requestId,

@@ -10,6 +10,7 @@ import {
   getDatabaseConstraintName,
   isUniqueConstraintViolation,
 } from '../../../common/database/postgres-errors';
+import { DEFAULT_BUSINESS_TIME_ZONE } from '../../../common/time/time-zone';
 import { assertCoordinates } from '../../../common/validation/coordinates';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
@@ -18,8 +19,6 @@ import { BranchResponseDto } from '../dto/branch-response.dto';
 import { CreateBranchDto } from '../dto/create-branch.dto';
 import { UpdateBranchDto } from '../dto/update-branch.dto';
 import { BranchesRepository } from '../repositories/branches.repository';
-
-const DEFAULT_BRANCH_TIME_ZONE = 'Europe/Prague';
 
 function branchNotFoundException(): NotFoundException {
   return new NotFoundException({ message: 'Branch not found', code: 'BRANCH_NOT_FOUND' });
@@ -107,7 +106,7 @@ export class BranchesService {
     validateOpeningHours(dto.openingHours ?? null);
     branch.openingHours = dto.openingHours ?? null;
     branch.afterHoursReturnInstructions = dto.afterHoursReturnInstructions?.trim() ?? null;
-    branch.timeZone = dto.timeZone ?? DEFAULT_BRANCH_TIME_ZONE;
+    branch.timeZone = dto.timeZone ?? DEFAULT_BUSINESS_TIME_ZONE;
     branch.address = dto.address?.trim() ?? null;
     branch.latitude = dto.latitude ?? null;
     branch.longitude = dto.longitude ?? null;

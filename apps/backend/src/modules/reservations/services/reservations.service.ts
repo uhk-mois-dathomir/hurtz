@@ -5,7 +5,6 @@ import { ConfigService } from '@nestjs/config';
 
 import { isExclusionViolation } from '../../../common/database/postgres-errors';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
-import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
 import { sha256Hex } from '../../../common/security/hash';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { getBusinessTimeZone, getLocalDayBounds } from '../../../common/time/time-zone';
@@ -59,8 +58,6 @@ export interface ReservationPaymentContext {
   readonly currency: string;
   readonly totalPrice: number;
   readonly canCollectPayment: boolean;
-  readonly isCompleted: boolean;
-  readonly customerUserId: string | null;
 }
 
 function reservationRequestHash(input: CreateReservationInput): string {
@@ -157,16 +154,18 @@ export class ReservationsService {
   async findOverdueRentalsForAdminPage(
     page: number,
     limit: number,
+    includeTotal = true,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     const now = new Date();
     return loadPage(
       async () =>
-        (await this.reservationsRepository.findOverdueRentals(now, page, limit)).map(
+        (await this.reservationsRepository.findOverdueRentals(now, page, limit, includeTotal)).map(
           ReservationResponseDto.fromEntity,
         ),
       () => this.reservationsRepository.countOverdueRentals(now),
       page,
       limit,
+      includeTotal,
     );
   }
 
@@ -257,21 +256,6 @@ export class ReservationsService {
     return this.reservationsRepository.hasFutureConfirmedReservation(vehicleId, new Date());
   }
 
-  async findForAdmin(query: AdminReservationsQueryDto): Promise<ReservationResponseDto[]> {
-    const filter = parseAdminReservationsFilter(query);
-    const reservations = await this.reservationsRepository.findForAdmin(filter);
-    return reservations.map(ReservationResponseDto.fromEntity);
-  }
-
-  async findOverdueRentalsForAdmin(
-    page = DEFAULT_PAGE,
-    limit = MAX_PAGE_LIMIT,
-  ): Promise<ReservationResponseDto[]> {
-    return (await this.reservationsRepository.findOverdueRentals(new Date(), page, limit)).map(
-      ReservationResponseDto.fromEntity,
-    );
-  }
-
   getAdminStats(): Promise<ReservationAdminStats> {
     const timeZone = getBusinessTimeZone(this.config);
     const { start, end } = getLocalDayBounds(new Date(), timeZone);
@@ -317,8 +301,6 @@ export class ReservationsService {
       canCollectPayment:
         reservation.status !== ReservationStatus.CANCELLED &&
         reservation.status !== ReservationStatus.NO_SHOW,
-      customerUserId: reservation.customerUserId,
-      isCompleted: reservation.status === ReservationStatus.COMPLETED,
     };
   }
 

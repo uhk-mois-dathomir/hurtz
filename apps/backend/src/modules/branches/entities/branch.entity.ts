@@ -1,8 +1,8 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn, Unique, Check } from 'typeorm';
-
-import type { BranchOpeningHours } from '../domain/opening-hours';
+import { Check, Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 import { nullableNumericTransformer } from '../../../common/database/numeric.transformer';
+import { DEFAULT_BUSINESS_TIME_ZONE } from '../../../common/time/time-zone';
+import type { BranchOpeningHours } from '../domain/opening-hours';
 
 @Entity({ name: 'branches' })
 @Check('chk_branch_time_zone', 'valid_branch_time_zone("timeZone")')
@@ -18,12 +18,6 @@ import { nullableNumericTransformer } from '../../../common/database/numeric.tra
   "(((latitude IS NULL) = (longitude IS NULL)) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)))",
 )
 export class Branch {
-  @Column({ type: 'varchar', length: 1000, nullable: true })
-  afterHoursReturnInstructions!: string | null;
-
-  @Column({ type: 'jsonb', nullable: true }) openingHours!: BranchOpeningHours[] | null;
-  @Column({ type: 'varchar', length: 80, default: 'Europe/Prague' }) timeZone!: string;
-
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
@@ -53,6 +47,15 @@ export class Branch {
 
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
+
+  @Column({ type: 'varchar', length: 80, default: DEFAULT_BUSINESS_TIME_ZONE })
+  timeZone!: string;
+
+  @Column({ type: 'jsonb', nullable: true })
+  openingHours!: BranchOpeningHours[] | null;
+
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  afterHoursReturnInstructions!: string | null;
 
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   createdAt!: Date;

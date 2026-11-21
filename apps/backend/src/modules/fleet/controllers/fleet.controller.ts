@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -14,8 +13,8 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nest
 
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
-import { DEFAULT_PAGE, MAX_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -29,7 +28,7 @@ import { UpdateFleetVehicleDto } from '../dto/update-fleet-vehicle.dto';
 import { FleetService } from '../services/fleet.service';
 
 @ApiTags('fleet')
-@ApiCookieAuth('hurtz-session')
+@ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 @Controller('fleet')
@@ -52,22 +51,9 @@ export class FleetController {
   @ApiPaginatedResponse(VehicleEventResponseDto)
   history(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('page') pageValue?: string,
-    @Query('limit') limitValue?: string,
+    @Query() query: PaginationQueryDto,
   ): Promise<PaginatedResponseDto<VehicleEventResponseDto>> {
-    const page = pageValue === undefined ? DEFAULT_PAGE : Number(pageValue);
-    const limit = limitValue === undefined ? MAX_PAGE_LIMIT : Number(limitValue);
-    if (
-      !Number.isInteger(page) ||
-      page < DEFAULT_PAGE ||
-      page > MAX_PAGE ||
-      !Number.isInteger(limit) ||
-      limit < 1 ||
-      limit > MAX_PAGE_LIMIT
-    ) {
-      throw new BadRequestException('Invalid vehicle history pagination');
-    }
-    return this.fleetService.historyPage(id, page, limit);
+    return this.fleetService.historyPage(id, query.page, query.limit, query.includeTotal);
   }
 
   @Post()

@@ -91,27 +91,6 @@ function normalizeVehicleFields(fields: VehicleTextFields): NormalizedVehicleFie
   return normalized;
 }
 
-function assignIfDefined<K extends keyof FleetVehicleUpdate & keyof Vehicle>(
-  vehicle: Vehicle,
-  update: FleetVehicleUpdate,
-  key: K,
-): void {
-  const value = update[key];
-  if (value !== undefined) {
-    vehicle[key] = value as Vehicle[K];
-  }
-}
-
-const DIRECT_UPDATE_FIELDS = [
-  'category',
-  'transmission',
-  'fuelType',
-  'seats',
-  'dailyRate',
-  'latitude',
-  'longitude',
-] as const;
-
 export type ReservationVehicleSnapshot = Readonly<
   Pick<
     Vehicle,
@@ -329,9 +308,13 @@ export class VehiclesService {
     }
 
     Object.assign(vehicle, normalizeVehicleFields(update));
-    for (const field of DIRECT_UPDATE_FIELDS) {
-      assignIfDefined(vehicle, update, field);
-    }
+    if (update.category !== undefined) vehicle.category = update.category;
+    if (update.transmission !== undefined) vehicle.transmission = update.transmission;
+    if (update.fuelType !== undefined) vehicle.fuelType = update.fuelType;
+    if (update.seats !== undefined) vehicle.seats = update.seats;
+    if (update.dailyRate !== undefined) vehicle.dailyRate = update.dailyRate;
+    if (update.latitude !== undefined) vehicle.latitude = update.latitude;
+    if (update.longitude !== undefined) vehicle.longitude = update.longitude;
     if (update.odometerKm !== undefined) {
       if (update.odometerKm < vehicle.odometerKm) {
         throw new BadRequestException({
@@ -356,9 +339,15 @@ export class VehiclesService {
     id: string,
     page = DEFAULT_PAGE,
     limit = MAX_PAGE_LIMIT,
+    includeTotal = true,
   ): Promise<VehicleEventResponseDto[]> {
     await this.findVehicleOrThrow(id);
-    const events = await this.vehicleEventsRepository.findByVehicleId(id, page, limit);
+    const events = await this.vehicleEventsRepository.findByVehicleId(
+      id,
+      page,
+      limit,
+      includeTotal,
+    );
     return events.map(VehicleEventResponseDto.fromEntity);
   }
 

@@ -1,5 +1,4 @@
-import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { getDatabaseConstraintName } from '../../../common/database/postgres-errors';
@@ -61,7 +60,6 @@ export class PaymentsService {
   constructor(
     private readonly payments: PaymentsRepository,
     private readonly reservations: ReservationsService,
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly audit: AuditService,
   ) {}
 
@@ -94,29 +92,7 @@ export class PaymentsService {
 
   async create(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
     const amountCents = moneyToCents(input.amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
-    return this.runPaymentTransaction(async () => {
-      const reservation = await this.reservations.getPaymentContext(input.reservationId);
-      if (!reservation.canCollectPayment) {
-        throw new ConflictException({
-          message: 'Payments cannot be recorded for a cancelled or missed reservation.',
-          code: 'PAYMENT_RESERVATION_CLOSED',
-        });
-      }
-      await this.assertRentalPaymentFits(input.reservationId, amountCents, reservation);
-      const payment = await this.payments.insert({
-        reservationId: input.reservationId,
-        kind: input.kind,
-        amount: input.amount,
-        currency: reservation.currency,
-        method: input.method,
-        status: PaymentStatus.PENDING,
-        originalPaymentId: null,
-        paidAt: null,
-        recordedBy: actorUserId,
-      });
-      await this.recordAudit(payment, actorUserId, 'create_payment');
-      return PaymentResponseDto.fromEntity(payment);
-    });
+    return this.runPaymentWrite(() => this.createPayment(input, amountCents, actorUserId));
   }
 
   async setStatus(
@@ -125,59 +101,109 @@ export class PaymentsService {
     actorUserId: string,
   ): Promise<PaymentResponseDto> {
     const { reservationId } = await this.findPaymentOrThrow(id);
-    return this.runPaymentTransaction(async () => {
-      // Lock order: reservation first, then the payment row.
-      const reservation = await this.reservations.getPaymentContext(reservationId);
-      const payment = await this.findPaymentForUpdateOrThrow(id);
-      if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
-      if (payment.status !== PaymentStatus.PENDING) {
-        throw new ConflictException({
-          message: 'A processed payment cannot change status.',
-          code: 'PAYMENT_ALREADY_PROCESSED',
-        });
-      }
-      if (status === PaymentStatus.PAID) {
-        await this.assertPaymentCanBeCollected(payment, reservation);
-      }
-
-      const now = new Date();
-      payment.status = status;
-      payment.paidAt = status === PaymentStatus.PAID ? now : null;
-      payment.updatedAt = now;
-      const saved = await this.payments.save(payment);
-      await this.recordAudit(saved, actorUserId, 'update_payment_status');
-      return PaymentResponseDto.fromEntity(saved);
-    });
+    return this.runPaymentWrite(() =>
+      this.updatePaymentStatus(id, reservationId, status, actorUserId),
+    );
   }
 
   async refund(id: string, amount: number, actorUserId: string): Promise<PaymentResponseDto> {
     const refundCents = moneyToCents(amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
     const { reservationId } = await this.findPaymentOrThrow(id);
-    return this.runPaymentTransaction(async () => {
-      // Lock order: reservation first, then the original payment row.
-      await this.reservations.getPaymentContext(reservationId);
-      const original = await this.findPaymentForUpdateOrThrow(id);
-      if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
-        throw new ConflictException({
-          message: 'Only a paid rental payment can be refunded.',
-          code: 'PAYMENT_REFUND_SOURCE_INVALID',
-        });
-      }
-      await this.assertRefundFits(original, refundCents);
-      const refundPayment = await this.payments.insert({
-        reservationId: original.reservationId,
-        kind: PaymentKind.REFUND,
-        status: PaymentStatus.PAID,
-        amount,
-        currency: original.currency,
-        method: original.method,
-        originalPaymentId: original.id,
-        paidAt: new Date(),
-        recordedBy: actorUserId,
+    return this.runPaymentWrite(() =>
+      this.refundPayment(id, reservationId, amount, refundCents, actorUserId),
+    );
+  }
+
+  @Transactional()
+  private async createPayment(
+    input: CreatePaymentDto,
+    amountCents: number,
+    actorUserId: string,
+  ): Promise<PaymentResponseDto> {
+    const reservation = await this.reservations.getPaymentContext(input.reservationId);
+    if (!reservation.canCollectPayment) {
+      throw new ConflictException({
+        message: 'Payments cannot be recorded for a cancelled or missed reservation.',
+        code: 'PAYMENT_RESERVATION_CLOSED',
       });
-      await this.recordAudit(refundPayment, actorUserId, 'refund_payment');
-      return PaymentResponseDto.fromEntity(refundPayment);
+    }
+    await this.assertRentalPaymentFits(input.reservationId, amountCents, reservation);
+    const payment = await this.payments.insert({
+      reservationId: input.reservationId,
+      kind: input.kind,
+      amount: input.amount,
+      currency: reservation.currency,
+      method: input.method,
+      status: PaymentStatus.PENDING,
+      originalPaymentId: null,
+      paidAt: null,
+      recordedBy: actorUserId,
     });
+    await this.recordAudit(payment, actorUserId, 'create_payment');
+    return PaymentResponseDto.fromEntity(payment);
+  }
+
+  @Transactional()
+  private async updatePaymentStatus(
+    id: string,
+    reservationId: string,
+    status: PaymentStatus.PAID | PaymentStatus.FAILED,
+    actorUserId: string,
+  ): Promise<PaymentResponseDto> {
+    // Lock order: reservation first, then the payment row.
+    const reservation = await this.reservations.getPaymentContext(reservationId);
+    const payment = await this.findPaymentForUpdateOrThrow(id);
+    if (payment.status === status) return PaymentResponseDto.fromEntity(payment);
+    if (payment.status !== PaymentStatus.PENDING) {
+      throw new ConflictException({
+        message: 'A processed payment cannot change status.',
+        code: 'PAYMENT_ALREADY_PROCESSED',
+      });
+    }
+    if (status === PaymentStatus.PAID) {
+      await this.assertPaymentCanBeCollected(payment, reservation);
+    }
+
+    const now = new Date();
+    payment.status = status;
+    payment.paidAt = status === PaymentStatus.PAID ? now : null;
+    payment.updatedAt = now;
+    const saved = await this.payments.save(payment);
+    await this.recordAudit(saved, actorUserId, 'update_payment_status');
+    return PaymentResponseDto.fromEntity(saved);
+  }
+
+  @Transactional()
+  private async refundPayment(
+    id: string,
+    reservationId: string,
+    amount: number,
+    refundCents: number,
+    actorUserId: string,
+  ): Promise<PaymentResponseDto> {
+    // Lock order: reservation first, then the original payment row.
+    await this.reservations.getPaymentContext(reservationId);
+    const original = await this.findPaymentForUpdateOrThrow(id);
+    if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
+      throw new ConflictException({
+        message: 'Only a paid rental payment can be refunded.',
+        code: 'PAYMENT_REFUND_SOURCE_INVALID',
+      });
+    }
+    await this.assertRefundFits(original, refundCents);
+    const refundPayment = await this.payments.insert({
+      reservationId: original.reservationId,
+      kind: PaymentKind.REFUND,
+      status: PaymentStatus.PAID,
+      amount,
+      currency: original.currency,
+      method: original.method,
+      originalPaymentId: original.id,
+      paidAt: new Date(),
+      recordedBy: actorUserId,
+    });
+    await this.recordAudit(refundPayment, actorUserId, 'refund_payment');
+    return PaymentResponseDto.fromEntity(refundPayment);
   }
 
   /** Administrators may read any ledger; customers only the ledger of their own reservation. */
@@ -251,10 +277,10 @@ export class PaymentsService {
     });
   }
 
-  /** Runs a payment write in a transaction and maps known constraint violations to 409. */
-  private async runPaymentTransaction<T>(operation: () => Promise<T>): Promise<T> {
+  /** Maps database payment constraint violations to HTTP 409 Conflict. */
+  private async runPaymentWrite<T>(operation: () => Promise<T>): Promise<T> {
     try {
-      return await this.txHost.withTransaction(operation);
+      return await operation();
     } catch (error: unknown) {
       const constraintMessage = findPaymentConstraintMessage(error);
       if (constraintMessage !== undefined) throw new ConflictException(constraintMessage);

@@ -49,7 +49,7 @@ describe('Audit log pagination and input validation', () => {
     const service = new AuditService(repository);
     await assert.rejects(
       () =>
-        service.list({
+        service.listPage({
           page: 1,
           limit: 10,
           createdFrom: '2026-10-08T17:00:00Z',

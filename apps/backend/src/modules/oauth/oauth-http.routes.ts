@@ -4,7 +4,11 @@ import { ConflictException, type Logger, UnauthorizedException } from '@nestjs/c
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
 
-import { AUTH_COOKIE_NAME, readSessionCookie } from '../auth/security/session-cookie';
+import {
+  AUTH_COOKIE_NAME,
+  buildSessionCookieOptions,
+  readSessionCookie,
+} from '../auth/security/session-cookie';
 import type { AuthService } from '../auth/services/auth.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user';
 import {
@@ -26,6 +30,18 @@ const oauthAccountRegistrationSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   email: z.email().max(254),
   password: z.string().min(10).max(128),
+});
+
+const oauthConsentSchema = z.object({
+  ticket: z.string().regex(OAUTH_OPAQUE_TOKEN_PATTERN),
+  approved: z.enum(['yes', 'no']),
+  email: z.string().optional(),
+  password: z.string().optional(),
+});
+
+const oauthRevokeSchema = z.object({
+  client_id: z.string(),
+  token: z.string(),
 });
 
 export interface OAuthRoutesOptions {
@@ -161,13 +177,11 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         email: input.data.email,
         password: input.data.password,
       });
-      response.cookie(AUTH_COOKIE_NAME, login.sessionToken, {
-        httpOnly: true,
-        secure: authCookieSecure,
-        sameSite: 'strict',
-        path: '/',
-        expires: login.expiresAt,
-      });
+      response.cookie(
+        AUTH_COOKIE_NAME,
+        login.sessionToken,
+        buildSessionCookieOptions(authCookieSecure, login.expiresAt),
+      );
       response.setHeader('cache-control', 'no-store');
       response.redirect(
         303,
@@ -226,16 +240,10 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
 
   expressApp.post('/oauth/consent', async (request: Request, response: Response) => {
     try {
-      const body: unknown = request.body;
-      if (typeof body !== 'object' || body === null) throw new OAuthError('invalid_request');
-      const form = body as Record<string, unknown>;
-      if (typeof form.ticket !== 'string' || form.ticket.length !== 43)
-        throw new OAuthError('invalid_request');
-      if (form.approved !== 'yes' && form.approved !== 'no')
-        throw new OAuthError('invalid_request');
-      const approve = form.approved === 'yes';
-      const email = typeof form.email === 'string' ? form.email : '';
-      const password = typeof form.password === 'string' ? form.password : '';
+      const parsed = oauthConsentSchema.safeParse(request.body);
+      if (!parsed.success) throw new OAuthError('invalid_request');
+      const { ticket, approved, email = '', password = '' } = parsed.data;
+      const approve = approved === 'yes';
       const hasCredentials = email !== '' || password !== '';
       if (approve && hasCredentials && (!email.trim() || !password)) {
         throw new OAuthError('invalid_request');
@@ -245,14 +253,14 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       // Never silently authorize account A when the user explicitly entered account B.
       let redirect: string;
       if (!approve) {
-        redirect = await oauth.approve(form.ticket, false, '', '');
+        redirect = await oauth.approve(ticket, false, '', '');
       } else if (hasCredentials) {
-        redirect = await oauth.approve(form.ticket, true, email, password);
+        redirect = await oauth.approve(ticket, true, email, password);
       } else {
         const session = readSessionCookie(request.headers.cookie);
         if (session === null) throw new UnauthorizedException('Authentication required');
         const user = await authService.authenticate(session);
-        redirect = await oauth.approveAuthenticated(form.ticket, user);
+        redirect = await oauth.approveAuthenticated(ticket, user);
       }
       response.redirect(303, redirect);
     } catch (error: unknown) {
@@ -262,12 +270,9 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
   expressApp.post('/oauth/token', oauth.createTokenHandler());
   expressApp.post('/oauth/revoke', async (request: Request, response: Response) => {
     try {
-      const body: unknown = request.body;
-      if (typeof body !== 'object' || body === null) throw new OAuthError('invalid_request');
-      const params = body as Record<string, unknown>;
-      if (typeof params.client_id !== 'string' || typeof params.token !== 'string')
-        throw new OAuthError('invalid_request');
-      await oauth.revoke(params.client_id, params.token);
+      const parsed = oauthRevokeSchema.safeParse(request.body);
+      if (!parsed.success) throw new OAuthError('invalid_request');
+      await oauth.revoke(parsed.data.client_id, parsed.data.token);
       response.status(200).send();
     } catch (error: unknown) {
       handleOAuthError(error, response);

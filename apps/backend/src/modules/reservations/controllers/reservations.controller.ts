@@ -22,6 +22,7 @@ import {
 
 import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
 import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -71,7 +72,7 @@ export class ReservationsController {
   }
 
   @Get('admin')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiPaginatedResponse(ReservationResponseDto)
@@ -82,7 +83,7 @@ export class ReservationsController {
   }
 
   @Get('admin/:id/driver-verification')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: DriverVerificationResponseDto })
@@ -93,18 +94,22 @@ export class ReservationsController {
   }
 
   @Get('admin/overdue')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiPaginatedResponse(ReservationResponseDto)
   findOverdueRentalsForAdmin(
     @Query() query: ReservationsPageQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
-    return this.reservationsService.findOverdueRentalsForAdminPage(query.page, query.limit);
+    return this.reservationsService.findOverdueRentalsForAdminPage(
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   @Get('admin/:id')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: AdminReservationResponseDto })
@@ -113,7 +118,7 @@ export class ReservationsController {
   }
 
   @Get('admin/vehicles/:vehicleId/maintenance')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: VehicleBlockResponseDto, isArray: true })
@@ -124,7 +129,7 @@ export class ReservationsController {
   }
 
   @Post('admin/vehicles/:vehicleId/maintenance')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiCreatedResponse({ type: VehicleBlockResponseDto })
@@ -137,7 +142,7 @@ export class ReservationsController {
   }
 
   @Delete('admin/vehicles/:vehicleId/maintenance/:blockId')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @HttpCode(204)
@@ -150,7 +155,7 @@ export class ReservationsController {
   }
 
   @Get()
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiPaginatedResponse(ReservationResponseDto)
   findByCustomer(
@@ -161,7 +166,7 @@ export class ReservationsController {
   }
 
   @Get(':id')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   getMine(
@@ -179,7 +184,7 @@ export class ReservationsController {
   }
 
   @Post()
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -204,7 +209,7 @@ export class ReservationsController {
 
   @Post(':id/change-quote')
   @HttpCode(200)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationChangeQuoteResponseDto })
   async quoteChange(
@@ -222,7 +227,7 @@ export class ReservationsController {
   }
 
   @Patch(':id/change')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   change(
@@ -241,7 +246,7 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/pickup')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -254,7 +259,7 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/return')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -267,7 +272,7 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/no-show')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -279,7 +284,7 @@ export class ReservationsController {
   }
 
   @Patch(':id/cancel')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   cancel(

@@ -1,17 +1,15 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 
 import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
 import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { AuditService } from '../../audit/services/audit.service';
-import { BranchesService } from '../../branches/services/branches.service';
-import { CustomersService } from '../../customers/services/customers.service';
 import {
   FuelType,
   Transmission,
@@ -21,12 +19,8 @@ import {
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
-import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
-import { RentalLifecycleService } from '../services/rental-lifecycle.service';
-import { ReservationChangeService } from '../services/reservation-change.service';
 import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
-import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 const OWNER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const RESERVATION_ID = '33333333-3333-4333-8333-333333333333';
@@ -72,20 +66,14 @@ async function createService(findById: () => Promise<unknown>): Promise<Reservat
   const moduleRef = await Test.createTestingModule({
     providers: [
       ReservationsService,
-      ReservationQuoteService,
-      ReservationChangeService,
-      RentalLifecycleService,
-      VehicleBlocksService,
+      { provide: ReservationQuoteService, useValue: {} },
       { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
       { provide: AuditService, useValue: { record: async () => undefined } },
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
       UserWriteRateLimiter,
-      { provide: CustomersService, useValue: {} },
       { provide: TransactionHost, useValue: createTestTransactionHost({}) },
       { provide: ReservationsRepository, useValue: { findById } },
       { provide: VehiclesService, useValue: {} },
-      { provide: BranchesService, useValue: {} },
-      { provide: VehicleBlocksRepository, useValue: {} },
     ],
   }).compile();
   return moduleRef.get(ReservationsService);

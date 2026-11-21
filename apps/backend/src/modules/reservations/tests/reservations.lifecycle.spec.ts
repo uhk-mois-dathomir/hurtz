@@ -1,17 +1,13 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
-import { createTestTransactionHost } from '../../../common/testing/transaction-host';
-import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
-import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
-import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
-import { CustomersService } from '../../customers/services/customers.service';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BadRequestException, ConflictException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { Test } from '@nestjs/testing';
+
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
-
+import { CustomersService } from '../../customers/services/customers.service';
 import {
   FuelType,
   Transmission,
@@ -23,10 +19,7 @@ import { ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import { RentalLifecycleService } from '../services/rental-lifecycle.service';
-import { ReservationChangeService } from '../services/reservation-change.service';
 import { ReservationQuoteService } from '../services/reservation-quote.service';
-import { ReservationsService } from '../services/reservations.service';
-import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 const vehicle = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -76,15 +69,9 @@ describe('ReservationsService rental lifecycle', () => {
 
     const moduleRef = await Test.createTestingModule({
       providers: [
-        ReservationsService,
-        ReservationQuoteService,
-        ReservationChangeService,
         RentalLifecycleService,
-        VehicleBlocksService,
-        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: ReservationQuoteService, useValue: {} },
         { provide: AuditService, useValue: { record: async () => undefined } },
-        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
-        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -148,15 +135,9 @@ describe('ReservationsService rental lifecycle', () => {
       let checkedOut = false;
       const moduleRef = await Test.createTestingModule({
         providers: [
-          ReservationsService,
-          ReservationQuoteService,
-          ReservationChangeService,
           RentalLifecycleService,
-          VehicleBlocksService,
-          { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+          { provide: ReservationQuoteService, useValue: {} },
           { provide: AuditService, useValue: { record: async () => undefined } },
-          { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
-          UserWriteRateLimiter,
           { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
           {
             provide: BranchesService,
@@ -217,15 +198,9 @@ describe('ReservationsService rental lifecycle', () => {
 
     const moduleRef = await Test.createTestingModule({
       providers: [
-        ReservationsService,
-        ReservationQuoteService,
-        ReservationChangeService,
         RentalLifecycleService,
-        VehicleBlocksService,
-        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: ReservationQuoteService, useValue: {} },
         { provide: AuditService, useValue: { record: async () => undefined } },
-        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
-        UserWriteRateLimiter,
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,

@@ -1,24 +1,23 @@
-import { VehicleImage } from '../modules/vehicles/entities/vehicle-image.entity';
-import { VehicleServiceRecord } from '../modules/fleet/entities/vehicle-service-record.entity';
 import { resolve } from 'node:path';
 
 import { config as loadEnv } from 'dotenv';
 import { DataSource } from 'typeorm';
 
-import { CustomerProfile } from '../modules/customers/entities/customer-profile.entity';
-import { Payment } from '../modules/payments/entities/payment.entity';
-
-import { OAuthClient } from '../modules/oauth/entities/oauth-client.entity';
-import { OAuthGrant } from '../modules/oauth/entities/oauth-grant.entity';
 import { environmentSchema } from '../config/environment.schema';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
-import { Branch } from '../modules/branches/entities/branch.entity';
 import { AuthSession } from '../modules/auth/entities/auth-session.entity';
 import { User } from '../modules/auth/entities/user.entity';
-import { Reservation } from '../modules/reservations/entities/reservation.entity';
+import { Branch } from '../modules/branches/entities/branch.entity';
+import { CustomerProfile } from '../modules/customers/entities/customer-profile.entity';
+import { VehicleServiceRecord } from '../modules/fleet/entities/vehicle-service-record.entity';
+import { OAuthClient } from '../modules/oauth/entities/oauth-client.entity';
+import { OAuthGrant } from '../modules/oauth/entities/oauth-grant.entity';
+import { Payment } from '../modules/payments/entities/payment.entity';
 import { ReservationIdempotency } from '../modules/reservations/entities/reservation-idempotency.entity';
+import { Reservation } from '../modules/reservations/entities/reservation.entity';
 import { VehicleBlock } from '../modules/reservations/entities/vehicle-block.entity';
 import { VehicleEvent } from '../modules/vehicles/entities/vehicle-event.entity';
+import { VehicleImage } from '../modules/vehicles/entities/vehicle-image.entity';
 import { Vehicle } from '../modules/vehicles/entities/vehicle.entity';
 
 // pnpm --filter runs scripts from apps/backend, while the .env is at the workspace root.

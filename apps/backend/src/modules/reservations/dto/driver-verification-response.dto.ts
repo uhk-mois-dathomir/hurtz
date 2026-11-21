@@ -1,13 +1,22 @@
 import { ApiProperty } from '@nestjs/swagger';
+
 import type { DriverVerificationSnapshot } from '../entities/reservation.entity';
 
 class DriverVerificationSnapshotDto implements DriverVerificationSnapshot {
-  @ApiProperty({ format: 'uuid' }) customerUserId!: string;
+  @ApiProperty({ format: 'uuid' })
+  customerUserId!: string;
+
   driverLicenseNumber!: string;
-  @ApiProperty({ format: 'date' }) driverLicenseValidUntil!: string;
+
+  @ApiProperty({ format: 'date' })
+  driverLicenseValidUntil!: string;
+
   driverLicenseCategories!: string[];
-  @ApiProperty({ format: 'date-time' }) capturedAt!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  capturedAt!: string;
 }
+
 export class DriverVerificationResponseDto {
   @ApiProperty({
     type: DriverVerificationSnapshotDto,

@@ -101,7 +101,10 @@ function createFixture({ expireOnConsume = false } = {}) {
       if (email !== user.email || password !== 'password') throw new UnauthorizedException();
       return user;
     },
-    findActiveUser: async (id: string) => (id === user.id ? user : null),
+    findActiveUser: async (id: string, requiredVersion?: number | null) =>
+      id === user.id && (requiredVersion === undefined || requiredVersion === authVersion)
+        ? user
+        : null,
     getActiveCredentialVersion: async (id: string) => (id === user.id ? authVersion : null),
     register: async (input: { fullName: string; email: string; password: string }) => ({
       user: { id: 'new-id', fullName: input.fullName, email: input.email },

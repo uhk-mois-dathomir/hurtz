@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
-import { Roles } from '../../auth/decorators/roles.decorator';
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
-import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
+import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
+import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { BranchResponseDto } from '../dto/branch-response.dto';
 import { CreateBranchDto } from '../dto/create-branch.dto';
 import { UpdateBranchDto } from '../dto/update-branch.dto';
@@ -26,7 +27,7 @@ export class BranchesController {
   @Get('admin')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @ApiOkResponse({ type: BranchResponseDto, isArray: true })
   listAllForAdmin(): Promise<BranchResponseDto[]> {
     return this.branchesService.listAll();
@@ -35,7 +36,7 @@ export class BranchesController {
   @Post()
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @ApiCreatedResponse({ type: BranchResponseDto })
   create(
     @Body() dto: CreateBranchDto,
@@ -47,7 +48,7 @@ export class BranchesController {
   @Patch(':name')
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @ApiOkResponse({ type: BranchResponseDto })
   update(
     @Param('name') name: string,

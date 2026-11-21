@@ -1,19 +1,20 @@
-import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
   IsInt,
   IsNumber,
   IsOptional,
-  Matches,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
 
+import { MAX_MONEY_AMOUNT } from '../../../common/validation/money';
 import {
   FuelType,
   Transmission,
@@ -69,7 +70,7 @@ export class CreateFleetVehicleDto {
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  @Max(99_999_999.99)
+  @Max(MAX_MONEY_AMOUNT)
   dailyRate!: number;
 
   @ApiPropertyOptional({ example: 'CZK' })
