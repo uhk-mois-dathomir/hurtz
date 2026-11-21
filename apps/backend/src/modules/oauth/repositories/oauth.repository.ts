@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import { type Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 
 import { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
@@ -44,16 +44,17 @@ export class OAuthRepository {
   async findGrantForUpdate(type: OAuthGrantType, tokenHash: string): Promise<OAuthGrant | null> {
     const candidate = await this.findGrant(type, tokenHash);
     if (candidate === null) return null;
-    if (candidate.userId !== null)
+    if (candidate.userId !== null) {
       await this.lockClientForUser(candidate.userId, candidate.clientId);
-    return this.txHost.tx.getRepository(OAuthGrant).findOne({
+    }
+    return this.grants.findOne({
       where: { type, tokenHash },
       lock: { mode: 'pessimistic_write' },
     });
   }
 
   async consumeGrant(type: OAuthGrantType, tokenHash: string): Promise<OAuthGrant | null> {
-    const repository = this.txHost.tx.getRepository(OAuthGrant);
+    const repository = this.grants;
     const grant = await repository.findOne({
       where: { type, tokenHash },
       lock: { mode: 'pessimistic_write' },
@@ -87,7 +88,7 @@ export class OAuthRepository {
   }
 
   async revokeFamily(familyId: string, userId: string, clientId: string): Promise<void> {
-    await this.txHost.tx.getRepository(OAuthGrant).delete({ familyId, userId, clientId });
+    await this.grants.delete({ familyId, userId, clientId });
   }
 
   async deleteGrant(type: OAuthGrantType, tokenHash: string): Promise<void> {

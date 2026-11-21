@@ -16,7 +16,7 @@ export class AdminReservationResponseDto extends ReservationResponseDto {
   })
   customerUserId!: string | null;
 
-  static fromReservation(this: void, reservation: Reservation): AdminReservationResponseDto {
+  static override fromEntity(this: void, reservation: Reservation): AdminReservationResponseDto {
     return {
       ...ReservationResponseDto.fromEntity(reservation),
       customerUserId: reservation.customerUserId,

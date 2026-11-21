@@ -2650,11 +2650,24 @@
             }
           },
           {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
             }
           },
           {
@@ -2662,7 +2675,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
             }
           }
         ],
@@ -3016,6 +3032,10 @@
       "CustomerProfileResponseDto": {
         "type": "object",
         "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "dateOfBirth": {
             "type": "string",
             "nullable": true,
@@ -3026,9 +3046,13 @@
             "nullable": true,
             "format": "date"
           },
-          "userId": {
+          "phone": {
             "type": "string",
-            "format": "uuid"
+            "nullable": true
+          },
+          "driverLicenseNumber": {
+            "type": "string",
+            "nullable": true
           },
           "driverLicenseCategories": {
             "type": "array",
@@ -3053,23 +3077,15 @@
                 "T"
               ]
             }
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true
-          },
-          "driverLicenseNumber": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
+          "userId",
           "dateOfBirth",
           "driverLicenseValidUntil",
-          "userId",
-          "driverLicenseCategories",
           "phone",
-          "driverLicenseNumber"
+          "driverLicenseNumber",
+          "driverLicenseCategories"
         ]
       },
       "UpdateCustomerProfileDto": {
@@ -3081,6 +3097,13 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "format": "date",
             "example": "2000-05-20"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "pattern": "^\\+?[0-9][0-9 ()-]{5,30}[0-9]$",
+            "example": "+420 777 123 456"
           },
           "driverLicenseValidUntil": {
             "type": "string",
@@ -3117,13 +3140,6 @@
               "B"
             ],
             "type": "array"
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 32,
-            "pattern": "^\\+?[0-9][0-9 ()-]{5,30}[0-9]$",
-            "example": "+420 777 123 456"
           },
           "driverLicenseNumber": {
             "type": "string",
@@ -3979,15 +3995,15 @@
       "CreateReservationDto": {
         "type": "object",
         "properties": {
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "pickupBranchId": {
             "type": "string",
             "format": "uuid"
           },
           "returnBranchId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "vehicleId": {
             "type": "string",
             "format": "uuid"
           },
@@ -4013,6 +4029,9 @@
             "type": "string",
             "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
           },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
           "pickupBranchId": {
             "type": "string"
           },
@@ -4024,9 +4043,6 @@
           },
           "returnBranchName": {
             "type": "string"
-          },
-          "vehicle": {
-            "$ref": "#/components/schemas/PublicVehicleResponseDto"
           },
           "startAt": {
             "format": "date-time",
@@ -4051,11 +4067,11 @@
         },
         "required": [
           "fingerprint",
+          "vehicle",
           "pickupBranchId",
           "returnBranchId",
           "pickupBranchName",
           "returnBranchName",
-          "vehicle",
           "startAt",
           "endAt",
           "dailyRate",
@@ -4072,15 +4088,15 @@
             "pattern": "^[a-f0-9]{64}$",
             "description": "Fingerprint received from POST /reservations/quote."
           },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "pickupBranchId": {
             "type": "string",
             "format": "uuid"
           },
           "returnBranchId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "vehicleId": {
             "type": "string",
             "format": "uuid"
           },
@@ -4147,6 +4163,9 @@
           "previousTotalPrice": {
             "type": "number"
           },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
           "pickupBranchId": {
             "type": "string"
           },
@@ -4158,9 +4177,6 @@
           },
           "returnBranchName": {
             "type": "string"
-          },
-          "vehicle": {
-            "$ref": "#/components/schemas/PublicVehicleResponseDto"
           },
           "startAt": {
             "format": "date-time",
@@ -4191,11 +4207,11 @@
           "previousStartAt",
           "previousEndAt",
           "previousTotalPrice",
+          "vehicle",
           "pickupBranchId",
           "returnBranchId",
           "pickupBranchName",
           "returnBranchName",
-          "vehicle",
           "startAt",
           "endAt",
           "dailyRate",
@@ -4325,24 +4341,13 @@
       "BranchResponseDto": {
         "type": "object",
         "properties": {
-          "timeZone": {
-            "type": "string",
-            "example": "Europe/Prague"
-          },
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "openingHours": {
-            "nullable": true,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BranchOpeningHoursDto"
-            }
-          },
-          "afterHoursReturnInstructions": {
+          "timeZone": {
             "type": "string",
-            "nullable": true
+            "example": "Europe/Prague"
           },
           "name": {
             "type": "string"
@@ -4361,27 +4366,9 @@
           },
           "isActive": {
             "type": "boolean"
-          }
-        },
-        "required": [
-          "timeZone",
-          "id",
-          "openingHours",
-          "afterHoursReturnInstructions",
-          "name",
-          "address",
-          "latitude",
-          "longitude",
-          "isActive"
-        ]
-      },
-      "CreateBranchDto": {
-        "type": "object",
-        "properties": {
+          },
           "openingHours": {
             "nullable": true,
-            "maxItems": 42,
-            "description": "null = unrestricted; [] = closed all week",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BranchOpeningHoursDto"
@@ -4389,15 +4376,24 @@
           },
           "afterHoursReturnInstructions": {
             "type": "string",
-            "nullable": true,
-            "minLength": 1,
-            "maxLength": 1000,
-            "description": "Public parking and key drop instructions. Set to null to disable after-hours returns."
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Europe/Prague"
-          },
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "timeZone",
+          "name",
+          "address",
+          "latitude",
+          "longitude",
+          "isActive",
+          "openingHours",
+          "afterHoursReturnInstructions"
+        ]
+      },
+      "CreateBranchDto": {
+        "type": "object",
+        "properties": {
           "name": {
             "type": "string",
             "minLength": 1,
@@ -4420,15 +4416,11 @@
             "minimum": -180,
             "maximum": 180,
             "example": 14.4356
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "UpdateBranchDto": {
-        "type": "object",
-        "properties": {
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          },
           "openingHours": {
             "nullable": true,
             "maxItems": 42,
@@ -4444,11 +4436,15 @@
             "minLength": 1,
             "maxLength": 1000,
             "description": "Public parking and key drop instructions. Set to null to disable after-hours returns."
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Europe/Prague"
-          },
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateBranchDto": {
+        "type": "object",
+        "properties": {
           "latitude": {
             "type": "number",
             "minimum": -90,
@@ -4460,6 +4456,26 @@
             "minimum": -180,
             "maximum": 180,
             "example": 14.4356
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          },
+          "openingHours": {
+            "nullable": true,
+            "maxItems": 42,
+            "description": "null = unrestricted; [] = closed all week",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchOpeningHoursDto"
+            }
+          },
+          "afterHoursReturnInstructions": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Public parking and key drop instructions. Set to null to disable after-hours returns."
           },
           "name": {
             "type": "string",

@@ -1,28 +1,26 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
-import { createTestTransactionHost } from '../../../common/testing/transaction-host';
-import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
-import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { DataSource, EntityManager } from 'typeorm';
+
+import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
-import { CustomersService } from '../../customers/services/customers.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { Vehicle, VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
-import { RentalLifecycleService } from '../services/rental-lifecycle.service';
 import { ReservationChangeService } from '../services/reservation-change.service';
 import { ReservationQuoteService } from '../services/reservation-quote.service';
-import { ReservationsService } from '../services/reservations.service';
-import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 const day = 86_400_000;
 async function fixture(
@@ -62,20 +60,17 @@ async function fixture(
   let audits = 0;
   const module = await Test.createTestingModule({
     providers: [
-      ReservationsService,
       ReservationQuoteService,
       ReservationChangeService,
-      RentalLifecycleService,
-      VehicleBlocksService,
       { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
       { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+      UserWriteRateLimiter,
       {
         provide: TransactionHost,
         useValue: createTestTransactionHost({
           transaction: (run: (value: EntityManager) => Promise<unknown>) => run(manager),
         }),
       },
-      { provide: CustomersService, useValue: {} },
       {
         provide: VehiclesService,
         useValue: { getReservationVehicleForUpdate: async () => vehicle },
@@ -123,7 +118,7 @@ async function fixture(
     ],
   }).compile();
   return {
-    service: module.get(ReservationsService),
+    service: module.get(ReservationChangeService),
     reservation,
     input: {
       reservationId: reservation.id,

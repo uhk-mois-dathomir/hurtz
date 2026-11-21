@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-
+import { sha256Hex } from '../../../common/security/hash';
 import type { ReservationQuote } from './reservation-quote';
 
 /**
@@ -9,22 +8,20 @@ import type { ReservationQuote } from './reservation-quote';
 export function createReservationQuoteFingerprint(
   quote: Omit<ReservationQuote, 'fingerprint'>,
 ): string {
-  return createHash('sha256')
-    .update(
-      JSON.stringify({
-        vehicleId: quote.vehicleId,
-        pickupBranchId: quote.pickupBranchId ?? null,
-        returnBranchId: quote.returnBranchId ?? null,
-        pickupBranchName: quote.pickupBranchName ?? null,
-        returnBranchName: quote.returnBranchName ?? null,
-        vehicle: quote.vehicleSnapshot,
-        startAt: quote.startAt.toISOString(),
-        endAt: quote.endAt.toISOString(),
-        dailyRate: quote.dailyRate,
-        rentalDays: quote.rentalDays,
-        currency: quote.currency,
-        totalPriceCents: quote.totalPriceCents,
-      }),
-    )
-    .digest('hex');
+  return sha256Hex(
+    JSON.stringify({
+      vehicleId: quote.vehicleId,
+      pickupBranchId: quote.pickupBranchId ?? null,
+      returnBranchId: quote.returnBranchId ?? null,
+      pickupBranchName: quote.pickupBranchName ?? null,
+      returnBranchName: quote.returnBranchName ?? null,
+      vehicle: quote.vehicleSnapshot,
+      startAt: quote.startAt.toISOString(),
+      endAt: quote.endAt.toISOString(),
+      dailyRate: quote.dailyRate,
+      rentalDays: quote.rentalDays,
+      currency: quote.currency,
+      totalPriceCents: quote.totalPriceCents,
+    }),
+  );
 }

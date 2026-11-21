@@ -1,7 +1,7 @@
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { AuditSource } from '../entities/audit-log.entity';
 
 export class AuditLogsQueryDto extends PaginationQueryDto {

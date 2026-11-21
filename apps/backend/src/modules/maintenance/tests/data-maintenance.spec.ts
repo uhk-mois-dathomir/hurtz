@@ -12,37 +12,50 @@ describe('data retention cleanup', () => {
   it('cleans expired sessions, OAuth grants and reservation retry keys', async () => {
     const events: string[] = [];
     const now = new Date('2026-10-08T12:00:00Z');
-    const service = new DataMaintenanceService(
-      {
-        cleanupExpiredSessions: async () => {
-          events.push('sessions');
-          return 1;
+    const module = await Test.createTestingModule({
+      providers: [
+        DataMaintenanceService,
+        {
+          provide: AuthService,
+          useValue: {
+            cleanupExpiredSessions: async () => {
+              events.push('sessions');
+              return 1;
+            },
+          },
         },
-      } as AuthService,
-      new ConfigService({ DATA_RETENTION_DAYS: 30 }),
-      {
-        deleteExpiredIdempotencyKeys: async (cutoff: Date, limit: number) => {
-          assert.equal(cutoff.toISOString(), '2026-09-08T12:00:00.000Z');
-          assert.equal(limit, 500);
-          events.push('idempotency');
-          return 1;
+        { provide: ConfigService, useValue: new ConfigService({ DATA_RETENTION_DAYS: 30 }) },
+        {
+          provide: ReservationsService,
+          useValue: {
+            deleteExpiredIdempotencyKeys: async (cutoff: Date, limit: number) => {
+              assert.equal(cutoff.toISOString(), '2026-09-08T12:00:00.000Z');
+              assert.equal(limit, 500);
+              events.push('idempotency');
+              return 1;
+            },
+          },
         },
-      } as ReservationsService,
-      {
-        cleanupExpired: async () => {
-          events.push('oauthGrants');
-          return 0;
+        {
+          provide: OAuthService,
+          useValue: {
+            cleanupExpired: async () => {
+              events.push('oauthGrants');
+              return 0;
+            },
+            cleanupOrphanedClients: async (cutoff: Date, limit: number) => {
+              assert.equal(cutoff.toISOString(), '2026-09-08T12:00:00.000Z');
+              assert.equal(limit, 500);
+              events.push('oauthClients');
+              return 2;
+            },
+          },
         },
-        cleanupOrphanedClients: async (cutoff: Date, limit: number) => {
-          assert.equal(cutoff.toISOString(), '2026-09-08T12:00:00.000Z');
-          assert.equal(limit, 500);
-          events.push('oauthClients');
-          return 2;
-        },
-      } as OAuthService,
-    );
-    await service.runOnce(now);
+      ],
+    }).compile();
+    await module.get(DataMaintenanceService).runOnce(now);
     assert.deepEqual(events, ['sessions', 'oauthGrants', 'idempotency', 'oauthClients']);
+    await module.close();
   });
   it('drains multiple full batches but bounds work per run', async () => {
     for (const backlog of [1201, 20000]) {

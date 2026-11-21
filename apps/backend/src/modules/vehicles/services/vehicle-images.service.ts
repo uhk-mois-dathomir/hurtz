@@ -1,15 +1,13 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
-import { AuditService } from '../../audit/services/audit.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
-import { VehiclesRepository } from '../repositories/vehicles.repository';
-import { VehicleImagesRepository } from '../repositories/vehicle-images.repository';
+import { AuditService } from '../../audit/services/audit.service';
 import { ReplaceVehicleImagesDto, VehicleImageResponseDto } from '../dto/vehicle-images.dto';
-import type { VehicleImage } from '../entities/vehicle-image.entity';
-function toResponse(image: VehicleImage): VehicleImageResponseDto {
-  return { id: image.id, url: image.url, description: image.description, position: image.position };
-}
+import { VehicleImagesRepository } from '../repositories/vehicle-images.repository';
+import { VehiclesRepository } from '../repositories/vehicles.repository';
+import { vehicleNotFoundException } from './vehicles.service';
+
 @Injectable()
 export class VehicleImagesService {
   constructor(
@@ -17,13 +15,15 @@ export class VehicleImagesService {
     private readonly images: VehicleImagesRepository,
     private readonly audit: AuditService,
   ) {}
+
   async list(vehicleId: string, isAdmin = false): Promise<VehicleImageResponseDto[]> {
     const vehicle = isAdmin
       ? await this.vehicles.findById(vehicleId)
       : await this.vehicles.findPublicById(vehicleId);
-    if (vehicle === null) throw new NotFoundException('Vehicle not found');
-    return (await this.images.list(vehicleId)).map(toResponse);
+    if (vehicle === null) throw vehicleNotFoundException();
+    return (await this.images.list(vehicleId)).map(VehicleImageResponseDto.fromEntity);
   }
+
   @Transactional()
   async replace(
     vehicleId: string,
@@ -31,8 +31,9 @@ export class VehicleImagesService {
     actorUserId: string,
     source: AuditSource = AuditSource.REST,
   ): Promise<VehicleImageResponseDto[]> {
-    if ((await this.vehicles.findByIdForUpdate(vehicleId)) === null)
-      throw new NotFoundException('Vehicle not found');
+    if ((await this.vehicles.findByIdForUpdate(vehicleId)) === null) {
+      throw vehicleNotFoundException();
+    }
     const images = await this.images.replace(vehicleId, input.images);
     await this.audit.record({
       actorUserId,
@@ -42,6 +43,6 @@ export class VehicleImagesService {
       entityId: vehicleId,
       metadata: { imageCount: images.length },
     });
-    return images.map(toResponse);
+    return images.map(VehicleImageResponseDto.fromEntity);
   }
 }

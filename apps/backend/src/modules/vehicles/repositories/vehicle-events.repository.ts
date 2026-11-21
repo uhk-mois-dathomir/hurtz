@@ -3,6 +3,7 @@ import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-t
 import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 
+import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
 import { VehicleEvent, VehicleEventType } from '../entities/vehicle-event.entity';
 import { Vehicle } from '../entities/vehicle.entity';
 
@@ -29,12 +30,17 @@ export class VehicleEventsRepository {
     return this.repository.count({ where: { vehicleId } });
   }
 
-  findByVehicleId(vehicleId: string, page = 1, limit = 100): Promise<VehicleEvent[]> {
+  findByVehicleId(
+    vehicleId: string,
+    page = DEFAULT_PAGE,
+    limit = MAX_PAGE_LIMIT,
+    includeTotal = true,
+  ): Promise<VehicleEvent[]> {
     return this.repository.find({
       where: { vehicleId },
       order: { createdAt: 'DESC', id: 'DESC' },
       skip: (page - 1) * limit,
-      take: limit,
+      take: limit + (includeTotal ? 0 : 1),
     });
   }
 

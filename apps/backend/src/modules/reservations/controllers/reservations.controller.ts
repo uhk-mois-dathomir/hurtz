@@ -1,13 +1,9 @@
-import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
-import { CancelReservationDto } from '../dto/cancel-reservation.dto';
-import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   Body,
   Controller,
-  Headers,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -24,6 +20,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -33,24 +32,36 @@ import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
-import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
+import { CancelReservationDto } from '../dto/cancel-reservation.dto';
 import { ChangeReservationDto, QuoteReservationChangeDto } from '../dto/change-reservation.dto';
-import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
-import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { ConfirmReservationDto } from '../dto/confirm-reservation.dto';
-import { PickupReservationDto } from '../dto/pickup-reservation.dto';
-import { ReservationResponseDto } from '../dto/reservation-response.dto';
-import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.dto';
+import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
-import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
+import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
+import { PickupReservationDto } from '../dto/pickup-reservation.dto';
+import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
+import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.dto';
+import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
+import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
+import { RentalLifecycleService } from '../services/rental-lifecycle.service';
+import { ReservationChangeService } from '../services/reservation-change.service';
+import { ReservationQuoteService } from '../services/reservation-quote.service';
 import { ReservationsService } from '../services/reservations.service';
+import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 @ApiTags('reservations')
 @Controller('reservations')
 export class ReservationsController {
-  constructor(private readonly reservationsService: ReservationsService) {}
+  constructor(
+    private readonly reservationsService: ReservationsService,
+    private readonly quoteService: ReservationQuoteService,
+    private readonly changeService: ReservationChangeService,
+    private readonly lifecycleService: RentalLifecycleService,
+    private readonly vehicleBlocksService: VehicleBlocksService,
+  ) {}
 
   @Get('availability')
   @ApiPaginatedResponse(PublicVehicleListItemResponseDto)
@@ -61,7 +72,7 @@ export class ReservationsController {
   }
 
   @Get('admin')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiPaginatedResponse(ReservationResponseDto)
@@ -72,7 +83,7 @@ export class ReservationsController {
   }
 
   @Get('admin/:id/driver-verification')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: DriverVerificationResponseDto })
@@ -83,18 +94,22 @@ export class ReservationsController {
   }
 
   @Get('admin/overdue')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiPaginatedResponse(ReservationResponseDto)
   findOverdueRentalsForAdmin(
     @Query() query: ReservationsPageQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
-    return this.reservationsService.findOverdueRentalsForAdminPage(query.page, query.limit);
+    return this.reservationsService.findOverdueRentalsForAdminPage(
+      query.page,
+      query.limit,
+      query.includeTotal,
+    );
   }
 
   @Get('admin/:id')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: AdminReservationResponseDto })
@@ -103,18 +118,18 @@ export class ReservationsController {
   }
 
   @Get('admin/vehicles/:vehicleId/maintenance')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: VehicleBlockResponseDto, isArray: true })
   listMaintenance(
     @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
   ): Promise<VehicleBlockResponseDto[]> {
-    return this.reservationsService.listVehicleBlocksForAdmin(vehicleId);
+    return this.vehicleBlocksService.listVehicleBlocksForAdmin(vehicleId);
   }
 
   @Post('admin/vehicles/:vehicleId/maintenance')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiCreatedResponse({ type: VehicleBlockResponseDto })
@@ -123,11 +138,11 @@ export class ReservationsController {
     @Body() dto: CreateVehicleBlockDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<VehicleBlockResponseDto> {
-    return this.reservationsService.createVehicleBlockForAdmin(vehicleId, dto, user.id);
+    return this.vehicleBlocksService.createVehicleBlockForAdmin(vehicleId, dto, user.id);
   }
 
   @Delete('admin/vehicles/:vehicleId/maintenance/:blockId')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @HttpCode(204)
@@ -136,11 +151,11 @@ export class ReservationsController {
     @Param('blockId', ParseUUIDPipe) blockId: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    return this.reservationsService.deleteVehicleBlockForAdmin(vehicleId, blockId, user.id);
+    return this.vehicleBlocksService.deleteVehicleBlockForAdmin(vehicleId, blockId, user.id);
   }
 
   @Get()
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiPaginatedResponse(ReservationResponseDto)
   findByCustomer(
@@ -151,7 +166,7 @@ export class ReservationsController {
   }
 
   @Get(':id')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   getMine(
@@ -165,11 +180,11 @@ export class ReservationsController {
   @HttpCode(200)
   @ApiOkResponse({ type: ReservationQuoteResponseDto })
   async quote(@Body() dto: CreateReservationDto): Promise<ReservationQuoteResponseDto> {
-    return ReservationQuoteResponseDto.fromQuote(await this.reservationsService.quote(dto));
+    return ReservationQuoteResponseDto.fromQuote(await this.quoteService.quote(dto));
   }
 
   @Post()
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiHeader({
     name: 'Idempotency-Key',
@@ -194,7 +209,7 @@ export class ReservationsController {
 
   @Post(':id/change-quote')
   @HttpCode(200)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationChangeQuoteResponseDto })
   async quoteChange(
@@ -203,7 +218,7 @@ export class ReservationsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationChangeQuoteResponseDto> {
     return ReservationChangeQuoteResponseDto.fromChangeQuote(
-      await this.reservationsService.quoteChangeForCustomer(user.id, {
+      await this.changeService.quoteChangeForCustomer(user.id, {
         reservationId: id,
         startAt: dto.startAt,
         endAt: dto.endAt,
@@ -212,7 +227,7 @@ export class ReservationsController {
   }
 
   @Patch(':id/change')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   change(
@@ -220,7 +235,7 @@ export class ReservationsController {
     @Body() dto: ChangeReservationDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.changeForCustomer(user.id, {
+    return this.changeService.changeForCustomer(user.id, {
       reservationId: id,
       startAt: dto.startAt,
       endAt: dto.endAt,
@@ -231,7 +246,7 @@ export class ReservationsController {
   }
 
   @Patch('admin/:id/pickup')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -240,11 +255,11 @@ export class ReservationsController {
     @Body() dto: PickupReservationDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.pickupForAdmin(id, dto, user.id);
+    return this.lifecycleService.pickupForAdmin(id, dto, user.id);
   }
 
   @Patch('admin/:id/return')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -253,11 +268,11 @@ export class ReservationsController {
     @Body() dto: ReturnReservationDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.returnForAdmin(id, dto, user.id);
+    return this.lifecycleService.returnForAdmin(id, dto, user.id);
   }
 
   @Patch('admin/:id/no-show')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
@@ -265,11 +280,11 @@ export class ReservationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.markNoShowForAdmin(id, user.id);
+    return this.lifecycleService.markNoShowForAdmin(id, user.id);
   }
 
   @Patch(':id/cancel')
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: ReservationResponseDto })
   cancel(

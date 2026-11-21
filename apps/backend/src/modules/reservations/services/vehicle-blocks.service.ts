@@ -5,23 +5,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
-
-import { AuditSource } from '../../audit/entities/audit-log.entity';
+import { isExclusionViolation } from '../../../common/database/postgres-errors';
 import { AuditService } from '../../audit/services/audit.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { recordOptionalAdminAudit } from '../domain/reservation-helpers';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
-
-const RESERVATION_OVERLAP_SQLSTATE = '23P01';
-
-function hasDatabaseErrorCode(error: unknown): error is { code: string } {
-  return (
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-  );
-}
 
 @Injectable()
 export class VehicleBlocksService {
@@ -79,11 +70,7 @@ export class VehicleBlocksService {
     try {
       return await this.insertVehicleBlock(vehicleId, dto, actorUserId);
     } catch (error: unknown) {
-      if (
-        error instanceof QueryFailedError &&
-        hasDatabaseErrorCode(error.driverError) &&
-        error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
-      ) {
+      if (isExclusionViolation(error)) {
         throw new ConflictException({
           message: 'Planned maintenance overlaps another block',
           code: 'MAINTENANCE_BLOCK_OVERLAP',
@@ -107,7 +94,8 @@ export class VehicleBlocksService {
         code: 'MAINTENANCE_BLOCK_NOT_FOUND',
       });
     }
-    await this.recordAdminAudit(
+    await recordOptionalAdminAudit(
+      this.auditService,
       actorUserId,
       'delete_vehicle_maintenance',
       'vehicle_block',
@@ -153,7 +141,8 @@ export class VehicleBlocksService {
       dto.endAt,
       dto.reason.trim(),
     );
-    await this.recordAdminAudit(
+    await recordOptionalAdminAudit(
+      this.auditService,
       actorUserId,
       'create_vehicle_maintenance',
       'vehicle_block',
@@ -179,26 +168,6 @@ export class VehicleBlocksService {
       throw new BadRequestException({
         message: 'The rental end must be later than the start.',
         code: 'RESERVATION_INVALID_DATE_RANGE',
-      });
-    }
-  }
-
-  private async recordAdminAudit(
-    actorUserId: string | undefined,
-    action: string,
-    entityType: string,
-    entityId: string,
-    metadata: Record<string, unknown>,
-  ): Promise<void> {
-    // Keep the write and its audit entry in the same transaction.
-    if (actorUserId !== undefined) {
-      await this.auditService.record({
-        actorUserId,
-        source: AuditSource.REST,
-        action,
-        entityType,
-        entityId,
-        metadata,
       });
     }
   }

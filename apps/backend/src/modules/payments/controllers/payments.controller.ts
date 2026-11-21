@@ -1,7 +1,3 @@
-import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import {
   Body,
   Controller,
@@ -14,23 +10,31 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { Roles } from '../../auth/decorators/roles.decorator';
+import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
-import { Roles } from '../../auth/decorators/roles.decorator';
-import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
-import { UserRole } from '../../auth/entities/user.entity';
-import { PaymentsService } from '../services/payments.service';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
+import { PaymentResponseDto } from '../dto/payment-response.dto';
+import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import { RefundPaymentDto } from '../dto/refund-payment.dto';
 import { UpdatePaymentStatusDto } from '../dto/update-payment-status.dto';
-import { PaymentResponseDto } from '../dto/payment-response.dto';
+import { PaymentsService } from '../services/payments.service';
+
 @ApiTags('payments')
-@ApiCookieAuth('hurtz-session')
+@ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
+
   @Get('reservations/:reservationId')
   @ApiPaginatedResponse(PaymentResponseDto)
   list(
@@ -40,6 +44,7 @@ export class PaymentsController {
   ): Promise<PaginatedResponseDto<PaymentResponseDto>> {
     return this.payments.list(id, user, query.page, query.limit, query.includeTotal);
   }
+
   @Get('reservations/:reservationId/statement')
   @ApiOkResponse({ type: PaymentStatementDto })
   statement(
@@ -58,6 +63,7 @@ export class PaymentsController {
   ): Promise<PaymentResponseDto> {
     return this.payments.create(input, user.id);
   }
+
   @Patch(':id/status')
   @Roles(UserRole.ADMIN)
   @ApiOkResponse({ type: PaymentResponseDto })
@@ -68,6 +74,7 @@ export class PaymentsController {
   ): Promise<PaymentResponseDto> {
     return this.payments.setStatus(id, input.status, user.id);
   }
+
   @Post(':id/refunds')
   @Roles(UserRole.ADMIN)
   @ApiCreatedResponse({ type: PaymentResponseDto })

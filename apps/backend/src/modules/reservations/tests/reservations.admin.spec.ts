@@ -1,17 +1,15 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
-import { createTestTransactionHost } from '../../../common/testing/transaction-host';
-import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
-import { FixedWindowRateLimiter } from '../../../common/security/rate-limit-test-helper';
-import { CustomersService } from '../../customers/services/customers.service';
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import { ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { BranchesService } from '../../branches/services/branches.service';
-import { AuditService } from '../../audit/services/audit.service';
-import { AuditSource } from '../../audit/entities/audit-log.entity';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 
+import { createTestTransactionHost } from '../../../common/testing/transaction-host';
+import { AuditSource } from '../../audit/entities/audit-log.entity';
+import { AuditService } from '../../audit/services/audit.service';
+import { BranchesService } from '../../branches/services/branches.service';
+import { CustomersService } from '../../customers/services/customers.service';
 import {
   FuelType,
   Transmission,
@@ -23,10 +21,7 @@ import { ReservationStatus } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import { RentalLifecycleService } from '../services/rental-lifecycle.service';
-import { ReservationChangeService } from '../services/reservation-change.service';
 import { ReservationQuoteService } from '../services/reservation-quote.service';
-import { ReservationsService } from '../services/reservations.service';
-import { VehicleBlocksService } from '../services/vehicle-blocks.service';
 
 const vehicle = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -74,14 +69,10 @@ describe('ReservationsService admin operations', () => {
 
     const moduleRef = await Test.createTestingModule({
       providers: [
-        ReservationsService,
         ReservationQuoteService,
-        ReservationChangeService,
         RentalLifecycleService,
-        VehicleBlocksService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
-        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -117,7 +108,7 @@ describe('ReservationsService admin operations', () => {
       ],
     }).compile();
 
-    const service = moduleRef.get(ReservationsService);
+    const service = moduleRef.get(RentalLifecycleService);
     const result = await service.markNoShowForAdmin(reservation.id);
 
     assert.equal(result.status, ReservationStatus.NO_SHOW);
@@ -128,14 +119,10 @@ describe('ReservationsService admin operations', () => {
 
     const moduleRef = await Test.createTestingModule({
       providers: [
-        ReservationsService,
         ReservationQuoteService,
-        ReservationChangeService,
         RentalLifecycleService,
-        VehicleBlocksService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
-        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         {
           provide: BranchesService,
@@ -169,7 +156,7 @@ describe('ReservationsService admin operations', () => {
       ],
     }).compile();
 
-    const service = moduleRef.get(ReservationsService);
+    const service = moduleRef.get(RentalLifecycleService);
 
     await assert.rejects(() => service.markNoShowForAdmin(reservation.id), ConflictException);
   });
@@ -190,13 +177,9 @@ describe('ReservationsService admin audit', () => {
     }> = [];
     const moduleRef = await Test.createTestingModule({
       providers: [
-        ReservationsService,
         ReservationQuoteService,
-        ReservationChangeService,
         RentalLifecycleService,
-        VehicleBlocksService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
-        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
@@ -249,7 +232,7 @@ describe('ReservationsService admin audit', () => {
     }).compile();
 
     const result = await moduleRef
-      .get(ReservationsService)
+      .get(RentalLifecycleService)
       .markNoShowForAdmin(reservation.id, actorUserId);
     assert.equal(result.status, ReservationStatus.NO_SHOW);
     assert.deepEqual(events, ['begin', 'save', 'audit', 'commit']);
@@ -275,13 +258,9 @@ describe('ReservationsService admin audit', () => {
     const reservation = createReservation(new Date(Date.now() - 60_000));
     const moduleRef = await Test.createTestingModule({
       providers: [
-        ReservationsService,
         ReservationQuoteService,
-        ReservationChangeService,
         RentalLifecycleService,
-        VehicleBlocksService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
-        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
         { provide: CustomersService, useValue: { assertCanDrive: async () => undefined } },
         { provide: BranchesService, useValue: {} },
         { provide: VehicleBlocksRepository, useValue: {} },
@@ -326,7 +305,7 @@ describe('ReservationsService admin audit', () => {
     }).compile();
 
     await assert.rejects(
-      () => moduleRef.get(ReservationsService).markNoShowForAdmin(reservation.id, actorUserId),
+      () => moduleRef.get(RentalLifecycleService).markNoShowForAdmin(reservation.id, actorUserId),
       /Audit unavailable/,
     );
     assert.equal(reservation.status, ReservationStatus.CONFIRMED);

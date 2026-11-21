@@ -23,6 +23,10 @@ interface ForecastCoordinates {
   readonly longitude: number;
 }
 
+function isProviderFailure(error: unknown): boolean {
+  return error instanceof BadGatewayException || error instanceof ServiceUnavailableException;
+}
+
 @Injectable()
 export class WeatherService {
   private readonly logger = new Logger(WeatherService.name);
@@ -37,9 +41,7 @@ export class WeatherService {
     fetchMethod: async (_key, _cached, { context, options }) => {
       if (this.retryAt > Date.now()) throw this.unavailable();
       const forecast = await this.refreshForecast(context.latitude, context.longitude);
-      options.ttl =
-        this.config.getOrThrow<number>('WEATHER_CACHE_TTL_SECONDS') * 1000 +
-        this.config.getOrThrow<number>('WEATHER_STALE_TTL_SECONDS') * 1000;
+      options.ttl = this.freshTtlMs + this.staleTtlMs;
       return forecast;
     },
   });
@@ -49,6 +51,14 @@ export class WeatherService {
     private readonly weatherClient: WeatherClient,
     private readonly config: ConfigService,
   ) {}
+
+  private get freshTtlMs(): number {
+    return this.config.getOrThrow<number>('WEATHER_CACHE_TTL_SECONDS') * 1000;
+  }
+
+  private get staleTtlMs(): number {
+    return this.config.getOrThrow<number>('WEATHER_STALE_TTL_SECONDS') * 1000;
+  }
 
   async getForecast(latitude: number, longitude: number): Promise<WeatherForecastResponseDto> {
     const key = `${latitude.toFixed(4)}:${longitude.toFixed(4)}`;
@@ -72,8 +82,7 @@ export class WeatherService {
       if (refreshed === undefined) throw this.unavailable();
       return refreshed.value;
     } catch (error: unknown) {
-      if (!(error instanceof BadGatewayException || error instanceof ServiceUnavailableException))
-        throw error;
+      if (!isProviderFailure(error)) throw error;
       return this.getFallback(key);
     }
   }
@@ -83,17 +92,15 @@ export class WeatherService {
     try {
       forecast = await this.weatherClient.getForecast(latitude, longitude);
     } catch (error: unknown) {
-      if (!(error instanceof BadGatewayException || error instanceof ServiceUnavailableException))
-        throw error;
+      if (!isProviderFailure(error)) throw error;
       this.retryAt = Date.now() + PROVIDER_RETRY_DELAY_MS;
       this.logger.warn('Weather provider unavailable; using cached data when possible');
       throw error;
     }
     this.retryAt = 0;
     const fetchedAt = Date.now();
-    const freshTtlMs = this.config.getOrThrow<number>('WEATHER_CACHE_TTL_SECONDS') * 1000;
     const value = { ...forecast, isStale: false, fetchedAt: new Date(fetchedAt).toISOString() };
-    return { value, expiresAt: fetchedAt + freshTtlMs };
+    return { value, expiresAt: fetchedAt + this.freshTtlMs };
   }
 
   private getFallback(key: string): WeatherForecastResponseDto {

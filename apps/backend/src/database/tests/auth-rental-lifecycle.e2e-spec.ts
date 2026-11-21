@@ -5,7 +5,7 @@ import { AuditService } from '../../modules/audit/services/audit.service';
 import { AuditLog } from '../../modules/audit/entities/audit-log.entity';
 import { BranchesService } from '../../modules/branches/services/branches.service';
 import { Branch } from '../../modules/branches/entities/branch.entity';
-import { ReservationsService } from '../../modules/reservations/services/reservations.service';
+import { RentalLifecycleService } from '../../modules/reservations/services/rental-lifecycle.service';
 import { Vehicle, VehicleStatus } from '../../modules/vehicles/entities/vehicle.entity';
 import { VehicleEvent } from '../../modules/vehicles/entities/vehicle-event.entity';
 import { Reservation } from '../../modules/reservations/entities/reservation.entity';
@@ -297,7 +297,7 @@ describe('authenticated rental lifecycle e2e', () => {
     );
     await assert.rejects(
       app
-        .get(ReservationsService)
+        .get(RentalLifecycleService)
         .pickupForAdmin(fixture.reservationId, { odometerKm: 110 }, actor.id),
       failure,
     );
@@ -320,7 +320,7 @@ describe('authenticated rental lifecycle e2e', () => {
 
     auditMock.mock.restore();
     await app
-      .get(ReservationsService)
+      .get(RentalLifecycleService)
       .pickupForAdmin(fixture.reservationId, { odometerKm: 110 }, actor.id);
     assert.equal(
       (await dataSource.getRepository(Vehicle).findOneByOrFail({ id: fixture.vehicleId })).status,

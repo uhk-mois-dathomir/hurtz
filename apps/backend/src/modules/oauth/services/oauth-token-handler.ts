@@ -2,19 +2,21 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import type { TransactionHost } from '@nestjs-cls/transactional';
-import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Logger } from '@nestjs/common';
 import Provider, { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
 import { z } from 'zod';
 
 import { sha256Hex } from '../../../common/security/hash';
-
 import type { AuthService } from '../../auth/services/auth.service';
 import type { OAuthClient } from '../entities/oauth-client.entity';
 import { OAuthGrant, OAuthGrantType } from '../entities/oauth-grant.entity';
 import type { OAuthRepository } from '../repositories/oauth.repository';
 
+export const OAUTH_OPAQUE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+export const OAUTH_SCOPES = ['mcp:read', 'mcp:write', 'offline_access'] as const;
+
+const ACCESS_TOKEN_TTL_SECONDS = 3600;
+const REFRESH_TOKEN_TTL_SECONDS = 30 * 86_400;
 const tokenPath = '/oauth/token';
 const pkceVerifier = z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/);
 const tokenInput = z.object({
@@ -91,7 +93,7 @@ export function createOAuthTokenHandler(
   issuer: string,
   resource: string,
   repository: OAuthRepository,
-  txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+  runInTransaction: <T>(operation: () => Promise<T>) => Promise<T>,
   auth: AuthService,
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
   const exchange = new AsyncLocalStorage<Exchange>();
@@ -146,9 +148,11 @@ export function createOAuthTokenHandler(
         const current = exchange.getStore();
         if (model !== 'RefreshToken' || current === undefined || current.familyId !== id) return;
         const { source, accountId } = current;
-        if (source.familyId === null)
+        if (source.familyId === null) {
           await repository.revokeClientForUser(accountId, source.clientId);
-        else await repository.revokeFamily(source.familyId, accountId, source.clientId);
+        } else {
+          await repository.revokeFamily(source.familyId, accountId, source.clientId);
+        }
         current.didRevokeFamily = true;
       },
       async findByUid() {},
@@ -168,14 +172,14 @@ export function createOAuthTokenHandler(
       userinfo: { enabled: false },
       resourceIndicators: {
         enabled: true,
-        getResourceServerInfo: () => ({ scope: 'mcp:read mcp:write offline_access' }),
+        getResourceServerInfo: () => ({ scope: OAUTH_SCOPES.join(' ') }),
       },
     },
     clientAuthMethods: ['none'],
-    scopes: ['mcp:read', 'mcp:write', 'offline_access'],
+    scopes: [...OAUTH_SCOPES],
     pkce: { required: () => true },
     formats: { bitsOfOpaqueRandomness: 256 },
-    ttl: { AccessToken: 3600, RefreshToken: 30 * 86400 },
+    ttl: { AccessToken: ACCESS_TOKEN_TTL_SECONDS, RefreshToken: REFRESH_TOKEN_TTL_SECONDS },
     rotateRefreshToken: true,
     issueRefreshToken: (_ctx, _client, source) => source.scopes.has('offline_access'),
     findAccount: (_ctx, accountId) => ({ accountId, claims: () => ({ sub: accountId }) }),
@@ -210,7 +214,7 @@ export function createOAuthTokenHandler(
         ctx.body = { error: 'invalid_client' };
         return;
       }
-      await txHost.withTransaction(async () => {
+      await runInTransaction(async () => {
         const type = isCode ? OAuthGrantType.CODE : OAuthGrantType.REFRESH;
         const source = await repository.findGrantForUpdate(type, sha256Hex(value));
         if (

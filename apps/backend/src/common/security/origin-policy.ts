@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
+import { sendProblem } from '../http/problem-details';
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export interface OriginRequest {
@@ -87,14 +89,7 @@ export function createOriginProtectionMiddleware(
     );
 
     if (!allowed) {
-      response.status(403).type('application/problem+json').json({
-        type: 'about:blank',
-        title: 'Request failed',
-        status: 403,
-        detail: 'Request origin is not allowed',
-        instance: request.originalUrl,
-        requestId: request.requestId,
-      });
+      sendProblem(response, request, 403, 'Request origin is not allowed');
       return;
     }
     next();

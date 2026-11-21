@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
 import { Controller, HttpCode, Module, Post } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ThrottlerModule } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 
 import { ProblemDetailsFilter } from '../filters/problem-details.filter';
-import { RateLimitsModule } from '../../modules/rate-limits/rate-limits.module';
-import { NestRateLimiter } from './nestjs-rate-limiter';
+import { NestRateLimitGuard, NestRateLimiter } from './nestjs-rate-limiter';
 import { createRateLimitMiddleware, type RateLimitRule } from './rate-limit';
 
 @Controller('api/auth')
@@ -18,7 +18,15 @@ class TestAuthController {
   login(): void {}
 }
 
-@Module({ imports: [RateLimitsModule], controllers: [TestAuthController] })
+@Module({
+  imports: [ThrottlerModule.forRoot([{ name: 'hurtz', ttl: 60_000, limit: 120 }])],
+  controllers: [TestAuthController],
+  providers: [
+    NestRateLimiter,
+    NestRateLimitGuard,
+    { provide: APP_GUARD, useExisting: NestRateLimitGuard },
+  ],
+})
 class RealLimiterTestModule {}
 
 describe('NestJS throttler integration', () => {

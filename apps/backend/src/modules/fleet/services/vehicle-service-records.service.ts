@@ -1,24 +1,34 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
+
+import { getDatabaseConstraintName } from '../../../common/database/postgres-errors';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { moneyToCents } from '../../../common/validation/money';
-import { AuditService } from '../../audit/services/audit.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
-import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import { AuditService } from '../../audit/services/audit.service';
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
-import { ReservationsService } from '../../reservations/services/reservations.service';
-import { VehicleServiceRecordsRepository } from '../repositories/vehicle-service-records.repository';
+import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { CreateVehicleServiceRecordDto } from '../dto/create-vehicle-service-record.dto';
 import { VehicleServiceRecordResponseDto } from '../dto/vehicle-service-record-response.dto';
+import { VehicleServiceRecordsRepository } from '../repositories/vehicle-service-records.repository';
+
+const SERVICE_RECORD_CONFLICT_CONSTRAINTS: ReadonlySet<string> = new Set([
+  'idx_service_records_block',
+  'service_odometer_history',
+  'service_block_match',
+  'service_vehicle_state',
+]);
+
 @Injectable()
 export class VehicleServiceRecordsService {
   constructor(
     private readonly records: VehicleServiceRecordsRepository,
     private readonly vehicles: VehiclesService,
-    private readonly reservations: ReservationsService,
+    private readonly vehicleBlocks: VehicleBlocksService,
     private readonly audit: AuditService,
   ) {}
+
   async list(
     vehicleId: string,
     page: number,
@@ -37,6 +47,7 @@ export class VehicleServiceRecordsService {
       includeTotal,
     );
   }
+
   async create(
     vehicleId: string,
     input: CreateVehicleServiceRecordDto,
@@ -52,24 +63,12 @@ export class VehicleServiceRecordsService {
     try {
       return await this.recordCompletedService(vehicleId, input, actorUserId);
     } catch (error: unknown) {
-      if (error instanceof QueryFailedError) {
-        const cause: unknown = error.driverError;
-        if (
-          typeof cause === 'object' &&
-          cause !== null &&
-          'constraint' in cause &&
-          [
-            'idx_service_records_block',
-            'service_odometer_history',
-            'service_block_match',
-            'service_vehicle_state',
-          ].includes(String(cause.constraint))
-        ) {
-          throw new ConflictException({
-            message: 'Service record conflicts with the vehicle history or planned service',
-            code: 'SERVICE_HISTORY_CONFLICT',
-          });
-        }
+      const constraint = getDatabaseConstraintName(error);
+      if (constraint !== undefined && SERVICE_RECORD_CONFLICT_CONSTRAINTS.has(constraint)) {
+        throw new ConflictException({
+          message: 'Service record conflicts with the vehicle history or planned service',
+          code: 'SERVICE_HISTORY_CONFLICT',
+        });
       }
       throw error;
     }
@@ -82,21 +81,23 @@ export class VehicleServiceRecordsService {
     actorUserId: string,
   ): Promise<VehicleServiceRecordResponseDto> {
     const vehicle = await this.vehicles.getReservationVehicleForUpdate(vehicleId);
-    if (vehicle.status === VehicleStatus.RENTED)
+    if (vehicle.status === VehicleStatus.RENTED) {
       throw new ConflictException({
         message: 'A completed service cannot be recorded while the vehicle is rented.',
         code: 'SERVICE_VEHICLE_RENTED',
       });
+    }
     if (input.vehicleBlockId !== undefined) {
-      const block = await this.reservations.getVehicleBlockForServiceRecord(
+      const block = await this.vehicleBlocks.getVehicleBlockForServiceRecord(
         vehicleId,
         input.vehicleBlockId,
       );
-      if (input.completedAt < block.startAt)
+      if (input.completedAt < block.startAt) {
         throw new BadRequestException({
           message: 'Service completion time cannot precede the planned start.',
           code: 'SERVICE_COMPLETION_BEFORE_START',
         });
+      }
     }
     if (input.odometerKm > vehicle.odometerKm) {
       await this.vehicles.updateFleetVehicle(

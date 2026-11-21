@@ -4,12 +4,15 @@ import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-resp
 import type { ReservationQuote } from '../domain/reservation-quote';
 
 export class ReservationQuoteResponseDto {
-  pickupBranchId!: string;
-  returnBranchId!: string;
-  pickupBranchName!: string;
-  returnBranchName!: string;
-
   vehicle!: PublicVehicleResponseDto;
+
+  pickupBranchId!: string;
+
+  returnBranchId!: string;
+
+  pickupBranchName!: string;
+
+  returnBranchName!: string;
 
   startAt!: Date;
 

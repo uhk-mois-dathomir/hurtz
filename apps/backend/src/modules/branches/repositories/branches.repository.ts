@@ -13,32 +13,27 @@ export class BranchesRepository {
     return this.txHost.tx.getRepository(Branch);
   }
 
+  /**
+   * Hold a shared lock until the booking transaction commits so a concurrent
+   * branch deactivation waits for the booking to finish.
+   */
+  private get readLock(): { readonly lock?: { readonly mode: 'pessimistic_read' } } {
+    return this.txHost.isTransactionActive() ? { lock: { mode: 'pessimistic_read' } } : {};
+  }
+
   findByName(name: string): Promise<Branch | null> {
-    if (this.txHost.isTransactionActive()) {
-      // Hold a shared lock until the booking transaction commits.
-      // A concurrent branch deactivation must wait for the booking to finish.
-      return this.txHost.tx.getRepository(Branch).findOne({
-        where: { name },
-        lock: { mode: 'pessimistic_read' },
-      });
-    }
-    return this.repository.findOne({ where: { name } });
+    return this.repository.findOne({ where: { name }, ...this.readLock });
   }
 
   findByNameForUpdate(name: string): Promise<Branch | null> {
-    return this.txHost.tx.getRepository(Branch).findOne({
+    return this.repository.findOne({
       where: { name },
       lock: { mode: 'pessimistic_write' },
     });
   }
 
   findById(id: string): Promise<Branch | null> {
-    return this.repository.findOne({
-      where: { id },
-      ...(!this.txHost.isTransactionActive()
-        ? {}
-        : { lock: { mode: 'pessimistic_read' } as const }),
-    });
+    return this.repository.findOne({ where: { id }, ...this.readLock });
   }
 
   /** Administration must also see deactivated branches so they can be restored. */

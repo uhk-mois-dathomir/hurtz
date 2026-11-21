@@ -1,15 +1,15 @@
-import { createHash } from 'node:crypto';
 import {
   CanActivate,
   ExecutionContext,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { Inject } from '@nestjs/common';
 import { getStorageToken, type ThrottlerStorage } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { sha256Hex } from './hash';
 import {
   checkRateLimit,
   PUBLIC_RATE_LIMIT_RULES,
@@ -24,7 +24,7 @@ export class NestRateLimiter implements RateLimiter {
   constructor(@Inject(getStorageToken()) private readonly storage: ThrottlerStorage) {}
 
   async consume(key: string, rule: RateLimitRule): Promise<RateLimitDecision> {
-    const hash = createHash('sha256').update(`${rule.method} ${rule.path} ${key}`).digest('hex');
+    const hash = sha256Hex(`${rule.method} ${rule.path} ${key}`);
     // Block for the rule window; rejected attempts do not extend this duration.
     const result = await this.storage.increment(
       hash,

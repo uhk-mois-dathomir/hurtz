@@ -6,7 +6,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuditService } from '../../audit/services/audit.service';
-import { ReservationsService } from '../../reservations/services/reservations.service';
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehicleServiceRecord } from '../entities/vehicle-service-record.entity';
@@ -37,7 +37,7 @@ async function fixture(status = VehicleStatus.AVAILABLE): Promise<VehicleService
         },
       },
       {
-        provide: ReservationsService,
+        provide: VehicleBlocksService,
         useValue: { getVehicleBlockForServiceRecord: async () => ({ startAt: new Date() }) },
       },
       {

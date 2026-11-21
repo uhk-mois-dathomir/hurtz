@@ -5,17 +5,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-
 import { ConfigService } from '@nestjs/config';
+
 import { getBusinessTimeZone, getLocalDate } from '../../../common/time/time-zone';
-import { DriverLicenseCategory } from '../types/driver-license-category';
-import { AuthService } from '../../auth/services/auth.service';
-import { UserRole } from '../../auth/entities/user.entity';
-import { AuditService } from '../../audit/services/audit.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
-import { CustomerProfilesRepository } from '../repositories/customer-profiles.repository';
+import { AuditService } from '../../audit/services/audit.service';
+import { UserRole } from '../../auth/entities/user.entity';
+import { AuthService } from '../../auth/services/auth.service';
 import { CustomerProfileResponseDto } from '../dto/customer-profile-response.dto';
 import { UpdateCustomerProfileDto } from '../dto/update-customer-profile.dto';
+import { CustomerProfilesRepository } from '../repositories/customer-profiles.repository';
+import { DriverLicenseCategory } from '../types/driver-license-category';
 
 @Injectable()
 export class CustomersService {
@@ -25,12 +25,14 @@ export class CustomersService {
     private readonly audit: AuditService,
     private readonly config: ConfigService,
   ) {}
+
   async assertCanDrive(userId: string | null, at: Date): Promise<void> {
-    if (userId === null)
+    if (userId === null) {
       throw new ConflictException({
         message: 'A customer account with valid driver-license details is required',
         code: 'CUSTOMER_ACCOUNT_REQUIRED_FOR_PICKUP',
       });
+    }
     await this.requireCustomer(userId);
     const profile = await this.profiles.lock(userId);
     const localDate = getLocalDate(at, getBusinessTimeZone(this.config));
@@ -46,15 +48,19 @@ export class CustomersService {
       });
     }
   }
+
   private async requireCustomer(userId: string): Promise<void> {
     const user = await this.auth.findActiveUser(userId);
-    if (user === null || user.role !== UserRole.CUSTOMER)
+    if (user === null || user.role !== UserRole.CUSTOMER) {
       throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
+    }
   }
+
   async getProfile(userId: string): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);
-    return CustomerProfileResponseDto.fromProfile(userId, await this.profiles.findByUserId(userId));
+    return CustomerProfileResponseDto.fromEntity(userId, await this.profiles.findByUserId(userId));
   }
+
   async updateProfile(
     userId: string,
     input: UpdateCustomerProfileDto,
@@ -80,14 +86,15 @@ export class CustomersService {
       }
       profile.dateOfBirth = input.dateOfBirth;
     }
-    if (input.driverLicenseValidUntil !== undefined)
+    if (input.driverLicenseValidUntil !== undefined) {
       profile.driverLicenseValidUntil = input.driverLicenseValidUntil;
-    if (input.driverLicenseCategories !== undefined)
+    }
+    if (input.driverLicenseCategories !== undefined) {
       profile.driverLicenseCategories = [...input.driverLicenseCategories].sort();
+    }
     if (input.phone !== undefined) profile.phone = input.phone?.trim() ?? null;
     if (input.driverLicenseNumber !== undefined) {
-      const license = input.driverLicenseNumber?.trim().toUpperCase() ?? null;
-      profile.driverLicenseNumber = license;
+      profile.driverLicenseNumber = input.driverLicenseNumber?.trim().toUpperCase() ?? null;
     }
     if (input.driverLicenseNumber === null) {
       profile.driverLicenseValidUntil = null;
@@ -112,6 +119,6 @@ export class CustomersService {
       entityId: userId,
       metadata: { changedFields: Object.keys(input) },
     });
-    return CustomerProfileResponseDto.fromProfile(userId, saved);
+    return CustomerProfileResponseDto.fromEntity(userId, saved);
   }
 }

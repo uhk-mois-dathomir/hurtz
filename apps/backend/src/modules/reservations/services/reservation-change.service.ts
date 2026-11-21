@@ -1,32 +1,28 @@
-import { createHash } from 'node:crypto';
-import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Transactional } from '@nestjs-cls/transactional';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { QueryFailedError } from 'typeorm';
 
-import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { isExclusionViolation } from '../../../common/database/postgres-errors';
+import { sha256Hex } from '../../../common/security/hash';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { getBusinessTimeZone } from '../../../common/time/time-zone';
-import { amountToCents, centsToMoney } from '../../../common/validation/money';
+import { fromMoneyCents, toMoneyCents } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
-import { isVehicleBookable } from '../../vehicles/entities/vehicle.entity';
 import {
   VehiclesService,
   type ReservationVehicleSnapshot,
 } from '../../vehicles/services/vehicles.service';
 import { validateRentalWindow } from '../domain/rental-policy';
+import {
+  findCustomerReservationForUpdateOrThrow,
+  findReservationDtoOrThrow,
+} from '../domain/reservation-helpers';
 import type { ReservationQuote } from '../domain/reservation-quote';
 import { createReservationQuoteFingerprint } from '../domain/reservation-quote-fingerprint';
-import { ReservationResponseDto } from '../dto/reservation-response.dto';
+import type { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReservationStatus, type Reservation } from '../entities/reservation.entity';
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
@@ -38,6 +34,12 @@ export interface ReservationChangeInput {
   readonly endAt: Date;
 }
 
+export interface ApprovedReservationChangeInput extends ReservationChangeInput {
+  readonly quoteFingerprint: string;
+  readonly quotedTotalPriceCents: number;
+  readonly quotedCurrency: string;
+}
+
 export interface ReservationChangeQuote extends ReservationQuote {
   readonly reservationId: string;
   readonly previousStartAt: Date;
@@ -46,59 +48,46 @@ export interface ReservationChangeQuote extends ReservationQuote {
   readonly priceDifference: number;
 }
 
-const RESERVATION_OVERLAP_SQLSTATE = '23P01';
-
-function hasDatabaseErrorCode(error: unknown): error is { code: string } {
-  return (
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-  );
+/**
+ * Picked-up rentals keep their original (past) startAt when extending endAt.
+ * Anchoring validation 1 ms before startAt lets validateRentalWindow enforce
+ * duration and ordering rules without rejecting the already-elapsed pickup time.
+ */
+function rentalWindowReferenceTime(reservation: Reservation, isPickedUp: boolean, now: Date): Date {
+  return isPickedUp ? new Date(reservation.startAt.getTime() - 1) : now;
 }
 
 @Injectable()
 export class ReservationChangeService {
-  private readonly writeLimiter: UserWriteRateLimiter;
-
   constructor(
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
     private readonly vehicleBlocksRepository: VehicleBlocksRepository,
     private readonly quoteService: ReservationQuoteService,
-    rateLimiter: NestRateLimiter,
+    private readonly writeLimiter: UserWriteRateLimiter,
     private readonly config: ConfigService,
     private readonly auditService: AuditService,
-  ) {
-    this.writeLimiter = new UserWriteRateLimiter(rateLimiter);
-  }
+  ) {}
 
+  @Transactional()
   async quoteChangeForCustomer(
     customerUserId: string,
     input: ReservationChangeInput,
   ): Promise<ReservationChangeQuote> {
-    return this.txHost.withTransaction(
-      async () => (await this.prepareChange(customerUserId, input)).quote,
-    );
+    return (await this.prepareChange(customerUserId, input)).quote;
   }
 
   async changeForCustomer(
     customerUserId: string,
-    input: ReservationChangeInput & {
-      readonly quoteFingerprint: string;
-      readonly quotedTotalPriceCents: number;
-      readonly quotedCurrency: string;
-    },
+    input: ApprovedReservationChangeInput,
     source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     await this.writeLimiter.assertAllowed(customerUserId);
     try {
       return await this.applyCustomerChange(customerUserId, input, source);
     } catch (error: unknown) {
-      if (
-        error instanceof QueryFailedError &&
-        hasDatabaseErrorCode(error.driverError) &&
-        error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
-      ) {
+      if (isExclusionViolation(error)) {
         throw new ConflictException({
           message: 'Changed dates conflict with a reservation or maintenance',
           code: 'RESERVATION_DATE_CONFLICT',
@@ -111,11 +100,7 @@ export class ReservationChangeService {
   @Transactional()
   private async applyCustomerChange(
     customerUserId: string,
-    input: ReservationChangeInput & {
-      readonly quoteFingerprint: string;
-      readonly quotedTotalPriceCents: number;
-      readonly quotedCurrency: string;
-    },
+    input: ApprovedReservationChangeInput,
     source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     const { reservation, quote } = await this.prepareChange(customerUserId, input);
@@ -149,14 +134,7 @@ export class ReservationChangeService {
         totalPrice: quote.totalPrice,
       },
     });
-    const updated = await this.reservationsRepository.findById(reservation.id);
-    if (updated === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return ReservationResponseDto.fromEntity(updated);
+    return findReservationDtoOrThrow(this.reservationsRepository, reservation.id);
   }
 
   private async prepareChange(
@@ -164,17 +142,19 @@ export class ReservationChangeService {
     input: ReservationChangeInput,
   ): Promise<{ reservation: Reservation; quote: ReservationChangeQuote }> {
     // Same reservation -> vehicle lock order as pickup/return/cancellation.
-    const reservation = await this.loadCustomerReservationForUpdate(
+    const reservation = await findCustomerReservationForUpdateOrThrow(
+      this.reservationsRepository,
       input.reservationId,
       customerUserId,
     );
     const now = new Date();
-    const isPickedUp = this.assertReservationChangeable(reservation, input, now);
+    const isPickedUp = reservation.pickupAt !== null;
+    this.assertChangeAllowed(reservation, input, isPickedUp, now);
     const rentalDays = validateRentalWindow(
       input.startAt,
       input.endAt,
       getBusinessTimeZone(this.config),
-      isPickedUp ? new Date(reservation.startAt.getTime() - 1) : now,
+      rentalWindowReferenceTime(reservation, isPickedUp, now),
     );
     const vehicle = await this.vehiclesService.getReservationVehicleForUpdate(
       reservation.vehicleId,
@@ -190,37 +170,23 @@ export class ReservationChangeService {
     return { reservation, quote };
   }
 
-  private async loadCustomerReservationForUpdate(
-    id: string,
-    customerUserId: string,
-  ): Promise<Reservation> {
-    const reservation = await this.reservationsRepository.findByIdForUpdate(id);
-    if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return reservation;
-  }
-
-  private assertReservationChangeable(
+  private assertChangeAllowed(
     reservation: Reservation,
     input: ReservationChangeInput,
+    isPickedUp: boolean,
     now: Date,
-  ): boolean {
+  ): void {
     if (
       reservation.status !== ReservationStatus.CONFIRMED ||
       reservation.returnAt !== null ||
       now >= reservation.endAt ||
-      (reservation.pickupAt === null && now >= reservation.startAt)
+      (!isPickedUp && now >= reservation.startAt)
     ) {
       throw new ConflictException({
         message: 'Only future reservations or active rentals can be changed.',
         code: 'RESERVATION_CHANGE_NOT_ALLOWED',
       });
     }
-    const isPickedUp = reservation.pickupAt !== null;
     if (
       isPickedUp &&
       (input.startAt.getTime() !== reservation.startAt.getTime() ||
@@ -240,7 +206,6 @@ export class ReservationChangeService {
         code: 'RESERVATION_DATES_UNCHANGED',
       });
     }
-    return isPickedUp;
   }
 
   private async assertChangeAvailability(
@@ -248,7 +213,7 @@ export class ReservationChangeService {
     reservation: Reservation,
     input: ReservationChangeInput,
   ): Promise<void> {
-    if (!isVehicleBookable(vehicle)) {
+    if (!vehicle.isBookable()) {
       throw new ConflictException({
         message: 'Vehicle is not available',
         code: 'RESERVATION_VEHICLE_UNAVAILABLE',
@@ -345,20 +310,18 @@ export class ReservationChangeService {
       rentalDays,
       currency: reservation.currency,
       totalPriceCents,
-      totalPrice: centsToMoney(totalPriceCents),
+      totalPrice: fromMoneyCents(totalPriceCents),
     };
-    const fingerprint = createHash('sha256')
-      .update(
-        JSON.stringify([
-          reservation.id,
-          reservation.startAt.toISOString(),
-          reservation.endAt.toISOString(),
-          reservation.totalPrice,
-          reservation.pickupAt?.toISOString() ?? null,
-          createReservationQuoteFingerprint(terms),
-        ]),
-      )
-      .digest('hex');
+    const fingerprint = sha256Hex(
+      JSON.stringify({
+        reservationId: reservation.id,
+        previousStartAt: reservation.startAt.toISOString(),
+        previousEndAt: reservation.endAt.toISOString(),
+        previousTotalPrice: reservation.totalPrice,
+        pickupAt: reservation.pickupAt?.toISOString() ?? null,
+        termsFingerprint: createReservationQuoteFingerprint(terms),
+      }),
+    );
     return {
       ...terms,
       fingerprint,
@@ -366,7 +329,7 @@ export class ReservationChangeService {
       previousStartAt: reservation.startAt,
       previousEndAt: reservation.endAt,
       previousTotalPrice: reservation.totalPrice,
-      priceDifference: centsToMoney(totalPriceCents - amountToCents(reservation.totalPrice)),
+      priceDifference: fromMoneyCents(totalPriceCents - toMoneyCents(reservation.totalPrice)),
     };
   }
 }

@@ -1,8 +1,9 @@
-import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
@@ -12,7 +13,7 @@ import { AuditLogsQueryDto } from '../dto/audit-logs-query.dto';
 import { AuditService } from '../services/audit.service';
 
 @ApiTags('admin')
-@ApiCookieAuth('hurtz-session')
+@ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
 @Controller('admin/audit')

@@ -1,14 +1,13 @@
-import { TransactionHost } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { Transactional } from '@nestjs-cls/transactional';
+import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { getBusinessTimeZone } from '../../../common/time/time-zone';
-import { amountToCents, centsToMoney } from '../../../common/validation/money';
+import { fromMoneyCents, toMoneyCents } from '../../../common/validation/money';
 import type { BranchResponseDto } from '../../branches/dto/branch-response.dto';
 import { BranchesService } from '../../branches/services/branches.service';
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
-import { isVehicleBookable } from '../../vehicles/entities/vehicle.entity';
 import {
   VehiclesService,
   type ReservationVehicleSnapshot,
@@ -35,7 +34,6 @@ export interface PrepareQuoteInput {
 @Injectable()
 export class ReservationQuoteService {
   constructor(
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
@@ -56,18 +54,22 @@ export class ReservationQuoteService {
       getBusinessTimeZone(this.config),
       new Date(),
     );
-    // A quote is advisory. Booking revalidates these rules under the vehicle lock.
-    return this.txHost.withTransaction({ isolationLevel: 'REPEATABLE READ' }, () =>
-      this.prepareQuote({
-        vehicleId: input.vehicleId,
-        startAt: input.startAt,
-        endAt: input.endAt,
-        rentalDays,
-        pickupBranchId: input.pickupBranchId,
-        returnBranchId: input.returnBranchId,
-        lockStrategy: 'read',
-      }),
-    );
+    return this.prepareAdvisoryQuote({
+      vehicleId: input.vehicleId,
+      startAt: input.startAt,
+      endAt: input.endAt,
+      rentalDays,
+      pickupBranchId: input.pickupBranchId,
+      returnBranchId: input.returnBranchId,
+    });
+  }
+
+  /** A quote is advisory. Booking revalidates these rules under the vehicle lock. */
+  @Transactional<TransactionalAdapterTypeOrm>({ isolationLevel: 'REPEATABLE READ' })
+  private prepareAdvisoryQuote(
+    input: Omit<PrepareQuoteInput, 'lockStrategy'>,
+  ): Promise<ReservationQuote> {
+    return this.prepareQuote({ ...input, lockStrategy: 'read' });
   }
 
   async prepareQuote(input: PrepareQuoteInput): Promise<ReservationQuote> {
@@ -96,7 +98,7 @@ export class ReservationQuoteService {
   }
 
   calculateReservationPriceCents(dailyRate: number, rentalDays: number): number {
-    const totalPriceCents = amountToCents(dailyRate) * rentalDays;
+    const totalPriceCents = toMoneyCents(dailyRate) * rentalDays;
     if (!Number.isSafeInteger(totalPriceCents) || totalPriceCents > MAX_TOTAL_PRICE_CENTS) {
       throw new BadRequestException({
         message: 'Rental price exceeds the supported maximum',
@@ -152,7 +154,7 @@ export class ReservationQuoteService {
       });
     }
     await this.branchesService.assertActive(vehicle.branchName);
-    if (!isVehicleBookable(vehicle)) {
+    if (!vehicle.isBookable()) {
       throw new ConflictException({
         message: 'Vehicle is unavailable for the selected rental period.',
         code: 'RESERVATION_VEHICLE_UNAVAILABLE',
@@ -246,7 +248,7 @@ export class ReservationQuoteService {
       rentalDays,
       currency: vehicle.currency,
       totalPriceCents,
-      totalPrice: centsToMoney(totalPriceCents),
+      totalPrice: fromMoneyCents(totalPriceCents),
     };
     return { ...quote, fingerprint: createReservationQuoteFingerprint(quote) };
   }

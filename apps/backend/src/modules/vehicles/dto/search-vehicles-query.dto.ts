@@ -1,5 +1,4 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
@@ -12,6 +11,7 @@ import {
   Min,
 } from 'class-validator';
 
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { FuelType, Transmission, VehicleCategory } from '../entities/vehicle.entity';
 
 export class SearchVehiclesQueryDto extends PaginationQueryDto {

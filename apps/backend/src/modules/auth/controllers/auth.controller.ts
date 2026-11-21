@@ -1,15 +1,20 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 
+import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
 import { CurrentUser } from '../decorators/current-user.decorator';
 import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { AuthGuard } from '../guards/auth.guard';
-import { AUTH_COOKIE_NAME, readSessionCookie } from '../security/session-cookie';
+import {
+  AUTH_COOKIE_NAME,
+  buildSessionCookieOptions,
+  readSessionCookie,
+} from '../security/session-cookie';
 import { AuthService } from '../services/auth.service';
 import type { AuthenticatedUser } from '../types/authenticated-user';
 
@@ -59,7 +64,7 @@ export class AuthController {
 
   @Post('change-password')
   @UseGuards(AuthGuard)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @HttpCode(204)
   async changePassword(
     @Body() dto: ChangePasswordDto,
@@ -72,7 +77,7 @@ export class AuthController {
 
   @Post('logout-all')
   @UseGuards(AuthGuard)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @HttpCode(204)
   async logoutAll(
     @CurrentUser() user: AuthenticatedUser,
@@ -84,28 +89,20 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AuthGuard)
-  @ApiCookieAuth('hurtz-session')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @ApiOkResponse({ type: AuthUserResponseDto })
-  me(@Req() request: Request): AuthUserResponseDto {
-    if (request.authUser === undefined) {
-      throw new Error('AuthGuard did not attach an authenticated user');
-    }
-    return request.authUser;
+  me(@CurrentUser() user: AuthenticatedUser): AuthUserResponseDto {
+    return user;
   }
 
   private setSessionCookie(response: Response, token: string, expiresAt: Date): void {
-    response.cookie(AUTH_COOKIE_NAME, token, {
-      ...this.cookieOptions(),
-      expires: expiresAt,
-    });
+    response.cookie(AUTH_COOKIE_NAME, token, this.cookieOptions(expiresAt));
   }
 
-  private cookieOptions() {
-    return {
-      httpOnly: true,
-      secure: this.config.getOrThrow<boolean>('AUTH_COOKIE_SECURE'),
-      sameSite: 'strict' as const,
-      path: '/',
-    };
+  private cookieOptions(expires?: Date): CookieOptions {
+    return buildSessionCookieOptions(
+      this.config.getOrThrow<boolean>('AUTH_COOKIE_SECURE'),
+      expires,
+    );
   }
 }

@@ -8,23 +8,23 @@
 import * as zod from 'zod';
 
 export const CustomersControllerGetMineResponse = zod.object({
+  "userId": zod.uuid(),
   "dateOfBirth": zod.iso.date().nullable(),
   "driverLicenseValidUntil": zod.iso.date().nullable(),
-  "userId": zod.uuid(),
-  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])),
   "phone": zod.string().nullable(),
-  "driverLicenseNumber": zod.string().nullable()
+  "driverLicenseNumber": zod.string().nullable(),
+  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T']))
 })
 
 
 export const customersControllerUpdateMineBodyDateOfBirthRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
-export const customersControllerUpdateMineBodyDriverLicenseValidUntilRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
-export const customersControllerUpdateMineBodyDriverLicenseCategoriesMax = 16;
-
 export const customersControllerUpdateMineBodyPhoneMax = 32;
 
 
 export const customersControllerUpdateMineBodyPhoneRegExp = new RegExp('^\\+?[0-9][0-9 ()-]{5,30}[0-9]$');
+export const customersControllerUpdateMineBodyDriverLicenseValidUntilRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const customersControllerUpdateMineBodyDriverLicenseCategoriesMax = 16;
+
 export const customersControllerUpdateMineBodyDriverLicenseNumberMin = 5;
 export const customersControllerUpdateMineBodyDriverLicenseNumberMax = 40;
 
@@ -34,29 +34,29 @@ export const customersControllerUpdateMineBodyDriverLicenseNumberRegExp = new Re
 
 export const CustomersControllerUpdateMineBody = zod.object({
   "dateOfBirth": zod.iso.date().regex(customersControllerUpdateMineBodyDateOfBirthRegExp).nullish(),
+  "phone": zod.string().max(customersControllerUpdateMineBodyPhoneMax).regex(customersControllerUpdateMineBodyPhoneRegExp).nullish(),
   "driverLicenseValidUntil": zod.iso.date().regex(customersControllerUpdateMineBodyDriverLicenseValidUntilRegExp).nullish(),
   "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])).max(customersControllerUpdateMineBodyDriverLicenseCategoriesMax).optional(),
-  "phone": zod.string().max(customersControllerUpdateMineBodyPhoneMax).regex(customersControllerUpdateMineBodyPhoneRegExp).nullish(),
   "driverLicenseNumber": zod.string().min(customersControllerUpdateMineBodyDriverLicenseNumberMin).max(customersControllerUpdateMineBodyDriverLicenseNumberMax).regex(customersControllerUpdateMineBodyDriverLicenseNumberRegExp).nullish()
 })
 
 export const CustomersControllerUpdateMineResponse = zod.object({
+  "userId": zod.uuid(),
   "dateOfBirth": zod.iso.date().nullable(),
   "driverLicenseValidUntil": zod.iso.date().nullable(),
-  "userId": zod.uuid(),
-  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])),
   "phone": zod.string().nullable(),
-  "driverLicenseNumber": zod.string().nullable()
+  "driverLicenseNumber": zod.string().nullable(),
+  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T']))
 })
 
 
 export const CustomersControllerGetProfileResponse = zod.object({
+  "userId": zod.uuid(),
   "dateOfBirth": zod.iso.date().nullable(),
   "driverLicenseValidUntil": zod.iso.date().nullable(),
-  "userId": zod.uuid(),
-  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])),
   "phone": zod.string().nullable(),
-  "driverLicenseNumber": zod.string().nullable()
+  "driverLicenseNumber": zod.string().nullable(),
+  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T']))
 })
 
 
@@ -542,9 +542,9 @@ export const reservationsControllerCreateBodyQuoteFingerprintRegExp = new RegExp
 
 export const ReservationsControllerCreateBody = zod.object({
   "quoteFingerprint": zod.string().regex(reservationsControllerCreateBodyQuoteFingerprintRegExp).describe('Fingerprint received from POST /reservations/quote.'),
+  "vehicleId": zod.uuid(),
   "pickupBranchId": zod.uuid().optional(),
   "returnBranchId": zod.uuid().optional(),
-  "vehicleId": zod.uuid(),
   "startAt": zod.iso.datetime({"offset":true}),
   "endAt": zod.iso.datetime({"offset":true})
 })
@@ -632,19 +632,15 @@ export const ReservationsControllerGetMineResponse = zod.object({
 
 
 export const ReservationsControllerQuoteBody = zod.object({
+  "vehicleId": zod.uuid(),
   "pickupBranchId": zod.uuid().optional(),
   "returnBranchId": zod.uuid().optional(),
-  "vehicleId": zod.uuid(),
   "startAt": zod.iso.datetime({"offset":true}),
   "endAt": zod.iso.datetime({"offset":true})
 })
 
 export const ReservationsControllerQuoteResponse = zod.object({
   "fingerprint": zod.string().describe('Submit this fingerprint with the reservation to accept the displayed vehicle and price.'),
-  "pickupBranchId": zod.string(),
-  "returnBranchId": zod.string(),
-  "pickupBranchName": zod.string(),
-  "returnBranchName": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
   "make": zod.string(),
@@ -657,6 +653,10 @@ export const ReservationsControllerQuoteResponse = zod.object({
   "currency": zod.string(),
   "branchName": zod.string()
 }),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchName": zod.string(),
+  "returnBranchName": zod.string(),
   "startAt": zod.iso.datetime({"offset":true}),
   "endAt": zod.iso.datetime({"offset":true}),
   "dailyRate": zod.number(),
@@ -679,10 +679,6 @@ export const ReservationsControllerQuoteChangeResponse = zod.object({
   "previousStartAt": zod.iso.datetime({"offset":true}),
   "previousEndAt": zod.iso.datetime({"offset":true}),
   "previousTotalPrice": zod.number(),
-  "pickupBranchId": zod.string(),
-  "returnBranchId": zod.string(),
-  "pickupBranchName": zod.string(),
-  "returnBranchName": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
   "make": zod.string(),
@@ -695,6 +691,10 @@ export const ReservationsControllerQuoteChangeResponse = zod.object({
   "currency": zod.string(),
   "branchName": zod.string()
 }),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchName": zod.string(),
+  "returnBranchName": zod.string(),
   "startAt": zod.iso.datetime({"offset":true}),
   "endAt": zod.iso.datetime({"offset":true}),
   "dailyRate": zod.number(),
@@ -970,30 +970,22 @@ export const branchesControllerListActiveResponseOpeningHoursItemClosesAtRegExp 
 
 
 export const BranchesControllerListActiveResponseItem = zod.object({
-  "timeZone": zod.string(),
   "id": zod.uuid(),
+  "timeZone": zod.string(),
+  "name": zod.string(),
+  "address": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "isActive": zod.boolean(),
   "openingHours": zod.array(zod.object({
   "dayOfWeek": zod.number().min(1).max(branchesControllerListActiveResponseOpeningHoursItemDayOfWeekMax).describe('ISO weekday: Monday = 1, Sunday = 7'),
   "opensAt": zod.string().regex(branchesControllerListActiveResponseOpeningHoursItemOpensAtRegExp),
   "closesAt": zod.string().regex(branchesControllerListActiveResponseOpeningHoursItemClosesAtRegExp).describe('24:00 is allowed; overnight periods must be split across days')
 })).nullable(),
-  "afterHoursReturnInstructions": zod.string().nullable(),
-  "name": zod.string(),
-  "address": zod.string().nullable(),
-  "latitude": zod.number().nullable(),
-  "longitude": zod.number().nullable(),
-  "isActive": zod.boolean()
+  "afterHoursReturnInstructions": zod.string().nullable()
 })
 export const BranchesControllerListActiveResponse = zod.array(BranchesControllerListActiveResponseItem)
 
-
-export const branchesControllerCreateBodyOpeningHoursItemDayOfWeekMax = 7;
-
-export const branchesControllerCreateBodyOpeningHoursItemOpensAtRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
-export const branchesControllerCreateBodyOpeningHoursItemClosesAtRegExp = new RegExp('^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$');
-export const branchesControllerCreateBodyOpeningHoursMax = 42;
-
-export const branchesControllerCreateBodyAfterHoursReturnInstructionsMax = 1000;
 
 export const branchesControllerCreateBodyNameMax = 120;
 
@@ -1005,20 +997,28 @@ export const branchesControllerCreateBodyLatitudeMax = 90;
 export const branchesControllerCreateBodyLongitudeMin = -180;
 export const branchesControllerCreateBodyLongitudeMax = 180;
 
+export const branchesControllerCreateBodyOpeningHoursItemDayOfWeekMax = 7;
+
+export const branchesControllerCreateBodyOpeningHoursItemOpensAtRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const branchesControllerCreateBodyOpeningHoursItemClosesAtRegExp = new RegExp('^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$');
+export const branchesControllerCreateBodyOpeningHoursMax = 42;
+
+export const branchesControllerCreateBodyAfterHoursReturnInstructionsMax = 1000;
+
 
 
 export const BranchesControllerCreateBody = zod.object({
+  "name": zod.string().min(1).max(branchesControllerCreateBodyNameMax),
+  "address": zod.string().max(branchesControllerCreateBodyAddressMax).optional(),
+  "latitude": zod.number().min(branchesControllerCreateBodyLatitudeMin).max(branchesControllerCreateBodyLatitudeMax).optional(),
+  "longitude": zod.number().min(branchesControllerCreateBodyLongitudeMin).max(branchesControllerCreateBodyLongitudeMax).optional(),
+  "timeZone": zod.string().optional(),
   "openingHours": zod.array(zod.object({
   "dayOfWeek": zod.number().min(1).max(branchesControllerCreateBodyOpeningHoursItemDayOfWeekMax).describe('ISO weekday: Monday = 1, Sunday = 7'),
   "opensAt": zod.string().regex(branchesControllerCreateBodyOpeningHoursItemOpensAtRegExp),
   "closesAt": zod.string().regex(branchesControllerCreateBodyOpeningHoursItemClosesAtRegExp).describe('24:00 is allowed; overnight periods must be split across days')
 })).max(branchesControllerCreateBodyOpeningHoursMax).nullish().describe('null = unrestricted; [] = closed all week'),
-  "afterHoursReturnInstructions": zod.string().min(1).max(branchesControllerCreateBodyAfterHoursReturnInstructionsMax).nullish().describe('Public parking and key drop instructions. Set to null to disable after-hours returns.'),
-  "timeZone": zod.string().optional(),
-  "name": zod.string().min(1).max(branchesControllerCreateBodyNameMax),
-  "address": zod.string().max(branchesControllerCreateBodyAddressMax).optional(),
-  "latitude": zod.number().min(branchesControllerCreateBodyLatitudeMin).max(branchesControllerCreateBodyLatitudeMax).optional(),
-  "longitude": zod.number().min(branchesControllerCreateBodyLongitudeMin).max(branchesControllerCreateBodyLongitudeMax).optional()
+  "afterHoursReturnInstructions": zod.string().min(1).max(branchesControllerCreateBodyAfterHoursReturnInstructionsMax).nullish().describe('Public parking and key drop instructions. Set to null to disable after-hours returns.')
 })
 
 export const branchesControllerCreateResponseOpeningHoursItemDayOfWeekMax = 7;
@@ -1028,19 +1028,19 @@ export const branchesControllerCreateResponseOpeningHoursItemClosesAtRegExp = ne
 
 
 export const BranchesControllerCreateResponse = zod.object({
-  "timeZone": zod.string(),
   "id": zod.uuid(),
+  "timeZone": zod.string(),
+  "name": zod.string(),
+  "address": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "isActive": zod.boolean(),
   "openingHours": zod.array(zod.object({
   "dayOfWeek": zod.number().min(1).max(branchesControllerCreateResponseOpeningHoursItemDayOfWeekMax).describe('ISO weekday: Monday = 1, Sunday = 7'),
   "opensAt": zod.string().regex(branchesControllerCreateResponseOpeningHoursItemOpensAtRegExp),
   "closesAt": zod.string().regex(branchesControllerCreateResponseOpeningHoursItemClosesAtRegExp).describe('24:00 is allowed; overnight periods must be split across days')
 })).nullable(),
-  "afterHoursReturnInstructions": zod.string().nullable(),
-  "name": zod.string(),
-  "address": zod.string().nullable(),
-  "latitude": zod.number().nullable(),
-  "longitude": zod.number().nullable(),
-  "isActive": zod.boolean()
+  "afterHoursReturnInstructions": zod.string().nullable()
 })
 
 
@@ -1051,22 +1051,28 @@ export const branchesControllerListAllForAdminResponseOpeningHoursItemClosesAtRe
 
 
 export const BranchesControllerListAllForAdminResponseItem = zod.object({
-  "timeZone": zod.string(),
   "id": zod.uuid(),
+  "timeZone": zod.string(),
+  "name": zod.string(),
+  "address": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "isActive": zod.boolean(),
   "openingHours": zod.array(zod.object({
   "dayOfWeek": zod.number().min(1).max(branchesControllerListAllForAdminResponseOpeningHoursItemDayOfWeekMax).describe('ISO weekday: Monday = 1, Sunday = 7'),
   "opensAt": zod.string().regex(branchesControllerListAllForAdminResponseOpeningHoursItemOpensAtRegExp),
   "closesAt": zod.string().regex(branchesControllerListAllForAdminResponseOpeningHoursItemClosesAtRegExp).describe('24:00 is allowed; overnight periods must be split across days')
 })).nullable(),
-  "afterHoursReturnInstructions": zod.string().nullable(),
-  "name": zod.string(),
-  "address": zod.string().nullable(),
-  "latitude": zod.number().nullable(),
-  "longitude": zod.number().nullable(),
-  "isActive": zod.boolean()
+  "afterHoursReturnInstructions": zod.string().nullable()
 })
 export const BranchesControllerListAllForAdminResponse = zod.array(BranchesControllerListAllForAdminResponseItem)
 
+
+export const branchesControllerUpdateBodyLatitudeMin = -90;
+export const branchesControllerUpdateBodyLatitudeMax = 90;
+
+export const branchesControllerUpdateBodyLongitudeMin = -180;
+export const branchesControllerUpdateBodyLongitudeMax = 180;
 
 export const branchesControllerUpdateBodyOpeningHoursItemDayOfWeekMax = 7;
 
@@ -1076,12 +1082,6 @@ export const branchesControllerUpdateBodyOpeningHoursMax = 42;
 
 export const branchesControllerUpdateBodyAfterHoursReturnInstructionsMax = 1000;
 
-export const branchesControllerUpdateBodyLatitudeMin = -90;
-export const branchesControllerUpdateBodyLatitudeMax = 90;
-
-export const branchesControllerUpdateBodyLongitudeMin = -180;
-export const branchesControllerUpdateBodyLongitudeMax = 180;
-
 export const branchesControllerUpdateBodyNameMax = 120;
 
 export const branchesControllerUpdateBodyAddressMax = 240;
@@ -1089,15 +1089,15 @@ export const branchesControllerUpdateBodyAddressMax = 240;
 
 
 export const BranchesControllerUpdateBody = zod.object({
+  "latitude": zod.number().min(branchesControllerUpdateBodyLatitudeMin).max(branchesControllerUpdateBodyLatitudeMax).optional(),
+  "longitude": zod.number().min(branchesControllerUpdateBodyLongitudeMin).max(branchesControllerUpdateBodyLongitudeMax).optional(),
+  "timeZone": zod.string().optional(),
   "openingHours": zod.array(zod.object({
   "dayOfWeek": zod.number().min(1).max(branchesControllerUpdateBodyOpeningHoursItemDayOfWeekMax).describe('ISO weekday: Monday = 1, Sunday = 7'),
   "opensAt": zod.string().regex(branchesControllerUpdateBodyOpeningHoursItemOpensAtRegExp),
   "closesAt": zod.string().regex(branchesControllerUpdateBodyOpeningHoursItemClosesAtRegExp).describe('24:00 is allowed; overnight periods must be split across days')
 })).max(branchesControllerUpdateBodyOpeningHoursMax).nullish().describe('null = unrestricted; [] = closed all week'),
   "afterHoursReturnInstructions": zod.string().min(1).max(branchesControllerUpdateBodyAfterHoursReturnInstructionsMax).nullish().describe('Public parking and key drop instructions. Set to null to disable after-hours returns.'),
-  "timeZone": zod.string().optional(),
-  "latitude": zod.number().min(branchesControllerUpdateBodyLatitudeMin).max(branchesControllerUpdateBodyLatitudeMax).optional(),
-  "longitude": zod.number().min(branchesControllerUpdateBodyLongitudeMin).max(branchesControllerUpdateBodyLongitudeMax).optional(),
   "name": zod.string().min(1).max(branchesControllerUpdateBodyNameMax).optional().describe('New branch name; its identifier stays unchanged'),
   "address": zod.string().max(branchesControllerUpdateBodyAddressMax).optional(),
   "isActive": zod.boolean().optional().describe('Deactivated branches stay bookable for existing rentals')
@@ -1110,19 +1110,19 @@ export const branchesControllerUpdateResponseOpeningHoursItemClosesAtRegExp = ne
 
 
 export const BranchesControllerUpdateResponse = zod.object({
-  "timeZone": zod.string(),
   "id": zod.uuid(),
+  "timeZone": zod.string(),
+  "name": zod.string(),
+  "address": zod.string().nullable(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "isActive": zod.boolean(),
   "openingHours": zod.array(zod.object({
   "dayOfWeek": zod.number().min(1).max(branchesControllerUpdateResponseOpeningHoursItemDayOfWeekMax).describe('ISO weekday: Monday = 1, Sunday = 7'),
   "opensAt": zod.string().regex(branchesControllerUpdateResponseOpeningHoursItemOpensAtRegExp),
   "closesAt": zod.string().regex(branchesControllerUpdateResponseOpeningHoursItemClosesAtRegExp).describe('24:00 is allowed; overnight periods must be split across days')
 })).nullable(),
-  "afterHoursReturnInstructions": zod.string().nullable(),
-  "name": zod.string(),
-  "address": zod.string().nullable(),
-  "latitude": zod.number().nullable(),
-  "longitude": zod.number().nullable(),
-  "isActive": zod.boolean()
+  "afterHoursReturnInstructions": zod.string().nullable()
 })
 
 

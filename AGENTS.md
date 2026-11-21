@@ -37,10 +37,18 @@ Backend `src/` layout:
 apps/backend/src/
   common/
     database/
+    dto/
     filters/
+    http/
+    security/
+    testing/
+    time/
+    types/
+    validation/
   config/
   database/
     migrations/
+    scripts/
     seeds/
     tests/
     data-source.ts
@@ -50,6 +58,7 @@ apps/backend/src/
       controllers/
       dto/
       services/
+      tests/
       <integration>.module.ts
   openapi/           # published contract: Swagger document factory and spec export
   modules/
@@ -59,6 +68,7 @@ apps/backend/src/
     maintenance/       # scheduled data retention and cleanup
     <feature>/
       controllers/
+      domain/         # pure domain rules/policies when applicable
       services/
       repositories/   # only when the feature owns persistence queries
       entities/       # only when the feature owns persistence entities
@@ -75,12 +85,22 @@ Keep each domain self-contained. For example:
 modules/reservations/
   controllers/
     reservations.controller.ts
+  domain/
+    rental-policy.ts
+    reservation-helpers.ts
+    reservation-quote-fingerprint.ts
   services/
     reservations.service.ts
+    reservation-quote.service.ts
+    reservation-change.service.ts
+    rental-lifecycle.service.ts
+    vehicle-blocks.service.ts
   repositories/
     reservations.repository.ts
+    vehicle-blocks.repository.ts
   entities/
     reservation.entity.ts
+    vehicle-block.entity.ts
   dto/
   tests/
   reservations.module.ts
@@ -142,7 +162,7 @@ Backend unit tests use the Node.js `node:test` runner (not Jest). `pnpm test` ru
 
 - The single `.env` lives at the repository root; backend, migration and seed scripts load it from there.
 - Backend startup runs pending migrations itself (`database/initialize-data-source.ts`, serialized with a PostgreSQL advisory lock). In `development` it then runs the idempotent demo fleet seed.
-- REST controllers are served under the `/api` global prefix. OAuth endpoints, their HTML consent/registration pages, `/.well-known/*` metadata and the `/mcp` endpoint are registered directly on Express in `main.ts`, outside the `api` prefix and Nest controllers.
+- REST controllers are served under the `/api` global prefix. Keep `main.ts` focused on application bootstrap and middleware/route wiring: OAuth endpoints, their HTML consent/registration pages, `/.well-known/*` metadata and the `/mcp` endpoint live in dedicated route registrars (`modules/oauth/oauth-http.routes.ts` and `modules/mcp/mcp-http.routes.ts`), request correlation/logging middleware lives in `common/http/request-context.middleware.ts`, and raw Express routes format errors with `sendProblem` (`common/http/problem-details.ts`).
 - In `production`, `/mcp` accepts only OAuth bearer tokens; session-cookie MCP access works only in `development`/`test`. OAuth routes exist only when both `MCP_PUBLIC_URL` and `MCP_OAUTH_ISSUER` are set.
 - Swagger (`/api/docs`) is disabled in `production`.
 - The Vite dev server proxies `/api` and `/mcp` to `localhost:3000`. The `Dockerfile` builds `backend` and `frontend` (static nginx) targets; in deployment (Helm chart `hurtz` in `uhk-mois-dathomir/helm-charts`, exposed through Pangolin) the frontend nginx proxies `/api`, `/oauth`, `/.well-known` and `/mcp` to the backend and passes `X-Forwarded-*` through unchanged. CI deploys `main` via `helm upgrade --install` on a self-hosted runner (`.github/workflows/docker.yml`).
@@ -169,10 +189,14 @@ Controller -> Service -> Repository -> PostgreSQL
 ```
 
 - Controllers stay thin: parse/validate input, call a service and return a response.
-- Business logic belongs in services.
+- Business logic belongs in services. Split large domain areas into focused, single-responsibility services (for example `ReservationsService`, `ReservationQuoteService`, `ReservationChangeService`, `RentalLifecycleService` and `VehicleBlocksService`) rather than growing a single god-service.
+- Export specialized services directly from their module and inject them where needed; do not maintain pass-through facade methods on a parent service only to forward calls.
+- Share intra-module domain policies, lookup helpers, quote fingerprints and audit helpers inside `<feature>/domain/` (for example `rental-policy.ts`, `reservation-helpers.ts` with `findReservationOrThrow` / `findCustomerReservationOrThrow` / `recordOptionalAdminAudit`, and `reservation-quote-fingerprint.ts`) across a feature's split services instead of duplicating lookup or ownership checks.
+- Decompose multi-step service operations (validation, locking, pricing, state transitions, persistence, audit) as well as complex repository queries and integration client calls (such as `VehiclesRepository` public search and `WeatherClient` forecast parsing) into small private helper methods with descriptive verb names so public entry points read as high-level workflows.
+- Demarcate transactions declaratively on service methods with `@Transactional()` (or `@Transactional<TransactionalAdapterTypeOrm>({ isolationLevel: ... })`). Do not inject `TransactionHost` into services or wrap service bodies in `txHost.withTransaction(...)`.
 - Repositories contain persistence queries only. No business rules in repositories.
-- Keep custom repositories thin and consistent across modules.
-- Do not return TypeORM entities directly from controllers. Map them to response DTOs.
+- Keep custom repositories thin and consistent across modules. Encapsulate `this.txHost.tx.getRepository(Entity)` inside a private `get repository()` getter (and shared locking options in private getters such as `get readLock()`) instead of repeating `txHost.tx.getRepository(...)` in query methods.
+- Do not return TypeORM entities directly from controllers. Map them to response DTOs via static `ResponseDto.fromEntity(...)` factory methods.
 - Foreign keys between modules are allowed in the database, but application access to another module's data goes through that module's public service.
 
 ## External MCP integration
@@ -184,7 +208,8 @@ External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQ
 ```
 
 - MCP tools must call exported domain services and never access repositories directly.
-- Validate tool input with Zod and derive customer identity from the authenticated server context.
+- Separate MCP protocol/server lifecycle (`McpService`) from tool registrars (`CustomerMcpTools` in `modules/mcp/services/customer-mcp-tools.ts` and `AdminMcpTools` in `modules/mcp/services/admin-mcp-tools.ts`). Share tool annotations (`MCP_ANNOTATIONS`), empty input schemas (`emptyObjectInput`) and result formatting helpers (`jsonResult`) via `modules/mcp/services/mcp-tool-helpers.ts`.
+- Validate tool input with Zod, reusing domain validation constants and patterns from DTOs so REST and MCP enforce identical limits, and derive customer identity from the authenticated server context.
 - Publish read-only `list_branches`, `get_vehicle_details`, `search_vehicles`, `quote_reservation`, `list_my_reservations`, `get_reservation_details` separately from `create_reservation` and `cancel_reservation`.
 - Do not expose administrator-only vehicle GPS, mileage, operational status or other fleet-private fields in public MCP responses.
 - Administrator MCP tools (`admin_*`, `modules/mcp/services/admin-mcp-tools.ts`) are listed and executed only for `ADMIN` accounts; customer tools only for `CUSTOMER`. They call the same exported services as the admin REST controllers and pass `AuditSource.MCP` to every write.
@@ -201,7 +226,10 @@ External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQ
 - Boolean names start with `is`, `has` or `can` when applicable.
 - Keep functions small and single-purpose.
 - Prefer early returns over deep nesting.
-- No magic values. Put meaningful numbers and strings into named constants or enums.
+- No magic values. Put meaningful numbers and strings into named constants or enums, and share cross-cutting constants from a single source of truth (such as `SWAGGER_SESSION_SECURITY_SCHEME`, `MAX_MONEY_AMOUNT`, `DEFAULT_BUSINESS_TIME_ZONE` and `buildSessionCookieOptions`).
+- Reuse shared domain-independent helpers in `common/` instead of re-implementing them across modules: money rounding and cent conversion (`roundMoneyAmount`, `toMoneyCents`, `fromMoneyCents` in `common/validation/money.ts`), business time zone resolution (`getBusinessTimeZone` in `common/time/time-zone.ts`), SHA-256 hex hashing (`sha256Hex` in `common/security/hash.ts`) and PostgreSQL error inspection (`common/database/postgres-errors.ts`).
+- Encapsulate entity state predicates on the entity itself (such as `vehicle.isBookable()`) rather than repeating compound status and flag checks across services.
+- Remove dead service methods, unused repository queries, unused test providers and empty directories immediately when refactoring.
 - Comments explain **why**, not **what** the code obviously does.
 - Apply DRY with restraint. Two similar implementations are not automatically a reason to abstract; wait until the common abstraction is genuinely clear.
 - Let ESLint and Prettier own formatting.
@@ -217,9 +245,9 @@ External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQ
 - For unknown/untrusted data, use `unknown` and narrow it safely.
 - Validate at system boundaries (HTTP input, MCP input, external APIs). Use one tool per boundary:
   - `class-validator` DTOs for REST request bodies/queries on the backend (works with `ValidationPipe` and Swagger).
-  - Zod for MCP tool inputs, external API responses on the backend, and for forms and REST response validation on the frontend.
+  - Zod for MCP tool inputs, raw Express form/body payloads (such as OAuth consent and token revocation), external API responses on the backend, and for forms and REST response validation on the frontend.
 - Static TypeScript types are not a substitute for runtime validation.
-- Avoid `as` assertions. Prefer type guards, schema parsing or `satisfies`.
+- Do not use `as` type assertions (other than `as const`) in backend production code. Prefer Zod schema parsing, type guards, `satisfies`, or explicit property assignments instead of generic `keyof` loops that require type casting.
 - Use discriminated unions instead of combinations of boolean flags and optional fields for stateful results.
 
 Example:
@@ -241,8 +269,10 @@ type Result = { status: 'ok'; data: Vehicle } | { status: 'error'; message: stri
 - Consider partial indexes for frequently used filtered subsets.
 - Measure performance instead of guessing. Use `EXPLAIN (ANALYZE, BUFFERS)` for important queries.
 - A sequential scan on a large table should be investigated, not blindly accepted.
-- Never use `SELECT *` in application queries. Select only the columns needed.
-- Avoid ORM N+1 queries. Load related data with joins or batching.
+- Never use `SELECT *` in application queries. Select only the columns needed, using explicit column projection lists (such as `VEHICLE_SELECT`) on single-row lookups as well as list queries.
+- Propagate `includeTotal` from `PaginationQueryDto` through services into repository page queries so count-free navigation skips `COUNT(*)` when a total is not requested.
+- Centralize PostgreSQL error code and constraint name checks in `common/database/postgres-errors.ts` (`hasDatabaseErrorCode`, `isUniqueViolation`, `isExclusionViolation`, `isForeignKeyViolation`, `isSerializationFailure`, `getDatabaseConstraintName`) rather than inspecting raw driver errors inline.
+- Avoid ORM N+1 queries and duplicate lookups on the same request path. Load related data with joins or batching.
 
 Bad:
 
@@ -375,6 +405,7 @@ new ValidationPipe({
 
 - Never expose entities directly as API responses.
 - Use `@nestjs/config` with startup validation. Do not scatter `process.env` reads throughout the codebase.
+- Inject required dependencies (`ConfigService`, `AuditService`, rate limiters, domain services) explicitly through constructor DI. Do not mark required dependencies as `@Optional()` with fallback branches in production code; register mocks in unit tests instead.
 - Use domain exceptions / HTTP exceptions and a global exception filter for a consistent error contract.
 - Use guards for authorization.
 - Use interceptors for cross-cutting concerns such as logging/response transformations where appropriate.
@@ -382,11 +413,11 @@ new ValidationPipe({
 - Move slow non-request work such as e-mails or expensive background jobs to a queue such as BullMQ when introduced.
 - Never block the Node.js event loop with CPU-heavy synchronous work.
 - Use `CacheModule` for frequently read and infrequently changing data when measurement shows it is beneficial.
-- Use `Test.createTestingModule` with mocked providers for unit tests.
+- Use `Test.createTestingModule` with mocked providers for unit tests, registering only the providers that the system under test actually injects.
 - Use Supertest plus real PostgreSQL/Testcontainers for important e2e integration scenarios when the test layer is added.
 - Keep a health endpoint using Terminus.
 - Use one ORM consistently. This project uses TypeORM; do not introduce Prisma or Drizzle alongside it.
-- Handle transactions explicitly and continue watching for N+1 queries even when using ORM abstractions.
+- Handle transactions explicitly with `@Transactional()` on service methods and continue watching for N+1 queries even when using ORM abstractions.
 
 ## TypeORM and migrations
 
@@ -401,12 +432,12 @@ new ValidationPipe({
 ## API contracts
 
 - REST endpoints expose response DTOs, not persistence entities.
-- Keep OpenAPI/Swagger accurate.
-- Add `@ApiProperty` metadata or equivalent Swagger tooling where required so generated schemas do not degrade to `any`.
+- Keep OpenAPI/Swagger accurate. Use `@ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)` on session-protected endpoints and `PaginationQueryDto` (or a subclass) on paginated endpoints.
+- Add `@ApiProperty` metadata or equivalent Swagger tooling where required so generated schemas do not degrade to `any`. Keep numeric and regex literals directly inside `@ArrayMaxSize(...)` and `@Matches(...)` decorators on `*.dto.ts` classes so the `@nestjs/swagger` AST compiler plugin emits `maxItems` and `pattern` into `openapi.json`.
 - Frontend REST contracts are generated with Orval from `openapi.json`, which is exported from the backend. `apps/frontend/src/shared/api/types.ts` re-exports those generated Zod schemas; never hand-copy a DTO shape beside them.
 - Regenerate with `pnpm api:client` after changing any DTO or controller response, and commit `openapi.json` together with the generated client. `pnpm api:check` fails when they are stale.
 - Generated output under `apps/frontend/src/shared/api/generated/` is excluded from Prettier and ESLint. Do not edit it by hand.
-- Explicit mapping functions such as `toResponse()` are preferred to leaking entities.
+- Map entities to DTOs through static `ResponseDto.fromEntity(...)` methods rather than ad-hoc inline object literals.
 
 ## Authentication and authorization
 
@@ -428,7 +459,7 @@ Web authentication uses server-side sessions. Remote MCP clients use OAuth 2.1 b
 
 ## Errors and logging
 
-- Return a consistent error format, preferably Problem Details / RFC 9457 style.
+- Return a consistent error format using Problem Details / RFC 9457 style (`application/problem+json`). Share `sendProblem`, `getProblemTitle` and `getDefaultProblemCode` from `common/http/problem-details.ts` across `ProblemDetailsFilter`, rate-limit middleware and raw Express routes so all HTTP error responses have the same shape.
 - Request validation failures also carry `errors`, a map of property path to messages, produced by `ValidationProblemException`. Keep `detail` populated as well so existing clients stay working.
 - Frontend should map server validation errors to forms and other errors to appropriate user feedback.
 - Use structured logging when the logging layer is expanded.

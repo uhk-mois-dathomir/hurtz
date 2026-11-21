@@ -1,9 +1,10 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { findSearchAnchor } from '../../../common/database/search-anchor';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 
+import { findSearchAnchor } from '../../../common/database/search-anchor';
+import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
 import {
   Reservation,
   ReservationStatus,
@@ -65,9 +66,12 @@ export class ReservationsRepository {
     return this.txHost.tx.getRepository(Reservation);
   }
 
+  private get idempotencyRepository(): Repository<ReservationIdempotency> {
+    return this.txHost.tx.getRepository(ReservationIdempotency);
+  }
+
   async deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {
-    const expiredIds = this.txHost.tx
-      .getRepository(ReservationIdempotency)
+    const expiredIds = this.idempotencyRepository
       .createQueryBuilder('request')
       .select('request.id')
       .where('request.createdAt < :cutoff', { cutoff })
@@ -76,8 +80,7 @@ export class ReservationsRepository {
       .addOrderBy('request.id', 'ASC')
       .limit(limit);
 
-    const deleted = await this.txHost.tx
-      .getRepository(ReservationIdempotency)
+    const deleted = await this.idempotencyRepository
       .createQueryBuilder()
       .delete()
       .where(`id IN (${expiredIds.getQuery()})`)
@@ -90,8 +93,8 @@ export class ReservationsRepository {
     userId: string,
     key: string,
     requestHash: string,
-  ): Promise<string | null> {
-    const repository = this.txHost.tx.getRepository(ReservationIdempotency);
+  ): Promise<ReservationIdempotency> {
+    const repository = this.idempotencyRepository;
     // PostgreSQL waits for a concurrent insertion of the same unique key.
     // Both claim and booking complete in a single transaction.
     await repository
@@ -101,46 +104,15 @@ export class ReservationsRepository {
       .orIgnore()
       .execute();
 
-    const request = await repository
+    return repository
       .createQueryBuilder('request')
       .setLock('pessimistic_write')
       .where('request.userId = :userId AND request.key = :key', { userId, key })
       .getOneOrFail();
-    if (request.requestHash !== requestHash) {
-      throw new ConflictException(
-        'Idempotency-Key was already used with different reservation details',
-      );
-    }
-    if (request.reservationId !== null) return request.reservationId;
-    return null;
   }
 
   async completeIdempotencyKey(userId: string, key: string, reservationId: string): Promise<void> {
-    await this.txHost.tx
-      .getRepository(ReservationIdempotency)
-      .update({ userId, key }, { reservationId });
-  }
-
-  async findOverlappingVehicleIds(
-    vehicleIds: readonly string[],
-    startAt: Date,
-    endAt: Date,
-  ): Promise<Set<string>> {
-    if (vehicleIds.length === 0) {
-      return new Set<string>();
-    }
-
-    const rows = await this.repository
-      .createQueryBuilder('reservation')
-      .select('reservation.vehicleId', 'vehicleId')
-      .distinct(true)
-      .where('reservation.vehicleId IN (:...vehicleIds)', { vehicleIds })
-      .andWhere('reservation.status IN (:...statuses)', { statuses: ACTIVE_STATUSES })
-      .andWhere('LEAST(reservation.startAt, reservation.pickupAt) < :endAt', { endAt })
-      .andWhere('reservation.endAt > :startAt', { startAt })
-      .getRawMany<{ vehicleId: string }>();
-
-    return new Set(rows.map((row) => row.vehicleId));
+    await this.idempotencyRepository.update({ userId, key }, { reservationId });
   }
 
   async findPreviousReturnBranch(
@@ -148,8 +120,7 @@ export class ReservationsRepository {
     startAt: Date,
     excludedId?: string,
   ): Promise<string | null> {
-    const query = this.txHost.tx
-      .getRepository(Reservation)
+    const query = this.repository
       .createQueryBuilder('reservation')
       .select(['reservation.id', 'reservation.returnBranchId'])
       .where('reservation.vehicleId = :vehicleId AND reservation.status = :status', {
@@ -162,28 +133,32 @@ export class ReservationsRepository {
     return previous?.returnBranchId ?? null;
   }
 
-  async hasFollowingBranchConflict(
+  private async findNextPickupBranch(
     vehicleId: string,
     endAt: Date,
-    branchId: string,
-    excludedId: string,
-  ): Promise<boolean> {
-    const next = await this.txHost.tx
-      .getRepository(Reservation)
+    excludedId?: string,
+  ): Promise<string | null> {
+    const query = this.repository
       .createQueryBuilder('reservation')
       .select(['reservation.id', 'reservation.pickupBranchId'])
       .where('reservation.vehicleId = :vehicleId AND reservation.status = :status', {
         vehicleId,
         status: ReservationStatus.CONFIRMED,
       })
-      .andWhere('reservation.startAt >= :endAt AND reservation.id <> :excludedId', {
-        endAt,
-        excludedId,
-      })
-      .orderBy('reservation.startAt', 'ASC')
-      .take(1)
-      .getOne();
-    return next !== null && next.pickupBranchId !== branchId;
+      .andWhere('reservation.startAt >= :endAt', { endAt });
+    if (excludedId !== undefined) query.andWhere('reservation.id <> :excludedId', { excludedId });
+    const next = await query.orderBy('reservation.startAt', 'ASC').take(1).getOne();
+    return next?.pickupBranchId ?? null;
+  }
+
+  async hasFollowingBranchConflict(
+    vehicleId: string,
+    endAt: Date,
+    branchId: string,
+    excludedId: string,
+  ): Promise<boolean> {
+    const nextPickupBranch = await this.findNextPickupBranch(vehicleId, endAt, excludedId);
+    return nextPickupBranch !== null && nextPickupBranch !== branchId;
   }
 
   async hasBranchConflict(
@@ -194,36 +169,13 @@ export class ReservationsRepository {
     returnBranchId: string,
     excludedId?: string,
   ): Promise<boolean> {
-    const repository = this.txHost.tx.getRepository(Reservation);
-    const queries = [
-      repository
-        .createQueryBuilder('reservation')
-        .select(['reservation.id', 'reservation.returnBranchId'])
-        .where('reservation.vehicleId = :vehicleId AND reservation.status = :status', {
-          vehicleId,
-          status: ReservationStatus.CONFIRMED,
-        })
-        .andWhere('reservation.endAt <= :startAt', { startAt })
-        .orderBy('reservation.endAt', 'DESC')
-        .take(1),
-      repository
-        .createQueryBuilder('reservation')
-        .select(['reservation.id', 'reservation.pickupBranchId'])
-        .where('reservation.vehicleId = :vehicleId AND reservation.status = :status', {
-          vehicleId,
-          status: ReservationStatus.CONFIRMED,
-        })
-        .andWhere('reservation.startAt >= :endAt', { endAt })
-        .orderBy('reservation.startAt', 'ASC')
-        .take(1),
-    ] as const;
-    if (excludedId !== undefined) {
-      for (const query of queries) query.andWhere('reservation.id <> :excludedId', { excludedId });
-    }
-    const [previous, next] = await Promise.all([queries[0].getOne(), queries[1].getOne()]);
+    const [previousReturnBranch, nextPickupBranch] = await Promise.all([
+      this.findPreviousReturnBranch(vehicleId, startAt, excludedId),
+      this.findNextPickupBranch(vehicleId, endAt, excludedId),
+    ]);
     return (
-      (previous !== null && previous.returnBranchId !== pickupBranchId) ||
-      (next !== null && next.pickupBranchId !== returnBranchId)
+      (previousReturnBranch !== null && previousReturnBranch !== pickupBranchId) ||
+      (nextPickupBranch !== null && nextPickupBranch !== returnBranchId)
     );
   }
 
@@ -233,8 +185,7 @@ export class ReservationsRepository {
     endAt: Date,
     excludedId?: string,
   ): Promise<boolean> {
-    const query = this.txHost.tx
-      .getRepository(Reservation)
+    const query = this.repository
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
       .andWhere('reservation.status IN (:...statuses)', { statuses: ACTIVE_STATUSES })
@@ -245,8 +196,7 @@ export class ReservationsRepository {
   }
 
   hasOverdueOpenRental(vehicleId: string, now: Date): Promise<boolean> {
-    return this.txHost.tx
-      .getRepository(Reservation)
+    return this.repository
       .createQueryBuilder('reservation')
       .where('reservation.vehicleId = :vehicleId', { vehicleId })
       .andWhere('reservation.pickupAt IS NOT NULL')
@@ -256,7 +206,7 @@ export class ReservationsRepository {
   }
 
   async create(input: ReservationInsert): Promise<Reservation> {
-    const repository = this.txHost.tx.getRepository(Reservation);
+    const repository = this.repository;
     const reservation = repository.create({
       ...input,
       status: ReservationStatus.CONFIRMED,
@@ -276,12 +226,16 @@ export class ReservationsRepository {
   }
 
   async findByIdForUpdate(id: string): Promise<Reservation | null> {
-    return this.txHost.tx
-      .getRepository(Reservation)
+    return this.repository
       .createQueryBuilder('reservation')
       .setLock('pessimistic_write')
       .where('reservation.id = :id', { id })
       .getOne();
+  }
+
+  /** Inside an active transaction, locks the reservation row so payment writes serialize per booking. */
+  findByIdForPayment(id: string): Promise<Reservation | null> {
+    return this.txHost.isTransactionActive() ? this.findByIdForUpdate(id) : this.findById(id);
   }
 
   countByCustomerUserId(customerUserId: string): Promise<number> {
@@ -300,8 +254,8 @@ export class ReservationsRepository {
 
   async findByCustomerUserId(
     customerUserId: string,
-    page = 1,
-    limit = 100,
+    page = DEFAULT_PAGE,
+    limit = MAX_PAGE_LIMIT,
     includeTotal = true,
   ): Promise<Reservation[]> {
     return this.repository.find({
@@ -324,7 +278,12 @@ export class ReservationsRepository {
       .getExists();
   }
 
-  findOverdueRentals(now: Date, page = 1, limit = 100): Promise<Reservation[]> {
+  findOverdueRentals(
+    now: Date,
+    page = DEFAULT_PAGE,
+    limit = MAX_PAGE_LIMIT,
+    includeTotal = true,
+  ): Promise<Reservation[]> {
     return this.repository
       .createQueryBuilder('reservation')
       .innerJoinAndSelect('reservation.vehicle', 'vehicle')
@@ -335,7 +294,7 @@ export class ReservationsRepository {
       .orderBy('reservation.endAt', 'ASC')
       .addOrderBy('reservation.id', 'ASC')
       .skip((page - 1) * limit)
-      .take(limit)
+      .take(limit + (includeTotal ? 0 : 1))
       .getMany();
   }
 

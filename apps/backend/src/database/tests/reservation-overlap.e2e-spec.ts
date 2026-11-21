@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, afterEach, before, describe, it } from 'node:test';
-import { QueryFailedError } from 'typeorm';
 
+import { hasDatabaseErrorCode } from '../../common/database/postgres-errors';
 import { Branch } from '../../modules/branches/entities/branch.entity';
 import {
   Reservation,
@@ -18,19 +18,6 @@ import {
 } from '../../modules/vehicles/entities/vehicle.entity';
 import dataSource from '../data-source';
 import { assertSafeE2eDatabase } from './test-database.guard';
-
-function hasDatabaseErrorCode(error: unknown, code: string): boolean {
-  if (!(error instanceof QueryFailedError)) {
-    return false;
-  }
-  const driverError: unknown = error.driverError;
-  return (
-    typeof driverError === 'object' &&
-    driverError !== null &&
-    'code' in driverError &&
-    driverError.code === code
-  );
-}
 
 async function createIntegrityFixture(): Promise<{ vehicle: Vehicle; reservation: Reservation }> {
   const branches = dataSource.getRepository(Branch);

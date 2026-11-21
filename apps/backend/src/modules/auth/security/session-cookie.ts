@@ -1,6 +1,17 @@
 import { parseCookie } from 'cookie';
+import type { CookieOptions } from 'express';
 
 export const AUTH_COOKIE_NAME = 'hurtz_session';
+
+export function buildSessionCookieOptions(secure: boolean, expires?: Date): CookieOptions {
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: 'strict',
+    path: '/',
+    ...(expires !== undefined ? { expires } : {}),
+  };
+}
 
 export function readSessionCookie(header: string | undefined): string | null {
   if (header === undefined) return null;

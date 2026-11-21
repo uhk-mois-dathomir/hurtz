@@ -1,17 +1,10 @@
-import { createHash } from 'node:crypto';
-import { TransactionHost, Transactional } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Transactional } from '@nestjs-cls/transactional';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { QueryFailedError } from 'typeorm';
 
+import { isExclusionViolation } from '../../../common/database/postgres-errors';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
-import { NestRateLimiter } from '../../../common/security/nestjs-rate-limiter';
+import { sha256Hex } from '../../../common/security/hash';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { getBusinessTimeZone, getLocalDayBounds } from '../../../common/time/time-zone';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
@@ -19,32 +12,31 @@ import { AuditService } from '../../audit/services/audit.service';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { validateRentalWindow } from '../domain/rental-policy';
+import {
+  findCustomerReservationForUpdateOrThrow,
+  findCustomerReservationOrThrow,
+  findReservationDtoOrThrow,
+  findReservationOrThrow,
+  IDEMPOTENCY_KEY_PATTERN,
+  MAX_CANCELLATION_REASON_LENGTH,
+  reservationNotFoundException,
+} from '../domain/reservation-helpers';
 import type { ReservationQuote } from '../domain/reservation-quote';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
-import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
-import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
-import { ReturnReservationDto } from '../dto/return-reservation.dto';
-import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
-import { ReservationStatus, type Reservation } from '../entities/reservation.entity';
+import { ReservationStatus } from '../entities/reservation.entity';
 import {
   ReservationsRepository,
+  type AdminReservationsFilter,
   type ReservationAdminStats,
 } from '../repositories/reservations.repository';
-import { RentalLifecycleService } from './rental-lifecycle.service';
-import {
-  ReservationChangeService,
-  type ReservationChangeInput,
-  type ReservationChangeQuote,
-} from './reservation-change.service';
 import { ReservationQuoteService } from './reservation-quote.service';
-import { VehicleBlocksService } from './vehicle-blocks.service';
 
-export type { ReservationChangeInput, ReservationChangeQuote };
+export { IDEMPOTENCY_KEY_PATTERN };
 
 export interface CreateReservationInput {
   readonly pickupBranchId?: string;
@@ -62,50 +54,61 @@ export interface CreateReservationInput {
   readonly endAt: Date;
 }
 
-const RESERVATION_OVERLAP_SQLSTATE = '23P01';
-const IDEMPOTENCY_KEY_PATTERN = /^[!-~]{1,128}$/;
-
-function reservationRequestHash(input: CreateReservationInput): string {
-  return createHash('sha256')
-    .update(
-      JSON.stringify([
-        input.vehicleId,
-        input.pickupBranchId ?? null,
-        input.returnBranchId ?? null,
-        input.startAt.toISOString(),
-        input.endAt.toISOString(),
-        input.quoteFingerprint ?? null,
-        input.quotedTotalPriceCents ?? null,
-        input.quotedCurrency ?? null,
-      ]),
-    )
-    .digest('hex');
+export interface ReservationPaymentContext {
+  readonly id: string;
+  readonly currency: string;
+  readonly totalPrice: number;
+  readonly canCollectPayment: boolean;
 }
 
-function hasDatabaseErrorCode(error: unknown): error is { code: string } {
-  return (
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+function reservationRequestHash(input: CreateReservationInput): string {
+  return sha256Hex(
+    JSON.stringify({
+      vehicleId: input.vehicleId,
+      pickupBranchId: input.pickupBranchId ?? null,
+      returnBranchId: input.returnBranchId ?? null,
+      startAt: input.startAt.toISOString(),
+      endAt: input.endAt.toISOString(),
+      quoteFingerprint: input.quoteFingerprint ?? null,
+      quotedTotalPriceCents: input.quotedTotalPriceCents ?? null,
+      quotedCurrency: input.quotedCurrency ?? null,
+    }),
   );
+}
+
+function parseAdminReservationsFilter(query: AdminReservationsQueryDto): AdminReservationsFilter {
+  const startFrom = query.startFrom === undefined ? undefined : new Date(query.startFrom);
+  const startTo = query.startTo === undefined ? undefined : new Date(query.startTo);
+
+  if (startFrom !== undefined && startTo !== undefined && startTo.getTime() < startFrom.getTime()) {
+    throw new BadRequestException({
+      message: 'startTo must not be before startFrom',
+      code: 'RESERVATION_FILTER_DATES_INVALID',
+    });
+  }
+
+  return {
+    includeTotal: query.includeTotal,
+    page: query.page,
+    limit: query.limit,
+    status: query.status,
+    query: query.query,
+    startFrom,
+    startTo,
+    order: query.order,
+  };
 }
 
 @Injectable()
 export class ReservationsService {
-  private readonly writeLimiter: UserWriteRateLimiter;
-
   constructor(
-    private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     private readonly reservationsRepository: ReservationsRepository,
     private readonly vehiclesService: VehiclesService,
     private readonly quoteService: ReservationQuoteService,
-    private readonly changeService: ReservationChangeService,
-    private readonly lifecycleService: RentalLifecycleService,
-    private readonly vehicleBlocksService: VehicleBlocksService,
-    rateLimiter: NestRateLimiter,
+    private readonly writeLimiter: UserWriteRateLimiter,
     private readonly config: ConfigService,
     private readonly auditService: AuditService,
-  ) {
-    this.writeLimiter = new UserWriteRateLimiter(rateLimiter);
-  }
+  ) {}
 
   async findAvailableVehiclesPage(
     query: AvailabilityQueryDto,
@@ -135,13 +138,12 @@ export class ReservationsService {
   async findForAdminPage(
     query: AdminReservationsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
-    const filter = {
-      ...query,
-      startFrom: query.startFrom === undefined ? undefined : new Date(query.startFrom),
-      startTo: query.startTo === undefined ? undefined : new Date(query.startTo),
-    };
+    const filter = parseAdminReservationsFilter(query);
     return loadPage(
-      () => this.findForAdmin(query),
+      async () =>
+        (await this.reservationsRepository.findForAdmin(filter)).map(
+          ReservationResponseDto.fromEntity,
+        ),
       () => this.reservationsRepository.countForAdmin(filter),
       query.page,
       query.limit,
@@ -152,16 +154,18 @@ export class ReservationsService {
   async findOverdueRentalsForAdminPage(
     page: number,
     limit: number,
+    includeTotal = true,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     const now = new Date();
     return loadPage(
       async () =>
-        (await this.reservationsRepository.findOverdueRentals(now, page, limit)).map(
+        (await this.reservationsRepository.findOverdueRentals(now, page, limit, includeTotal)).map(
           ReservationResponseDto.fromEntity,
         ),
       () => this.reservationsRepository.countOverdueRentals(now),
       page,
       limit,
+      includeTotal,
     );
   }
 
@@ -188,35 +192,6 @@ export class ReservationsService {
     );
   }
 
-  quote(input: {
-    readonly vehicleId: string;
-    readonly startAt: Date;
-    readonly endAt: Date;
-    readonly pickupBranchId?: string;
-    readonly returnBranchId?: string;
-  }): Promise<ReservationQuote> {
-    return this.quoteService.quote(input);
-  }
-
-  quoteChangeForCustomer(
-    customerUserId: string,
-    input: ReservationChangeInput,
-  ): Promise<ReservationChangeQuote> {
-    return this.changeService.quoteChangeForCustomer(customerUserId, input);
-  }
-
-  changeForCustomer(
-    customerUserId: string,
-    input: ReservationChangeInput & {
-      readonly quoteFingerprint: string;
-      readonly quotedTotalPriceCents: number;
-      readonly quotedCurrency: string;
-    },
-    source: AuditSource = AuditSource.REST,
-  ): Promise<ReservationResponseDto> {
-    return this.changeService.changeForCustomer(customerUserId, input, source);
-  }
-
   deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {
     return this.reservationsRepository.deleteExpiredIdempotencyKeys(cutoff, limit);
   }
@@ -234,13 +209,9 @@ export class ReservationsService {
     try {
       const reservationId = await this.insertReservation(dto, source);
 
-      return this.getRequiredById(reservationId);
+      return findReservationDtoOrThrow(this.reservationsRepository, reservationId);
     } catch (error: unknown) {
-      if (
-        error instanceof QueryFailedError &&
-        hasDatabaseErrorCode(error.driverError) &&
-        error.driverError.code === RESERVATION_OVERLAP_SQLSTATE
-      ) {
+      if (isExclusionViolation(error)) {
         throw new ConflictException(
           'Rental dates or branches conflict with another reservation or maintenance',
         );
@@ -249,62 +220,23 @@ export class ReservationsService {
     }
   }
 
-  findActiveMaintenanceVehicleIds(vehicleIds: readonly string[]): Promise<Set<string>> {
-    return this.vehicleBlocksService.findActiveMaintenanceVehicleIds(vehicleIds);
-  }
-
-  getVehicleBlockForServiceRecord(
-    vehicleId: string,
-    blockId: string,
-  ): Promise<{ startAt: Date; endAt: Date }> {
-    return this.vehicleBlocksService.getVehicleBlockForServiceRecord(vehicleId, blockId);
-  }
-
-  listVehicleBlocksForAdmin(vehicleId: string): Promise<VehicleBlockResponseDto[]> {
-    return this.vehicleBlocksService.listVehicleBlocksForAdmin(vehicleId);
-  }
-
-  createVehicleBlockForAdmin(
-    vehicleId: string,
-    dto: CreateVehicleBlockDto,
-    actorUserId?: string,
-  ): Promise<VehicleBlockResponseDto> {
-    return this.vehicleBlocksService.createVehicleBlockForAdmin(vehicleId, dto, actorUserId);
-  }
-
-  deleteVehicleBlockForAdmin(
-    vehicleId: string,
-    blockId: string,
-    actorUserId?: string,
-  ): Promise<void> {
-    return this.vehicleBlocksService.deleteVehicleBlockForAdmin(vehicleId, blockId, actorUserId);
-  }
-
   /**
    * Customer-facing lookup shared by REST/MCP. Never return a record unless
    * its immutable account owner matches the authenticated customer's user ID.
    */
   async getByCustomerId(id: string, customerUserId: string): Promise<ReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
+    const reservation = await findCustomerReservationOrThrow(
+      this.reservationsRepository,
+      id,
+      customerUserId,
+    );
     return ReservationResponseDto.fromEntity(reservation);
   }
 
   /** Administrator lookup: no ownership filter, so it must stay behind RolesGuard. */
   async getForAdmin(id: string): Promise<AdminReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return AdminReservationResponseDto.fromReservation(reservation);
+    const reservation = await findReservationOrThrow(this.reservationsRepository, id);
+    return AdminReservationResponseDto.fromEntity(reservation);
   }
 
   async findByCustomerUserId(
@@ -324,40 +256,6 @@ export class ReservationsService {
     return this.reservationsRepository.hasFutureConfirmedReservation(vehicleId, new Date());
   }
 
-  async findForAdmin(query: AdminReservationsQueryDto): Promise<ReservationResponseDto[]> {
-    const startFrom = query.startFrom === undefined ? undefined : new Date(query.startFrom);
-    const startTo = query.startTo === undefined ? undefined : new Date(query.startTo);
-
-    if (
-      startFrom !== undefined &&
-      startTo !== undefined &&
-      startTo.getTime() < startFrom.getTime()
-    ) {
-      throw new BadRequestException({
-        message: 'startTo must not be before startFrom',
-        code: 'RESERVATION_FILTER_DATES_INVALID',
-      });
-    }
-
-    const reservations = await this.reservationsRepository.findForAdmin({
-      includeTotal: query.includeTotal,
-      page: query.page,
-      limit: query.limit,
-      status: query.status,
-      query: query.query,
-      startFrom,
-      startTo,
-      order: query.order,
-    });
-    return reservations.map(ReservationResponseDto.fromEntity);
-  }
-
-  async findOverdueRentalsForAdmin(page = 1, limit = 100): Promise<ReservationResponseDto[]> {
-    return (await this.reservationsRepository.findOverdueRentals(new Date(), page, limit)).map(
-      ReservationResponseDto.fromEntity,
-    );
-  }
-
   getAdminStats(): Promise<ReservationAdminStats> {
     const timeZone = getBusinessTimeZone(this.config);
     const { start, end } = getLocalDayBounds(new Date(), timeZone);
@@ -365,30 +263,8 @@ export class ReservationsService {
   }
 
   async getDriverVerificationForAdmin(id: string): Promise<DriverVerificationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return { snapshot: reservation.driverVerificationSnapshot ?? null };
-  }
-
-  pickupForAdmin(
-    id: string,
-    dto: PickupReservationDto,
-    actorUserId?: string,
-  ): Promise<ReservationResponseDto> {
-    return this.lifecycleService.pickupForAdmin(id, dto, actorUserId);
-  }
-
-  returnForAdmin(
-    id: string,
-    dto: ReturnReservationDto,
-    actorUserId?: string,
-  ): Promise<ReservationResponseDto> {
-    return this.lifecycleService.returnForAdmin(id, dto, actorUserId);
+    const reservation = await findReservationOrThrow(this.reservationsRepository, id);
+    return DriverVerificationResponseDto.fromEntity(reservation);
   }
 
   async cancel(
@@ -400,38 +276,24 @@ export class ReservationsService {
     await this.writeLimiter.assertAllowed(customerUserId);
     if (
       cancellationReason !== undefined &&
-      (!cancellationReason.trim() || cancellationReason.trim().length > 500)
+      (!cancellationReason.trim() ||
+        cancellationReason.trim().length > MAX_CANCELLATION_REASON_LENGTH)
     ) {
       throw new BadRequestException({
-        message: 'Cancellation reason must contain 1–500 characters',
+        message: `Cancellation reason must contain 1–${MAX_CANCELLATION_REASON_LENGTH} characters`,
         code: 'RESERVATION_CANCELLATION_REASON_INVALID',
       });
     }
 
     await this.cancelReservation(id, customerUserId, cancellationReason, source);
-    return this.getRequiredById(id);
+    return findReservationDtoOrThrow(this.reservationsRepository, id);
   }
 
-  markNoShowForAdmin(id: string, actorUserId?: string): Promise<ReservationResponseDto> {
-    return this.lifecycleService.markNoShowForAdmin(id, actorUserId);
-  }
-
-  async getPaymentContext(id: string): Promise<{
-    readonly id: string;
-    readonly currency: string;
-    readonly totalPrice: number;
-    readonly canCollectPayment: boolean;
-    readonly isCompleted: boolean;
-    readonly customerUserId: string | null;
-  }> {
-    const reservation = this.txHost.isTransactionActive()
-      ? await this.reservationsRepository.findByIdForUpdate(id)
-      : await this.reservationsRepository.findById(id);
+  /** Inside a transaction the reservation row is locked so payment writes serialize per booking. */
+  async getPaymentContext(id: string): Promise<ReservationPaymentContext> {
+    const reservation = await this.reservationsRepository.findByIdForPayment(id);
     if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
+      throw reservationNotFoundException();
     }
     return {
       id: reservation.id,
@@ -440,34 +302,7 @@ export class ReservationsService {
       canCollectPayment:
         reservation.status !== ReservationStatus.CANCELLED &&
         reservation.status !== ReservationStatus.NO_SHOW,
-      customerUserId: reservation.customerUserId,
-      isCompleted: reservation.status === ReservationStatus.COMPLETED,
     };
-  }
-
-  private async getRequiredById(id: string): Promise<ReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return ReservationResponseDto.fromEntity(reservation);
-  }
-
-  private async loadCustomerReservationForUpdate(
-    id: string,
-    customerUserId: string,
-  ): Promise<Reservation> {
-    const reservation = await this.reservationsRepository.findByIdForUpdate(id);
-    if (reservation === null || reservation.customerUserId !== customerUserId) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return reservation;
   }
 
   @Transactional()
@@ -476,7 +311,7 @@ export class ReservationsService {
     source: AuditSource,
   ): Promise<string> {
     if (dto.idempotencyKey !== undefined) {
-      const priorReservationId = await this.reservationsRepository.claimIdempotencyKey(
+      const priorReservationId = await this.claimIdempotencyKey(
         dto.customerUserId,
         dto.idempotencyKey,
         reservationRequestHash(dto),
@@ -537,6 +372,20 @@ export class ReservationsService {
     return reservation.id;
   }
 
+  private async claimIdempotencyKey(
+    userId: string,
+    key: string,
+    requestHash: string,
+  ): Promise<string | null> {
+    const claim = await this.reservationsRepository.claimIdempotencyKey(userId, key, requestHash);
+    if (claim.requestHash !== requestHash) {
+      throw new ConflictException(
+        'Idempotency-Key was already used with different reservation details',
+      );
+    }
+    return claim.reservationId;
+  }
+
   private assertApprovedQuoteMatches(dto: CreateReservationInput, quote: ReservationQuote): void {
     if (
       dto.quotedTotalPriceCents !== undefined &&
@@ -561,7 +410,11 @@ export class ReservationsService {
     cancellationReason: string | undefined,
     source: AuditSource,
   ): Promise<void> {
-    const reservation = await this.loadCustomerReservationForUpdate(id, customerUserId);
+    const reservation = await findCustomerReservationForUpdateOrThrow(
+      this.reservationsRepository,
+      id,
+      customerUserId,
+    );
     if (reservation.status === ReservationStatus.CANCELLED) return;
     if (reservation.status !== ReservationStatus.CONFIRMED) {
       throw new ConflictException({

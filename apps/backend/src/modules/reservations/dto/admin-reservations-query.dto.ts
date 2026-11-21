@@ -1,7 +1,7 @@
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsIn, IsISO8601, IsOptional, IsString, MaxLength } from 'class-validator';
 
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ReservationStatus } from '../entities/reservation.entity';
 
 export class AdminReservationsQueryDto extends PaginationQueryDto {

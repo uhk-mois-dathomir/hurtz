@@ -2,7 +2,9 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
+
 import { VehicleServiceRecord } from '../entities/vehicle-service-record.entity';
+
 @Injectable()
 export class VehicleServiceRecordsRepository {
   constructor(private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>) {}
@@ -24,11 +26,13 @@ export class VehicleServiceRecordsRepository {
       take: limit + (includeTotal ? 0 : 1),
     });
   }
+
   count(vehicleId: string): Promise<number> {
     return this.repository.countBy({ vehicleId });
   }
+
   insert(input: Omit<VehicleServiceRecord, 'id' | 'createdAt'>): Promise<VehicleServiceRecord> {
-    const repository = this.txHost.tx.getRepository(VehicleServiceRecord);
+    const repository = this.repository;
     return repository.save(repository.create(input));
   }
 }

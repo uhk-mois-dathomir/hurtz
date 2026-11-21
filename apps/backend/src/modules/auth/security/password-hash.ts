@@ -1,5 +1,9 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
+const SALT_BYTES = 16;
+const KEY_BYTES = 64;
+const FORMAT_PREFIX = 'scrypt';
+
 function scryptAsync(password: string, salt: Buffer, keyLength: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     scrypt(password, salt, keyLength, (error, derivedKey) => {
@@ -8,14 +12,10 @@ function scryptAsync(password: string, salt: Buffer, keyLength: number): Promise
     });
   });
 }
-const SALT_BYTES = 16;
-const KEY_BYTES = 64;
-const FORMAT_PREFIX = 'scrypt';
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
-  const derivedKey = await scryptAsync(password, salt, KEY_BYTES);
-  const hash = Buffer.from(derivedKey);
+  const hash = await scryptAsync(password, salt, KEY_BYTES);
 
   return [FORMAT_PREFIX, salt.toString('base64url'), hash.toString('base64url')].join('$');
 }
@@ -39,8 +39,7 @@ export async function verifyPassword(password: string, storedHash: string): Prom
     return false;
   }
 
-  const derivedKey = await scryptAsync(password, salt, KEY_BYTES);
-  const actualHash = Buffer.from(derivedKey);
+  const actualHash = await scryptAsync(password, salt, KEY_BYTES);
 
   return timingSafeEqual(actualHash, expectedHash);
 }

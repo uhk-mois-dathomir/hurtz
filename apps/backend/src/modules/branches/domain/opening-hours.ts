@@ -2,6 +2,10 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 
 import { toZonedDateTime } from '../../../common/time/time-zone';
 
+export const MAX_BRANCH_OPENING_PERIODS = 42;
+export const OPENING_TIME_PATTERN = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+export const CLOSING_TIME_PATTERN = /^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/;
+
 export interface BranchOpeningHours {
   dayOfWeek: number;
   opensAt: string;
@@ -10,9 +14,9 @@ export interface BranchOpeningHours {
 
 export function validateOpeningHours(hours: readonly BranchOpeningHours[] | null): void {
   if (hours === null) return;
-  if (hours.length > 42)
+  if (hours.length > MAX_BRANCH_OPENING_PERIODS)
     throw new BadRequestException({
-      message: 'Opening hours cannot contain more than 42 periods.',
+      message: `Opening hours cannot contain more than ${MAX_BRANCH_OPENING_PERIODS} periods.`,
       code: 'BRANCH_TOO_MANY_OPENING_PERIODS',
     });
   for (const period of hours) {
@@ -20,8 +24,8 @@ export function validateOpeningHours(hours: readonly BranchOpeningHours[] | null
       !Number.isInteger(period.dayOfWeek) ||
       period.dayOfWeek < 1 ||
       period.dayOfWeek > 7 ||
-      !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(period.opensAt) ||
-      !/^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$/.test(period.closesAt) ||
+      !OPENING_TIME_PATTERN.test(period.opensAt) ||
+      !CLOSING_TIME_PATTERN.test(period.closesAt) ||
       period.opensAt >= period.closesAt
     ) {
       throw new BadRequestException({

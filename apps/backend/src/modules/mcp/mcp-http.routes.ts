@@ -1,30 +1,13 @@
 import type { Logger } from '@nestjs/common';
 import type { Express, NextFunction, Request, Response } from 'express';
 
+import { sendProblem } from '../../common/http/problem-details';
 import { readSessionCookie } from '../auth/security/session-cookie';
 import type { AuthService } from '../auth/services/auth.service';
 import type { RequestAuthContextService } from '../auth/services/request-auth-context.service';
 import type { OAuthService } from '../oauth/services/oauth.service';
 import { createMcpBearerMiddleware } from './services/mcp-authentication';
 import type { McpService } from './services/mcp.service';
-
-function sendProblem(
-  response: Response,
-  request: Request,
-  status: number,
-  detail: string,
-  code: string,
-): void {
-  response.status(status).type('application/problem+json').json({
-    type: 'about:blank',
-    title: 'Request failed',
-    status,
-    detail,
-    code,
-    instance: request.originalUrl,
-    requestId: request.requestId,
-  });
-}
 
 export interface McpRoutesOptions {
   readonly publicMcpUrl?: string;
@@ -35,6 +18,10 @@ export interface McpRoutesOptions {
   readonly authContext: RequestAuthContextService;
   readonly mcpService: McpService;
   readonly logger: Logger;
+}
+
+function sendAuthRequired(response: Response, request: Request): void {
+  sendProblem(response, request, 401, 'Authentication is required', { code: 'AUTH_REQUIRED' });
 }
 
 export function registerMcpRoutes(expressApp: Express, options: McpRoutesOptions): void {
@@ -55,22 +42,23 @@ export function registerMcpRoutes(expressApp: Express, options: McpRoutesOptions
 
   expressApp.all('/mcp', (request: Request, response: Response, next: NextFunction) => {
     const sessionToken = readSessionCookie(request.headers.cookie);
+    const hasAuthorizationHeader = request.header('authorization') !== undefined;
     if (
       bearerMiddleware !== undefined &&
-      (request.header('authorization') !== undefined || isProduction || !sessionToken)
+      (hasAuthorizationHeader || isProduction || !sessionToken)
     ) {
       return bearerMiddleware(request, response, next);
     }
     // Cookie authentication remains a local development/testing convenience.
     if (isProduction || !sessionToken) {
-      sendProblem(response, request, 401, 'Authentication is required', 'AUTH_REQUIRED');
+      sendAuthRequired(response, request);
       return;
     }
     return authService.authenticate(sessionToken).then(
       (user) => authContext.run(user, next),
       () => {
         if (bearerMiddleware !== undefined) return bearerMiddleware(request, response, next);
-        sendProblem(response, request, 401, 'Authentication is required', 'AUTH_REQUIRED');
+        sendAuthRequired(response, request);
       },
     );
   });
@@ -84,7 +72,7 @@ export function registerMcpRoutes(expressApp: Express, options: McpRoutesOptions
     } catch (error: unknown) {
       logger.error('MCP request failed', error instanceof Error ? error.stack : undefined);
       if (!response.headersSent) {
-        sendProblem(response, request, 500, 'MCP request failed', 'MCP_REQUEST_FAILED');
+        sendProblem(response, request, 500, 'MCP request failed', { code: 'MCP_REQUEST_FAILED' });
       } else if (!response.writableEnded) {
         response.end();
       }

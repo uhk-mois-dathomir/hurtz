@@ -105,6 +105,9 @@ export enum ReservationStatus {
   '(status = \'CANCELLED\') = ("cancelledAt" IS NOT NULL) AND ("cancellationReason" IS NULL OR (status = \'CANCELLED\' AND length(btrim("cancellationReason")) > 0))',
 )
 export class Reservation {
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
   @Column({
     type: 'varchar',
     length: 32,
@@ -113,9 +116,6 @@ export class Reservation {
     update: false,
   })
   reservationNumber!: string;
-
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
 
   @Column({ type: 'uuid' })
   vehicleId!: string;

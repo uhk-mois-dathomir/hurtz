@@ -1,16 +1,31 @@
 import { ApiProperty } from '@nestjs/swagger';
+
 import { Payment, PaymentKind, PaymentMethod, PaymentStatus } from '../entities/payment.entity';
+
 export class PaymentResponseDto {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ format: 'uuid' }) reservationId!: string;
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  reservationId!: string;
+
   kind!: PaymentKind;
+
   status!: PaymentStatus;
+
   method!: PaymentMethod;
+
   amount!: number;
+
   currency!: string;
-  @ApiProperty({ format: 'uuid' }) originalPaymentId!: string | null;
+
+  @ApiProperty({ format: 'uuid' })
+  originalPaymentId!: string | null;
+
   paidAt!: Date | null;
+
   createdAt!: Date;
+
   static fromEntity(this: void, payment: Payment): PaymentResponseDto {
     return {
       id: payment.id,

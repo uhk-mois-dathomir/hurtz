@@ -1,16 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
+import { DEFAULT_BUSINESS_TIME_ZONE } from '../../../common/time/time-zone';
 import { Branch } from '../entities/branch.entity';
+import { BranchOpeningHoursDto } from './branch-opening-hours.dto';
 
 export class BranchResponseDto {
-  openingHours!: BranchOpeningHoursDto[] | null;
-  afterHoursReturnInstructions!: string | null;
-
-  @ApiProperty({ example: 'Europe/Prague' }) timeZone!: string;
-
   @ApiProperty({ format: 'uuid' })
   id!: string;
+
   name!: string;
 
   address!: string | null;
@@ -21,17 +18,24 @@ export class BranchResponseDto {
 
   isActive!: boolean;
 
+  @ApiProperty({ example: 'Europe/Prague' })
+  timeZone!: string;
+
+  openingHours!: BranchOpeningHoursDto[] | null;
+
+  afterHoursReturnInstructions!: string | null;
+
   static fromEntity(this: void, branch: Branch): BranchResponseDto {
     return {
       id: branch.id,
-      openingHours: branch.openingHours ?? null,
-      afterHoursReturnInstructions: branch.afterHoursReturnInstructions ?? null,
-      timeZone: branch.timeZone ?? 'Europe/Prague',
       name: branch.name,
       address: branch.address,
       latitude: branch.latitude,
       longitude: branch.longitude,
       isActive: branch.isActive,
+      timeZone: branch.timeZone ?? DEFAULT_BUSINESS_TIME_ZONE,
+      openingHours: branch.openingHours ?? null,
+      afterHoursReturnInstructions: branch.afterHoursReturnInstructions ?? null,
     };
   }
 }

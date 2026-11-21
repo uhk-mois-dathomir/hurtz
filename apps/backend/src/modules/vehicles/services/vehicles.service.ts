@@ -1,5 +1,4 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -7,12 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
+import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
+import { assertCoordinates } from '../../../common/validation/coordinates';
 import { FleetVehicleResponseDto } from '../dto/fleet-vehicle-response.dto';
-import { VehicleEventResponseDto } from '../dto/vehicle-event-response.dto';
 import { PublicVehicleListItemResponseDto } from '../dto/public-vehicle-list-item.dto';
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
+import { VehicleEventResponseDto } from '../dto/vehicle-event-response.dto';
 import { VehicleEventType } from '../entities/vehicle-event.entity';
 import {
   FuelType,
@@ -24,8 +25,7 @@ import {
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
 import { VehicleImagesRepository } from '../repositories/vehicle-images.repository';
 import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
-import { assertCoordinates } from '../../../common/validation/coordinates';
-
+import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 import { normalizeVin } from '../validation/vin';
 
 export interface FleetVehicleUpdate {
@@ -45,6 +45,10 @@ export interface FleetVehicleUpdate {
   readonly longitude?: number;
 }
 
+export function vehicleNotFoundException(): NotFoundException {
+  return new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
+}
+
 function requireNonBlank(value: string, label: string): string {
   const trimmed = value.trim();
   if (trimmed === '') {
@@ -53,24 +57,62 @@ function requireNonBlank(value: string, label: string): string {
   return trimmed;
 }
 
-export interface ReservationVehicleSnapshot {
-  readonly branchId: string;
-  readonly id: string;
-  readonly make: string;
-  readonly model: string;
-  readonly category: VehicleCategory;
-  readonly transmission: Transmission;
-  readonly fuelType: FuelType;
-  readonly seats: number;
-  readonly dailyRate: number;
-  readonly odometerKm: number;
-  readonly currency: string;
-  readonly status: VehicleStatus;
-  readonly isActive: boolean;
-  readonly branchName: string;
-  readonly registrationPlate: string;
-  readonly vin: string | null;
+interface VehicleTextFields {
+  readonly make?: string;
+  readonly model?: string;
+  readonly registrationPlate?: string;
+  readonly vin?: string;
+  readonly branchName?: string;
 }
+
+interface NormalizedVehicleFields {
+  make?: string;
+  model?: string;
+  registrationPlate?: string;
+  vin?: string;
+  branchName?: string;
+}
+
+/** Shared normalization for vehicle text identifiers on both create and update. */
+function normalizeVehicleFields(fields: VehicleTextFields): NormalizedVehicleFields {
+  const normalized: NormalizedVehicleFields = {};
+  if (fields.make !== undefined) normalized.make = requireNonBlank(fields.make, 'Make');
+  if (fields.model !== undefined) normalized.model = requireNonBlank(fields.model, 'Model');
+  if (fields.registrationPlate !== undefined) {
+    normalized.registrationPlate = requireNonBlank(
+      fields.registrationPlate,
+      'Registration plate',
+    ).toUpperCase();
+  }
+  if (fields.vin !== undefined) normalized.vin = normalizeVin(fields.vin);
+  if (fields.branchName !== undefined) {
+    normalized.branchName = requireNonBlank(fields.branchName, 'Branch name');
+  }
+  return normalized;
+}
+
+export type ReservationVehicleSnapshot = Readonly<
+  Pick<
+    Vehicle,
+    | 'id'
+    | 'make'
+    | 'model'
+    | 'category'
+    | 'transmission'
+    | 'fuelType'
+    | 'seats'
+    | 'dailyRate'
+    | 'odometerKm'
+    | 'currency'
+    | 'status'
+    | 'isActive'
+    | 'branchName'
+    | 'branchId'
+    | 'registrationPlate'
+    | 'vin'
+    | 'isBookable'
+  >
+>;
 
 @Injectable()
 export class VehiclesService {
@@ -106,7 +148,7 @@ export class VehiclesService {
     );
     const byVehicleId = new Map(thumbnails.map((image) => [image.vehicleId, image]));
     return vehicles.map((vehicle) =>
-      PublicVehicleListItemResponseDto.fromVehicle(vehicle, byVehicleId.get(vehicle.id) ?? null),
+      PublicVehicleListItemResponseDto.fromEntity(vehicle, byVehicleId.get(vehicle.id) ?? null),
     );
   }
 
@@ -122,36 +164,12 @@ export class VehiclesService {
     return this.withThumbnails(await this.vehiclesRepository.findAvailable(query, startAt, endAt));
   }
 
-  async getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {
-    const vehicle = await this.vehiclesRepository.findById(id);
-    if (vehicle === null)
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    return vehicle;
+  getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {
+    return this.findVehicleOrThrow(id);
   }
 
-  async getReservationVehicleForUpdate(id: string): Promise<ReservationVehicleSnapshot> {
-    const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
-    if (vehicle === null) {
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    }
-    return {
-      id: vehicle.id,
-      make: vehicle.make,
-      model: vehicle.model,
-      category: vehicle.category,
-      transmission: vehicle.transmission,
-      fuelType: vehicle.fuelType,
-      seats: vehicle.seats,
-      dailyRate: vehicle.dailyRate,
-      odometerKm: vehicle.odometerKm,
-      currency: vehicle.currency,
-      status: vehicle.status,
-      isActive: vehicle.isActive,
-      branchName: vehicle.branchName,
-      branchId: vehicle.branchId,
-      registrationPlate: vehicle.registrationPlate,
-      vin: vehicle.vin,
-    };
+  getReservationVehicleForUpdate(id: string): Promise<ReservationVehicleSnapshot> {
+    return this.findVehicleForUpdateOrThrow(id);
   }
 
   async checkOutForRental(
@@ -160,10 +178,7 @@ export class VehiclesService {
     actorUserId?: string,
     pickupBranchId?: string,
   ): Promise<void> {
-    const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
-    if (vehicle === null) {
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    }
+    const vehicle = await this.findVehicleForUpdateOrThrow(id);
     if (!vehicle.isActive || vehicle.status !== VehicleStatus.AVAILABLE) {
       throw new ConflictException({
         message: 'Vehicle is not ready for pickup. Check its status.',
@@ -186,13 +201,7 @@ export class VehiclesService {
     vehicle.odometerKm = odometerKm;
     vehicle.status = VehicleStatus.RENTED;
     vehicle.updatedAt = new Date();
-    await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      vehicle,
-      VehicleEventType.RENTAL_PICKUP,
-      undefined,
-      actorUserId,
-    );
+    await this.saveWithEvent(vehicle, VehicleEventType.RENTAL_PICKUP, actorUserId);
   }
 
   async checkInFromRental(
@@ -201,10 +210,7 @@ export class VehiclesService {
     actorUserId?: string,
     returnBranch?: { readonly id: string; readonly name: string },
   ): Promise<void> {
-    const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
-    if (vehicle === null) {
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    }
+    const vehicle = await this.findVehicleForUpdateOrThrow(id);
     if (vehicle.status !== VehicleStatus.RENTED) {
       throw new ConflictException({
         message: 'Vehicle is not currently rented.',
@@ -228,29 +234,17 @@ export class VehiclesService {
     vehicle.status = VehicleStatus.AVAILABLE;
     vehicle.isActive = true;
     vehicle.updatedAt = new Date();
-    await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      vehicle,
-      VehicleEventType.RENTAL_RETURN,
-      undefined,
-      actorUserId,
-    );
+    await this.saveWithEvent(vehicle, VehicleEventType.RENTAL_RETURN, actorUserId);
   }
 
   async getById(id: string): Promise<PublicVehicleResponseDto> {
     const vehicle = await this.vehiclesRepository.findPublicById(id);
-    if (vehicle === null) {
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    }
+    if (vehicle === null) throw vehicleNotFoundException();
     return PublicVehicleResponseDto.fromEntity(vehicle);
   }
 
   async getFleetVehicleById(id: string): Promise<FleetVehicleResponseDto> {
-    const vehicle = await this.vehiclesRepository.findById(id);
-    if (vehicle === null) {
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    }
-    return FleetVehicleResponseDto.fromEntity(vehicle);
+    return FleetVehicleResponseDto.fromEntity(await this.findVehicleOrThrow(id));
   }
 
   async listFleet(
@@ -286,14 +280,7 @@ export class VehiclesService {
     const now = new Date();
     const vehicle = this.vehiclesRepository.create({
       ...input,
-      make: requireNonBlank(input.make, 'Make'),
-      model: requireNonBlank(input.model, 'Model'),
-      registrationPlate: requireNonBlank(
-        input.registrationPlate,
-        'Registration plate',
-      ).toUpperCase(),
-      vin: normalizeVin(input.vin),
-      branchName: requireNonBlank(input.branchName, 'Branch name'),
+      ...normalizeVehicleFields(input),
     });
     vehicle.createdAt = now;
     vehicle.updatedAt = now;
@@ -307,10 +294,7 @@ export class VehiclesService {
     update: FleetVehicleUpdate,
     actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
-    const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
-    if (vehicle === null) {
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    }
+    const vehicle = await this.findVehicleForUpdateOrThrow(id);
 
     if (
       update.status !== undefined &&
@@ -324,22 +308,14 @@ export class VehiclesService {
       });
     }
 
-    if (update.make !== undefined) vehicle.make = requireNonBlank(update.make, 'Make');
-    if (update.model !== undefined) vehicle.model = requireNonBlank(update.model, 'Model');
-    if (update.registrationPlate !== undefined)
-      vehicle.registrationPlate = requireNonBlank(
-        update.registrationPlate,
-        'Registration plate',
-      ).toUpperCase();
-    if (update.vin !== undefined) vehicle.vin = normalizeVin(update.vin);
+    Object.assign(vehicle, normalizeVehicleFields(update));
     if (update.category !== undefined) vehicle.category = update.category;
     if (update.transmission !== undefined) vehicle.transmission = update.transmission;
     if (update.fuelType !== undefined) vehicle.fuelType = update.fuelType;
     if (update.seats !== undefined) vehicle.seats = update.seats;
     if (update.dailyRate !== undefined) vehicle.dailyRate = update.dailyRate;
-    if (update.branchName !== undefined) {
-      vehicle.branchName = requireNonBlank(update.branchName, 'Branch name');
-    }
+    if (update.latitude !== undefined) vehicle.latitude = update.latitude;
+    if (update.longitude !== undefined) vehicle.longitude = update.longitude;
     if (update.odometerKm !== undefined) {
       if (update.odometerKm < vehicle.odometerKm) {
         throw new BadRequestException({
@@ -353,31 +329,39 @@ export class VehiclesService {
       vehicle.status = update.status;
       vehicle.isActive = update.status !== VehicleStatus.INACTIVE;
     }
-    if (update.latitude !== undefined) {
-      vehicle.latitude = update.latitude;
-    }
-    if (update.longitude !== undefined) {
-      vehicle.longitude = update.longitude;
-    }
     assertCoordinates(vehicle.latitude, vehicle.longitude);
     vehicle.updatedAt = new Date();
 
-    const saved = await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      saved,
-      VehicleEventType.FLEET_UPDATED,
-      undefined,
-      actorUserId,
-    );
+    const saved = await this.saveWithEvent(vehicle, VehicleEventType.FLEET_UPDATED, actorUserId);
     return FleetVehicleResponseDto.fromEntity(saved);
   }
 
-  async getHistory(id: string, page = 1, limit = 100): Promise<VehicleEventResponseDto[]> {
-    if ((await this.vehiclesRepository.findById(id)) === null) {
-      throw new NotFoundException({ message: 'Vehicle not found', code: 'VEHICLE_NOT_FOUND' });
-    }
-    const events = await this.vehicleEventsRepository.findByVehicleId(id, page, limit);
+  async getHistory(
+    id: string,
+    page = DEFAULT_PAGE,
+    limit = MAX_PAGE_LIMIT,
+    includeTotal = true,
+  ): Promise<VehicleEventResponseDto[]> {
+    await this.findVehicleOrThrow(id);
+    const events = await this.vehicleEventsRepository.findByVehicleId(
+      id,
+      page,
+      limit,
+      includeTotal,
+    );
     return events.map(VehicleEventResponseDto.fromEntity);
+  }
+
+  private async findVehicleOrThrow(id: string): Promise<Vehicle> {
+    const vehicle = await this.vehiclesRepository.findById(id);
+    if (vehicle === null) throw vehicleNotFoundException();
+    return vehicle;
+  }
+
+  private async findVehicleForUpdateOrThrow(id: string): Promise<Vehicle> {
+    const vehicle = await this.vehiclesRepository.findByIdForUpdate(id);
+    if (vehicle === null) throw vehicleNotFoundException();
+    return vehicle;
   }
 
   @Transactional()
@@ -385,13 +369,17 @@ export class VehiclesService {
     vehicle: ReturnType<VehiclesRepository['create']>,
     actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
-    const saved = await this.vehiclesRepository.save(vehicle);
-    await this.vehicleEventsRepository.record(
-      saved,
-      VehicleEventType.VEHICLE_CREATED,
-      undefined,
-      actorUserId,
-    );
+    const saved = await this.saveWithEvent(vehicle, VehicleEventType.VEHICLE_CREATED, actorUserId);
     return FleetVehicleResponseDto.fromEntity(saved);
+  }
+
+  private async saveWithEvent(
+    vehicle: Vehicle,
+    eventType: VehicleEventType,
+    actorUserId?: string,
+  ): Promise<Vehicle> {
+    const saved = await this.vehiclesRepository.save(vehicle);
+    await this.vehicleEventsRepository.record(saved, eventType, undefined, actorUserId);
+    return saved;
   }
 }

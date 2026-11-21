@@ -1,16 +1,15 @@
 import { Transactional } from '@nestjs-cls/transactional';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 
-import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import {
+  findReservationDtoOrThrow,
+  findReservationForUpdateOrThrow,
+  recordOptionalAdminAudit,
+} from '../domain/reservation-helpers';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
@@ -40,7 +39,7 @@ export class RentalLifecycleService {
     dto: PickupReservationDto,
     actorUserId?: string,
   ): Promise<ReservationResponseDto> {
-    const reservation = await this.loadReservationForUpdate(id);
+    const reservation = await findReservationForUpdateOrThrow(this.reservationsRepository, id);
     const now = new Date();
     await this.assertPickupAllowed(reservation, now);
     this.branchesService.assertOpenAt(
@@ -59,14 +58,21 @@ export class RentalLifecycleService {
     reservation.pickupAt = now;
     reservation.pickupOdometerKm = dto.odometerKm;
     await this.reservationsRepository.save(reservation);
-    await this.recordAdminAudit(actorUserId, 'pickup_reservation', 'reservation', reservation.id, {
-      vehicleId: reservation.vehicleId,
-      odometerKm: dto.odometerKm,
-      plannedStartAt: reservation.startAt.toISOString(),
-      actualPickupAt: now.toISOString(),
-    });
+    await recordOptionalAdminAudit(
+      this.auditService,
+      actorUserId,
+      'pickup_reservation',
+      'reservation',
+      reservation.id,
+      {
+        vehicleId: reservation.vehicleId,
+        odometerKm: dto.odometerKm,
+        plannedStartAt: reservation.startAt.toISOString(),
+        actualPickupAt: now.toISOString(),
+      },
+    );
 
-    return this.getRequiredById(id);
+    return findReservationDtoOrThrow(this.reservationsRepository, id);
   }
 
   @Transactional()
@@ -75,7 +81,7 @@ export class RentalLifecycleService {
     dto: ReturnReservationDto,
     actorUserId?: string,
   ): Promise<ReservationResponseDto> {
-    const reservation = await this.loadReservationForUpdate(id);
+    const reservation = await findReservationForUpdateOrThrow(this.reservationsRepository, id);
     this.assertReturnAllowed(reservation, dto.odometerKm);
     const returnBranch = await this.branchesService.getActiveById(reservation.returnBranchId);
     await this.vehiclesService.checkInFromRental(
@@ -90,18 +96,27 @@ export class RentalLifecycleService {
     reservation.returnOdometerKm = dto.odometerKm;
     reservation.status = ReservationStatus.COMPLETED;
     await this.reservationsRepository.save(reservation);
-    await this.recordAdminAudit(actorUserId, 'return_reservation', 'reservation', reservation.id, {
-      vehicleId: reservation.vehicleId,
-      odometerKm: dto.odometerKm,
-    });
+    await recordOptionalAdminAudit(
+      this.auditService,
+      actorUserId,
+      'return_reservation',
+      'reservation',
+      reservation.id,
+      {
+        vehicleId: reservation.vehicleId,
+        odometerKm: dto.odometerKm,
+      },
+    );
 
-    return this.getRequiredById(id);
+    return findReservationDtoOrThrow(this.reservationsRepository, id);
   }
 
   @Transactional()
   async markNoShowForAdmin(id: string, actorUserId?: string): Promise<ReservationResponseDto> {
-    const reservation = await this.loadReservationForUpdate(id);
-    if (reservation.status === ReservationStatus.NO_SHOW) return this.getRequiredById(id);
+    const reservation = await findReservationForUpdateOrThrow(this.reservationsRepository, id);
+    if (reservation.status === ReservationStatus.NO_SHOW) {
+      return findReservationDtoOrThrow(this.reservationsRepository, id);
+    }
     if (reservation.status !== ReservationStatus.CONFIRMED) {
       throw new ConflictException({
         message: 'Only confirmed reservations can be marked as no-show.',
@@ -123,36 +138,15 @@ export class RentalLifecycleService {
     await this.quoteService.assertCanRemoveFromItinerary(reservation);
     reservation.status = ReservationStatus.NO_SHOW;
     await this.reservationsRepository.save(reservation);
-    await this.recordAdminAudit(
+    await recordOptionalAdminAudit(
+      this.auditService,
       actorUserId,
       'mark_reservation_no_show',
       'reservation',
       reservation.id,
       { vehicleId: reservation.vehicleId },
     );
-    return this.getRequiredById(id);
-  }
-
-  private async loadReservationForUpdate(id: string): Promise<Reservation> {
-    const reservation = await this.reservationsRepository.findByIdForUpdate(id);
-    if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return reservation;
-  }
-
-  private async getRequiredById(id: string): Promise<ReservationResponseDto> {
-    const reservation = await this.reservationsRepository.findById(id);
-    if (reservation === null) {
-      throw new NotFoundException({
-        message: 'Reservation not found.',
-        code: 'RESERVATION_NOT_FOUND',
-      });
-    }
-    return ReservationResponseDto.fromEntity(reservation);
+    return findReservationDtoOrThrow(this.reservationsRepository, id);
   }
 
   private async assertPickupAllowed(reservation: Reservation, now: Date): Promise<void> {
@@ -239,26 +233,6 @@ export class RentalLifecycleService {
       throw new BadRequestException({
         message: 'Return odometer cannot be lower than the pickup reading.',
         code: 'RETURN_ODOMETER_BELOW_PICKUP',
-      });
-    }
-  }
-
-  private async recordAdminAudit(
-    actorUserId: string | undefined,
-    action: string,
-    entityType: string,
-    entityId: string,
-    metadata: Record<string, unknown>,
-  ): Promise<void> {
-    // Keep the write and its audit entry in the same transaction.
-    if (actorUserId !== undefined) {
-      await this.auditService.record({
-        actorUserId,
-        source: AuditSource.REST,
-        action,
-        entityType,
-        entityId,
-        metadata,
       });
     }
   }

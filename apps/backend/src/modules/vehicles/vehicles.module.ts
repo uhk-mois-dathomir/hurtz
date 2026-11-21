@@ -1,20 +1,20 @@
-import { AuditModule } from '../audit/audit.module';
-import { AuthModule } from '../auth/auth.module';
-import { VehicleImage } from './entities/vehicle-image.entity';
-import { VehicleImagesRepository } from './repositories/vehicle-images.repository';
-import { VehicleImagesService } from './services/vehicle-images.service';
-import {
-  PublicVehicleImagesController,
-  FleetVehicleImagesController,
-} from './controllers/vehicle-images.controller';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { AuditModule } from '../audit/audit.module';
+import { AuthModule } from '../auth/auth.module';
+import {
+  FleetVehicleImagesController,
+  PublicVehicleImagesController,
+} from './controllers/vehicle-images.controller';
 import { VehiclesController } from './controllers/vehicles.controller';
 import { VehicleEvent } from './entities/vehicle-event.entity';
+import { VehicleImage } from './entities/vehicle-image.entity';
 import { Vehicle } from './entities/vehicle.entity';
 import { VehicleEventsRepository } from './repositories/vehicle-events.repository';
+import { VehicleImagesRepository } from './repositories/vehicle-images.repository';
 import { VehiclesRepository } from './repositories/vehicles.repository';
+import { VehicleImagesService } from './services/vehicle-images.service';
 import { VehiclesService } from './services/vehicles.service';
 
 @Module({
