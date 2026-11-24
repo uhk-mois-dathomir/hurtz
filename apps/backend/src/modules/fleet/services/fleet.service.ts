@@ -136,7 +136,8 @@ export class FleetService {
     dto: CreateFleetVehicleDto,
     actorUserId?: string,
   ): Promise<FleetVehicleResponseDto> {
-    await this.branchesService.assertActive(dto.branchName);
+    const branch = await this.branchesService.getActiveByName(dto.branchName);
+    const hasExplicitCoordinates = dto.latitude !== undefined || dto.longitude !== undefined;
     return this.vehiclesService.createFleetVehicle(
       {
         make: dto.make,
@@ -151,9 +152,9 @@ export class FleetService {
         currency: dto.currency,
         status: dto.status,
         odometerKm: dto.odometerKm,
-        branchName: dto.branchName,
-        latitude: dto.latitude ?? null,
-        longitude: dto.longitude ?? null,
+        branchName: branch.name,
+        latitude: hasExplicitCoordinates ? (dto.latitude ?? null) : branch.latitude,
+        longitude: hasExplicitCoordinates ? (dto.longitude ?? null) : branch.longitude,
       },
       actorUserId,
     );

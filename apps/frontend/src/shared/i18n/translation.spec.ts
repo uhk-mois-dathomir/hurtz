@@ -6,6 +6,9 @@ describe('interface translations', () => {
     expect(translateText('CONFIRMED', 'cs')).toBe('Potvrzeno');
     expect(translateText('CONFIRMED', 'en')).toBe('CONFIRMED');
     expect(translateText('BANK_TRANSFER', 'cs')).toBe('Bankovní převod');
+    expect(translateText('Available', 'cs')).toBe('Dostupné');
+    expect(translateText('Maintenance', 'cs')).toBe('Servis');
+    expect(translateText('Inactive', 'cs')).toBe('Neaktivní');
   });
   it('translates validation messages and preserves unknown text as fallback', () => {
     expect(translateText('Invalid email', 'cs')).toBe('Neplatná e-mailová adresa.');

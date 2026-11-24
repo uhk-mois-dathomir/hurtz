@@ -16,6 +16,7 @@ import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
+import { getBranches } from '../../branches';
 import { createFleetVehicle, getFleet, updateFleetVehicle } from '../api/fleet.api';
 import { CreateFleetVehicleForm } from '../components/CreateFleetVehicleForm';
 import { FleetMap } from '../components/FleetMap';
@@ -61,6 +62,10 @@ export function FleetPage() {
   const fleetQuery = useQuery({
     queryKey: ['fleet', page],
     queryFn: () => getFleet({ page, limit: FLEET_PAGE_SIZE }),
+  });
+  const branchesQuery = useQuery({
+    queryKey: ['branches'],
+    queryFn: getBranches,
   });
 
   const selectedVehicle = fleetQuery.data?.items.find(
@@ -166,6 +171,9 @@ export function FleetPage() {
       {isCreateOpen && (
         <section id="create-vehicle-form">
           <CreateFleetVehicleForm
+            branches={branchesQuery.data ?? []}
+            isBranchesLoading={branchesQuery.isPending}
+            hasBranchesError={branchesQuery.isError}
             isPending={createMutation.isPending}
             onCreate={(input) => createMutation.mutateAsync(input)}
           />

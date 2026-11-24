@@ -119,6 +119,7 @@ export const csText: Readonly<Record<string, string>> = {
   'Applications such as ChatGPT that may read your bookings and make reservations on your behalf. Removing access revokes their tokens immediately.':
     'Aplikace jako ChatGPT mohou číst vaše rezervace a vytvářet nové. Odebráním přístupu okamžitě zneplatníte jejich tokeny.',
   Automatic: 'Automatická',
+  Available: 'Dostupné',
   'Available vehicles': 'Dostupná vozidla',
   Back: 'Zpět',
   'Base price': 'Základní cena',
@@ -128,6 +129,7 @@ export const csText: Readonly<Record<string, string>> = {
   'Booked revenue': 'Hodnota rezervací',
   Branch: 'Pobočka',
   Branches: 'Pobočky',
+  'Branches could not be loaded.': 'Nepodařilo se načíst pobočky.',
   'Branches could not be loaded; the booking will use the car&apos;s own branch.':
     'Nepodařilo se načíst pobočky, rezervace použije domovskou pobočku vozidla.',
   'Branch is required': 'Pobočka je povinná',
@@ -177,6 +179,7 @@ export const csText: Readonly<Record<string, string>> = {
   Description: 'Popis',
   'Detail and billing': 'Detail a platby',
   Details: 'Podrobnosti',
+  Diesel: 'Nafta',
   Difference: 'Rozdíl',
   Discard: 'Zahodit',
   'Driver licence': 'Řidičský průkaz',
@@ -209,6 +212,7 @@ export const csText: Readonly<Record<string, string>> = {
   'Hand over the car': 'Předat vozidlo',
   Hybrid: 'Hybrid',
   'Image URL': 'URL obrázku',
+  Inactive: 'Neaktivní',
   'Invalid latitude': 'Neplatná zeměpisná šířka',
   'Invalid longitude': 'Neplatná zeměpisná délka',
   'Invalid licence number': 'Neplatné číslo řidičského průkazu',
@@ -302,6 +306,7 @@ export const csText: Readonly<Record<string, string>> = {
     'Předání je možné v termínu pronájmu a otevírací době pobočky, s platným oprávněním skupiny B.',
   'Pick-up to': 'Předání do',
   'Plan maintenance': 'Naplánovat servis',
+  Premium: 'Prémiová',
   Previous: 'Předchozí',
   'Previous total': 'Původní cena',
   Price: 'Cena',
@@ -339,6 +344,7 @@ export const csText: Readonly<Record<string, string>> = {
   'Search by dates, vehicle, category, fuel, transmission, seats and price.':
     'Hledejte podle termínu, auta, kategorie, paliva, převodovky, míst a ceny.',
   'Search cars': 'Vyhledat auta',
+  'Select a branch': 'Vyberte pobočku',
   'Select a car': 'Vyberte auto',
   'Select a vehicle first': 'Nejprve vyberte vozidlo',
   Seats: 'Počet míst',

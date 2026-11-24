@@ -9,7 +9,7 @@ import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
-import type { FleetVehicle } from '../../../shared/api/types';
+import type { Branch, FleetVehicle } from '../../../shared/api/types';
 import type { UpdateFleetVehicleInput } from '../api/fleet.api';
 import {
   CATEGORY_OPTIONS,
@@ -66,6 +66,7 @@ const SERVER_FIELDS = [
 
 interface EditFleetVehicleFormProps {
   readonly vehicle: FleetVehicle;
+  readonly branches?: readonly Branch[];
   /** Rejections are awaited here so the server can mark the offending fields. */
   readonly onSave: (input: UpdateFleetVehicleInput) => Promise<unknown>;
 }
@@ -90,11 +91,18 @@ function toFormValues(vehicle: FleetVehicle): EditVehicleFormValues {
   };
 }
 
-export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormProps) {
+export function EditFleetVehicleForm({
+  vehicle,
+  branches = [],
+  onSave,
+}: EditFleetVehicleFormProps) {
   const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
   const isOnRental = vehicle.status === 'RENTED';
+  const branchNames = branches.some((branch) => branch.name === vehicle.branchName)
+    ? branches.map((branch) => branch.name)
+    : [vehicle.branchName, ...branches.map((branch) => branch.name)];
 
   const form = useForm<EditVehicleFormValues>({
     resolver: zodResolver(editVehicleSchema),
@@ -221,7 +229,13 @@ export function EditFleetVehicleForm({ vehicle, onSave }: EditFleetVehicleFormPr
           </label>
           <label>
             {tr('Branch')}
-            <input {...form.register('branchName')} />
+            <select {...form.register('branchName')}>
+              {branchNames.map((branchName) => (
+                <option key={branchName} value={branchName}>
+                  {branchName}
+                </option>
+              ))}
+            </select>
             <span className="field-error">
               {tr(form.formState.errors.branchName?.message ?? '')}
             </span>

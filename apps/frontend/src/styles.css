@@ -274,9 +274,12 @@ h4 {
   margin-block-start: 0;
 }
 
-/* Lines the action up with the inputs, under their captions. */
+/* Lines inline row actions up with the controls, under their captions. */
+.form-grid > button,
 .search-primary > button {
-  margin-block-start: calc(1lh + var(--wa-space-3xs));
+  margin-block-start: calc(
+    var(--wa-font-size-m) * var(--wa-form-control-label-line-height) + var(--wa-space-3xs)
+  );
 }
 
 @media (max-width: 55rem) {
@@ -285,6 +288,12 @@ h4 {
   }
 
   .search-primary > button {
+    margin-block-start: 0;
+  }
+}
+
+@media (max-width: 30rem) {
+  .form-grid > button {
     margin-block-start: 0;
   }
 }

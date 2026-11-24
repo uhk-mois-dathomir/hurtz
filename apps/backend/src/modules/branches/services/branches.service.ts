@@ -76,10 +76,15 @@ export class BranchesService {
   }
 
   async assertActive(name: string): Promise<void> {
+    await this.getActiveByName(name);
+  }
+
+  async getActiveByName(name: string): Promise<BranchResponseDto> {
     const branch = await this.branchesRepository.findByName(name.trim());
     if (branch === null || !branch.isActive) {
       throw branchNotActiveException();
     }
+    return BranchResponseDto.fromEntity(branch);
   }
 
   async getPublicById(id: string): Promise<BranchResponseDto> {
