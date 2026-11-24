@@ -9,7 +9,12 @@ import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
-import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
+import {
+  FuelType,
+  Transmission,
+  VehicleCategory,
+  VehicleStatus,
+} from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { FleetService } from '../services/fleet.service';
 
@@ -318,5 +323,155 @@ describe('FleetService effective maintenance status', () => {
     const projected = await moduleRef.get(FleetService).getById(id);
     assert.equal(projected.status, VehicleStatus.MAINTENANCE);
     assert.equal(vehicle.status, VehicleStatus.AVAILABLE);
+  });
+});
+
+describe('FleetService vehicle creation coordinates', () => {
+  it('inherits latitude and longitude from the assigned branch when coordinates are omitted', async () => {
+    const createdInputs: unknown[] = [];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
+        {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
+            transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
+          }),
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            createFleetVehicle: async (input: unknown) => {
+              createdInputs.push(input);
+              return input;
+            },
+          },
+        },
+        {
+          provide: BranchesService,
+          useValue: {
+            getActiveByName: async () => ({
+              name: 'Praha',
+              latitude: 50.0832,
+              longitude: 14.4356,
+            }),
+          },
+        },
+        { provide: ReservationsService, useValue: {} },
+        { provide: VehicleBlocksService, useValue: {} },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(FleetService);
+    await service.create({
+      make: 'Skoda',
+      model: 'Octavia',
+      registrationPlate: '1AB 2345',
+      vin: 'TMBJG7NE7L0123456',
+      category: VehicleCategory.COMPACT,
+      transmission: Transmission.MANUAL,
+      fuelType: FuelType.PETROL,
+      seats: 5,
+      dailyRate: 1290,
+      currency: 'CZK',
+      status: VehicleStatus.AVAILABLE,
+      odometerKm: 0,
+      branchName: '  Praha  ',
+    });
+
+    assert.equal(createdInputs.length, 1);
+    assert.deepEqual(createdInputs[0], {
+      make: 'Skoda',
+      model: 'Octavia',
+      registrationPlate: '1AB 2345',
+      vin: 'TMBJG7NE7L0123456',
+      category: VehicleCategory.COMPACT,
+      transmission: Transmission.MANUAL,
+      fuelType: FuelType.PETROL,
+      seats: 5,
+      dailyRate: 1290,
+      currency: 'CZK',
+      status: VehicleStatus.AVAILABLE,
+      odometerKm: 0,
+      branchName: 'Praha',
+      latitude: 50.0832,
+      longitude: 14.4356,
+    });
+  });
+
+  it('keeps explicit coordinates when provided on create', async () => {
+    const createdInputs: unknown[] = [];
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        FleetService,
+        { provide: AuditService, useValue: { record: async () => undefined } },
+        {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
+            transaction: async (callback: (manager: object) => Promise<unknown>) => callback({}),
+          }),
+        },
+        {
+          provide: VehiclesService,
+          useValue: {
+            createFleetVehicle: async (input: unknown) => {
+              createdInputs.push(input);
+              return input;
+            },
+          },
+        },
+        {
+          provide: BranchesService,
+          useValue: {
+            getActiveByName: async () => ({
+              name: 'Praha',
+              latitude: 50.0832,
+              longitude: 14.4356,
+            }),
+          },
+        },
+        { provide: ReservationsService, useValue: {} },
+        { provide: VehicleBlocksService, useValue: {} },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(FleetService);
+    await service.create({
+      make: 'Skoda',
+      model: 'Octavia',
+      registrationPlate: '1AB 2345',
+      vin: 'TMBJG7NE7L0123456',
+      category: VehicleCategory.COMPACT,
+      transmission: Transmission.MANUAL,
+      fuelType: FuelType.PETROL,
+      seats: 5,
+      dailyRate: 1290,
+      currency: 'CZK',
+      status: VehicleStatus.AVAILABLE,
+      odometerKm: 0,
+      branchName: 'Praha',
+      latitude: 49.1951,
+      longitude: 16.6068,
+    });
+
+    assert.equal(createdInputs.length, 1);
+    assert.deepEqual(createdInputs[0], {
+      make: 'Skoda',
+      model: 'Octavia',
+      registrationPlate: '1AB 2345',
+      vin: 'TMBJG7NE7L0123456',
+      category: VehicleCategory.COMPACT,
+      transmission: Transmission.MANUAL,
+      fuelType: FuelType.PETROL,
+      seats: 5,
+      dailyRate: 1290,
+      currency: 'CZK',
+      status: VehicleStatus.AVAILABLE,
+      odometerKm: 0,
+      branchName: 'Praha',
+      latitude: 49.1951,
+      longitude: 16.6068,
+    });
   });
 });

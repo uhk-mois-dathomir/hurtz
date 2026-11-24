@@ -49,7 +49,12 @@ describe('FleetService unique registration plate errors', () => {
           provide: ReservationsService,
           useValue: { hasFutureConfirmedReservation: async () => false },
         },
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            getActiveByName: async () => ({ name: 'Praha', latitude: null, longitude: null }),
+          },
+        },
         {
           provide: VehicleBlocksService,
           useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },
@@ -85,7 +90,12 @@ describe('FleetService unique registration plate errors', () => {
           provide: ReservationsService,
           useValue: { hasFutureConfirmedReservation: async () => false },
         },
-        { provide: BranchesService, useValue: { assertActive: async () => undefined } },
+        {
+          provide: BranchesService,
+          useValue: {
+            getActiveByName: async () => ({ name: 'Praha', latitude: null, longitude: null }),
+          },
+        },
         {
           provide: VehicleBlocksService,
           useValue: { findActiveMaintenanceVehicleIds: async () => new Set() },

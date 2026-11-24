@@ -8,6 +8,7 @@ import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
+import type { Branch } from '../../../shared/api/types';
 import type { CreateFleetVehicleInput } from '../api/fleet.api';
 import {
   CATEGORY_OPTIONS,
@@ -19,8 +20,6 @@ import {
   editableStatusField,
   fuelTypeField,
   integerField,
-  optionalCoordinateField,
-  toOptionalNumber,
   transmissionField,
   vinField,
 } from './vehicle-fields';
@@ -38,8 +37,6 @@ const createVehicleSchema = z.object({
   status: editableStatusField,
   odometerKm: integerField(0, 2_147_483_647, 'Enter a valid odometer'),
   branchName: z.string().trim().min(1, 'Branch is required').max(120),
-  latitude: optionalCoordinateField(90, 'Invalid latitude'),
-  longitude: optionalCoordinateField(180, 'Invalid longitude'),
 });
 
 type CreateVehicleFormValues = z.infer<typeof createVehicleSchema>;
@@ -57,17 +54,24 @@ const SERVER_FIELDS = [
   'status',
   'odometerKm',
   'branchName',
-  'latitude',
-  'longitude',
 ] as const satisfies readonly (keyof CreateVehicleFormValues)[];
 
 interface CreateFleetVehicleFormProps {
+  readonly branches: readonly Branch[];
+  readonly isBranchesLoading?: boolean;
+  readonly hasBranchesError?: boolean;
   readonly isPending: boolean;
   /** Rejections are awaited here so the server can mark the offending fields. */
   readonly onCreate: (input: CreateFleetVehicleInput) => Promise<unknown>;
 }
 
-export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehicleFormProps) {
+export function CreateFleetVehicleForm({
+  branches,
+  isBranchesLoading = false,
+  hasBranchesError = false,
+  isPending,
+  onCreate,
+}: CreateFleetVehicleFormProps) {
   const tr = useT();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const form = useForm<CreateVehicleFormValues>({
@@ -85,8 +89,6 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
       status: 'AVAILABLE',
       odometerKm: '0',
       branchName: '',
-      latitude: '',
-      longitude: '',
     },
   });
 
@@ -107,8 +109,6 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
         status: values.status,
         odometerKm: Number(values.odometerKm),
         branchName: values.branchName.trim(),
-        latitude: toOptionalNumber(values.latitude),
-        longitude: toOptionalNumber(values.longitude),
       });
       form.reset();
     } catch (error: unknown) {
@@ -210,10 +210,22 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
           </label>
           <label>
             {tr('Branch')}
-            <input {...form.register('branchName')} />
+            <select {...form.register('branchName')}>
+              <option value="">
+                {tr(isBranchesLoading ? 'Loading branches…' : 'Select a branch')}
+              </option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.name}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
             <span className="field-error">
               {tr(form.formState.errors.branchName?.message ?? '')}
             </span>
+            {hasBranchesError && (
+              <span className="muted">{tr('Branches could not be loaded.')}</span>
+            )}
           </label>
           <label>
             {tr('Status')}
@@ -224,18 +236,6 @@ export function CreateFleetVehicleForm({ isPending, onCreate }: CreateFleetVehic
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            {tr('Latitude')}
-            <input inputMode="decimal" {...form.register('latitude')} />
-            <span className="field-error">{tr(form.formState.errors.latitude?.message ?? '')}</span>
-          </label>
-          <label>
-            {tr('Longitude')}
-            <input inputMode="decimal" {...form.register('longitude')} />
-            <span className="field-error">
-              {tr(form.formState.errors.longitude?.message ?? '')}
-            </span>
           </label>
         </div>
         {errorMessage !== null && (
