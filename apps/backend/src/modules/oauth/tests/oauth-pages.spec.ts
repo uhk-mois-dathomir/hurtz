@@ -68,6 +68,7 @@ describe('Hurtz OAuth pages', () => {
     assert.match(html, new RegExp('href="/oauth/register\\?ticket=' + ticket + '&amp;lang=en"'));
     assert.match(html, /action="\/oauth\/register-account"/);
     assert.match(html, /name="lang" value="cs"/);
+    assert.match(html, new RegExp('href="/oauth/consent\\?ticket=' + ticket + '&amp;lang=cs"'));
   });
 
   it('uses a localized branded error instead of an unstyled plain-text response', () => {

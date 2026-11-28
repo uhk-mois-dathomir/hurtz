@@ -11,6 +11,7 @@ import { AuditService } from '../../audit/services/audit.service';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { FleetController } from '../../fleet/controllers/fleet.controller';
+import { FleetCalendarService } from '../../fleet/services/fleet-calendar.service';
 import { FleetService } from '../../fleet/services/fleet.service';
 import { VehiclesController } from '../../vehicles/controllers/vehicles.controller';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
@@ -35,6 +36,7 @@ describe('OpenAPI pagination contracts', () => {
         { provide: PaymentsService, useValue: {} },
         { provide: VehiclesService, useValue: {} },
         { provide: FleetService, useValue: {} },
+        { provide: FleetCalendarService, useValue: {} },
         { provide: ReservationsService, useValue: {} },
         { provide: ReservationQuoteService, useValue: {} },
         { provide: ReservationChangeService, useValue: {} },

@@ -536,3 +536,23 @@ rezervace podle auta 117,480 → 0,827 ms a podle zákazníka 116,359 → 2,000 
 Tyto výsledky dokládají přínos na uvedeném datasetu, nikoli garantovanou latenci
 produkce. Integrační testy ověřují také hledání přes hranice polí, změnu názvu
 vozidla, stránkování bez počtů a atomický limit přes dvě nezávislá připojení.
+
+### Frontend a prohlížečové testy
+
+Úvodní stránka je na `/about`, katalog na `/` a týdenní přehled obsazenosti pro
+administrátory na `/admin/calendar`. Filtry katalogu, stránkování i termín pronájmu
+se přenášejí v URL. Mapa vozového parku zobrazuje celý výběr nezávisle na tabulce.
+
+`pnpm test:ui` spouští Playwright proti skutečnému API a PostgreSQL v oddělené databázi
+`hurtz_test`. Před prvním spuštěním nainstalujte Chromium příkazem
+`pnpm --filter @hurtz/frontend test:ui:install` a spusťte PostgreSQL přes `pnpm db:up`.
+Testy používají porty 3001 a 5174, připraví své účty a data a nepoužívají vývojovou
+databázi. Nespouštějte je současně s backendovými databázovými testy, které používají
+stejnou izolovanou databázi. Desktopové a mobilní scénáře kontrolují rezervaci,
+změnu termínu, storno, předání a vrácení, simulovanou platbu, refundaci, fotografie,
+servis, oprávnění a OAuth. Samostatná kontrola ověřuje šířky 320, 768 a 1024 bodů.
+
+Fotografie a fonty jsou lokálně v `apps/frontend/public`. Zdroje fotografií jsou
+v `images/CREDITS.md`, licence fontů v `fonts/`. Stejné soubory používají OAuth stránky
+přes přesně vyjmenované cesty `/oauth/assets/`. Telefon `+420 000 000 000` je výslovně
+ukázkový a není aktivní; před produkčním použitím doplňte skutečný kontakt.

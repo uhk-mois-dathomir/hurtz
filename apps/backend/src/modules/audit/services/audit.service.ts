@@ -1,3 +1,4 @@
+import { AuthService } from '../../auth/services/auth.service';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
@@ -31,17 +32,36 @@ function parseAuditLogsFilter(query: AuditLogsQueryDto): AuditLogsFilter {
 
 @Injectable()
 export class AuditService {
-  constructor(private readonly auditRepository: AuditRepository) {}
+  constructor(
+    private readonly auditRepository: AuditRepository,
+    private readonly auth: AuthService,
+  ) {}
 
   async listPage(query: AuditLogsQueryDto): Promise<PaginatedResponseDto<AuditLogResponseDto>> {
     const filter = parseAuditLogsFilter(query);
     return loadPage(
-      async () => (await this.auditRepository.list(filter)).map(AuditLogResponseDto.fromEntity),
+      async () => {
+        const logs = await this.auditRepository.list(filter);
+        const actors = new Map(
+          (await this.auth.getUserIdentities([...new Set(logs.map((log) => log.actorUserId))])).map(
+            (user) => [user.id, user],
+          ),
+        );
+        return logs.map((log) => ({
+          ...AuditLogResponseDto.fromEntity(log),
+          actorName: actors.get(log.actorUserId)?.fullName ?? null,
+          actorEmail: actors.get(log.actorUserId)?.email ?? null,
+        }));
+      },
       () => this.auditRepository.count(filter),
       query.page,
       query.limit,
       query.includeTotal,
     );
+  }
+
+  getOptions(): Promise<{ actions: string[]; entityTypes: string[] }> {
+    return this.auditRepository.getOptions();
   }
 
   record(input: CreateAuditLogInput): Promise<void> {

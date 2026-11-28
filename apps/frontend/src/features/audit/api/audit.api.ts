@@ -1,7 +1,10 @@
 import type { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
-import { AuditControllerListResponse } from '../../../shared/api/generated/hurtz.zod';
+import {
+  AuditControllerListResponse,
+  AuditControllerOptionsResponse,
+} from '../../../shared/api/generated/hurtz.zod';
 import type { Page } from '../../../shared/api/types';
 
 export const auditLogPageSchema = AuditControllerListResponse;
@@ -27,4 +30,8 @@ export function getAuditLogs(filters: AuditLogFilters): Promise<Page<AuditLog>> 
   }
   const suffix = params.size === 0 ? '' : `?${params.toString()}`;
   return apiFetch(`/api/admin/audit${suffix}`, auditLogPageSchema);
+}
+
+export function getAuditOptions() {
+  return apiFetch('/api/admin/audit/options', AuditControllerOptionsResponse);
 }

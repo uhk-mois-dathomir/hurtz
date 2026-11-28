@@ -1,11 +1,14 @@
+import { CatalogueSummaryDto } from '../dto/catalogue-summary.dto';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 
+import { foldSearchText, foldedSearchColumn } from '../../../common/database/search-text';
+import { FleetQueryDto } from '../dto/fleet-query.dto';
 import { ReservationStatus } from '../../reservations/entities/reservation.entity';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
-import { Vehicle, VehicleStatus } from '../entities/vehicle.entity';
+import { Vehicle, VehicleStatus, VehicleCategory } from '../entities/vehicle.entity';
 import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 
 const VEHICLE_SELECT = [
@@ -136,9 +139,12 @@ export class VehiclesRepository {
   ): void {
     const searchText = query.query?.trim();
     if (searchText) {
-      qb.andWhere("(vehicle.make || ' ' || vehicle.model) ILIKE :searchText", {
-        searchText: `%${searchText}%`,
-      });
+      qb.andWhere(
+        `${foldedSearchColumn("vehicle.make || ' ' || vehicle.model")} LIKE :searchText`,
+        {
+          searchText: `%${foldSearchText(searchText)}%`,
+        },
+      );
     }
     if (query.category !== undefined) {
       qb.andWhere('vehicle.category = :category', { category: query.category });
@@ -161,12 +167,70 @@ export class VehiclesRepository {
     }
   }
 
+  async getCatalogueSummary(): Promise<CatalogueSummaryDto> {
+    const rows = await this.buildPublicSearchQuery(new SearchVehiclesQueryDto())
+      .select('vehicle.category', 'category')
+      .addSelect('vehicle.currency', 'currency')
+      .addSelect('COUNT(vehicle.id)', 'count')
+      .addSelect('MIN(vehicle.dailyRate)', 'minDailyRate')
+      .addSelect('MAX(vehicle.dailyRate)', 'maxDailyRate')
+      .groupBy('vehicle.category')
+      .addGroupBy('vehicle.currency')
+      .orderBy('vehicle.category', 'ASC')
+      .getRawMany<{
+        category: VehicleCategory;
+        currency: string;
+        count: string;
+        minDailyRate: string;
+        maxDailyRate: string;
+      }>();
+    const categories = rows.map((row) => ({
+      category: row.category,
+      currency: row.currency.trim(),
+      count: Number(row.count),
+      minDailyRate: Number(row.minDailyRate),
+      maxDailyRate: Number(row.maxDailyRate),
+    }));
+    return {
+      totalVehicles: categories.reduce((count, category) => count + category.count, 0),
+      categories,
+    };
+  }
+
   countSearch(query: SearchVehiclesQueryDto): Promise<number> {
     return this.buildPublicSearchQuery(query).getCount();
   }
 
-  countFleet(): Promise<number> {
-    return this.repository.count();
+  private buildFleetQuery(
+    filter: Pick<FleetQueryDto, 'query' | 'branch' | 'status'> = {},
+  ): SelectQueryBuilder<Vehicle> {
+    const qb = this.repository.createQueryBuilder('vehicle').select([...VEHICLE_SELECT]);
+    if (filter.query?.trim())
+      qb.andWhere(
+        `${foldedSearchColumn("vehicle.make || ' ' || vehicle.model || ' ' || vehicle.\"registrationPlate\" || ' ' || vehicle.vin")} LIKE :fleetSearch`,
+        { fleetSearch: `%${foldSearchText(filter.query.trim())}%` },
+      );
+    if (filter.branch)
+      qb.andWhere('vehicle.branchName = :fleetBranch', { fleetBranch: filter.branch });
+    if (filter.status) {
+      const maintenance = `EXISTS (SELECT 1 FROM vehicle_blocks b WHERE b."vehicleId" = vehicle.id AND b."startAt" <= :now AND b."endAt" > :now)`;
+      const effectiveStatus = `CASE WHEN vehicle.status = :available AND ${maintenance} THEN :maintenance ELSE vehicle.status END`;
+      qb.andWhere(`${effectiveStatus} = :fleetStatus`, {
+        fleetStatus: filter.status,
+        now: new Date(),
+        available: VehicleStatus.AVAILABLE,
+        maintenance: VehicleStatus.MAINTENANCE,
+      });
+    }
+    return qb;
+  }
+
+  countFleet(filter: Pick<FleetQueryDto, 'query' | 'branch' | 'status'> = {}): Promise<number> {
+    return this.buildFleetQuery(filter).getCount();
+  }
+
+  findFleetMap(filter: FleetQueryDto): Promise<Vehicle[]> {
+    return this.buildFleetQuery(filter).orderBy('vehicle.id', 'ASC').getMany();
   }
 
   search(query: SearchVehiclesQueryDto): Promise<Vehicle[]> {
@@ -236,10 +300,13 @@ export class VehiclesRepository {
       .getOne();
   }
 
-  async findFleet(page: number, limit: number, includeTotal = true): Promise<Vehicle[]> {
-    return this.repository
-      .createQueryBuilder('vehicle')
-      .select([...VEHICLE_SELECT])
+  async findFleet(
+    page: number,
+    limit: number,
+    includeTotal = true,
+    filter: Pick<FleetQueryDto, 'query' | 'branch' | 'status'> = {},
+  ): Promise<Vehicle[]> {
+    return this.buildFleetQuery(filter)
       .orderBy('vehicle.branchName', 'ASC')
       .addOrderBy('vehicle.make', 'ASC')
       .addOrderBy('vehicle.model', 'ASC')

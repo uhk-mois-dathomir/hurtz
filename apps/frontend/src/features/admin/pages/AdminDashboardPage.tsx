@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { useT } from '../../../shared/i18n/translate';
@@ -20,7 +21,7 @@ function roundToMinute(timestamp: number): number {
 export function AdminDashboardPage() {
   const tr = useT();
   const dashboardQuery = useQuery({
-    queryKey: ['admin-dashboard'],
+    queryKey: [queryKeys.adminDashboard],
     queryFn: getAdminDashboard,
   });
 
@@ -33,7 +34,7 @@ export function AdminDashboardPage() {
     limit: UPCOMING_PICKUP_COUNT,
   } as const;
   const reservationsQuery = useQuery({
-    queryKey: ['admin-reservations', upcomingFilters],
+    queryKey: [queryKeys.adminReservations, upcomingFilters],
     queryFn: () => getAdminReservations(upcomingFilters),
   });
 
@@ -65,12 +66,67 @@ export function AdminDashboardPage() {
           <wa-icon name="clock"></wa-icon>
           <span>{tr('Overdue')}</span>
         </Link>
-        <Link className="wa-button wa-brand wa-filled" to="/admin/fleet">
+        <Link className="wa-button wa-brand wa-accent" to="/admin/fleet">
           <wa-icon name="car-side"></wa-icon>
           <span>{tr('Fleet')}</span>
         </Link>
       </PageHeader>
 
+      <section className="metric-grid" aria-label={tr('Today')}>
+        <Metric
+          icon="key"
+          label={tr('Today’s pick-ups')}
+          value={dashboard.todayPickups}
+          note={tr('Upcoming pick-ups')}
+        />
+        <Metric
+          icon="flag-checkered"
+          label={tr('Today’s returns')}
+          value={dashboard.todayReturns}
+          note={tr('Upcoming returns')}
+        />
+        <Link className="metric-link" to="/admin/overdue">
+          <Metric
+            icon="clock"
+            label={tr('Overdue')}
+            value={dashboard.overdueRentals}
+            note={tr('View all')}
+          />
+        </Link>
+        <Metric
+          icon="receipt"
+          label={tr('Unpaid rentals')}
+          value={dashboard.unpaidReservations}
+          note={tr('Reservations')}
+        />
+      </section>
+      <wa-card>
+        <div className="wa-split" slot="header">
+          <h2>{tr('Fleet utilization')}</h2>
+          <Link to="/admin/calendar">{tr('View occupancy')}</Link>
+        </div>
+        <div className="wa-cluster wa-gap-l">
+          {[
+            ['AVAILABLE', dashboard.availableVehicles],
+            ['RENTED', dashboard.rentedVehicles],
+            ['MAINTENANCE', dashboard.maintenanceVehicles],
+            ['INACTIVE', dashboard.inactiveVehicles],
+          ].map(([status, count]) => (
+            <div key={status}>
+              <strong className="metric-value">{count}</strong>
+              <span className="muted">{tr(String(status))}</span>
+            </div>
+          ))}
+        </div>
+        <wa-progress-bar
+          value={
+            dashboard.totalVehicles === 0
+              ? 0
+              : (dashboard.rentedVehicles / dashboard.totalVehicles) * 100
+          }
+          label={tr('Fleet utilization')}
+        ></wa-progress-bar>
+      </wa-card>
       <section className="metric-grid" aria-label={tr('Operational metrics')}>
         <Metric
           icon="car-side"
@@ -98,6 +154,46 @@ export function AdminDashboardPage() {
         />
       </section>
 
+      <div className="wa-grid wa-gap-l operations-grid">
+        <wa-card>
+          <h2 slot="header">{tr('Upcoming returns')}</h2>
+          <div className="wa-stack wa-gap-m">
+            {dashboard.upcomingReturns.length === 0 && (
+              <p className="muted">{tr('No upcoming returns.')}</p>
+            )}
+            {dashboard.upcomingReturns.map((reservation) => (
+              <Link
+                className="task-link"
+                key={reservation.id}
+                to={`/admin/reservations/${reservation.id}`}
+              >
+                <strong>
+                  {reservation.vehicle.make} {reservation.vehicle.model}
+                </strong>
+                <span className="muted">
+                  {formatDateTime(reservation.endAt)} · {reservation.returnBranchNameSnapshot}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </wa-card>
+        <wa-card>
+          <h2 slot="header">{tr('Upcoming maintenance')}</h2>
+          <div className="wa-stack wa-gap-m">
+            {dashboard.upcomingMaintenance.length === 0 && (
+              <p className="muted">{tr('No upcoming maintenance.')}</p>
+            )}
+            {dashboard.upcomingMaintenance.map((block) => (
+              <Link className="task-link" key={block.id} to={`/admin/fleet/${block.vehicleId}`}>
+                <strong>{block.reason}</strong>
+                <span className="muted">
+                  {formatDateTime(block.startAt)} – {formatDateTime(block.endAt)}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </wa-card>
+      </div>
       <wa-card>
         <div slot="header" className="wa-split">
           <h2>{tr('Upcoming pick-ups')}</h2>
@@ -135,7 +231,9 @@ export function AdminDashboardPage() {
                       <span className="cell-sub">{reservation.customerEmail}</span>
                     </td>
                     <td>
-                      {reservation.vehicle.make} {reservation.vehicle.model}
+                      <Link to={`/admin/reservations/${reservation.id}`}>
+                        {reservation.vehicle.make} {reservation.vehicle.model}
+                      </Link>
                     </td>
                     <td>{formatDateTime(reservation.startAt)}</td>
                     <td>{reservation.vehicle.branchName}</td>

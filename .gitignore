@@ -22,3 +22,7 @@ coverage/
 *.log
 npm-debug.log*
 pnpm-debug.log*
+
+# Browser test artifacts
+apps/frontend/test-results/
+apps/frontend/playwright-report/

@@ -138,7 +138,7 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
             {errorMessage}
           </wa-callout>
         )}
-        <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+        <button className="wa-brand wa-accent" type="submit" disabled={form.formState.isSubmitting}>
           <wa-icon name="floppy-disk"></wa-icon>
           <span>{tr(form.formState.isSubmitting ? 'Saving…' : 'Save service record')}</span>
         </button>

@@ -33,7 +33,10 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
   useEffect(() => {
     if (elementRef.current === null) return;
 
-    const map = L.map(elementRef.current, { zoomControl: true }).setView(DEFAULT_CENTER, 8);
+    const map = L.map(elementRef.current, { zoomControl: true, zoomAnimation: false }).setView(
+      DEFAULT_CENTER,
+      8,
+    );
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
@@ -48,11 +51,14 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
      * `wa-card`, so the element is still being laid out when the effect runs
      * and the cached size would leave most of the map as empty grey tiles.
      */
-    const resizeObserver = new ResizeObserver(() => map.invalidateSize());
+    const resizeObserver = new ResizeObserver(() => {
+      if (mapRef.current === map) map.invalidateSize();
+    });
     resizeObserver.observe(elementRef.current);
 
     return () => {
       resizeObserver.disconnect();
+      map.stop();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;

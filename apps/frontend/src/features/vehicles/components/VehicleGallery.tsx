@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -33,7 +34,7 @@ function VehiclePhoto({
 export function VehicleGallery({ vehicleId }: { readonly vehicleId: string }) {
   const tr = useT();
   const imagesQuery = useQuery({
-    queryKey: ['public-vehicle-images', vehicleId],
+    queryKey: [queryKeys.publicVehicleImages, vehicleId],
     queryFn: () => getPublicVehicleImages(vehicleId),
   });
   const images = imagesQuery.data;

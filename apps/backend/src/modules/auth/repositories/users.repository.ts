@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 
 import { User, UserRole } from '../entities/user.entity';
 
@@ -18,6 +18,16 @@ export class UsersRepository {
 
   private get repository(): Repository<User> {
     return this.txHost.tx.getRepository(User);
+  }
+
+  async findIdentities(
+    ids: readonly string[],
+  ): Promise<{ id: string; fullName: string; email: string }[]> {
+    if (ids.length === 0) return [];
+    return this.repository.find({
+      select: { id: true, fullName: true, email: true },
+      where: { id: In([...ids]) },
+    });
   }
 
   findByEmail(email: string): Promise<User | null> {

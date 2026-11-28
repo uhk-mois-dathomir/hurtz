@@ -8,11 +8,15 @@ import { useT } from '../i18n/translate';
 function PrimaryNavigation() {
   const userQuery = useCurrentUser();
   const { t } = useLanguage();
+  const tr = useT();
   const isSignedIn = userQuery.data !== undefined;
   const isAdmin = userQuery.data?.role === 'ADMIN';
 
   return (
     <nav className="header-nav wa-cluster wa-gap-l" aria-label={t('navigation')}>
+      <NavLink className="nav-link" to="/about">
+        {tr('Home')}
+      </NavLink>
       <NavLink className="nav-link" to="/" end>
         {t('cars')}
       </NavLink>
@@ -53,6 +57,10 @@ function AdminNavigation() {
       <NavLink className="sidebar-link" to="/admin/overdue" data-drawer="close">
         <wa-icon name="clock"></wa-icon>
         {t('overdue')}
+      </NavLink>
+      <NavLink className="sidebar-link" to="/admin/calendar" data-drawer="close">
+        <wa-icon name="calendar-week"></wa-icon>
+        {tr('Fleet occupancy')}
       </NavLink>
       <NavLink className="sidebar-link" to="/admin/fleet" data-drawer="close">
         <wa-icon name="car-side"></wa-icon>
@@ -108,7 +116,7 @@ export function AppShell() {
             <wa-icon name="bars"></wa-icon>
           </button>
         )}
-        <NavLink className="brand wa-cluster wa-gap-2xs" to="/">
+        <NavLink className="brand wa-cluster wa-gap-2xs" to="/about">
           <wa-icon name="car-side"></wa-icon>
           HURTZ
         </NavLink>
@@ -133,6 +141,13 @@ export function AppShell() {
           <Outlet />
         </div>
       </main>
+      <footer slot="footer" className="app-footer wa-split">
+        <NavLink className="brand" to="/about">
+          HURTZ<span className="brand-dot">.</span>
+        </NavLink>
+        <span className="muted">{tr('Your next journey starts here.')}</span>
+        <NavLink to="/about#branches">{t('branches')}</NavLink>
+      </footer>
     </wa-page>
   );
 }

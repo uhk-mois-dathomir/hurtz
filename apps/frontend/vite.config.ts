@@ -6,8 +6,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/mcp': 'http://localhost:3000',
+      '/api': process.env.HURTZ_API_ORIGIN ?? 'http://localhost:3000',
+      '/mcp': process.env.HURTZ_API_ORIGIN ?? 'http://localhost:3000',
+      '/oauth': process.env.HURTZ_API_ORIGIN ?? 'http://localhost:3000',
+      '/.well-known': process.env.HURTZ_API_ORIGIN ?? 'http://localhost:3000',
     },
   },
 });

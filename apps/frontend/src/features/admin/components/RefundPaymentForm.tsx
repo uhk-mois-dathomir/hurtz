@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -8,12 +9,7 @@ import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { useT } from '../../../shared/i18n/translate';
 import { moneyInput } from '../../../shared/schemas/money-input';
 import { formatMoney } from '../../../shared/utils/money';
-import {
-  getAllReservationPayments,
-  refundPayment,
-  refundableCents,
-  type Payment,
-} from '../../payments';
+import { getRefundablePayment, refundPayment, type Payment } from '../../payments';
 
 interface RefundPaymentFormProps {
   readonly payment: Payment;
@@ -23,10 +19,10 @@ interface RefundPaymentFormProps {
 export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProps) {
   const tr = useT();
   const paymentsQuery = useQuery({
-    queryKey: ['reservation-payments', payment.reservationId, 'all'],
-    queryFn: () => getAllReservationPayments(payment.reservationId),
+    queryKey: [queryKeys.paymentRefundable, payment.id],
+    queryFn: () => getRefundablePayment(payment.id),
   });
-  const remainingCents = refundableCents(payment, paymentsQuery.data ?? []);
+  const remainingCents = Math.round((paymentsQuery.data?.remainingAmount ?? 0) * 100);
   const schema = z.object({
     amount: moneyInput(0.01, 'Enter a positive refund amount').refine(
       (value) => Math.round(Number(value) * 100) <= remainingCents,

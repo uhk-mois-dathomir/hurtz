@@ -1,7 +1,9 @@
+import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
@@ -35,6 +37,7 @@ type RentalPeriodForm = z.infer<typeof rentalPeriodSchema>;
 
 export function CreateReservationPage() {
   const tr = useT();
+  const queryClient = useQueryClient();
   const { vehicleId } = useParams();
   const [searchParams] = useSearchParams();
   const fallback = defaultRentalInterval();
@@ -51,18 +54,37 @@ export function CreateReservationPage() {
       startAt: validInitialDate(initialStart, fallback.startAt),
       endAt: validInitialDate(initialEnd, fallback.endAt),
       pickupBranchId: '',
-      returnBranchId: '',
+      returnBranchId: z.uuid().safeParse(searchParams.get('returnBranchId')).success
+        ? (searchParams.get('returnBranchId') ?? '')
+        : '',
     },
   });
 
+  const [draftStart, draftEnd, draftReturnBranch] = useWatch({
+    control: form.control,
+    name: ['startAt', 'endAt', 'returnBranchId'],
+  });
+  const draftParams = new URLSearchParams(searchParams);
+  if (draftStart && Number.isFinite(Date.parse(draftStart)))
+    draftParams.set('startAt', new Date(draftStart).toISOString());
+  if (draftEnd && Number.isFinite(Date.parse(draftEnd)))
+    draftParams.set('endAt', new Date(draftEnd).toISOString());
+  if (draftReturnBranch) draftParams.set('returnBranchId', draftReturnBranch);
+  else draftParams.delete('returnBranchId');
+  const signInRedirect = `/reserve/${vehicleId ?? ''}?${draftParams}`;
+
   const vehicleQuery = useQuery({
-    queryKey: ['vehicle', vehicleId],
+    queryKey: [queryKeys.vehicle, vehicleId],
     queryFn: () => getVehicle(vehicleId ?? ''),
     enabled: vehicleId !== undefined,
   });
 
-  const userQuery = useQuery({ queryKey: ['auth-user'], queryFn: getCurrentUser, retry: false });
-  const branchesQuery = useQuery({ queryKey: ['branches'], queryFn: getBranches });
+  const userQuery = useQuery({
+    queryKey: [queryKeys.authUser],
+    queryFn: getCurrentUser,
+    retry: false,
+  });
+  const branchesQuery = useQuery({ queryKey: [queryKeys.branches], queryFn: getBranches });
 
   const quoteMutation = useMutation({
     mutationFn: (value: RentalPeriodForm) =>
@@ -86,6 +108,9 @@ export function CreateReservationPage() {
         returnBranchId: quote.returnBranchId,
         quoteFingerprint: quote.fingerprint,
       }),
+    onSuccess: async () => {
+      await invalidateRentalData(queryClient);
+    },
     onError: (error: Error) => {
       // A rejected quote is no longer bookable; the customer has to accept a new price.
       if (error instanceof ApiError && error.status === 409) quoteMutation.reset();
@@ -159,7 +184,7 @@ export function CreateReservationPage() {
             </strong>
             <span className="muted">{tr('Total')}</span>
           </p>
-          <Link className="wa-button wa-brand wa-filled" to="/reservations">
+          <Link className="wa-button wa-brand wa-accent" to="/reservations">
             <wa-icon name="list-check"></wa-icon>
             <span>{tr('View my reservations')}</span>
           </Link>
@@ -190,15 +215,10 @@ export function CreateReservationPage() {
             </label>
             <label>
               {tr('Pick-up branch')}
-              <select {...quotedField('pickupBranchId')}>
+              <select {...quotedField('pickupBranchId')} disabled>
                 <option value="">
                   {tr('Where the car is stationed')} ({vehicle.branchName})
                 </option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
               </select>
             </label>
             <label>
@@ -223,9 +243,7 @@ export function CreateReservationPage() {
             <wa-callout variant="brand">
               <wa-icon slot="icon" name="right-to-bracket"></wa-icon>
               {tr('Sign in to complete your booking.')}{' '}
-              <Link
-                to={`/account?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-              >
+              <Link to={`/account?redirect=${encodeURIComponent(signInRedirect)}`}>
                 {tr('Sign in or register')}
               </Link>
             </wa-callout>
@@ -236,7 +254,7 @@ export function CreateReservationPage() {
 
           {quote === undefined ? (
             <button
-              className="wa-brand wa-filled wa-align-self-start"
+              className="wa-brand wa-accent wa-align-self-start"
               type="submit"
               disabled={quoteMutation.isPending}
             >
@@ -252,7 +270,7 @@ export function CreateReservationPage() {
               </p>
               <div className="wa-cluster wa-gap-s">
                 <button
-                  className="wa-brand wa-filled"
+                  className="wa-brand wa-accent"
                   type="button"
                   disabled={confirmMutation.isPending || !isSignedIn}
                   onClick={() => confirmMutation.mutate(quote)}

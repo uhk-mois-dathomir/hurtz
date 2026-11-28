@@ -1,3 +1,5 @@
+import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { moneyInput } from '../../../shared/schemas/money-input';
 import { useT } from '../../../shared/i18n/translate';
 import { Pagination } from '../../../shared/components/Pagination';
@@ -13,6 +15,7 @@ import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import {
   createPayment,
+  recordSimulatedPayment,
   getReservationPayments,
   getReservationStatement,
   PaymentGatewayDialog,
@@ -43,19 +46,16 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
   const [isGatewayOpen, setGatewayOpen] = useState(false);
 
   const statementQuery = useQuery({
-    queryKey: ['reservation-statement', reservationId],
+    queryKey: [queryKeys.reservationStatement, reservationId],
     queryFn: () => getReservationStatement(reservationId),
   });
   const paymentsQuery = useQuery({
-    queryKey: ['reservation-payments', reservationId, paymentPage],
+    queryKey: [queryKeys.reservationPayments, reservationId, paymentPage],
     queryFn: () => getReservationPayments(reservationId, paymentPage),
   });
 
   const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['reservation-payments', reservationId] }),
-    ]);
+    await invalidateRentalData(queryClient);
   };
 
   const form = useForm<PaymentFormValues>({
@@ -103,13 +103,12 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
    */
   const recordGatewayPayment = async (): Promise<void> => {
     setErrorMessage(null);
-    const payment = await createPayment({
+    await recordSimulatedPayment({
       reservationId,
       kind: 'RENTAL',
       method: 'SIMULATED',
       amount: outstanding,
     });
-    await setPaymentStatus(payment.id, { status: 'PAID' });
     await refresh();
   };
 
@@ -173,7 +172,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
                         {payment.status === 'PENDING' && (
                           <div className="wa-cluster wa-gap-s">
                             <button
-                              className="wa-brand wa-filled"
+                              className="wa-brand wa-accent"
                               type="button"
                               disabled={statusMutation.isPending}
                               onClick={() =>
@@ -227,7 +226,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
         {outstanding > 0 && (
           <div className="wa-stack wa-gap-s wa-align-items-start">
             <button
-              className="wa-brand wa-filled"
+              className="wa-brand wa-accent"
               type="button"
               onClick={() => {
                 setErrorMessage(null);
@@ -290,7 +289,7 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
             </label>
           </div>
           <button
-            className="wa-brand wa-filled"
+            className="wa-brand wa-accent"
             type="submit"
             disabled={form.formState.isSubmitting}
           >

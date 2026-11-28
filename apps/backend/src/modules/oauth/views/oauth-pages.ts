@@ -12,7 +12,7 @@ export type OAuthLanguage = 'cs' | 'en';
 export const oauthHtmlCsp = (redirectOrigin?: string): string =>
   "default-src 'none'; form-action 'self'" +
   (redirectOrigin === undefined ? '' : ' ' + redirectOrigin) +
-  "; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
+  "; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 const copy = {
   cs: {
@@ -49,7 +49,7 @@ const copy = {
     newPassword: 'Heslo (minimálně 10 znaků)',
     registerSubmit: 'Založit účet a pokračovat',
     returnToRegistration: 'Zkusit registraci znovu',
-    accountAdvice: 'Pokud již účet máte, vraťte se do původního okna se žádostí a přihlaste se.',
+    accountAdvice: 'Pokud již účet máte, pokračujte přihlášením.',
     independentConsent: 'Registrace a povolení přístupu jsou oddělené kroky.',
   },
   en: {
@@ -87,8 +87,7 @@ const copy = {
     newPassword: 'Password (at least 10 characters)',
     registerSubmit: 'Create account and continue',
     returnToRegistration: 'Try registering again',
-    accountAdvice:
-      'If you already have an account, return to the original authorization page and sign in.',
+    accountAdvice: 'If you already have an account, continue to sign in.',
     independentConsent: 'Account creation and authorization are separate steps.',
   },
 } as const;
@@ -127,50 +126,18 @@ function languageUrl(pageUrl: string, language: OAuthLanguage): string {
 }
 
 const styles = `
-:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827;background:#f5f7fb;font-synthesis:none}
-*{box-sizing:border-box}
-body{margin:0;min-width:320px;min-height:100vh;background:radial-gradient(circle at 80% -10%,rgba(250,204,21,.16),transparent 32rem),#f5f7fb}
-a{color:inherit}
-h1,h2,p{margin-top:0}
-h1{margin-bottom:.65rem;font-size:clamp(2rem,4vw,3.6rem);line-height:1.02;letter-spacing:-.045em}
-h2{margin-bottom:.7rem;letter-spacing:-.025em}
-.topbar{display:flex;align-items:center;gap:1.25rem;min-height:70px;padding:0 4vw;border-bottom:1px solid rgba(17,24,39,.08);background:rgba(255,255,255,.9)}
-.brand{font-size:1.25rem;font-weight:900;letter-spacing:-.06em;text-decoration:none}
-.nav-links{display:flex;flex:1;gap:1rem;align-items:center;color:#6b7280;font-weight:650;font-size:.9rem}
-.nav-links a{text-decoration:none}
-.nav-links a:hover{text-decoration:underline}
-.language-switch{display:flex;align-items:center;gap:.45rem;font-size:.82rem}
-.language-switch a{display:inline-flex;padding:.45rem .6rem;text-decoration:none;border-radius:9px}
-.language-switch a[aria-current="true"]{background:#fef3c7;color:#92400e;font-weight:800}
-.ai-badge{padding:.42rem .7rem;border-radius:999px;background:#111827;color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-.page-container{width:min(1100px,92vw);margin:0 auto;padding:3.5rem 0 5rem}
-.hero{display:flex;flex-direction:column;justify-content:center;min-height:200px;padding:2.7rem 3rem;border-radius:32px;background:#111827;color:#fff}
-.eyebrow{margin:0 0 .6rem;color:#ca8a04;font-size:.75rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
-.hero .eyebrow{color:#facc15}
-.hero-copy{max-width:750px;margin:0;color:#cbd5e1;font-size:1.05rem;line-height:1.65}
-.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.75fr);gap:1.5rem;align-items:start;margin-top:1.5rem}
-.form-card,.summary-card{padding:2rem;border:1px solid #e5e7eb;border-radius:22px;background:#fff;box-shadow:0 18px 50px rgba(15,23,42,.05)}
-.stack>*+*{margin-top:1rem}
-.muted{color:#6b7280;line-height:1.55}
-label{display:grid;gap:.45rem;color:#374151;font-size:.82rem;font-weight:800}
-input{font:inherit;width:100%;min-height:44px;padding:.65rem .8rem;border:1px solid #d1d5db;border-radius:11px;background:#fff;color:#111827;outline:none}
-input:focus-visible{border-color:#ca8a04;box-shadow:0 0 0 3px rgba(202,138,4,.12)}
-.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.65rem 1rem;border:1px solid transparent;border-radius:11px;cursor:pointer;text-decoration:none;font:inherit;font-weight:800;text-align:center}
-.button:hover{filter:brightness(.96)}
-.button:focus-visible,a:focus-visible{outline:3px solid #ca8a04;outline-offset:3px}
-.button-primary{background:#facc15;color:#111827}
-.button-secondary{border-color:#d1d5db;background:#fff;color:#111827}
-.button-wide{width:100%}
-.divider{border:0;border-top:1px solid #e5e7eb;margin:1.5rem 0}
-.notice{padding:1rem;border-radius:14px;background:#fffbeb;color:#78350f;line-height:1.55}
-.detail{margin:0 0 1.3rem}
-.detail dt{color:#6b7280;font-size:.75rem;font-weight:700;margin-bottom:.35rem}
-.detail dd{margin:0 0 1rem;font-weight:800;overflow-wrap:anywhere}
-.summary-card{position:sticky;top:1rem}
-.summary-card p{line-height:1.6}
-.helper-link{color:#92400e;font-weight:800}
-.footer{margin:1.5rem 0 0;color:#6b7280;text-align:center;font-size:.8rem}
-@media(max-width:760px){.topbar{padding:.7rem 1rem;flex-wrap:wrap}.nav-links{flex:1}.ai-badge{display:none}.page-container{width:min(94vw,100%);padding:1.5rem 0 3rem}.hero{padding:1.7rem;min-height:auto}.grid{grid-template-columns:1fr}.form-card,.summary-card{padding:1.4rem}.summary-card{position:static}}
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url('/oauth/assets/fonts/inter-400.ttf') format('truetype')}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url('/oauth/assets/fonts/inter-600.ttf') format('truetype')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('/oauth/assets/fonts/barlow-condensed-700.ttf') format('truetype')}
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;color:#f5f5f5;background:#101114;font-synthesis:none;--brand:#ffc107;--border:#3c3e43;--muted:#b5b7bf}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;isolation:isolate;line-height:1.6}body:before{content:'';position:fixed;inset:-16px;z-index:-1;background:linear-gradient(#101114bb,#101114ee),url('/oauth/assets/images/parking.webp') center/cover;filter:blur(8px);pointer-events:none}
+a{color:inherit}h1,h2,p{margin-top:0}h1,h2,.brand{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.1}h1{margin-bottom:1rem;font-size:clamp(2.25rem,5vw,3.5rem);letter-spacing:-.02em}h2{margin-bottom:1rem;font-size:1.75rem}
+.topbar{display:flex;align-items:center;gap:1.5rem;min-height:80px;padding:1rem max(1rem,calc((100vw - 1200px)/2));border-bottom:1px solid var(--border);background:#101114ee}.brand{font-size:2rem;text-decoration:none;letter-spacing:-.03em}.brand:after{content:'.';color:var(--brand)}.nav-links{display:flex;flex:1;gap:1rem;align-items:center;color:var(--muted);font-size:.875rem}.nav-links a{text-decoration:none}.nav-links a:hover{color:var(--brand)}
+.language-switch{display:flex;align-items:center;gap:.25rem;font-size:.875rem}.language-switch a{display:inline-flex;min-height:44px;align-items:center;padding:.5rem .75rem;text-decoration:none;border:1px solid transparent;border-radius:.4rem}.language-switch a[aria-current="true"]{border-color:var(--border);color:var(--brand)}.ai-badge{padding:.4rem .75rem;border:1px solid var(--border);border-radius:.4rem;color:var(--brand);font-size:.875rem;font-weight:600}
+.page-container{width:min(1100px,100%);margin:0 auto;padding:3rem 1.5rem 4rem}.hero{padding:0 0 2rem;border-bottom:1px solid var(--border)}.eyebrow{margin:0 0 1rem;color:var(--brand);font-size:.875rem;font-weight:600;letter-spacing:.08em}.hero-copy{max-width:65ch;margin:0;color:var(--muted);line-height:1.7}.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);gap:1.5rem;align-items:start;margin-top:2rem}
+.form-card,.summary-card{min-width:0;padding:2rem;border:1px solid var(--border);border-radius:.6rem;background:#202124f5;box-shadow:0 12px 40px #0003}.stack>*+*{margin-top:1.25rem}.muted{color:var(--muted);line-height:1.65}label{display:grid;gap:.5rem;color:#f5f5f5;font-size:.875rem;font-weight:600}input{font:inherit;width:100%;min-width:0;min-height:48px;padding:.75rem;border:1px solid #55575d;border-radius:.4rem;background:#101114;color:#f5f5f5}input:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.75rem 1rem;border:1px solid transparent;border-radius:.4rem;cursor:pointer;text-decoration:none;font:inherit;font-weight:600;text-align:center;line-height:1.4}.button:hover{filter:brightness(1.1)}.button:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:4px}.button-primary{background:var(--brand);color:#101114}.button-secondary{border-color:#72747c;background:transparent;color:#f5f5f5}.button-wide{width:100%}.divider{border:0;border-top:1px solid var(--border);margin:1.5rem 0}.notice{padding:1rem;border-left:3px solid var(--brand);background:#ffc1070d;color:#f7dda0;line-height:1.65}.detail{margin:0 0 1.5rem}.detail dt{color:var(--muted);font-size:.875rem;margin-bottom:.5rem}.detail dd{margin:0 0 1.25rem;font-weight:600;overflow-wrap:anywhere}.summary-card{position:sticky;top:1.5rem}.helper-link{color:var(--brand);font-weight:600}.footer{margin:2rem 0 0;color:var(--muted);text-align:center;font-size:.875rem}.scope-label{display:block;margin-bottom:.5rem}.scope-label strong{color:var(--brand)}
+@media(max-width:760px){.topbar{padding:1rem;gap:.75rem;flex-wrap:wrap}.nav-links{order:3;flex-basis:100%}.language-switch{margin-left:auto}.ai-badge{display:none}.page-container{padding:2rem 1rem 3rem}.grid{grid-template-columns:minmax(0,1fr)}.form-card,.summary-card{padding:1.25rem}.summary-card{position:static;grid-row:1}.button{width:100%}}
 `;
 
 function renderShell(options: {
@@ -189,7 +156,7 @@ function renderShell(options: {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111827">
+  <meta name="theme-color" content="#101114">
   <meta name="referrer" content="same-origin">
   <title>Hurtz · ${escapeOAuthHtml(title)}</title>
   <style>${styles}</style>
@@ -221,7 +188,13 @@ function renderShell(options: {
 function scopeDetails(language: OAuthLanguage, clientName: string, scope: string): string {
   return `<dl class="detail">
     <dt>${t(language, 'client')}</dt><dd>${escapeOAuthHtml(clientName)}</dd>
-    <dt>${t(language, 'permissions')}</dt><dd>${escapeOAuthHtml(scope)}</dd>
+    <dt>${t(language, 'permissions')}</dt><dd>${scope
+      .split(' ')
+      .map(
+        (value) =>
+          `<span class="scope-label"><strong>${escapeOAuthHtml(value)}</strong> · ${escapeOAuthHtml(value === 'mcp:read' ? (language === 'cs' ? 'Čtení dostupných údajů' : 'Read available information') : value === 'mcp:write' ? (language === 'cs' ? 'Provádění změn podle oprávnění vašeho účtu' : 'Make changes allowed by your account') : value)}</span>`,
+      )
+      .join('')}</dd>
   </dl>`;
 }
 
@@ -233,6 +206,7 @@ export function renderOAuthConsentPage(input: {
   readonly scope: string;
   readonly accountEmail: string | null;
   readonly continuing?: boolean;
+  readonly errorMessage?: string;
 }): string {
   const { language, ticket, accountEmail, clientName, scope } = input;
   const hidden = `<input type="hidden" name="ticket" value="${escapeOAuthHtml(ticket)}">
@@ -267,7 +241,12 @@ export function renderOAuthConsentPage(input: {
     pageUrl: input.pageUrl,
     title: t(language, input.continuing ? 'continueTitle' : 'authorizeTitle'),
     lead: t(language, input.continuing ? 'continueLead' : 'authorizeLead'),
-    main: account + login,
+    main:
+      (input.errorMessage
+        ? `<p class="notice" role="alert">${escapeOAuthHtml(input.errorMessage)}</p>`
+        : '') +
+      account +
+      login,
     aside: `<h2>${t(language, 'important')}</h2>${scopeDetails(language, clientName, scope)}<p class="notice">${t(language, 'notice')}</p>`,
   });
 }
@@ -294,7 +273,8 @@ export function renderOAuthRegistrationPage(input: {
         <label>${t(language, 'newPassword')}<input type="password" name="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
         <button class="button button-primary button-wide" type="submit">${t(language, 'registerSubmit')}</button>
       </form>
-      <p class="muted">${t(language, 'registrationNote')}</p>`,
+      <p class="muted">${t(language, 'registrationNote')}</p>
+      <a class="helper-link" href="${languageUrl('/oauth/consent?ticket=' + encodeURIComponent(ticket), language)}">${t(language, 'loginFirst')}</a>`,
     aside: `<h2>${t(language, 'important')}</h2>${scopeDetails(language, clientName, scope)}
       <p class="notice">${t(language, 'independentConsent')}</p>`,
   });
@@ -311,6 +291,7 @@ export function renderOAuthRegistrationConflict(input: {
     title: t(language, 'errorTitle'),
     lead: t(language, 'errorLead'),
     main: `<h2>${t(language, 'errorTitle')}</h2><p class="muted">${t(language, 'accountAdvice')}</p>
+      <a class="button button-primary" href="${languageUrl('/oauth/consent?ticket=' + encodeURIComponent(ticket), language)}">${t(language, 'loginFirst')}</a>
       <a class="button button-secondary" href="${languageUrl('/oauth/register?ticket=' + encodeURIComponent(ticket), language)}">${t(language, 'returnToRegistration')}</a>`,
     aside: `<h2>${t(language, 'important')}</h2><p class="notice">${t(language, 'registrationNote')}</p>`,
   });

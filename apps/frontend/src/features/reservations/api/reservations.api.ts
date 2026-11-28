@@ -28,6 +28,7 @@ export interface ConfirmReservationInput extends RentalPeriodInput {
 }
 
 export interface MyReservationsQuery {
+  readonly view?: 'upcoming' | 'active' | 'history';
   readonly page?: number;
   readonly limit?: number;
 }
@@ -55,6 +56,7 @@ export function createReservation(input: ConfirmReservationInput): Promise<Reser
 
 export function getMyReservations(query: MyReservationsQuery = {}): Promise<Page<Reservation>> {
   const params = new URLSearchParams();
+  if (query.view !== undefined) params.set('view', query.view);
   if (query.page !== undefined) params.set('page', String(query.page));
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   const suffix = params.size === 0 ? '' : `?${params.toString()}`;

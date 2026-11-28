@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -5,7 +6,7 @@ import { useState } from 'react';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { disconnectApp, getConnectedApps } from '../api/auth.api';
 
-export const CONNECTED_APPS_QUERY_KEY = ['connected-apps'] as const;
+export const CONNECTED_APPS_QUERY_KEY = [queryKeys.connectedApps] as const;
 
 /** AI assistants that hold an OAuth grant for this account. */
 export function ConnectedAppsPanel() {

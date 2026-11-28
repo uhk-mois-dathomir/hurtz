@@ -1,7 +1,10 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
-import { ReservationsControllerFindOverdueRentalsForAdminResponse } from '../../../shared/api/generated/hurtz.zod';
+import {
+  AdminControllerGetDashboardResponse,
+  ReservationsControllerFindOverdueRentalsForAdminResponse,
+} from '../../../shared/api/generated/hurtz.zod';
 import {
   adminReservationsPageSchema,
   type Page,
@@ -9,17 +12,7 @@ import {
   type ReservationStatus,
 } from '../../../shared/api/types';
 
-const adminDashboardSchema = z.object({
-  totalVehicles: z.number().int().nonnegative(),
-  availableVehicles: z.number().int().nonnegative(),
-  rentedVehicles: z.number().int().nonnegative(),
-  maintenanceVehicles: z.number().int().nonnegative(),
-  inactiveVehicles: z.number().int().nonnegative(),
-  totalReservations: z.number().int().nonnegative(),
-  activeReservations: z.number().int().nonnegative(),
-  todayPickups: z.number().int().nonnegative(),
-  bookedRevenue: z.number().nonnegative(),
-});
+const adminDashboardSchema = AdminControllerGetDashboardResponse;
 
 export type AdminDashboard = z.infer<typeof adminDashboardSchema>;
 

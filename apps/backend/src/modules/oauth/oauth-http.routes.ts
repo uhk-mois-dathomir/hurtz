@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { mcpAuthMetadataRouter } from '@modelcontextprotocol/express';
 import { buildOAuthProtectedResourceMetadata } from '@modelcontextprotocol/server';
 import { ConflictException, type Logger, UnauthorizedException } from '@nestjs/common';
@@ -55,6 +56,19 @@ export interface OAuthRoutesOptions {
 
 export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOptions): void {
   const { publicMcpUrl, oauthIssuer, authCookieSecure, oauth, authService, logger } = options;
+  const assetRoot = resolve(__dirname, '../../../../frontend/public');
+  for (const asset of [
+    'images/parking.webp',
+    'images/garage.webp',
+    'images/vintage.webp',
+    'fonts/inter-400.ttf',
+    'fonts/inter-600.ttf',
+    'fonts/barlow-condensed-700.ttf',
+  ]) {
+    expressApp.get('/oauth/assets/' + asset, (_request: Request, response: Response) => {
+      response.sendFile(asset, { root: assetRoot, dotfiles: 'deny', maxAge: '1d' });
+    });
+  }
   const resource = publicMcpUrl.replace(/\/$/, '');
   const issuer = oauthIssuer.replace(/\/$/, '');
   const authorizationMetadata = {
@@ -149,6 +163,28 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       handleOAuthError(error, response);
     }
   });
+  expressApp.get('/oauth/consent', async (request: Request, response: Response) => {
+    try {
+      const ticket = request.query.ticket;
+      if (typeof ticket !== 'string' || !OAUTH_OPAQUE_TOKEN_PATTERN.test(ticket))
+        throw new OAuthError('invalid_request');
+      const pending = await oauth.getPendingAuthorization(ticket);
+      setOAuthHtmlHeaders(response, pending.redirectOrigin);
+      response.send(
+        renderOAuthConsentPage({
+          language: getOAuthLanguage(request),
+          pageUrl: request.originalUrl,
+          ticket,
+          clientName: pending.clientName,
+          scope: pending.scope,
+          accountEmail: (await findSessionUser(request))?.email ?? null,
+        }),
+      );
+    } catch (error: unknown) {
+      handleOAuthError(error, response);
+    }
+  });
+
   expressApp.get('/oauth/register', async (request: Request, response: Response) => {
     try {
       const ticket = request.query.ticket;
@@ -264,6 +300,31 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       }
       response.redirect(303, redirect);
     } catch (error: unknown) {
+      const input = oauthConsentSchema.safeParse(request.body);
+      if (error instanceof UnauthorizedException && input.success) {
+        try {
+          const pending = await oauth.getPendingAuthorization(input.data.ticket);
+          const language = getOAuthLanguage(request);
+          setOAuthHtmlHeaders(response, pending.redirectOrigin);
+          response.status(401).send(
+            renderOAuthConsentPage({
+              language,
+              pageUrl: '/oauth/consent?ticket=' + encodeURIComponent(input.data.ticket),
+              ticket: input.data.ticket,
+              clientName: pending.clientName,
+              scope: pending.scope,
+              accountEmail: null,
+              errorMessage:
+                language === 'cs'
+                  ? 'Přihlášení se nezdařilo. Zkontrolujte e-mail a heslo a zkuste to znovu.'
+                  : 'Sign-in failed. Check your email and password and try again.',
+            }),
+          );
+          return;
+        } catch {
+          /* An expired authorization falls back to the protocol error. */
+        }
+      }
       handleOAuthError(error, response);
     }
   });

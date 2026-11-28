@@ -1,3 +1,5 @@
+import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,24 +27,19 @@ export function ReservationDetailPage() {
   const [isCancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
   const reservationQuery = useQuery({
-    queryKey: ['reservation', reservationId],
+    queryKey: [queryKeys.reservation, reservationId],
     queryFn: () => getMyReservation(reservationId),
     enabled: reservationId !== '',
   });
 
   const statementQuery = useQuery({
-    queryKey: ['reservation-statement', reservationId],
+    queryKey: [queryKeys.reservationStatement, reservationId],
     queryFn: () => getReservationStatement(reservationId),
     enabled: reservationId !== '',
   });
 
   const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['reservation', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['my-reservations'] }),
-      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
-    ]);
+    await invalidateRentalData(queryClient);
   };
 
   const cancelMutation = useMutation({
@@ -133,6 +130,18 @@ export function ReservationDetailPage() {
                         km
                         {reservation.returnFuelPercent !== null &&
                           `, ${tr('Fuel')} ${reservation.returnFuelPercent}%`}
+                      </p>
+                    )}
+                    {reservation.pickupConditionNotes && (
+                      <p>
+                        <strong>{tr('Pick-up condition notes')}:</strong>{' '}
+                        {reservation.pickupConditionNotes}
+                      </p>
+                    )}
+                    {reservation.returnConditionNotes && (
+                      <p>
+                        <strong>{tr('Return condition notes')}:</strong>{' '}
+                        {reservation.returnConditionNotes}
                       </p>
                     )}
                     {reservation.cancelledAt !== null && (

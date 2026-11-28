@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
@@ -63,7 +64,7 @@ export function AdminReservationsPage() {
   });
 
   const reservationsQuery = useQuery({
-    queryKey: ['admin-reservations', filters],
+    queryKey: [queryKeys.adminReservations, filters],
     queryFn: () => getAdminReservations({ ...filters, limit: ADMIN_PAGE_SIZE }),
   });
   const page = reservationsQuery.data;
@@ -112,7 +113,7 @@ export function AdminReservationsPage() {
               </span>
             </label>
           </div>
-          <button className="wa-brand wa-filled" type="submit">
+          <button className="wa-brand wa-accent" type="submit">
             <wa-icon name="filter"></wa-icon>
             <span>{tr('Apply filters')}</span>
           </button>

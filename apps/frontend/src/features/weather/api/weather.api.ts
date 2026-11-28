@@ -1,21 +1,9 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 
+import { WeatherControllerGetForecastResponse } from '../../../shared/api/generated/hurtz.zod';
 import { apiFetch } from '../../../shared/api/http';
 
-const weatherDaySchema = z.object({
-  date: z.string(),
-  weatherCode: z.number().int(),
-  temperatureMin: z.number(),
-  temperatureMax: z.number(),
-  precipitationProbabilityMax: z.number().nullable(),
-});
-
-const weatherForecastSchema = z.object({
-  source: z.string(),
-  isStale: z.boolean().default(false),
-  fetchedAt: z.iso.datetime().optional(),
-  days: z.array(weatherDaySchema),
-});
+const weatherForecastSchema = WeatherControllerGetForecastResponse;
 
 export type WeatherForecast = z.infer<typeof weatherForecastSchema>;
 

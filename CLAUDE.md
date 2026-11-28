@@ -308,7 +308,7 @@ styles and the layout utilities; this application only adds the recipes specific
 - `src/shared/webawesome/webawesome.ts` imports the theme stylesheet and cherry-picks every
   custom element the application uses. Register a new component there, not in a feature file.
 - Theme classes live on `<html>` in `index.html` (`wa-theme-default wa-palette-default
-wa-brand-yellow wa-light`).
+wa-brand-yellow wa-dark`).
 - Form controls stay native (`<input>`, `<select>`, `<textarea>`, `<button>`) and are styled by
   Web Awesome's native styles plus its modifier classes (`wa-brand`, `wa-filled`, `wa-outlined`,
   `wa-size-*`). React Hook Form binds them directly, and the form-associated `wa-*` controls are
@@ -319,25 +319,26 @@ wa-brand-yellow wa-light`).
 - Custom elements never self-close: `<wa-icon></wa-icon>`, never `<wa-icon />`.
 - Layout comes from the utilities (`wa-stack`, `wa-cluster`, `wa-grid`, `wa-split`, `wa-flank`
   plus `wa-gap-*`) before any hand-written flexbox or grid.
-- Every colour, space, radius and font size in `styles.css` reads a `--wa-*` token. No hex, `px`
-  or stray `rem` literals, and no palette tints where a semantic token exists.
+- Hurtz palette, local font faces and application dimensions are defined as `--wa-*` tokens in
+  `theme.css`. Recipes in `styles.css` read those tokens; explicit media-query breakpoints are
+  allowed. Prefer semantic colours over palette tints.
 - Icons are Font Awesome Free through `<wa-icon name="…">`, resolved from the Font Awesome CDN.
   Never use an emoji or a text glyph (`←`, `→`) as an icon.
 - `<wa-breadcrumb>` crashes under happy-dom and is not used.
 
 ### Page layout and navigation
 
-- Every page opens with `<PageHeader>`: a plain `<h1>`, one supporting line, and the page's
-  primary actions opposite it. No uppercase kicker or "eyebrow" line above a heading, no display
-  type, and no marketing hero band; the heading scale comes from the theme.
+- Operational pages open with `<PageHeader>`: a plain `<h1>`, one supporting line, and the
+  page's primary actions opposite it. The public `/about` page may use the approved industrial
+  display heading and garage hero. Keep operational forms and data pages compact.
 - Customer sections live in the header bar. Administration lives in `<wa-page>`'s `navigation`
   slot, which renders as a persistent sidebar on desktop and as the component's own drawer on
   mobile. It is filled only for `ADMIN` accounts, so `--menu-width` stays `auto` for everyone
   else and the empty column collapses. The `data-toggle-nav` button is rendered only when that
   slot has content.
-- Headings are capped in `styles.css` (`h1` = `2xl`, `h2` = `xl`, `h3` = `l`); the theme's own
-  scale is tuned for marketing pages and reads oversized inside cards. Don't set a font size on
-  an individual heading.
+- Headings use local Barlow Condensed through the theme. Shared operational scales in
+  `styles.css` are `h1` = `3xl`, `h2` = `2xl`, `h3` = `xl`; only the public home hero uses the
+  larger responsive display token. Body copy uses local Inter.
 - A price and its unit use the `.price` recipe, with `.price-large` on the amount where it is the
   headline figure. `formatMoney` renders the currency through `Intl`, so Czech reads `690 Kč`.
 - Catalogue cards sit on `grid-auto-rows: 1fr` with `::part(body)` as a flex column, so the price

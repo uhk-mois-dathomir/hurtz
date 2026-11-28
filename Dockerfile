@@ -33,6 +33,8 @@ ENV NODE_ENV=production
 WORKDIR /app/apps/backend
 COPY --from=backend-deps /app /app
 COPY --from=build /app/apps/backend/dist ./dist
+# OAuth HTML serves the same local photographs and fonts as the React app.
+COPY --from=build /app/apps/frontend/public /app/apps/frontend/public
 USER node
 EXPOSE 3000
 # Pending migrations run on startup (serialized by a PostgreSQL advisory lock).

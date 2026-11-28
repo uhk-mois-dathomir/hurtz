@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -23,7 +24,7 @@ export function AdminOverdueRentalsPage() {
   const tr = useT();
   const [page, setPage] = useState(1);
   const overdueQuery = useQuery({
-    queryKey: ['admin-overdue-rentals', page],
+    queryKey: [queryKeys.adminOverdueRentals, page],
     queryFn: () => getOverdueRentals({ page, limit: OVERDUE_PAGE_SIZE }),
   });
   const overduePage = overdueQuery.data;

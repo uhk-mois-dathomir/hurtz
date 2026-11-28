@@ -40,6 +40,30 @@ export class VehicleBlocksRepository {
     return new Set(rows.map((row) => row.vehicleId));
   }
 
+  listOverlapping(
+    vehicleIds: readonly string[],
+    startAt: Date,
+    endAt: Date,
+  ): Promise<VehicleBlock[]> {
+    if (vehicleIds.length === 0) return Promise.resolve([]);
+    return this.repository
+      .createQueryBuilder('block')
+      .where('block.vehicleId IN (:...vehicleIds)', { vehicleIds })
+      .andWhere('block.startAt < :endAt AND block.endAt > :startAt', { startAt, endAt })
+      .orderBy('block.startAt', 'ASC')
+      .getMany();
+  }
+
+  listUpcoming(now: Date): Promise<VehicleBlock[]> {
+    return this.repository
+      .createQueryBuilder('block')
+      .where('block.endAt > :now', { now })
+      .orderBy('block.startAt', 'ASC')
+      .addOrderBy('block.id', 'ASC')
+      .take(5)
+      .getMany();
+  }
+
   listByVehicle(vehicleId: string): Promise<VehicleBlock[]> {
     return this.repository.find({ where: { vehicleId }, order: { startAt: 'ASC' } });
   }

@@ -1,3 +1,4 @@
+import { OccupancyEventDto } from '../dto/occupancy-event.dto';
 import { Transactional } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -128,7 +129,7 @@ export class ReservationsService {
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     return loadPage(
       () => this.findByCustomerUserId(userId, query),
-      () => this.reservationsRepository.countByCustomerUserId(userId),
+      () => this.reservationsRepository.countByCustomerUserId(userId, query.view),
       query.page,
       query.limit,
       query.includeTotal,
@@ -248,12 +249,43 @@ export class ReservationsService {
       query.page,
       query.limit,
       query.includeTotal,
+      query.view,
     );
     return reservations.map(ReservationResponseDto.fromEntity);
   }
 
   hasFutureConfirmedReservation(vehicleId: string): Promise<boolean> {
     return this.reservationsRepository.hasFutureConfirmedReservation(vehicleId, new Date());
+  }
+
+  async getOccupancy(
+    vehicleIds: readonly string[],
+    startAt: Date,
+    endAt: Date,
+  ): Promise<OccupancyEventDto[]> {
+    const now = new Date();
+    return (await this.reservationsRepository.findOccupancy(vehicleIds, startAt, endAt)).map(
+      (reservation) => ({
+        id: reservation.id,
+        vehicleId: reservation.vehicleId,
+        kind: reservation.pickupAt === null ? 'RESERVATION' : 'RENTAL',
+        label: reservation.reservationNumber,
+        startAt:
+          reservation.pickupAt !== null && reservation.pickupAt < reservation.startAt
+            ? reservation.pickupAt
+            : reservation.startAt,
+        endAt:
+          reservation.returnAt ??
+          (reservation.pickupAt !== null && reservation.endAt < now ? endAt : reservation.endAt),
+        reservationId: reservation.id,
+      }),
+    );
+  }
+
+  async getUpcomingReturns(): Promise<ReservationResponseDto[]> {
+    return (await this.reservationsRepository.findUpcomingReturns(new Date())).map(
+      ReservationResponseDto.fromEntity,
+    );
   }
 
   getAdminStats(): Promise<ReservationAdminStats> {

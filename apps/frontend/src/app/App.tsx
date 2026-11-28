@@ -10,6 +10,7 @@ import { AccountPage } from '../features/auth';
 // Every route component is loaded through its feature's public barrel. Mixing a
 // static and a dynamic import of the same barrel would cancel the code split,
 // so the catalogue is lazy as well.
+const HomePage = lazy(async () => ({ default: (await import('../features/home')).HomePage }));
 const VehicleSearchPage = lazy(async () => ({
   default: (await import('../features/vehicles')).VehicleSearchPage,
 }));
@@ -40,6 +41,9 @@ const AdminOverdueRentalsPage = lazy(async () => ({
 const AdminReservationDetailPage = lazy(async () => ({
   default: (await import('../features/admin')).AdminReservationDetailPage,
 }));
+const FleetCalendarPage = lazy(async () => ({
+  default: (await import('../features/fleet')).FleetCalendarPage,
+}));
 const FleetPage = lazy(async () => ({ default: (await import('../features/fleet')).FleetPage }));
 const FleetVehiclePage = lazy(async () => ({
   default: (await import('../features/fleet')).FleetVehiclePage,
@@ -56,7 +60,7 @@ function NotFoundPage() {
       <div className="wa-stack wa-gap-s wa-align-items-start">
         <h1>{t('notFound')}</h1>
         <p className="muted">{t('notFoundBody')}</p>
-        <Link className="wa-button wa-brand wa-filled" to="/">
+        <Link className="wa-button wa-brand wa-accent" to="/">
           <wa-icon name="arrow-left"></wa-icon>
           <span>{t('back')}</span>
         </Link>
@@ -72,6 +76,7 @@ export function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<VehicleSearchPage />} />
+          <Route path="about" element={<HomePage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="vehicles/:vehicleId" element={<VehicleDetailPage />} />
           <Route path="reserve/:vehicleId" element={<CreateReservationPage />} />
@@ -91,6 +96,7 @@ export function App() {
             <Route path="reservations/:reservationId" element={<AdminReservationDetailPage />} />
             <Route path="overdue" element={<AdminOverdueRentalsPage />} />
             <Route path="fleet" element={<FleetPage />} />
+            <Route path="calendar" element={<FleetCalendarPage />} />
             <Route path="fleet/:vehicleId" element={<FleetVehiclePage />} />
             <Route path="branches" element={<BranchesPage />} />
             <Route path="audit" element={<AuditPage />} />

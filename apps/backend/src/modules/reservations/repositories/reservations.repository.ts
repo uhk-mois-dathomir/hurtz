@@ -51,6 +51,9 @@ export interface ReservationAdminStats {
   readonly totalReservations: number;
   readonly activeReservations: number;
   readonly todayPickups: number;
+  readonly todayReturns: number;
+  readonly overdueRentals: number;
+  readonly unpaidReservations: number;
   /** CZK-only metric kept for the existing dashboard contract. */
   readonly bookedRevenue: number;
   readonly bookedRevenueByCurrency: readonly RevenueByCurrency[];
@@ -238,8 +241,32 @@ export class ReservationsRepository {
     return this.txHost.isTransactionActive() ? this.findByIdForUpdate(id) : this.findById(id);
   }
 
-  countByCustomerUserId(customerUserId: string): Promise<number> {
-    return this.repository.count({ where: { customerUserId } });
+  private customerQuery(
+    customerUserId: string,
+    view?: 'upcoming' | 'active' | 'history',
+  ): SelectQueryBuilder<Reservation> {
+    const qb = this.repository
+      .createQueryBuilder('reservation')
+      .where('reservation.customerUserId = :customerUserId', { customerUserId });
+    if (view === 'upcoming')
+      qb.andWhere('reservation.status = :confirmed AND reservation.pickupAt IS NULL', {
+        confirmed: ReservationStatus.CONFIRMED,
+      });
+    if (view === 'active')
+      qb.andWhere(
+        'reservation.status = :confirmed AND reservation.pickupAt IS NOT NULL AND reservation.returnAt IS NULL',
+        { confirmed: ReservationStatus.CONFIRMED },
+      );
+    if (view === 'history')
+      qb.andWhere('reservation.status <> :confirmed', { confirmed: ReservationStatus.CONFIRMED });
+    return qb;
+  }
+
+  countByCustomerUserId(
+    customerUserId: string,
+    view?: 'upcoming' | 'active' | 'history',
+  ): Promise<number> {
+    return this.customerQuery(customerUserId, view).getCount();
   }
 
   countOverdueRentals(now: Date): Promise<number> {
@@ -257,14 +284,15 @@ export class ReservationsRepository {
     page = DEFAULT_PAGE,
     limit = MAX_PAGE_LIMIT,
     includeTotal = true,
+    view?: 'upcoming' | 'active' | 'history',
   ): Promise<Reservation[]> {
-    return this.repository.find({
-      where: { customerUserId },
-      relations: { vehicle: true },
-      order: { startAt: 'DESC', id: 'DESC' },
-      skip: (page - 1) * limit,
-      take: limit + (includeTotal ? 0 : 1),
-    });
+    return this.customerQuery(customerUserId, view)
+      .leftJoinAndSelect('reservation.vehicle', 'vehicle')
+      .orderBy('reservation.startAt', view === 'upcoming' ? 'ASC' : 'DESC')
+      .addOrderBy('reservation.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit + (includeTotal ? 0 : 1))
+      .getMany();
   }
 
   async hasFutureConfirmedReservation(vehicleId: string, now: Date): Promise<boolean> {
@@ -351,6 +379,19 @@ export class ReservationsRepository {
       .getMany();
   }
 
+  findUpcomingReturns(now: Date): Promise<Reservation[]> {
+    return this.repository
+      .createQueryBuilder('reservation')
+      .leftJoinAndSelect('reservation.vehicle', 'vehicle')
+      .where('reservation.status = :status', { status: ReservationStatus.CONFIRMED })
+      .andWhere('reservation.pickupAt IS NOT NULL AND reservation.returnAt IS NULL')
+      .andWhere('reservation.endAt >= :now', { now })
+      .orderBy('reservation.endAt', 'ASC')
+      .addOrderBy('reservation.id', 'ASC')
+      .take(5)
+      .getMany();
+  }
+
   async getAdminStats(dayStart: Date, dayEnd: Date): Promise<ReservationAdminStats> {
     const row = await this.repository
       .createQueryBuilder('reservation')
@@ -362,10 +403,23 @@ export class ReservationsRepository {
       .addSelect(
         `COUNT(reservation.id) FILTER (
           WHERE reservation.status = :confirmedStatus
+            AND reservation.pickupAt IS NULL
             AND reservation.startAt >= :dayStart
             AND reservation.startAt < :dayEnd
         )`,
         'todayPickups',
+      )
+      .addSelect(
+        `COUNT(reservation.id) FILTER (WHERE reservation.status = :confirmedStatus AND reservation."returnAt" IS NULL AND reservation."endAt" >= :dayStart AND reservation."endAt" < :dayEnd)`,
+        'todayReturns',
+      )
+      .addSelect(
+        `COUNT(reservation.id) FILTER (WHERE reservation.status = :confirmedStatus AND reservation."pickupAt" IS NOT NULL AND reservation."returnAt" IS NULL AND reservation."endAt" < :now)`,
+        'overdueRentals',
+      )
+      .addSelect(
+        `COUNT(reservation.id) FILTER (WHERE reservation.status NOT IN (:cancelledStatus, :noShowStatus) AND reservation."totalPrice" > COALESCE((SELECT SUM(CASE WHEN p.kind = 'RENTAL' THEN p.amount WHEN p.kind = 'REFUND' AND original.kind = 'RENTAL' THEN -p.amount ELSE 0 END) FROM payments p LEFT JOIN payments original ON original.id = p."originalPaymentId" WHERE p."reservationId" = reservation.id AND p.status = 'PAID'), 0))`,
+        'unpaidReservations',
       )
       .addSelect(
         `COALESCE(SUM(reservation.totalPrice) FILTER (
@@ -381,11 +435,15 @@ export class ReservationsRepository {
         dayStart,
         dayEnd,
         baseCurrency: 'CZK',
+        now: new Date(),
       })
       .getRawOne<{
         totalReservations: string;
         activeReservations: string;
         todayPickups: string;
+        todayReturns: string;
+        overdueRentals: string;
+        unpaidReservations: string;
         bookedRevenue: string;
       }>();
 
@@ -404,12 +462,30 @@ export class ReservationsRepository {
       totalReservations: Number(row?.totalReservations ?? 0),
       activeReservations: Number(row?.activeReservations ?? 0),
       todayPickups: Number(row?.todayPickups ?? 0),
+      todayReturns: Number(row?.todayReturns ?? 0),
+      overdueRentals: Number(row?.overdueRentals ?? 0),
+      unpaidReservations: Number(row?.unpaidReservations ?? 0),
       bookedRevenue: Number(row?.bookedRevenue ?? 0),
       bookedRevenueByCurrency: revenues.map(({ currency, amount }) => ({
         currency: currency.trim(),
         amount: Number(amount),
       })),
     };
+  }
+
+  findOccupancy(vehicleIds: readonly string[], startAt: Date, endAt: Date): Promise<Reservation[]> {
+    if (vehicleIds.length === 0) return Promise.resolve([]);
+    const effectiveEnd = `CASE WHEN reservation."pickupAt" IS NOT NULL AND reservation."returnAt" IS NULL AND reservation."endAt" < :now THEN :endAt ELSE COALESCE(reservation."returnAt", reservation."endAt") END`;
+    return this.repository
+      .createQueryBuilder('reservation')
+      .where('reservation.vehicleId IN (:...vehicleIds)', { vehicleIds })
+      .andWhere('reservation.status IN (:...statuses)', {
+        statuses: [ReservationStatus.CONFIRMED, ReservationStatus.COMPLETED],
+      })
+      .andWhere('LEAST(reservation.startAt, reservation.pickupAt) < :endAt', { endAt })
+      .andWhere(`${effectiveEnd} > :startAt`, { startAt, now: new Date() })
+      .orderBy('reservation.startAt', 'ASC')
+      .getMany();
   }
 
   async save(reservation: Reservation): Promise<Reservation> {

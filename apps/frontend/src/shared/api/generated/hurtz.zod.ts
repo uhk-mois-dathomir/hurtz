@@ -134,6 +134,12 @@ export const AuthControllerMeResponse = zod.object({
 })
 
 
+export const AuditControllerOptionsResponse = zod.object({
+  "actions": zod.array(zod.string()),
+  "entityTypes": zod.array(zod.string())
+})
+
+
 
 
 export const auditControllerListResponseTotalMin = 0;
@@ -144,6 +150,8 @@ export const AuditControllerListResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.uuid(),
   "actorUserId": zod.uuid(),
+  "actorName": zod.string().nullable(),
+  "actorEmail": zod.string().nullable(),
   "metadata": zod.record(zod.string(), zod.unknown()).nullable(),
   "source": zod.enum(['MCP', 'REST']),
   "action": zod.string(),
@@ -191,6 +199,39 @@ export const PaymentsControllerStatementResponse = zod.object({
   "totalDue": zod.number(),
   "rentalPaid": zod.number(),
   "rentalRemaining": zod.number()
+})
+
+
+export const PaymentsControllerRefundableResponse = zod.object({
+  "paymentId": zod.string(),
+  "currency": zod.string(),
+  "remainingAmount": zod.number()
+})
+
+
+export const paymentsControllerRecordSimulatedBodyAmountMin = 0.01;
+export const paymentsControllerRecordSimulatedBodyAmountMax = 99999999.99;
+
+
+
+export const PaymentsControllerRecordSimulatedBody = zod.object({
+  "reservationId": zod.uuid(),
+  "kind": zod.enum(['RENTAL']),
+  "amount": zod.number().min(paymentsControllerRecordSimulatedBodyAmountMin).max(paymentsControllerRecordSimulatedBodyAmountMax),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED'])
+})
+
+export const PaymentsControllerRecordSimulatedResponse = zod.object({
+  "id": zod.uuid(),
+  "reservationId": zod.uuid(),
+  "originalPaymentId": zod.uuid().nullable(),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
+  "status": zod.enum(['PENDING', 'PAID', 'FAILED']),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "paidAt": zod.iso.datetime({"offset":true}).nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
 })
 
 
@@ -1156,6 +1197,18 @@ export const VehiclesControllerSearchResponse = zod.object({
 })
 
 
+export const VehiclesControllerSummaryResponse = zod.object({
+  "categories": zod.array(zod.object({
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "currency": zod.string(),
+  "count": zod.number(),
+  "minDailyRate": zod.number(),
+  "maxDailyRate": zod.number()
+})),
+  "totalVehicles": zod.number()
+})
+
+
 export const VehiclesControllerFindBranchesResponseItem = zod.string()
 export const VehiclesControllerFindBranchesResponse = zod.array(VehiclesControllerFindBranchesResponseItem)
 
@@ -1353,6 +1406,64 @@ export const FleetControllerCreateResponse = zod.object({
 })
 
 
+export const FleetControllerCalendarResponse = zod.object({
+  "items": zod.array(zod.object({
+  "vin": zod.string().nullable(),
+  "registrationPlate": zod.string(),
+  "status": zod.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
+  "isActive": zod.boolean(),
+  "odometerKm": zod.number(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+})),
+  "events": zod.array(zod.object({
+  "kind": zod.enum(['RESERVATION', 'RENTAL', 'MAINTENANCE']),
+  "reservationId": zod.string().nullable(),
+  "id": zod.string(),
+  "vehicleId": zod.string(),
+  "label": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true})
+})),
+  "total": zod.number().nullable(),
+  "page": zod.number(),
+  "limit": zod.number(),
+  "hasMore": zod.boolean()
+})
+
+
+export const FleetControllerMapResponseItem = zod.object({
+  "vin": zod.string().nullable(),
+  "registrationPlate": zod.string(),
+  "status": zod.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']),
+  "isActive": zod.boolean(),
+  "odometerKm": zod.number(),
+  "latitude": zod.number().nullable(),
+  "longitude": zod.number().nullable(),
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+})
+export const FleetControllerMapResponse = zod.array(FleetControllerMapResponseItem)
+
+
 export const FleetControllerGetByIdResponse = zod.object({
   "vin": zod.string().nullable(),
   "registrationPlate": zod.string(),
@@ -1531,6 +1642,53 @@ export const VehicleServiceRecordsControllerCreateResponse = zod.object({
 
 
 export const AdminControllerGetDashboardResponse = zod.object({
+  "upcomingReturns": zod.array(zod.object({
+  "reservationNumber": zod.string(),
+  "id": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "customerName": zod.string(),
+  "customerEmail": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRateSnapshot": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number(),
+  "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+  "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "pickupAt": zod.iso.datetime({"offset":true}).nullable(),
+  "pickupOdometerKm": zod.number().nullable(),
+  "returnAt": zod.iso.datetime({"offset":true}).nullable(),
+  "returnOdometerKm": zod.number().nullable(),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchNameSnapshot": zod.string(),
+  "returnBranchNameSnapshot": zod.string(),
+  "pickupFuelPercent": zod.number().nullable(),
+  "returnFuelPercent": zod.number().nullable(),
+  "pickupConditionNotes": zod.string().nullable(),
+  "returnConditionNotes": zod.string().nullable()
+})),
+  "upcomingMaintenance": zod.array(zod.object({
+  "id": zod.uuid(),
+  "vehicleId": zod.uuid(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "reason": zod.string(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
   "bookedRevenue": zod.number().describe('Booked revenue in CZK only; no cross-currency addition.'),
   "bookedRevenueByCurrency": zod.array(zod.object({
   "currency": zod.string(),
@@ -1543,7 +1701,10 @@ export const AdminControllerGetDashboardResponse = zod.object({
   "inactiveVehicles": zod.number(),
   "totalReservations": zod.number(),
   "activeReservations": zod.number(),
-  "todayPickups": zod.number()
+  "todayPickups": zod.number(),
+  "todayReturns": zod.number(),
+  "overdueRentals": zod.number(),
+  "unpaidReservations": zod.number()
 })
 
 

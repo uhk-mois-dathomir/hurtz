@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,7 +73,7 @@ export function ProfilePage() {
   const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
-  const profileQuery = useQuery({ queryKey: ['customer-profile'], queryFn: getMyProfile });
+  const profileQuery = useQuery({ queryKey: [queryKeys.customerProfile], queryFn: getMyProfile });
 
   const form = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
@@ -111,7 +112,7 @@ export function ProfilePage() {
         driverLicenseCategories: values.driverLicenseCategories,
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['customer-profile'] });
+      await queryClient.invalidateQueries({ queryKey: [queryKeys.customerProfile] });
     },
   });
 
@@ -233,7 +234,7 @@ export function ProfilePage() {
                 )}
 
                 <button
-                  className="wa-brand wa-filled"
+                  className="wa-brand wa-accent"
                   type="submit"
                   disabled={saveMutation.isPending}
                 >

@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { ApiError } from '../../../shared/api/http';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { useT } from '../../../shared/i18n/translate';
@@ -5,7 +6,7 @@ import { formatDateTime, formatWeekday } from '../../../shared/utils/date';
 import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { formatMoney } from '../../../shared/utils/money';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { getWeatherForecast } from '../../weather';
 import { getVehicle, getBranchDetails } from '../api/vehicles.api';
@@ -35,15 +36,16 @@ const FORECAST_DAYS = 4;
 export function VehicleDetailPage() {
   const tr = useT();
   const { vehicleId } = useParams();
+  const [params] = useSearchParams();
   const vehicleQuery = useQuery({
-    queryKey: ['vehicle', vehicleId],
+    queryKey: [queryKeys.vehicle, vehicleId],
     queryFn: () => getVehicle(vehicleId ?? ''),
     enabled: vehicleId !== undefined,
   });
 
   const vehicle = vehicleQuery.data;
   const branchesQuery = useQuery({
-    queryKey: ['branches'],
+    queryKey: [queryKeys.branches],
     queryFn: getBranchDetails,
     staleTime: 5 * 60_000,
   });
@@ -55,7 +57,7 @@ export function VehicleDetailPage() {
     branch.longitude !== undefined;
 
   const weatherQuery = useQuery({
-    queryKey: ['weather', branch?.latitude, branch?.longitude],
+    queryKey: [queryKeys.weather, branch?.latitude, branch?.longitude],
     queryFn: () => {
       if (
         branch?.latitude === null ||
@@ -94,7 +96,7 @@ export function VehicleDetailPage() {
 
   return (
     <div className="wa-stack wa-gap-m">
-      <BackLink to="/" label="Back to car search" />
+      <BackLink to={`/?${params}`} label="Back to car search" />
       <section className="detail-layout">
         <VehicleGallery key={vehicle.id} vehicleId={vehicle.id} />
         <div className="wa-stack wa-gap-l">
@@ -130,8 +132,8 @@ export function VehicleDetailPage() {
                 <span className="muted">{tr('/ day')}</span>
               </p>
               <Link
-                className="wa-button wa-brand wa-filled wa-size-l"
-                to={`/reserve/${vehicle.id}`}
+                className="wa-button wa-brand wa-accent wa-size-l"
+                to={`/reserve/${vehicle.id}?${params}`}
               >
                 <wa-icon name="calendar-check"></wa-icon>
                 <span>{tr('Choose dates and reserve')}</span>

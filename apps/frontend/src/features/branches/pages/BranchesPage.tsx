@@ -1,3 +1,5 @@
+import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { ApiError } from '../../../shared/api/http';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,15 +39,11 @@ export function BranchesPage() {
 
   // The administration list includes deactivated branches; the public endpoint
   // hides them, which would make a deactivated branch impossible to restore.
-  const branchesQuery = useQuery({ queryKey: ['admin-branches'], queryFn: getAllBranches });
+  const branchesQuery = useQuery({ queryKey: [queryKeys.adminBranches], queryFn: getAllBranches });
   const selectedBranch = branchesQuery.data?.find((branch) => branch.name === selectedBranchName);
 
   const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['admin-branches'] }),
-      queryClient.invalidateQueries({ queryKey: ['branches'] }),
-      queryClient.invalidateQueries({ queryKey: ['vehicle-branches'] }),
-    ]);
+    await invalidateRentalData(queryClient);
   };
 
   const toggleMutation = useMutation({

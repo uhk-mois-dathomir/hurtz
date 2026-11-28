@@ -244,7 +244,7 @@ export function CreateFleetVehicleForm({
             {errorMessage}
           </wa-callout>
         )}
-        <button className="wa-brand wa-filled" type="submit" disabled={isPending}>
+        <button className="wa-brand wa-accent" type="submit" disabled={isPending}>
           <wa-icon name="plus"></wa-icon>
           <span>{tr(isPending ? 'Adding vehicle…' : 'Add vehicle')}</span>
         </button>

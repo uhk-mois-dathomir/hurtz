@@ -1,3 +1,5 @@
+import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
@@ -34,12 +36,12 @@ export function AdminReservationDetailPage() {
   const [isNoShowConfirmOpen, setNoShowConfirmOpen] = useState(false);
 
   const reservationQuery = useQuery({
-    queryKey: ['admin-reservation', reservationId],
+    queryKey: [queryKeys.adminReservation, reservationId],
     queryFn: () => getAdminReservation(reservationId),
     enabled: reservationId !== '',
   });
   const verificationQuery = useQuery({
-    queryKey: ['driver-verification', reservationId],
+    queryKey: [queryKeys.driverVerification, reservationId],
     queryFn: () => getDriverVerification(reservationId),
     enabled: reservationId !== '',
   });
@@ -50,25 +52,13 @@ export function AdminReservationDetailPage() {
   const customerUserId = reservation?.customerUserId ?? null;
 
   const profileQuery = useQuery({
-    queryKey: ['customer-profile', customerUserId],
+    queryKey: [queryKeys.customerProfile, customerUserId],
     queryFn: () => getCustomerProfile(customerUserId ?? ''),
     enabled: customerUserId !== null,
   });
 
   const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['admin-reservation', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['driver-verification', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', reservation?.vehicle.id] }),
-      queryClient.invalidateQueries({
-        queryKey: ['fleet-vehicle-history', reservation?.vehicle.id],
-      }),
-      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
-      queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['admin-reservations'] }),
-      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
-      queryClient.invalidateQueries({ queryKey: ['fleet'] }),
-    ]);
+    await invalidateRentalData(queryClient);
   };
 
   const noShowMutation = useMutation({
@@ -239,7 +229,8 @@ export function AdminReservationDetailPage() {
                   error={verificationQuery.error}
                   loadingLabel={tr('Loading licence…')}
                 >
-                  {verificationQuery.data?.snapshot === null ? (
+                  {verificationQuery.data === undefined ||
+                  verificationQuery.data.snapshot === null ? (
                     <>
                       <wa-callout variant="warning" size="s">
                         <wa-icon slot="icon" name="id-card"></wa-icon>

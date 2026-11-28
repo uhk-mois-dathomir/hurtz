@@ -1,3 +1,4 @@
+import { CatalogueSummaryDto } from '../dto/catalogue-summary.dto';
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
@@ -19,6 +20,12 @@ export class VehiclesController {
     @Query() query: SearchVehiclesQueryDto,
   ): Promise<PaginatedResponseDto<PublicVehicleListItemResponseDto>> {
     return this.vehiclesService.searchPage(query);
+  }
+
+  @Get('summary')
+  @ApiOkResponse({ type: CatalogueSummaryDto })
+  summary(): Promise<CatalogueSummaryDto> {
+    return this.vehiclesService.getCatalogueSummary();
   }
 
   @Get('branches')

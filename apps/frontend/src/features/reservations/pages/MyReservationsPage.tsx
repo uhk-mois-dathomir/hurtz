@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -19,9 +20,10 @@ const MY_RESERVATIONS_PAGE_SIZE = 10;
 export function MyReservationsPage() {
   const tr = useT();
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<'upcoming' | 'active' | 'history'>('upcoming');
   const reservationsQuery = useQuery({
-    queryKey: ['my-reservations', page],
-    queryFn: () => getMyReservations({ page, limit: MY_RESERVATIONS_PAGE_SIZE }),
+    queryKey: [queryKeys.myReservations, view, page],
+    queryFn: () => getMyReservations({ page, view, limit: MY_RESERVATIONS_PAGE_SIZE }),
     retry: false,
   });
   const reservationsPage = reservationsQuery.data;
@@ -32,7 +34,7 @@ export function MyReservationsPage() {
         <div className="wa-stack wa-gap-m wa-align-items-start">
           <h1>{tr('My reservations')}</h1>
           <p>{tr('Sign in to see the reservations belonging to your account.')}</p>
-          <Link className="wa-button wa-brand wa-filled" to="/account">
+          <Link className="wa-button wa-brand wa-accent" to="/account">
             <wa-icon name="right-to-bracket"></wa-icon>
             <span>{tr('Sign in')}</span>
           </Link>
@@ -47,6 +49,22 @@ export function MyReservationsPage() {
         title={tr('My reservations')}
         description={tr('Only reservations belonging to your signed-in account are shown.')}
       />
+      <div className="wa-cluster wa-gap-s" aria-label={tr('Reservation view')}>
+        {(['upcoming', 'active', 'history'] as const).map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={view === item ? 'wa-brand wa-accent' : 'wa-neutral wa-outlined'}
+            aria-pressed={view === item}
+            onClick={() => {
+              setView(item);
+              setPage(1);
+            }}
+          >
+            {tr(item === 'upcoming' ? 'Upcoming' : item === 'active' ? 'In progress' : 'History')}
+          </button>
+        ))}
+      </div>
       {reservationsQuery.isLoading && <LoadingPanel label={tr('Loading reservations…')} />}
       {reservationsQuery.isError && <ErrorPanel error={reservationsQuery.error} />}
       {reservations?.length === 0 && (

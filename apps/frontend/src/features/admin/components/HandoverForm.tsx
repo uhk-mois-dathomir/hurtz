@@ -135,7 +135,7 @@ export function HandoverForm({
           {errorMessage}
         </wa-callout>
       )}
-      <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+      <button className="wa-brand wa-accent" type="submit" disabled={form.formState.isSubmitting}>
         <wa-icon name="key"></wa-icon>
         <span>{form.formState.isSubmitting ? tr('Saving…') : submitLabel}</span>
       </button>

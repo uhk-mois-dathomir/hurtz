@@ -1,3 +1,4 @@
+import { CatalogueSummaryDto } from '../dto/catalogue-summary.dto';
 import { Transactional } from '@nestjs-cls/transactional';
 import {
   BadRequestException,
@@ -9,6 +10,7 @@ import {
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
 import { assertCoordinates } from '../../../common/validation/coordinates';
+import { FleetQueryDto } from '../dto/fleet-query.dto';
 import { FleetVehicleResponseDto } from '../dto/fleet-vehicle-response.dto';
 import { PublicVehicleListItemResponseDto } from '../dto/public-vehicle-list-item.dto';
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
@@ -121,6 +123,10 @@ export class VehiclesService {
     private readonly vehicleEventsRepository: VehicleEventsRepository,
     private readonly vehicleImagesRepository: VehicleImagesRepository,
   ) {}
+
+  getCatalogueSummary(): Promise<CatalogueSummaryDto> {
+    return this.vehiclesRepository.getCatalogueSummary();
+  }
 
   async searchPage(
     query: SearchVehiclesQueryDto,
@@ -251,13 +257,20 @@ export class VehiclesService {
     page: number,
     limit: number,
     includeTotal = true,
+    filter: Pick<FleetQueryDto, 'query' | 'branch' | 'status'> = {},
   ): Promise<FleetVehicleResponseDto[]> {
-    const vehicles = await this.vehiclesRepository.findFleet(page, limit, includeTotal);
+    const vehicles = await this.vehiclesRepository.findFleet(page, limit, includeTotal, filter);
     return vehicles.map(FleetVehicleResponseDto.fromEntity);
   }
 
-  countFleet(): Promise<number> {
-    return this.vehiclesRepository.countFleet();
+  countFleet(filter: Pick<FleetQueryDto, 'query' | 'branch' | 'status'> = {}): Promise<number> {
+    return this.vehiclesRepository.countFleet(filter);
+  }
+
+  async listFleetMap(query: FleetQueryDto): Promise<FleetVehicleResponseDto[]> {
+    return (await this.vehiclesRepository.findFleetMap(query)).map(
+      FleetVehicleResponseDto.fromEntity,
+    );
   }
 
   countHistory(id: string): Promise<number> {

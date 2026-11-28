@@ -278,7 +278,7 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
             {tr('Branch saved.')}
           </wa-callout>
         )}
-        <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+        <button className="wa-brand wa-accent" type="submit" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? 'Saving…' : submitLabel}
         </button>
       </form>

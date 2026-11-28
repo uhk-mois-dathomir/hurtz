@@ -3,6 +3,8 @@ import type { z } from 'zod';
 import { apiFetch } from '../../../shared/api/http';
 import {
   FleetControllerCreateBody,
+  FleetControllerMapResponse,
+  FleetControllerCalendarResponse,
   FleetControllerHistoryResponse,
   FleetControllerUpdateBody,
   FleetVehicleImagesControllerListResponse,
@@ -14,6 +16,7 @@ import {
   fleetPageSchema,
   fleetVehicleSchema,
   type FleetVehicle,
+  type VehicleStatus,
   type Page,
 } from '../../../shared/api/types';
 
@@ -21,6 +24,9 @@ export type UpdateFleetVehicleInput = z.infer<typeof FleetControllerUpdateBody>;
 export type CreateFleetVehicleInput = z.infer<typeof FleetControllerCreateBody>;
 
 export interface FleetQuery {
+  readonly query?: string;
+  readonly branch?: string;
+  readonly status?: VehicleStatus;
   readonly page?: number;
   readonly limit?: number;
 }
@@ -29,6 +35,9 @@ export function getFleet(query: FleetQuery = {}): Promise<Page<FleetVehicle>> {
   const params = new URLSearchParams();
   if (query.page !== undefined) params.set('page', String(query.page));
   if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.query) params.set('query', query.query);
+  if (query.branch) params.set('branch', query.branch);
+  if (query.status) params.set('status', query.status);
   const suffix = params.size === 0 ? '' : `?${params.toString()}`;
   return apiFetch(`/api/fleet${suffix}`, fleetPageSchema);
 }
@@ -99,6 +108,9 @@ export function getServiceRecords(
   const params = new URLSearchParams();
   if (query.page !== undefined) params.set('page', String(query.page));
   if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.query) params.set('query', query.query);
+  if (query.branch) params.set('branch', query.branch);
+  if (query.status) params.set('status', query.status);
   const suffix = params.size === 0 ? '' : `?${params.toString()}`;
   return apiFetch(
     `/api/fleet/${encodeURIComponent(vehicleId)}/service-records${suffix}`,
@@ -116,3 +128,17 @@ export function createServiceRecord(
     { method: 'POST', body: JSON.stringify(input) },
   );
 }
+
+function fleetParams(query: FleetQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query))
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  return params;
+}
+export function getFleetMap(query: FleetQuery = {}) {
+  return apiFetch(`/api/fleet/map?${fleetParams(query)}`, FleetControllerMapResponse);
+}
+export function getFleetCalendar(query: FleetQuery & { startAt: string; endAt: string }) {
+  return apiFetch(`/api/fleet/calendar?${fleetParams(query)}`, FleetControllerCalendarResponse);
+}
+export type FleetCalendar = z.infer<typeof FleetControllerCalendarResponse>;

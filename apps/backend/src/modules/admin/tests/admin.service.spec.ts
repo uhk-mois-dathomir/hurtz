@@ -1,3 +1,4 @@
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Test } from '@nestjs/testing';
@@ -11,6 +12,7 @@ describe('AdminService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AdminService,
+        { provide: VehicleBlocksService, useValue: { getUpcoming: async () => [] } },
         {
           provide: VehiclesService,
           useValue: {
@@ -26,6 +28,7 @@ describe('AdminService', () => {
         {
           provide: ReservationsService,
           useValue: {
+            getUpcomingReturns: async () => [],
             getAdminStats: async () => ({
               totalReservations: 20,
               activeReservations: 5,

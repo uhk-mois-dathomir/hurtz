@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -12,7 +13,7 @@ export function PaymentHistory({ reservationId }: { readonly reservationId: stri
   const tr = useT();
   const [page, setPage] = useState(1);
   const paymentsQuery = useQuery({
-    queryKey: ['reservation-payments', reservationId, page],
+    queryKey: [queryKeys.reservationPayments, reservationId, page],
     queryFn: () => getReservationPayments(reservationId, page),
   });
   return (

@@ -1,3 +1,4 @@
+import { FleetCalendarService } from './services/fleet-calendar.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -23,7 +24,12 @@ import { VehicleServiceRecordsService } from './services/vehicle-service-records
     ReservationsModule,
   ],
   controllers: [FleetController, VehicleServiceRecordsController],
-  providers: [FleetService, VehicleServiceRecordsRepository, VehicleServiceRecordsService],
+  providers: [
+    FleetService,
+    FleetCalendarService,
+    VehicleServiceRecordsRepository,
+    VehicleServiceRecordsService,
+  ],
   exports: [FleetService],
 })
 export class FleetModule {}
