@@ -40,6 +40,12 @@ const steps = [
 ] as const;
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+function branchPhoto(branchName: string, index: number): string {
+  if (/moravsk/i.test(branchName)) return '/images/branch-moravske-predmesti.webp';
+  if (/kuklen/i.test(branchName)) return '/images/branch-kukleny.webp';
+  return index % 2 === 0 ? '/images/branch-kukleny.webp' : '/images/branch-moravske-predmesti.webp';
+}
+
 export function HomePage() {
   const tr = useT();
   const summary = useQuery({
@@ -174,11 +180,7 @@ export function HomePage() {
           {branches.data?.map((branch, index) => (
             <wa-card key={branch.id}>
               <div slot="media" className="branch-photo">
-                <img
-                  src={index % 2 === 0 ? '/images/vintage.webp' : '/images/parking.webp'}
-                  alt=""
-                  loading="lazy"
-                />
+                <img src={branchPhoto(branch.name, index)} alt="" loading="lazy" />
                 <span>{tr('Illustrative photograph')}</span>
               </div>
               <div className="wa-stack wa-gap-m">

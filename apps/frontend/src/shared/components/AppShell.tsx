@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
 import { useCurrentUser } from '../auth/useCurrentUser';
 import { useLanguage } from '../i18n/language';
@@ -94,6 +94,8 @@ function LanguageSwitch() {
 }
 
 export function AppShell() {
+  const { pathname } = useLocation();
+  const isWorkspace = !/^\/about\/?$/i.test(pathname);
   const userQuery = useCurrentUser();
   const { t } = useLanguage();
   const tr = useT();
@@ -101,7 +103,11 @@ export function AppShell() {
   const isAdmin = user?.role === 'ADMIN';
 
   return (
-    <wa-page className={isAdmin ? 'has-sidebar' : undefined}>
+    <wa-page
+      className={[isAdmin ? 'has-sidebar' : '', isWorkspace ? 'content-workspace' : '']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <span slot="skip-to-content">{tr('Skip to content')}</span>
 
       <header slot="header" className="app-header">

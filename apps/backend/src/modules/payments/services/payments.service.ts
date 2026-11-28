@@ -29,17 +29,31 @@ const PAYMENT_INVALID_AMOUNT_ERROR = {
  * Database constraints that back up the service-level balance checks when
  * concurrent requests race each other. Each one is reported as a 409 conflict.
  */
-const PAYMENT_CONSTRAINT_MESSAGES = new Map<string, string>([
+const PAYMENT_CONSTRAINT_MESSAGES = new Map<string, string | { code: string; message: string }>([
   ['payment_rental_limit', 'Payments exceed the rental price. Refresh the payment summary.'],
   ['payment_refund_limit', 'Refund exceeds the remaining paid amount.'],
   ['payment_currency', 'Payment currency does not match the reservation currency.'],
+  [
+    'refund_void_source',
+    { code: 'REFUND_VOID_SOURCE_INVALID', message: 'Only a recorded paid refund can be voided.' },
+  ],
+  [
+    'refund_void_total',
+    {
+      code: 'REFUND_VOID_EXCEEDS_TOTAL',
+      message:
+        'This refund has already been compensated by another payment. Voiding it would exceed the rental price.',
+    },
+  ],
 ]);
 
 function paymentNotFoundException(): NotFoundException {
   return new NotFoundException({ message: 'Payment not found.', code: 'PAYMENT_NOT_FOUND' });
 }
 
-function findPaymentConstraintMessage(error: unknown): string | undefined {
+function findPaymentConstraintMessage(
+  error: unknown,
+): string | { code: string; message: string } | undefined {
   const constraint = getDatabaseConstraintName(error);
   return constraint === undefined ? undefined : PAYMENT_CONSTRAINT_MESSAGES.get(constraint);
 }
@@ -136,6 +150,53 @@ export class PaymentsService {
     return this.runPaymentWrite(() =>
       this.refundPayment(id, reservationId, amount, refundCents, actorUserId),
     );
+  }
+
+  async voidRefund(id: string, actorUserId: string): Promise<PaymentResponseDto> {
+    const { reservationId } = await this.findPaymentOrThrow(id);
+    return this.runPaymentWrite(() => this.recordRefundVoid(id, reservationId, actorUserId));
+  }
+
+  @Transactional()
+  private async recordRefundVoid(
+    id: string,
+    reservationId: string,
+    actorUserId: string,
+  ): Promise<PaymentResponseDto> {
+    const context = await this.reservations.getPaymentContext(reservationId);
+    const payment = await this.findPaymentForUpdateOrThrow(id);
+    if (payment.voidRecord) return PaymentResponseDto.fromEntity(payment);
+    if (payment.kind !== PaymentKind.REFUND || payment.status !== PaymentStatus.PAID) {
+      throw new ConflictException({
+        code: 'REFUND_VOID_SOURCE_INVALID',
+        message: 'Only a recorded paid refund can be voided.',
+      });
+    }
+    const paidCents = await this.payments.rentalPaidCents(reservationId);
+    if (paidCents + toMoneyCents(payment.amount) > toMoneyCents(context.totalPrice)) {
+      throw new ConflictException({
+        code: 'REFUND_VOID_EXCEEDS_TOTAL',
+        message:
+          'This refund has already been compensated by another payment. Voiding it would exceed the rental price.',
+      });
+    }
+    const correction = await this.payments.insertVoid(id, actorUserId);
+    await this.audit.record({
+      actorUserId,
+      source: AuditSource.REST,
+      action: 'void_refund',
+      entityType: 'payment',
+      entityId: id,
+      metadata: {
+        reservationId,
+        originalPaymentId: payment.originalPaymentId,
+        amount: payment.amount,
+        currency: payment.currency,
+        voidedAt: correction.createdAt.toISOString(),
+      },
+    });
+    payment.voidRecord = correction;
+    return PaymentResponseDto.fromEntity(payment);
   }
 
   @Transactional()

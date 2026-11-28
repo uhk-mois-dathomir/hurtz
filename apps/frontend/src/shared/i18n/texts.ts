@@ -745,4 +745,16 @@ export const csText: Readonly<Record<string, string>> = {
     'VIN musí mít 17 znaků a nesmí obsahovat I, O ani Q.',
   'Customer, e-mail or vehicle': 'Zákazník, e-mail nebo vozidlo',
   'Fleet vehicle map': 'Mapa vozového parku',
+  VOIDED: 'Stornováno',
+  'Voided at': 'Stornováno dne',
+  'Refund voided': 'Vratka stornována',
+  'Void mistaken refund': 'Stornovat chybnou vratku',
+  'Void this refund?': 'Stornovat tuto vratku?',
+  'This corrects only the Hurtz record; it does not transfer money. Use it only for a refund entered by mistake. The original refund remains in the audit history.':
+    'Tímto opravíte pouze evidenci v Hurtz; peníze se nepřevádějí. Použijte pouze u omylem zadané vratky. Původní vratka zůstane v auditní historii.',
+  'Review refund': 'Zkontrolovat vratku',
+  'Confirm this refund?': 'Potvrdit tuto vratku?',
+  'Confirm refund': 'Potvrdit vratku',
+  'This records a refund against the selected payment and increases the remaining rental balance. No automatic bank transfer is made.':
+    'Zaevidujete vratku ke zvolené platbě a zvýšíte zbývající částku k úhradě pronájmu. Automatický bankovní převod se neprovádí.',
 };

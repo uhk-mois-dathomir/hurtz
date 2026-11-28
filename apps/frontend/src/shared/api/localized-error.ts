@@ -10,6 +10,10 @@ export function localizedError(problem: LocalizableProblem): string {
     return 'Pobočka aktuálně nepovoluje samoobslužné odevzdání. Kontaktujte obsluhu.';
   if (cs && problem.code === 'DROPOFF_REQUIRES_ACTIVE_RENTAL')
     return 'Odevzdání lze nahlásit pouze u probíhajícího pronájmu po vyzvednutí vozidla.';
+  if (cs && problem.code === 'REFUND_VOID_SOURCE_INVALID')
+    return 'Stornovat lze pouze zaevidovanou uhrazenou vratku.';
+  if (cs && problem.code === 'REFUND_VOID_EXCEEDS_TOTAL')
+    return 'Tato vratka už byla dorovnána jinou platbou. Jejím stornem by vznikl přeplatek.';
   const p = problem.params ?? {};
   const money = (cents: unknown) =>
     typeof cents === 'number' && typeof p.currency === 'string' && /^[A-Za-z]{3}$/.test(p.currency)

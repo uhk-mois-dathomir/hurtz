@@ -422,7 +422,7 @@ export class ReservationsRepository {
         'overdueRentals',
       )
       .addSelect(
-        `COUNT(reservation.id) FILTER (WHERE reservation.status NOT IN (:cancelledStatus, :noShowStatus) AND reservation."totalPrice" > COALESCE((SELECT SUM(CASE WHEN p.kind = 'RENTAL' THEN p.amount WHEN p.kind = 'REFUND' AND original.kind = 'RENTAL' THEN -p.amount ELSE 0 END) FROM payments p LEFT JOIN payments original ON original.id = p."originalPaymentId" WHERE p."reservationId" = reservation.id AND p.status = 'PAID'), 0))`,
+        `COUNT(reservation.id) FILTER (WHERE reservation.status NOT IN (:cancelledStatus, :noShowStatus) AND reservation."totalPrice" > COALESCE((SELECT SUM(CASE WHEN p.kind = 'RENTAL' THEN p.amount WHEN p.kind = 'REFUND' AND original.kind = 'RENTAL' THEN -p.amount ELSE 0 END) FROM payments p LEFT JOIN payments original ON original.id = p."originalPaymentId" WHERE p."reservationId" = reservation.id AND p.status = 'PAID' AND NOT EXISTS (SELECT 1 FROM payment_voids v WHERE v."refundPaymentId" = p.id)), 0))`,
         'unpaidReservations',
       )
       .addSelect(

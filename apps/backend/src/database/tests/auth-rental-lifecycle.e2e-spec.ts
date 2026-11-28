@@ -1811,6 +1811,146 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(getObject(dashboard.body).unpaidReservations, 1);
   });
 
+  it('voids mistaken refunds atomically without changing or deleting the original payment', async () => {
+    const fixture = await createRentalFixture();
+    const pay = await request('/payments/simulated', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        reservationId: fixture.reservationId,
+        amount: 1000,
+        kind: 'RENTAL',
+        method: 'SIMULATED',
+      },
+    });
+    assert.equal(pay.response.status, 201);
+    const originalId = String(getObject(pay.body).id);
+    const refund = await request(`/payments/${originalId}/refunds`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { amount: 100 },
+    });
+    assert.equal(refund.response.status, 201);
+    const refundId = String(getObject(refund.body).id);
+    const path = `/payments/${refundId}/void-refund`;
+    assert.equal((await request(path, { method: 'POST' })).response.status, 401);
+    assert.equal(
+      (await request(path, { method: 'POST', cookie: fixture.customer })).response.status,
+      403,
+    );
+    assert.equal(
+      (
+        await request(`/payments/${originalId}/void-refund`, {
+          method: 'POST',
+          cookie: fixture.admin,
+        })
+      ).response.status,
+      409,
+    );
+    const statement = () =>
+      request(`/payments/reservations/${fixture.reservationId}/statement`, {
+        cookie: fixture.admin,
+      });
+    assert.equal(getObject((await statement()).body).rentalRemaining, 100);
+    assert.ok(app);
+    const auditService = app.get(AuditService);
+    const record = auditService.record.bind(auditService);
+    auditService.record = async () => {
+      throw new Error('Audit write failed');
+    };
+    try {
+      assert.equal(
+        (await request(path, { method: 'POST', cookie: fixture.admin })).response.status,
+        500,
+      );
+    } finally {
+      auditService.record = record;
+    }
+    assert.equal(getObject((await statement()).body).rentalRemaining, 100);
+    const results = await Promise.all([
+      request(path, { method: 'POST', cookie: fixture.admin }),
+      request(path, { method: 'POST', cookie: fixture.admin }),
+    ]);
+    for (const result of results) {
+      assert.equal(result.response.status, 200);
+      assert.equal(getObject(result.body).status, 'VOIDED');
+      assert.ok(getObject(result.body).voidedAt);
+    }
+    assert.equal(getObject(results[0]?.body).voidedAt, getObject(results[1]?.body).voidedAt);
+    assert.equal(getObject((await statement()).body).rentalRemaining, 0);
+    const raw: unknown = await dataSource.query('SELECT status,amount FROM payments WHERE id=$1', [
+      refundId,
+    ]);
+    assert.ok(Array.isArray(raw));
+    assert.equal(getObject(raw[0]).status, 'PAID');
+    assert.equal(Number(getObject(raw[0]).amount), 100);
+    assert.equal(
+      await dataSource
+        .getRepository(AuditLog)
+        .countBy({ entityId: refundId, action: 'void_refund' }),
+      1,
+    );
+    await assert.rejects(
+      dataSource.query('DELETE FROM payment_voids WHERE "refundPaymentId"=$1', [refundId]),
+      (e) => hasConstraint(e, 'refund_void_immutable'),
+    );
+    const balance = await request(`/payments/${originalId}/refundable`, { cookie: fixture.admin });
+    assert.equal(getObject(balance.body).remainingAmount, 1000);
+    const dashboard = await request('/admin/dashboard', { cookie: fixture.admin });
+    assert.equal(getObject(dashboard.body).unpaidReservations, 0);
+    const full = await request(`/payments/${originalId}/refunds`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { amount: 1000 },
+    });
+    assert.equal(full.response.status, 201);
+    assert.equal(getObject((await statement()).body).rentalRemaining, 1000);
+  });
+  it('prevents voiding a refund after its balance has already been repaid', async () => {
+    const fixture = await createRentalFixture();
+    const pay = (amount: number) =>
+      request('/payments/simulated', {
+        method: 'POST',
+        cookie: fixture.admin,
+        body: { reservationId: fixture.reservationId, amount, kind: 'RENTAL', method: 'SIMULATED' },
+      });
+    const original = await pay(1000);
+    const originalId = String(getObject(original.body).id);
+    const refund = await request(`/payments/${originalId}/refunds`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { amount: 100 },
+    });
+    const refundId = String(getObject(refund.body).id);
+    assert.equal((await pay(100)).response.status, 201);
+    const result = await request(`/payments/${refundId}/void-refund`, {
+      method: 'POST',
+      cookie: fixture.admin,
+    });
+    assert.equal(result.response.status, 409);
+    assert.equal(getObject(result.body).code, 'REFUND_VOID_EXCEEDS_TOTAL');
+    const admin = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ email: 'rental-admin@example.com' });
+    await assert.rejects(
+      dataSource.query(
+        'INSERT INTO payment_voids ("refundPaymentId","recordedBy") VALUES ($1,$2)',
+        [refundId, admin.id],
+      ),
+      (e) => hasConstraint(e, 'refund_void_total'),
+    );
+    assert.equal(
+      (
+        await request(`/payments/${refundId}/status`, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { status: 'VOIDED' },
+        })
+      ).response.status,
+      400,
+    );
+  });
+
   it('rolls back the entire simulated payment on failure and computes refund balances on the server', async () => {
     const fixture = await createRentalFixture();
     assert.ok(app);

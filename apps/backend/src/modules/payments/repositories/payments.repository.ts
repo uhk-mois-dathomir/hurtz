@@ -3,6 +3,7 @@ import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-t
 import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 
+import { PaymentVoid } from '../entities/payment-void.entity';
 import { Payment, PaymentKind, PaymentStatus } from '../entities/payment.entity';
 
 @Injectable()
@@ -14,11 +15,14 @@ export class PaymentsRepository {
   }
 
   findById(id: string): Promise<Payment | null> {
-    return this.repository.findOneBy({ id });
+    return this.withVoids().where('payment.id = :id', { id }).getOne();
   }
 
   findForUpdate(id: string): Promise<Payment | null> {
-    return this.repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+    return this.withVoids()
+      .where('payment.id = :id', { id })
+      .setLock('pessimistic_write', undefined, ['payment'])
+      .getOne();
   }
 
   list(
@@ -27,12 +31,13 @@ export class PaymentsRepository {
     limit: number,
     includeTotal = true,
   ): Promise<Payment[]> {
-    return this.repository.find({
-      where: { reservationId },
-      order: { createdAt: 'ASC', id: 'ASC' },
-      skip: (page - 1) * limit,
-      take: limit + (includeTotal ? 0 : 1),
-    });
+    return this.withVoids()
+      .where('payment.reservationId = :reservationId', { reservationId })
+      .orderBy('payment.createdAt', 'ASC')
+      .addOrderBy('payment.id', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit + (includeTotal ? 0 : 1))
+      .getMany();
   }
 
   count(reservationId: string): Promise<number> {
@@ -52,6 +57,7 @@ export class PaymentsRepository {
       )
       .where('payment.reservationId = :reservationId', { reservationId })
       .andWhere('payment.status = :paid', { paid: PaymentStatus.PAID })
+      .andWhere('NOT EXISTS (SELECT 1 FROM payment_voids v WHERE v."refundPaymentId" = payment.id)')
       .setParameters({ rental: PaymentKind.RENTAL, refund: PaymentKind.REFUND })
       .getRawOne<{ cents: string }>();
     return Number(row?.cents ?? 0);
@@ -63,6 +69,7 @@ export class PaymentsRepository {
       .select('COALESCE(SUM(payment.amount), 0)', 'amount')
       .where('payment.originalPaymentId = :originalPaymentId', { originalPaymentId })
       .andWhere('payment.status = :status', { status: PaymentStatus.PAID })
+      .andWhere('NOT EXISTS (SELECT 1 FROM payment_voids v WHERE v."refundPaymentId" = payment.id)')
       .getRawOne<{ amount: string }>();
     return Number(row?.amount ?? 0);
   }
@@ -70,6 +77,21 @@ export class PaymentsRepository {
   insert(input: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>): Promise<Payment> {
     const repository = this.repository;
     return repository.save(repository.create(input));
+  }
+
+  private withVoids() {
+    return this.repository
+      .createQueryBuilder('payment')
+      .leftJoinAndMapOne(
+        'payment.voidRecord',
+        PaymentVoid,
+        'voidRecord',
+        'voidRecord.refundPaymentId = payment.id',
+      );
+  }
+  async insertVoid(refundPaymentId: string, recordedBy: string): Promise<PaymentVoid> {
+    const repository = this.txHost.tx.getRepository(PaymentVoid);
+    return repository.save(repository.create({ refundPaymentId, recordedBy }));
   }
 
   save(payment: Payment): Promise<Payment> {

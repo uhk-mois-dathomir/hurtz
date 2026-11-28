@@ -12,6 +12,7 @@ import { CustomerProfile } from '../modules/customers/entities/customer-profile.
 import { VehicleServiceRecord } from '../modules/fleet/entities/vehicle-service-record.entity';
 import { OAuthClient } from '../modules/oauth/entities/oauth-client.entity';
 import { OAuthGrant } from '../modules/oauth/entities/oauth-grant.entity';
+import { PaymentVoid } from '../modules/payments/entities/payment-void.entity';
 import { Payment } from '../modules/payments/entities/payment.entity';
 import { ReservationIdempotency } from '../modules/reservations/entities/reservation-idempotency.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
@@ -39,6 +40,7 @@ const dataSource = new DataSource({
     VehicleServiceRecord,
     CustomerProfile,
     Payment,
+    PaymentVoid,
     Vehicle,
     VehicleImage,
     Reservation,

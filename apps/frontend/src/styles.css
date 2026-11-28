@@ -1192,7 +1192,7 @@ button,
 .branch-photo img {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 7;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
 }
 .branch-photo span {
@@ -1204,4 +1204,86 @@ button,
   background: var(--wa-color-surface-lowered);
   color: var(--wa-color-text-quiet);
   font-size: var(--wa-font-size-xs);
+}
+
+/* Opaque working surfaces keep photography out of dense text and controls.
+   The /about landing page retains its existing photographic treatment. */
+.content-workspace {
+  --wa-color-text-quiet: var(--wa-hurtz-workspace-text-quiet);
+  overflow-wrap: anywhere;
+}
+.content-workspace::part(header),
+.content-workspace > [slot='header'],
+.content-workspace > [slot='navigation'] {
+  background: var(--wa-color-surface-lowered);
+}
+.content-workspace wa-card {
+  --background-color: var(--wa-color-surface-default);
+}
+.content-workspace .data-table {
+  background: var(--wa-color-surface-default);
+}
+.content-workspace .data-table thead {
+  background: var(--wa-color-surface-raised);
+}
+.content-workspace .occupancy-table td,
+.content-workspace .occupancy-table th {
+  background: var(--wa-color-surface-default);
+}
+.content-workspace .occupancy-table thead th {
+  background: var(--wa-color-surface-raised);
+}
+.content-workspace form label:not(:has(input[type='checkbox'])) {
+  display: grid;
+  gap: var(--wa-space-xs);
+  align-content: start;
+  min-width: 0;
+}
+.content-workspace form label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+}
+.content-workspace
+  form
+  label
+  > :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  margin-block-start: 0;
+  width: 100%;
+}
+.content-workspace form .field-error {
+  line-height: var(--wa-line-height-normal);
+}
+.content-workspace form wa-callout {
+  margin-block: var(--wa-space-xs);
+}
+.content-workspace form fieldset {
+  padding: var(--wa-space-m);
+}
+.payment-record-heading {
+  align-items: start;
+  gap: var(--wa-space-m);
+  flex-wrap: wrap;
+}
+.payment-amount {
+  white-space: nowrap;
+}
+.payment-record :is(form, label, button, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.content-workspace .page-header {
+  background: var(--wa-color-surface-lowered);
+  padding: var(--wa-space-m);
+  border-radius: var(--wa-border-radius-m);
+}
+.content-workspace :is(input, textarea)::placeholder {
+  color: var(--wa-color-text-quiet);
+  opacity: 1;
+}
+.content-workspace .spec-grid > div,
+.content-workspace .spec-grid dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

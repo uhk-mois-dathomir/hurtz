@@ -67,3 +67,9 @@ export function recordSimulatedPayment(input: CreatePaymentInput): Promise<Payme
     body: JSON.stringify(input),
   });
 }
+
+export function voidRefund(id: string): Promise<Payment> {
+  return apiFetch(`/api/payments/${encodeURIComponent(id)}/void-refund`, paymentSchema, {
+    method: 'POST',
+  });
+}

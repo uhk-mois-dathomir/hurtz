@@ -1,3 +1,5 @@
+import { useId, useState } from 'react';
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { queryKeys } from '../../../shared/api/query-keys';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,6 +20,8 @@ interface RefundPaymentFormProps {
 
 export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProps) {
   const tr = useT();
+  const fieldId = useId();
+  const [pendingAmount, setPendingAmount] = useState<number>();
   const paymentsQuery = useQuery({
     queryKey: [queryKeys.paymentRefundable, payment.id],
     queryFn: () => getRefundablePayment(payment.id),
@@ -36,10 +40,12 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
   const mutation = useMutation({
     mutationFn: (amount: number) => refundPayment(payment.id, { amount }),
     onSuccess: async () => {
+      setPendingAmount(undefined);
       form.reset();
       await onRefunded();
     },
     onError: async () => {
+      setPendingAmount(undefined);
       await paymentsQuery.refetch();
     },
   });
@@ -57,27 +63,39 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
           noValidate
           className="wa-stack wa-gap-m"
           onSubmit={(event) => {
-            void form.handleSubmit((values) => mutation.mutate(Number(values.amount)))(event);
+            void form.handleSubmit((values) => {
+              mutation.reset();
+              setPendingAmount(Number(values.amount));
+            })(event);
           }}
         >
           <span className="muted">
             {tr('Refundable')}: {formatMoney(remainingCents / 100, payment.currency)}
           </span>
           <label>
-            {tr('Refund amount')}
-            <input inputMode="decimal" {...form.register('amount')} />
-            <span className="field-error" role="alert">
+            <span id={`${fieldId}-label`}>{tr('Refund amount')}</span>
+            <input
+              inputMode="decimal"
+              aria-labelledby={`${fieldId}-label`}
+              aria-describedby={form.formState.errors.amount ? `${fieldId}-error` : undefined}
+              aria-invalid={Boolean(form.formState.errors.amount)}
+              {...form.register('amount')}
+            />
+            <span id={`${fieldId}-error`} className="field-error" role="alert">
               {tr(form.formState.errors.amount?.message ?? '')}
             </span>
           </label>
           <button className="wa-neutral wa-outlined" type="submit" disabled={isDisabled}>
-            {tr('Refund amount')}
+            {tr('Review refund')}
           </button>
           <button
             className="wa-neutral wa-outlined"
             type="button"
             disabled={isDisabled}
-            onClick={() => mutation.mutate(remainingCents / 100)}
+            onClick={() => {
+              mutation.reset();
+              setPendingAmount(remainingCents / 100);
+            }}
           >
             {tr(
               remainingCents === Math.round(payment.amount * 100)
@@ -86,6 +104,17 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
             )}
           </button>
         </form>
+      )}
+      {pendingAmount !== undefined && (
+        <ConfirmDialog
+          title="Confirm this refund?"
+          subject={formatMoney(pendingAmount, payment.currency)}
+          description="This records a refund against the selected payment and increases the remaining rental balance. No automatic bank transfer is made."
+          confirmLabel="Confirm refund"
+          isPending={mutation.isPending}
+          onCancel={() => setPendingAmount(undefined)}
+          onConfirm={() => mutation.mutate(pendingAmount)}
+        />
       )}
       {mutation.isError && <ErrorPanel error={mutation.error} />}
     </QueryPanel>

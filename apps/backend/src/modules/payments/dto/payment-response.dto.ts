@@ -11,7 +11,10 @@ export class PaymentResponseDto {
 
   kind!: PaymentKind;
 
-  status!: PaymentStatus;
+  @ApiProperty({ enum: [...Object.values(PaymentStatus), 'VOIDED'] })
+  status!: PaymentStatus | 'VOIDED';
+
+  voidedAt!: Date | null;
 
   method!: PaymentMethod;
 
@@ -31,7 +34,8 @@ export class PaymentResponseDto {
       id: payment.id,
       reservationId: payment.reservationId,
       kind: payment.kind,
-      status: payment.status,
+      status: payment.voidRecord ? 'VOIDED' : payment.status,
+      voidedAt: payment.voidRecord?.createdAt ?? null,
       method: payment.method,
       amount: payment.amount,
       currency: payment.currency,

@@ -40,6 +40,11 @@ export function PaymentHistory({ reservationId }: { readonly reservationId: stri
               <span className="muted">
                 {tr('Created')}: {formatDateTime(payment.createdAt)}
               </span>
+              {payment.voidedAt && (
+                <span className="muted">
+                  {tr('Voided at')}: {formatDateTime(payment.voidedAt)}
+                </span>
+              )}
               {payment.paidAt !== null && (
                 <span className="muted">
                   {tr('Paid')}: {formatDateTime(payment.paidAt)}

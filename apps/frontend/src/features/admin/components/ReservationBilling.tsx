@@ -21,6 +21,7 @@ import {
   PaymentGatewayDialog,
   setPaymentStatus,
 } from '../../payments';
+import { VoidRefundButton } from './VoidRefundButton';
 import { RefundPaymentForm } from './RefundPaymentForm';
 
 const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'SIMULATED'] as const;
@@ -138,64 +139,71 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
           {paymentsQuery.data?.items.length === 0 ? (
             <p className="muted">{tr('No payments recorded.')}</p>
           ) : (
-            <wa-scroller>
-              <table className="data-table wa-zebra-rows wa-hover-rows wa-tabular-nums">
-                <thead>
-                  <tr>
-                    <th>{tr('Kind')}</th>
-                    <th>{tr('Method')}</th>
-                    <th>{tr('Amount')}</th>
-                    <th>{tr('Status')}</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {paymentsQuery.data?.items.map((payment) => (
-                    <tr key={payment.id}>
-                      <td>{tr(payment.kind)}</td>
-                      <td>{tr(payment.method)}</td>
-                      <td>{formatMoney(payment.amount, payment.currency)}</td>
-                      <td>
-                        {tr(payment.status)}
-                        {payment.paidAt !== null && (
-                          <span className="cell-sub">{formatDateTime(payment.paidAt)}</span>
-                        )}
-                      </td>
-                      <td>
-                        {payment.status === 'PENDING' && (
-                          <div className="wa-cluster wa-gap-s">
-                            <button
-                              className="wa-brand wa-accent"
-                              type="button"
-                              disabled={statusMutation.isPending}
-                              onClick={() =>
-                                statusMutation.mutate({ id: payment.id, status: 'PAID' })
-                              }
-                            >
-                              <wa-icon name="check"></wa-icon>
-                              <span>{tr('Mark paid')}</span>
-                            </button>
-                            <button
-                              className="wa-neutral wa-outlined"
-                              type="button"
-                              disabled={statusMutation.isPending}
-                              onClick={() =>
-                                statusMutation.mutate({ id: payment.id, status: 'FAILED' })
-                              }
-                            >
-                              {tr('Failed')}
-                            </button>
-                          </div>
-                        )}
-                        {payment.status === 'PAID' && payment.kind !== 'REFUND' && (
-                          <RefundPaymentForm payment={payment} onRefunded={refresh} />
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </wa-scroller>
+            <div className="wa-stack wa-gap-m">
+              {paymentsQuery.data?.items.map((payment) => (
+                <wa-card key={payment.id} className="payment-record">
+                  <div className="wa-stack wa-gap-m">
+                    <div className="wa-split payment-record-heading">
+                      <strong>{tr(payment.kind)}</strong>
+                      <strong className="payment-amount">
+                        {formatMoney(payment.amount, payment.currency)}
+                      </strong>
+                    </div>
+                    <dl className="spec-grid">
+                      <div>
+                        <dt>{tr('Method')}</dt>
+                        <dd>{tr(payment.method)}</dd>
+                      </div>
+                      <div>
+                        <dt>{tr('Status')}</dt>
+                        <dd>{tr(payment.status)}</dd>
+                      </div>
+                    </dl>
+                    <p className="muted">
+                      {tr('Created')}: {formatDateTime(payment.createdAt)}
+                    </p>
+                    {payment.paidAt && (
+                      <p className="muted">
+                        {tr('Paid')}: {formatDateTime(payment.paidAt)}
+                      </p>
+                    )}
+                    {payment.voidedAt && (
+                      <p className="muted">
+                        {tr('Voided at')}: {formatDateTime(payment.voidedAt)}
+                      </p>
+                    )}
+                    {payment.status === 'PENDING' && (
+                      <div className="wa-cluster wa-gap-m">
+                        <button
+                          className="wa-brand wa-accent"
+                          type="button"
+                          disabled={statusMutation.isPending}
+                          onClick={() => statusMutation.mutate({ id: payment.id, status: 'PAID' })}
+                        >
+                          {tr('Mark paid')}
+                        </button>
+                        <button
+                          className="wa-neutral wa-outlined"
+                          type="button"
+                          disabled={statusMutation.isPending}
+                          onClick={() =>
+                            statusMutation.mutate({ id: payment.id, status: 'FAILED' })
+                          }
+                        >
+                          {tr('Failed')}
+                        </button>
+                      </div>
+                    )}
+                    {payment.status === 'PAID' && payment.kind === 'RENTAL' && (
+                      <RefundPaymentForm payment={payment} onRefunded={refresh} />
+                    )}
+                    {payment.status === 'PAID' && payment.kind === 'REFUND' && (
+                      <VoidRefundButton payment={payment} onVoided={refresh} />
+                    )}
+                  </div>
+                </wa-card>
+              ))}
+            </div>
           )}
         </QueryPanel>
 

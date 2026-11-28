@@ -60,3 +60,57 @@ it('shows an explicitly closed branch as closed on every weekday', async () => {
     client.clear();
   }
 });
+
+it('shows the matching Hurtz branch photo for each demo branch', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  setLanguage('en');
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+  client.setQueryData(
+    ['branches'],
+    [
+      {
+        id: 'moravske',
+        name: 'Hurtz – Moravské Předměstí',
+        address: null,
+        latitude: null,
+        longitude: null,
+        openingHours: null,
+        afterHoursReturnInstructions: null,
+      },
+      {
+        id: 'kukleny',
+        name: 'Hurtz – Kukleny',
+        address: null,
+        latitude: null,
+        longitude: null,
+        openingHours: null,
+        afterHoursReturnInstructions: null,
+      },
+    ],
+  );
+  client.setQueryData(['catalogue-summary'], { totalVehicles: 2, categories: [] });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(() => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <HomePage />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      return Promise.resolve();
+    });
+    const srcs = [...container.querySelectorAll<HTMLImageElement>('.branch-photo img')].map((img) =>
+      img.getAttribute('src'),
+    );
+    expect(srcs).toEqual(['/images/branch-moravske-predmesti.webp', '/images/branch-kukleny.webp']);
+  } finally {
+    await act(() => {
+      root.unmount();
+      return Promise.resolve();
+    });
+    client.clear();
+  }
+});

@@ -1,5 +1,6 @@
 import { Check, Column, Entity, ForeignKey, Index, PrimaryGeneratedColumn } from 'typeorm';
 
+import type { PaymentVoid } from './payment-void.entity';
 import { numericTransformer } from '../../../common/database/numeric.transformer';
 
 export enum PaymentKind {
@@ -38,6 +39,8 @@ export enum PaymentMethod {
 )
 @Index('idx_payments_recorder', { synchronize: false })
 export class Payment {
+  /** Append-only correction loaded by the payments repository, never a mutable payment column. */
+  voidRecord?: PaymentVoid | null;
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 

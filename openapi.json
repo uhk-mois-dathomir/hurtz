@@ -713,6 +713,41 @@
         ]
       }
     },
+    "/payments/{id}/void-refund": {
+      "post": {
+        "operationId": "PaymentsController_voidRefund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/payments/{id}/refunds": {
       "post": {
         "operationId": "PaymentsController_refund",
@@ -3794,6 +3829,15 @@
             "type": "string",
             "format": "uuid"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PAID",
+              "FAILED",
+              "VOIDED"
+            ]
+          },
           "originalPaymentId": {
             "type": "string",
             "nullable": true,
@@ -3806,13 +3850,10 @@
             ],
             "type": "string"
           },
-          "status": {
-            "enum": [
-              "PENDING",
-              "PAID",
-              "FAILED"
-            ],
-            "type": "string"
+          "voidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           },
           "method": {
             "enum": [
@@ -3841,9 +3882,10 @@
         "required": [
           "id",
           "reservationId",
+          "status",
           "originalPaymentId",
           "kind",
-          "status",
+          "voidedAt",
           "method",
           "amount",
           "currency",

@@ -25,6 +25,7 @@ const payment: Payment = {
   method: 'CASH',
   amount: 100,
   currency: 'CZK',
+  voidedAt: null,
   originalPaymentId: null,
   createdAt: '2026-10-30T12:00:00Z',
   paidAt: '2026-10-30T12:00:00Z',
@@ -77,6 +78,20 @@ it('accepts a partial amount and rejects amounts exceeding the remaining balance
     expect(refundPayment).not.toHaveBeenCalled();
     expect(container.textContent).toContain('Refund exceeds the remaining amount');
     await submitAmount('10,50');
+    expect(refundPayment).not.toHaveBeenCalled();
+    await act(() => {
+      const cancel = [...container.querySelectorAll<HTMLButtonElement>('wa-dialog button')].find(
+        (b) => b.textContent?.trim() === 'Keep as it is',
+      );
+      cancel?.click();
+      return Promise.resolve();
+    });
+    expect(refundPayment).not.toHaveBeenCalled();
+    await submitAmount('10,50');
+    await act(() => {
+      container.querySelector<HTMLButtonElement>('wa-dialog button')?.click();
+      return Promise.resolve();
+    });
     expect(refundPayment).toHaveBeenCalledWith('original', { amount: 10.5 });
   } finally {
     await act(() => {
@@ -124,6 +139,11 @@ it('refunds the remaining amount and refreshes billing after an earlier partial 
     await act(() => {
       button?.click();
 
+      return Promise.resolve();
+    });
+    expect(refundPayment).not.toHaveBeenCalled();
+    await act(() => {
+      container.querySelector<HTMLButtonElement>('wa-dialog button')?.click();
       return Promise.resolve();
     });
     expect(refundPayment).toHaveBeenCalledWith('original', { amount: 75 });

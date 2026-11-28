@@ -53,6 +53,7 @@ const actionLabels: Readonly<Record<string, string>> = {
   replace_vehicle_images: 'Vehicle photos updated',
   create_payment: 'Payment created',
   update_payment_status: 'Payment status updated',
+  void_refund: 'Refund voided',
   refund_payment: 'Payment refunded',
   update_customer_profile: 'Driver profile updated',
   create_branch: 'Branch created',

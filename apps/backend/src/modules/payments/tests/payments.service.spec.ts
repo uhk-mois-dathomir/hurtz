@@ -57,6 +57,11 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
           findForUpdate: async () => payment,
           save: async (value: Payment) => value,
           refundedAmount: async () => 0.1,
+          insertVoid: async (refundPaymentId: string, recordedBy: string) => ({
+            refundPaymentId,
+            recordedBy,
+            createdAt: new Date(),
+          }),
           rentalPaidCents: async () => 10,
           insert: async (value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>) =>
             Object.assign(new Payment(), value, {
@@ -72,6 +77,22 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
   return { service: module.get(PaymentsService), payment };
 }
 describe('PaymentsService', () => {
+  it('records an idempotent correction without mutating the paid refund', async () => {
+    const { service, payment } = await fixture();
+    payment.kind = PaymentKind.REFUND;
+    payment.originalPaymentId = 'rental-original';
+    const originalPaidAt = payment.paidAt;
+    const result = await service.voidRefund(payment.id, 'admin');
+    assert.equal(result.status, 'VOIDED');
+    assert.ok(result.voidedAt);
+    assert.equal(payment.status, PaymentStatus.PAID);
+    assert.equal(payment.paidAt, originalPaidAt);
+    assert.equal((await service.voidRefund(payment.id, 'admin')).voidedAt, result.voidedAt);
+  });
+  it('rejects corrections of ordinary payments', async () => {
+    const { service, payment } = await fixture();
+    await assert.rejects(service.voidRefund(payment.id, 'admin'), ConflictException);
+  });
   it('uses integer cents for partial refund limits', async () => {
     const { service } = await fixture();
     assert.equal((await service.refund('original', 0.2, 'admin')).amount, 0.2);

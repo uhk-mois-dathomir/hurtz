@@ -281,6 +281,10 @@ test('admin handover, return, payment and refund update the customer record', as
   await page.getByRole('button', { name: 'Confirm return', exact: true }).click();
   await expect(page.getByText('Returned clean', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Refund in full', exact: true }).click();
+  await page
+    .locator('wa-dialog')
+    .getByRole('button', { name: 'Confirm refund', exact: true })
+    .click();
   await expect(page.getByText('Fully refunded', { exact: true })).toBeVisible();
   const payments = await json(page.request, `/api/payments/reservations/${reservation.id}`);
   expect(
@@ -545,4 +549,94 @@ test('Czech and English cover navigation, server errors, forms and expired OAuth
     page.getByRole('heading', { name: 'Connection failed', exact: true }).first(),
   ).toBeVisible();
   await noPageOverflow(page);
+});
+
+test('a mistaken refund can be voided and payment controls remain readable', async ({
+  page,
+}, info) => {
+  const car = await vehicle(page.request);
+  await customer(page.request);
+  const reservation = await booking(page.request, car.id);
+  await admin(page.request);
+  await json(page.request, '/api/payments/simulated', {
+    reservationId: reservation.id,
+    kind: 'RENTAL',
+    method: 'SIMULATED',
+    amount: reservation.totalPrice,
+  });
+  await page.goto(`/admin/reservations/${reservation.id}`);
+  const paid = page.locator('.payment-record').first();
+  await paid.getByLabel('Refund amount', { exact: true }).fill('999999');
+  await paid.getByRole('button', { name: 'Review refund', exact: true }).click();
+  await expect(
+    paid.getByText('Refund exceeds the remaining amount', { exact: true }),
+  ).toBeVisible();
+  expect(
+    await paid.locator('label').evaluate((label) => {
+      const input = label.querySelector('input');
+      const error = label.querySelector('.field-error');
+      return input && error
+        ? error.getBoundingClientRect().top - input.getBoundingClientRect().bottom
+        : -1;
+    }),
+  ).toBeGreaterThanOrEqual(7.5);
+  await paid.getByLabel('Refund amount', { exact: true }).fill('100');
+  await paid.getByRole('button', { name: 'Review refund', exact: true }).click();
+  await page
+    .locator('wa-dialog')
+    .getByRole('button', { name: 'Keep as it is', exact: true })
+    .click();
+  expect(
+    (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
+      .rentalRemaining,
+  ).toBe(0);
+  await paid.getByRole('button', { name: 'Review refund', exact: true }).click();
+  await page
+    .locator('wa-dialog')
+    .getByRole('button', { name: 'Confirm refund', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Void mistaken refund', exact: true }),
+  ).toBeVisible();
+  expect(
+    (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
+      .rentalRemaining,
+  ).toBe(100);
+  await page.getByRole('button', { name: 'Void mistaken refund', exact: true }).click();
+  await page
+    .locator('wa-dialog')
+    .getByRole('button', { name: 'Keep as it is', exact: true })
+    .click();
+  expect(
+    (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
+      .rentalRemaining,
+  ).toBe(100);
+  await page.getByRole('button', { name: 'Void mistaken refund', exact: true }).click();
+  await page
+    .locator('wa-dialog')
+    .getByRole('button', { name: 'Void mistaken refund', exact: true })
+    .click();
+  await expect(page.getByText('VOIDED', { exact: true })).toBeVisible();
+  expect(
+    (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
+      .rentalRemaining,
+  ).toBe(0);
+  await expect(page.getByRole('button', { name: 'Pay by card', exact: false })).toHaveCount(0);
+  await noPageOverflow(page);
+  await expect(page.locator('.payment-record wa-scroller')).toHaveCount(0);
+  expect(
+    await page
+      .locator('.spec-grid dd')
+      .evaluateAll((nodes) => nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)),
+  ).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath('readable-billing.png'), fullPage: true });
+  await page.goto('/admin/calendar');
+  await expect(page.locator('.occupancy-table')).toHaveCSS('background-color', 'rgb(32, 33, 36)');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath('readable-calendar.png'), fullPage: true });
+  await page.goto('/account');
+  await expect(page.locator('wa-page')).toHaveClass(/content-workspace/);
+  await page.goto('/about');
+  await expect(page.locator('.content-workspace')).toHaveCount(0);
 });

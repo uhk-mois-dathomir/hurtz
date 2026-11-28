@@ -4,6 +4,7 @@ export {
   recordSimulatedPayment,
   getReservationPayments,
   refundPayment,
+  voidRefund,
   createPayment,
   setPaymentStatus,
 } from './api/payments.api';

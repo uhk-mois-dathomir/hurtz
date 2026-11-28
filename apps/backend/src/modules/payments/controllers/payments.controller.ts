@@ -1,5 +1,6 @@
 import {
   Body,
+  HttpCode,
   Controller,
   Get,
   Param,
@@ -91,6 +92,17 @@ export class PaymentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaymentResponseDto> {
     return this.payments.setStatus(id, input.status, user.id);
+  }
+
+  @Post(':id/void-refund')
+  @HttpCode(200)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: PaymentResponseDto })
+  voidRefund(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaymentResponseDto> {
+    return this.payments.voidRefund(id, user.id);
   }
 
   @Post(':id/refunds')
