@@ -718,4 +718,31 @@ export const csText: Readonly<Record<string, string>> = {
     'Částka musí být číslo s nejvýše dvěma desetinnými místy.',
   'Amount must be at least 0.01.': 'Částka musí být alespoň 0,01.',
   'Amount must not exceed 99,999,999.99.': 'Částka nesmí překročit 99 999 999,99.',
+  'After-hours return': 'Vrácení mimo otevírací dobu',
+  'Allow after-hours key drop': 'Povolit odevzdání klíčů mimo otevírací dobu',
+  'Return instructions': 'Pokyny k vrácení',
+  'Return instructions are required': 'Vyplňte pokyny k vrácení',
+  'Pick-up still requires the branch to be open. Staff must inspect the vehicle before completing the rental.':
+    'Vyzvednutí je nadále možné pouze v otevírací době. Pronájem uzavře obsluha po kontrole vozidla.',
+  'No opening period defined. Pick-up is unavailable; enabled key drops remain available.':
+    'Bez otevírací doby nelze vozidlo vyzvednout. Povolené odevzdání klíčů zůstává dostupné.',
+  'Reported key drop': 'Nahlášené odevzdání klíčů',
+  'Drop-off reported · awaiting inspection': 'Odevzdání nahlášeno · čeká na kontrolu',
+  'Loading return instructions…': 'Načítání pokynů k vrácení…',
+  'Report key drop': 'Nahlásit odevzdání',
+  'Submit only after parking the vehicle and depositing the keys. The rental remains open until staff inspect it.':
+    'Odešlete až po zaparkování vozidla a odevzdání klíčů. Pronájem zůstává otevřený do kontroly obsluhou.',
+  'Drop-off notes (optional)': 'Poznámka k odevzdání (nepovinné)',
+  'I have parked the vehicle and deposited the keys':
+    'Vozidlo jsem zaparkoval/a a klíče odevzdal/a',
+  'Confirm that the vehicle and keys have been deposited':
+    'Potvrďte zaparkování vozidla a odevzdání klíčů',
+  'Confirm key drop?': 'Potvrdit odevzdání klíčů?',
+  'Pick-up requires an open branch. After-hours return is enabled by default and can be configured for each branch. Coordinates feed the vehicle weather forecast.':
+    'Vyzvednutí vyžaduje otevřenou pobočku. Vrácení mimo otevírací dobu je standardně zapnuté a lze ho nastavit u každé pobočky. Souřadnice slouží pro předpověď počasí.',
+  'Closing time must be after opening time': 'Čas zavření musí být po čase otevření.',
+  'VIN must be 17 characters without I, O or Q':
+    'VIN musí mít 17 znaků a nesmí obsahovat I, O ani Q.',
+  'Customer, e-mail or vehicle': 'Zákazník, e-mail nebo vozidlo',
+  'Fleet vehicle map': 'Mapa vozového parku',
 };

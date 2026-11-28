@@ -74,6 +74,7 @@ function VehicleSearchContent({ params }: { readonly params: URLSearchParams }) 
 
       <wa-card className="search-card">
         <form
+          noValidate
           className="filter-form"
           onSubmit={(event) => {
             void form.handleSubmit((value) => setFilters(toFilters(value)))(event);

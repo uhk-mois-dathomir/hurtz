@@ -1,3 +1,4 @@
+import { DEFAULT_AFTER_HOURS_RETURN_INSTRUCTIONS } from '../domain/after-hours-return';
 import { Transactional } from '@nestjs-cls/transactional';
 import {
   BadRequestException,
@@ -110,7 +111,10 @@ export class BranchesService {
     const branch = this.branchesRepository.create(name);
     validateOpeningHours(dto.openingHours ?? null);
     branch.openingHours = dto.openingHours ?? null;
-    branch.afterHoursReturnInstructions = dto.afterHoursReturnInstructions?.trim() ?? null;
+    branch.afterHoursReturnInstructions =
+      dto.afterHoursReturnInstructions === undefined
+        ? DEFAULT_AFTER_HOURS_RETURN_INSTRUCTIONS
+        : (dto.afterHoursReturnInstructions?.trim() ?? null);
     branch.timeZone = dto.timeZone ?? DEFAULT_BUSINESS_TIME_ZONE;
     branch.address = dto.address?.trim() ?? null;
     branch.latitude = dto.latitude ?? null;

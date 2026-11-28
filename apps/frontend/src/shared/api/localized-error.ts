@@ -6,6 +6,10 @@ export interface LocalizableProblem {
 }
 export function localizedError(problem: LocalizableProblem): string {
   const cs = currentLanguage() === 'cs';
+  if (cs && problem.code === 'DROPOFF_NOT_ENABLED')
+    return 'Pobočka aktuálně nepovoluje samoobslužné odevzdání. Kontaktujte obsluhu.';
+  if (cs && problem.code === 'DROPOFF_REQUIRES_ACTIVE_RENTAL')
+    return 'Odevzdání lze nahlásit pouze u probíhajícího pronájmu po vyzvednutí vozidla.';
   const p = problem.params ?? {};
   const money = (cents: unknown) =>
     typeof cents === 'number' && typeof p.currency === 'string' && /^[A-Za-z]{3}$/.test(p.currency)

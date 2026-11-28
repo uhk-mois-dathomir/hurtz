@@ -1,3 +1,4 @@
+import { localizeBranchInstructions } from '../../../shared/i18n/branch-instructions';
 import { queryKeys } from '../../../shared/api/query-keys';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -212,7 +213,9 @@ export function HomePage() {
                   </p>
                 )}
                 {branch.afterHoursReturnInstructions && (
-                  <p className="muted">{branch.afterHoursReturnInstructions}</p>
+                  <p className="muted">
+                    {localizeBranchInstructions(branch.afterHoursReturnInstructions)}
+                  </p>
                 )}
                 {branch.latitude !== null && branch.longitude !== null && (
                   <a

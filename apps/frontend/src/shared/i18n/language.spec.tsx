@@ -42,6 +42,7 @@ it('updates text, dates, amounts and the OAuth language together on the first re
       `Cars | ${new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date))} | ${new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'CZK', minimumFractionDigits: 2 }).format(1234.5)}`,
     );
     expect(document.documentElement.lang).toBe('en');
+    expect(document.title).toBe('HURTZ · Car rental');
     expect(localStorage.getItem('hurtz-language')).toBe('en');
     expect(document.cookie).toContain('hurtz-language=en');
   } finally {

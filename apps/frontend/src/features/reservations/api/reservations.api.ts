@@ -6,6 +6,8 @@ import {
   ReservationsControllerQuoteChangeResponse,
 } from '../../../shared/api/generated/hurtz.zod';
 import {
+  branchSchema,
+  type Branch,
   myReservationsPageSchema,
   reservationQuoteSchema,
   reservationSchema,
@@ -100,4 +102,15 @@ export function changeReservation(id: string, input: ChangeReservationInput): Pr
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+export function getReservationReturnBranch(id: string): Promise<Branch> {
+  return apiFetch(`/api/reservations/${encodeURIComponent(id)}/return-branch`, branchSchema);
+}
+export function reportAfterHoursReturn(id: string, notes?: string): Promise<Reservation> {
+  return apiFetch(
+    `/api/reservations/${encodeURIComponent(id)}/after-hours-return`,
+    reservationSchema,
+    { method: 'POST', body: JSON.stringify({ notes }) },
+  );
 }

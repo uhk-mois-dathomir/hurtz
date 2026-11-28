@@ -80,6 +80,9 @@ export function MyReservationsPage() {
             <div className="wa-flank:end">
               <div className="wa-stack wa-gap-2xs">
                 <StatusTag status={reservation.status} />
+                {reservation.afterHoursReturnReportedAt && !reservation.returnAt && (
+                  <wa-tag variant="warning">{tr('Drop-off reported · awaiting inspection')}</wa-tag>
+                )}
                 <h2>
                   {reservation.vehicle.make} {reservation.vehicle.model}
                 </h2>

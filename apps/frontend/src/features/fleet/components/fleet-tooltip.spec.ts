@@ -12,7 +12,7 @@ describe('fleet map tooltip', () => {
     expect(tooltip.firstElementChild?.textContent).toBe(`${make} ${model}`);
     expect(tooltip.querySelector('img, svg, script')).toBeNull();
     expect(tooltip.lastElementChild?.textContent).toBe(
-      `${(12000).toLocaleString('cs-CZ')} km · AVAILABLE`,
+      `${(12000).toLocaleString('cs-CZ')} km · Dostupné`,
     );
   });
 });

@@ -37,6 +37,7 @@ const empty: FilterForm = {
   createdTo: '',
 };
 const actionLabels: Readonly<Record<string, string>> = {
+  report_after_hours_return: 'Reported key drop',
   create_reservation: 'Reservation created',
   cancel_reservation: 'Reservation cancelled',
   change_reservation: 'Reservation dates changed',
@@ -78,6 +79,7 @@ export function AuditPage() {
       />
       <wa-card>
         <form
+          noValidate
           className="filter-form"
           onSubmit={(event) => {
             void form.handleSubmit((value) => {

@@ -2,6 +2,7 @@ import { Check, Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'ty
 
 import { nullableNumericTransformer } from '../../../common/database/numeric.transformer';
 import { DEFAULT_BUSINESS_TIME_ZONE } from '../../../common/time/time-zone';
+import { DEFAULT_AFTER_HOURS_RETURN_INSTRUCTIONS } from '../domain/after-hours-return';
 import type { BranchOpeningHours } from '../domain/opening-hours';
 
 @Entity({ name: 'branches' })
@@ -54,7 +55,12 @@ export class Branch {
   @Column({ type: 'jsonb', nullable: true })
   openingHours!: BranchOpeningHours[] | null;
 
-  @Column({ type: 'varchar', length: 1000, nullable: true })
+  @Column({
+    type: 'varchar',
+    length: 1000,
+    nullable: true,
+    default: DEFAULT_AFTER_HOURS_RETURN_INSTRUCTIONS,
+  })
   afterHoursReturnInstructions!: string | null;
 
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })

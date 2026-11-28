@@ -97,6 +97,7 @@ export function ChangeReservationDatesForm({
 
   return (
     <form
+      noValidate
       className="wa-stack wa-gap-m"
       onSubmit={(event) => {
         void form.handleSubmit((value) => quoteMutation.mutate(value))(event);

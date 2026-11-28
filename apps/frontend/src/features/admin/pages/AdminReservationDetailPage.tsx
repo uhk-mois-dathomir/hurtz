@@ -1,12 +1,13 @@
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
 import { queryKeys } from '../../../shared/api/query-keys';
-import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { DropoffReport } from '../../reservations';
 import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
@@ -32,7 +33,7 @@ export function AdminReservationDetailPage() {
   const { language } = useLanguage();
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<Error | null>(null);
   const [isNoShowConfirmOpen, setNoShowConfirmOpen] = useState(false);
 
   const reservationQuery = useQuery({
@@ -64,8 +65,7 @@ export function AdminReservationDetailPage() {
   const noShowMutation = useMutation({
     mutationFn: () => markNoShow(reservationId),
     onSuccess: refresh,
-    onError: (error: Error) =>
-      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) => setActionError(error),
   });
 
   const isAwaitingPickup = reservation?.status === 'CONFIRMED' && reservation.pickupAt === null;
@@ -81,12 +81,7 @@ export function AdminReservationDetailPage() {
         <PageHeader title={reservation?.reservationNumber ?? tr('Reservation')} />
       </div>
 
-      {actionError !== null && (
-        <wa-callout variant="danger" role="alert">
-          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {actionError}
-        </wa-callout>
-      )}
+      {actionError !== null && <ErrorPanel error={actionError} />}
 
       <QueryPanel
         isPending={reservationQuery.isPending}
@@ -103,6 +98,7 @@ export function AdminReservationDetailPage() {
                   </h2>
                   <StatusTag status={reservation.status} />
                 </div>
+                <DropoffReport reservation={reservation} />
                 <dl className="spec-grid">
                   <div>
                     <dt className="muted">{tr('Customer')}</dt>

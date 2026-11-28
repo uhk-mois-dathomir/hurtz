@@ -1596,6 +1596,86 @@
         ]
       }
     },
+    "/reservations/{id}/return-branch": {
+      "get": {
+        "operationId": "ReservationsController_getReturnBranch",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BranchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/after-hours-return": {
+      "post": {
+        "operationId": "ReservationsController_reportAfterHoursReturn",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportAfterHoursReturnDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
     "/reservations/{id}/change-quote": {
       "post": {
         "operationId": "ReservationsController_quoteChange",
@@ -4140,6 +4220,19 @@
           "returnConditionNotes": {
             "type": "string",
             "nullable": true
+          },
+          "afterHoursReturnReportedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "afterHoursReturnNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "afterHoursReturnInstructionsSnapshot": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -4168,7 +4261,10 @@
           "pickupFuelPercent",
           "returnFuelPercent",
           "pickupConditionNotes",
-          "returnConditionNotes"
+          "returnConditionNotes",
+          "afterHoursReturnReportedAt",
+          "afterHoursReturnNotes",
+          "afterHoursReturnInstructionsSnapshot"
         ]
       },
       "DriverVerificationSnapshotDto": {
@@ -4331,6 +4427,19 @@
           "returnConditionNotes": {
             "type": "string",
             "nullable": true
+          },
+          "afterHoursReturnReportedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "afterHoursReturnNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "afterHoursReturnInstructionsSnapshot": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -4360,7 +4469,10 @@
           "pickupFuelPercent",
           "returnFuelPercent",
           "pickupConditionNotes",
-          "returnConditionNotes"
+          "returnConditionNotes",
+          "afterHoursReturnReportedAt",
+          "afterHoursReturnNotes",
+          "afterHoursReturnInstructionsSnapshot"
         ]
       },
       "VehicleBlockResponseDto": {
@@ -4545,6 +4657,95 @@
           "startAt",
           "endAt"
         ]
+      },
+      "BranchOpeningHoursDto": {
+        "type": "object",
+        "properties": {
+          "dayOfWeek": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "ISO weekday: Monday = 1, Sunday = 7"
+          },
+          "opensAt": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+            "example": "08:00"
+          },
+          "closesAt": {
+            "type": "string",
+            "pattern": "^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$",
+            "example": "18:00",
+            "description": "24:00 is allowed; overnight periods must be split across days"
+          }
+        },
+        "required": [
+          "dayOfWeek",
+          "opensAt",
+          "closesAt"
+        ]
+      },
+      "BranchResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Prague"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "openingHours": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchOpeningHoursDto"
+            }
+          },
+          "afterHoursReturnInstructions": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "timeZone",
+          "name",
+          "address",
+          "latitude",
+          "longitude",
+          "isActive",
+          "openingHours",
+          "afterHoursReturnInstructions"
+        ]
+      },
+      "ReportAfterHoursReturnDto": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
       },
       "QuoteReservationChangeDto": {
         "type": "object",
@@ -4741,86 +4942,6 @@
           }
         }
       },
-      "BranchOpeningHoursDto": {
-        "type": "object",
-        "properties": {
-          "dayOfWeek": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 7,
-            "description": "ISO weekday: Monday = 1, Sunday = 7"
-          },
-          "opensAt": {
-            "type": "string",
-            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
-            "example": "08:00"
-          },
-          "closesAt": {
-            "type": "string",
-            "pattern": "^(?:(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00)$",
-            "example": "18:00",
-            "description": "24:00 is allowed; overnight periods must be split across days"
-          }
-        },
-        "required": [
-          "dayOfWeek",
-          "opensAt",
-          "closesAt"
-        ]
-      },
-      "BranchResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "timeZone": {
-            "type": "string",
-            "example": "Europe/Prague"
-          },
-          "name": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string",
-            "nullable": true
-          },
-          "latitude": {
-            "type": "number",
-            "nullable": true
-          },
-          "longitude": {
-            "type": "number",
-            "nullable": true
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "openingHours": {
-            "nullable": true,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BranchOpeningHoursDto"
-            }
-          },
-          "afterHoursReturnInstructions": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "timeZone",
-          "name",
-          "address",
-          "latitude",
-          "longitude",
-          "isActive",
-          "openingHours",
-          "afterHoursReturnInstructions"
-        ]
-      },
       "CreateBranchDto": {
         "type": "object",
         "properties": {
@@ -4865,7 +4986,7 @@
             "nullable": true,
             "minLength": 1,
             "maxLength": 1000,
-            "description": "Public parking and key drop instructions. Set to null to disable after-hours returns."
+            "description": "Public parking and key drop instructions. Omitted on create = enabled with standard instructions. Set to null to disable after-hours returns."
           }
         },
         "required": [
@@ -4905,7 +5026,7 @@
             "nullable": true,
             "minLength": 1,
             "maxLength": 1000,
-            "description": "Public parking and key drop instructions. Set to null to disable after-hours returns."
+            "description": "Public parking and key drop instructions. Omitted on create = enabled with standard instructions. Set to null to disable after-hours returns."
           },
           "name": {
             "type": "string",

@@ -171,6 +171,13 @@ export function AdminDashboardPage() {
                   {reservation.vehicle.make} {reservation.vehicle.model}
                 </strong>
                 <span className="muted">
+                  {reservation.afterHoursReturnReportedAt && (
+                    <strong>
+                      {tr('Drop-off reported · awaiting inspection')} ·{' '}
+                      {formatDateTime(reservation.afterHoursReturnReportedAt)}
+                      <br />
+                    </strong>
+                  )}
                   {formatDateTime(reservation.endAt)} · {reservation.returnBranchNameSnapshot}
                 </span>
               </Link>

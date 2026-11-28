@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { defaultRentalInterval, formatDateTime, toDateTimeLocal } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
+import { ReturnInstructions } from '../components/ReturnInstructions';
 import { getBranches } from '../../branches';
 import { getVehicle } from '../../vehicles/api/vehicles.api';
 import { getCurrentUser } from '../../auth/api/auth.api';
@@ -131,15 +132,7 @@ export function CreateReservationPage() {
   };
 
   if (vehicleQuery.isLoading) return <LoadingPanel label={tr('Loading vehicle…')} />;
-  if (vehicleQuery.isError)
-    return (
-      <wa-callout variant="danger" role="alert">
-        <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-        {vehicleQuery.error instanceof ApiError
-          ? vehicleQuery.error.getLocalizedMessage()
-          : vehicleQuery.error.message}
-      </wa-callout>
-    );
+  if (vehicleQuery.isError) return <ErrorPanel error={vehicleQuery.error} />;
   if (vehicleQuery.data === undefined)
     return (
       <wa-callout variant="neutral">
@@ -152,6 +145,12 @@ export function CreateReservationPage() {
   const branches = branchesQuery.data ?? [];
   const quote = quoteMutation.data;
   const reservation = confirmMutation.data;
+  const returnBranch =
+    branches.find(
+      (branch) =>
+        branch.id === (reservation?.returnBranchId ?? quote?.returnBranchId ?? draftReturnBranch),
+    ) ??
+    (draftReturnBranch ? undefined : branches.find((branch) => branch.name === vehicle.branchName));
   const isSignedIn = userQuery.data !== undefined;
 
   if (reservation !== undefined) {
@@ -178,6 +177,7 @@ export function CreateReservationPage() {
             {tr('Pick-up')}: {reservation.pickupBranchNameSnapshot}, {tr('Return')}:{' '}
             {reservation.returnBranchNameSnapshot}
           </p>
+          {returnBranch && <ReturnInstructions branch={returnBranch} />}
           <p className="price">
             <strong className="price-large">
               {formatMoney(reservation.totalPrice, reservation.currency)}
@@ -197,6 +197,7 @@ export function CreateReservationPage() {
     <section className="detail-layout">
       <wa-card>
         <form
+          noValidate
           className="wa-stack wa-gap-l"
           onSubmit={(event) => {
             void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
@@ -233,6 +234,7 @@ export function CreateReservationPage() {
               </select>
             </label>
           </div>
+          {returnBranch && <ReturnInstructions branch={returnBranch} />}
           {branchesQuery.isError && (
             <p className="muted">
               {tr('Branches could not be loaded; the booking will use the car&apos;s own branch.')}
@@ -308,6 +310,7 @@ export function CreateReservationPage() {
               {tr(vehicle.category)} · {tr(vehicle.transmission)} · {vehicle.seats} {tr('seats')}
             </p>
           </div>
+          {returnBranch && <ReturnInstructions branch={returnBranch} />}
           <p className="price">
             <strong className="price-large">
               {formatMoney(vehicle.dailyRate, vehicle.currency)}

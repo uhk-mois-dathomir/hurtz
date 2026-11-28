@@ -148,6 +148,7 @@ export function PaymentGatewayDialog({
 
         {phase.status !== 'approved' && (
           <form
+            noValidate
             id="gateway-form"
             className="wa-stack wa-gap-m"
             onSubmit={(event) => {

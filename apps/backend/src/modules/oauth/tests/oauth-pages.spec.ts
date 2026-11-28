@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  renderOAuthErrorPage,
   oauthHtmlCsp,
   renderOAuthConsentPage,
   renderOAuthRegistrationConflict,
@@ -92,4 +93,17 @@ describe('Hurtz OAuth pages', () => {
     assert.equal(resolveOAuthLanguage({ browserLanguage: 'en' }), 'en');
     assert.equal(resolveOAuthLanguage({ browserLanguage: false }), 'cs');
   });
+});
+
+it('localizes human-readable OAuth errors independently of protocol identifiers', () => {
+  for (const kind of ['credentials', 'request', 'server'] as const) {
+    const cs = renderOAuthErrorPage('cs', kind);
+    const en = renderOAuthErrorPage('en', kind);
+    assert.match(cs, /lang="cs"/);
+    assert.match(cs, /Připojení se nezdařilo/);
+    assert.match(en, /lang="en"/);
+    assert.match(en, /Connection failed/);
+    assert.doesNotMatch(en, /Připojení se nezdařilo/);
+    assert.doesNotMatch(cs, /Connection failed/);
+  }
 });

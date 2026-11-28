@@ -25,6 +25,7 @@ export const queryKeys = {
   paymentRefundable: 'payment-refundable',
   publicVehicleImages: 'public-vehicle-images',
   reservation: 'reservation',
+  reservationReturnBranch: 'reservation-return-branch',
   reservationPayments: 'reservation-payments',
   reservationStatement: 'reservation-statement',
   vehicle: 'vehicle',

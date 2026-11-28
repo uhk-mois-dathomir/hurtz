@@ -1,3 +1,4 @@
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { useParams } from 'react-router-dom';
 import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
@@ -42,12 +43,7 @@ export function FleetVehiclePage() {
         />
       </div>
 
-      {actionError !== null && (
-        <wa-callout variant="danger" role="alert">
-          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {actionError}
-        </wa-callout>
-      )}
+      {actionError !== null && <ErrorPanel error={actionError} />}
 
       <QueryPanel
         isPending={vehicleQuery.isPending}

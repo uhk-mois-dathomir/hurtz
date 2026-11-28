@@ -270,6 +270,106 @@ describe('authenticated rental lifecycle e2e', () => {
     }
   });
 
+  it('enables key drop by default and safely records customer reports before staff inspection', async () => {
+    const fixture = await createRentalFixture();
+    const path = `/reservations/${fixture.reservationId}`;
+    const post = (cookie = fixture.customer, body: unknown = { notes: '  Keys deposited  ' }) =>
+      request(`${path}/after-hours-return`, { method: 'POST', cookie, body });
+    const branch = await request(`${path}/return-branch`, { cookie: fixture.customer });
+    assert.equal(branch.response.status, 200);
+    assert.ok(getObject(branch.body).afterHoursReturnInstructions);
+    assert.equal((await post()).response.status, 409);
+    assert.equal(
+      (await request(`${path}/after-hours-return`, { method: 'POST', body: {} })).response.status,
+      401,
+    );
+    assert.equal((await post(fixture.admin)).response.status, 403);
+    const other = await register('other-dropoff@example.com', 'Other Driver');
+    assert.equal((await post(other)).response.status, 404);
+    assert.equal((await request(`${path}/return-branch`, { cookie: other })).response.status, 404);
+    assert.equal(
+      (
+        await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { odometerKm: 100 },
+        })
+      ).response.status,
+      200,
+    );
+    await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { afterHoursReturnInstructions: null },
+    });
+    assert.equal((await post()).response.status, 409);
+    await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { afterHoursReturnInstructions: 'Use the marked return bay and key box.' },
+    });
+    assert.equal((await post(fixture.customer, { notes: 'x'.repeat(2001) })).response.status, 400);
+    const reports = await Promise.all([post(), post()]);
+    for (const report of reports) assert.equal(report.response.status, 200);
+    const report = getObject(reports[0]?.body);
+    assert.equal(
+      report.afterHoursReturnReportedAt,
+      getObject(reports[1]?.body).afterHoursReturnReportedAt,
+    );
+    assert.equal(report.afterHoursReturnNotes, 'Keys deposited');
+    assert.equal(
+      report.afterHoursReturnInstructionsSnapshot,
+      'Use the marked return bay and key box.',
+    );
+    assert.equal(report.status, 'CONFIRMED');
+    assert.equal(report.returnAt, null);
+    assert.equal(
+      (await dataSource.getRepository(Vehicle).findOneByOrFail({ id: fixture.vehicleId })).status,
+      VehicleStatus.RENTED,
+    );
+    assert.equal(
+      await dataSource
+        .getRepository(AuditLog)
+        .countBy({ entityId: fixture.reservationId, action: 'report_after_hours_return' }),
+      1,
+    );
+    assert.equal(
+      (
+        await request(`${path}/change-quote`, {
+          method: 'POST',
+          cookie: fixture.customer,
+          body: { startAt: report.startAt, endAt: new Date(Date.now() + 172800000).toISOString() },
+        })
+      ).response.status,
+      409,
+    );
+    await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { afterHoursReturnInstructions: null, isActive: false },
+    });
+    assert.equal(
+      (await request(`${path}/return-branch`, { cookie: fixture.customer })).response.status,
+      200,
+    );
+    const returned = await request(`/reservations/admin/${fixture.reservationId}/return`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 150 },
+    });
+    assert.equal(returned.response.status, 200);
+    assert.equal(getObject(returned.body).status, 'COMPLETED');
+    assert.equal(
+      getObject(returned.body).afterHoursReturnReportedAt,
+      report.afterHoursReturnReportedAt,
+    );
+    assert.equal(
+      (await dataSource.getRepository(Vehicle).findOneByOrFail({ id: fixture.vehicleId })).status,
+      VehicleStatus.AVAILABLE,
+    );
+    assert.equal((await post()).response.status, 200);
+  });
+
   it('rolls back pickup, vehicle history and audit together when a nested service fails', async (t) => {
     assert.ok(app);
     const fixture = await createRentalFixture();
@@ -1490,7 +1590,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const saved = await request('/branches/Rental%20start', {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { openingHours: hours, timeZone: 'Europe/Prague' },
+      body: { openingHours: hours, timeZone: 'Europe/Prague', afterHoursReturnInstructions: null },
     });
     assert.equal(saved.response.status, 200);
     assert.deepEqual(getObject(saved.body).openingHours, hours);
@@ -1545,7 +1645,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const closedDestination = await request('/branches/Rental%20destination', {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { openingHours: [] },
+      body: { openingHours: [], afterHoursReturnInstructions: null },
     });
     assert.equal(closedDestination.response.status, 200);
     assert.equal(
@@ -1654,7 +1754,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const closed = await request('/branches/Rental%20start', {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { openingHours: [] },
+      body: { openingHours: [], afterHoursReturnInstructions: null },
     });
     assert.equal(closed.response.status, 200);
     const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {

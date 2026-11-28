@@ -132,7 +132,11 @@ export function FleetPage() {
     },
   });
 
-  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [updateFailure, setUpdateFailure] = useState<unknown>(null);
+  const updateError = summarizeServerError(
+    updateFailure,
+    splitServerFieldErrors(updateFailure, UPDATE_SERVER_FIELDS),
+  );
 
   const createMutation = useMutation({
     mutationFn: createFleetVehicle,
@@ -177,6 +181,7 @@ export function FleetPage() {
 
       <wa-card>
         <form
+          noValidate
           className="filter-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -288,18 +293,23 @@ export function FleetPage() {
                   </div>
                 ) : (
                   <form
+                    noValidate
                     className="wa-stack wa-gap-m"
                     onSubmit={(event) => {
                       void form.handleSubmit(async (value) => {
-                        setUpdateError(null);
+                        setUpdateFailure(null);
                         try {
                           await updateMutation.mutateAsync(value);
                         } catch (error: unknown) {
-                          const assigned = splitServerFieldErrors(error, UPDATE_SERVER_FIELDS);
+                          const assigned = splitServerFieldErrors(
+                            error,
+                            UPDATE_SERVER_FIELDS,
+                            'en',
+                          );
                           for (const field of assigned.fields) {
                             form.setError(field.name, { type: 'server', message: field.message });
                           }
-                          setUpdateError(summarizeServerError(error, assigned));
+                          setUpdateFailure(error);
                         }
                       })(event);
                     }}
@@ -400,7 +410,7 @@ export function FleetPage() {
                     <th>{tr('Status')}</th>
                     <th>{tr('Odometer')}</th>
                     <th>{tr('Rate')}</th>
-                    <th aria-label="Actions" />
+                    <th aria-label={tr('Actions')} />
                   </tr>
                 </thead>
                 <tbody>

@@ -81,6 +81,7 @@ export function AdminReservationsPage() {
 
       <wa-card>
         <form
+          noValidate
           className="filter-form"
           onSubmit={(event) => {
             void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
@@ -89,7 +90,7 @@ export function AdminReservationsPage() {
           <div className="filter-grid">
             <label>
               {tr('Search')}
-              <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
+              <input placeholder={tr('Customer, e-mail or vehicle')} {...form.register('query')} />
             </label>
             <label>
               {tr('Status')}
@@ -135,7 +136,7 @@ export function AdminReservationsPage() {
                   <th>{tr('Rental')}</th>
                   <th>{tr('Status')}</th>
                   <th>{tr('Price')}</th>
-                  <th aria-label="Actions" />
+                  <th aria-label={tr('Actions')} />
                 </tr>
               </thead>
               <tbody>

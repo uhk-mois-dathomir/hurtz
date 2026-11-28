@@ -124,6 +124,7 @@ export function AccountPage() {
           </p>
         </div>
         <form
+          noValidate
           className="wa-stack wa-gap-m"
           onSubmit={(event) => {
             event.preventDefault();

@@ -1,4 +1,10 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  test,
+  expect,
+  type APIRequestContext,
+  type Page,
+  type BrowserContext,
+} from '@playwright/test';
 import { randomUUID, createHash } from 'node:crypto';
 
 const PASSWORD = 'Hurtz-ui-tests-2026!';
@@ -17,8 +23,19 @@ async function json(request: APIRequestContext, path: string, data?: unknown) {
   expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
   return response.json();
 }
+const contexts = new WeakMap<APIRequestContext, BrowserContext>();
+let adminCookies: Awaited<ReturnType<APIRequestContext['storageState']>>['cookies'] | undefined;
 async function admin(request: APIRequestContext) {
+  const context = contexts.get(request);
+  if (adminCookies && context) {
+    await context.addCookies(adminCookies);
+    if ((await request.get('/api/auth/me')).ok()) return;
+    adminCookies = undefined;
+  }
   await json(request, '/api/auth/login', { email: 'ui-admin@example.test', password: PASSWORD });
+  adminCookies = (await request.storageState()).cookies.filter(
+    (cookie) => cookie.name === 'hurtz_session',
+  );
 }
 async function customer(request: APIRequestContext) {
   const email = `ui-${unique()}@example.test`;
@@ -79,7 +96,11 @@ async function noPageOverflow(page: Page) {
 }
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => localStorage.setItem('hurtz-language', 'en'));
+  contexts.set(context.request, context);
+  await context.addInitScript(() => {
+    if (localStorage.getItem('hurtz-language') === null)
+      localStorage.setItem('hurtz-language', 'en');
+  });
 });
 
 test('public pages and the full admin workspace fit the viewport', async ({ page }) => {
@@ -387,6 +408,141 @@ test('OAuth login and registration share the brand and preserve separate consent
   await page.getByRole('link', { name: 'Create a Hurtz account', exact: true }).click();
   await expect(
     page.getByText('Account creation and authorization are separate steps.'),
+  ).toBeVisible();
+  await noPageOverflow(page);
+});
+
+test('after-hours key drop defaults on, persists a report and requires staff inspection', async ({
+  page,
+}) => {
+  const car = await vehicle(page.request);
+  await page.goto('/admin/branches');
+  const row = page.locator('tbody tr').filter({ hasText: car.branchName });
+  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  const editForm = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Save branch', exact: true }) });
+  await expect(editForm.getByLabel('Allow after-hours key drop')).toBeChecked();
+  await editForm
+    .getByLabel('Return instructions', { exact: true })
+    .fill('Park in the marked return bay. Deposit keys in the key box.');
+  await editForm.getByRole('button', { name: 'Save branch', exact: true }).click();
+  await expect(editForm.getByText('Branch saved.', { exact: true })).toBeVisible();
+  const email = await customer(page.request);
+  const start = new Date(Date.now() + 3600000);
+  const reservation = await booking(page.request, car.id, {
+    startAt: start.toISOString(),
+    endAt: new Date(start.getTime() + 86400000).toISOString(),
+  });
+  await admin(page.request);
+  expect(
+    (
+      await page.request.patch(`/api/reservations/admin/${reservation.id}/pickup`, {
+        data: { odometerKm: 100 },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  await json(page.request, '/api/auth/login', { email, password: PASSWORD });
+  await page.goto(`/reservations/${reservation.id}`);
+  await expect(
+    page.getByText('Park in the marked return bay. Deposit keys in the key box.', { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('Drop-off notes (optional)').fill('Keys deposited, car locked.');
+  await page.getByRole('button', { name: 'Report key drop', exact: true }).click();
+  await expect(
+    page.getByText('Confirm that the vehicle and keys have been deposited', { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('I have parked the vehicle and deposited the keys').check();
+  await page.getByRole('button', { name: 'Report key drop', exact: true }).click();
+  await page
+    .locator('wa-dialog')
+    .getByRole('button', { name: 'Report key drop', exact: true })
+    .click();
+  await expect(
+    page.getByText('Drop-off reported · awaiting inspection', { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Keys deposited, car locked.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Report key drop', exact: true })).toHaveCount(0);
+  await noPageOverflow(page);
+  await admin(page.request);
+  await page.goto('/admin');
+  await expect(
+    page.getByText('Drop-off reported · awaiting inspection', { exact: false }),
+  ).toBeVisible();
+  await page.goto(`/admin/reservations/${reservation.id}`);
+  await expect(page.getByText('Keys deposited, car locked.', { exact: true })).toBeVisible();
+  const returnForm = page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Confirm return', exact: true }) });
+  await returnForm.locator('input[name="odometerKm"]').fill('150');
+  await returnForm.getByRole('button', { name: 'Confirm return', exact: true }).click();
+  await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
+  await expect(page.getByText('Reported key drop', { exact: true })).toBeVisible();
+  await noPageOverflow(page);
+});
+
+test('Czech and English cover navigation, server errors, forms and expired OAuth requests', async ({
+  page,
+}) => {
+  await page.goto('/account');
+  await page.getByLabel('Language / Jazyk').selectOption('cs');
+  await page.getByLabel('E-mail', { exact: true }).fill(`missing-${unique()}@example.test`);
+  await page.getByLabel('Heslo', { exact: true }).fill('Incorrect-password-2026!');
+  await page.getByRole('button', { name: 'Přihlásit se', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Nesprávný e-mail nebo heslo.');
+  await page.getByLabel('Language / Jazyk').selectOption('en');
+  await expect(page.getByRole('alert')).toContainText(/Invalid email or password/i);
+  await page.getByLabel('Language / Jazyk').selectOption('cs');
+  await expect(page.getByRole('alert')).toContainText('Nesprávný e-mail nebo heslo.');
+  await admin(page.request);
+  for (const path of [
+    '/about',
+    '/',
+    '/admin',
+    '/admin/branches',
+    '/admin/reservations',
+    '/admin/audit',
+    '/admin/fleet',
+    '/admin/calendar',
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'cs');
+    await expect(page.locator('wa-spinner')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Unexpected application error' })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole('columnheader', { name: 'Actions', exact: true })).toHaveCount(0);
+    await noPageOverflow(page);
+  }
+  await page.goto('/admin/fleet');
+  for (const language of ['en', 'cs', 'en', 'cs']) {
+    await page.getByLabel('Language / Jazyk').selectOption(language);
+    await expect(page.locator('.leaflet-control-zoom')).toHaveCount(1);
+    await expect(page.locator('.leaflet-control-zoom-in')).toHaveAttribute(
+      'title',
+      language === 'cs' ? 'Přiblížit' : 'Zoom in',
+    );
+  }
+  await page.goto('/admin/branches');
+  const add = page
+    .locator('form')
+    .filter({ has: page.locator('input[name="name"]') })
+    .last();
+  await add.locator('input[name="name"]').fill('Bilingual branch ' + unique());
+  await add.getByLabel('Povolit odevzdání klíčů mimo otevírací dobu').check();
+  await add.getByLabel('Pokyny k vrácení', { exact: true }).fill('');
+  await add.getByRole('button', { name: 'Vytvořit pobočku', exact: true }).click();
+  await expect(add).toContainText('Vyplňte pokyny k vrácení');
+  await page.getByLabel('Language / Jazyk').selectOption('en');
+  await expect(add).toContainText('Return instructions are required');
+  await page.goto('/oauth/consent?ticket=expired&lang=cs');
+  await expect(
+    page.getByRole('heading', { name: 'Připojení se nezdařilo', exact: true }).first(),
+  ).toBeVisible();
+  await page.goto('/oauth/consent?ticket=expired&lang=en');
+  await expect(
+    page.getByRole('heading', { name: 'Connection failed', exact: true }).first(),
   ).toBeVisible();
   await noPageOverflow(page);
 });

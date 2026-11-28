@@ -48,6 +48,7 @@ export function VehiclePhotoRow({
       </td>
       <td>
         <form
+          noValidate
           className="wa-stack wa-gap-s"
           onSubmit={(event) => {
             event.preventDefault();

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { AfterHoursReturnPanel } from '../components/AfterHoursReturnPanel';
 import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { StatusTag } from '../../../shared/components/StatusTag';
@@ -71,6 +72,7 @@ export function ReservationDetailPage() {
             const canChangeDates =
               reservation.status === 'CONFIRMED' &&
               reservation.returnAt === null &&
+              reservation.afterHoursReturnReportedAt === null &&
               new Date(reservation.endAt).getTime() > Date.now();
 
             return (
@@ -152,6 +154,7 @@ export function ReservationDetailPage() {
                       </p>
                     )}
 
+                    <AfterHoursReturnPanel key={reservation.id} reservation={reservation} />
                     {canCancel && (
                       <div className="wa-stack wa-gap-s">
                         <label>

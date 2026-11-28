@@ -97,7 +97,11 @@ export function EditFleetVehicleForm({
   onSave,
 }: EditFleetVehicleFormProps) {
   const tr = useT();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<unknown>(null);
+  const errorMessage = summarizeServerError(
+    submissionError,
+    splitServerFieldErrors(submissionError, SERVER_FIELDS),
+  );
   const [isSaved, setIsSaved] = useState(false);
   const isOnRental = vehicle.status === 'RENTED';
   const branchNames = branches.some((branch) => branch.name === vehicle.branchName)
@@ -111,7 +115,7 @@ export function EditFleetVehicleForm({
   });
 
   const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
+    setSubmissionError(null);
     setIsSaved(false);
     try {
       await onSave(
@@ -135,17 +139,18 @@ export function EditFleetVehicleForm({
       );
       setIsSaved(true);
     } catch (error: unknown) {
-      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS, 'en');
       for (const field of assigned.fields) {
         form.setError(field.name, { type: 'server', message: field.message });
       }
-      setErrorMessage(summarizeServerError(error, assigned));
+      setSubmissionError(error);
     }
   });
 
   return (
     <wa-card>
       <form
+        noValidate
         className="wa-stack wa-gap-m"
         onSubmit={(event) => {
           void submit(event);

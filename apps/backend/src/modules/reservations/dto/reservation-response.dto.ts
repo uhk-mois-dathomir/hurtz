@@ -57,6 +57,10 @@ export class ReservationResponseDto {
 
   returnConditionNotes!: string | null;
 
+  afterHoursReturnReportedAt!: Date | null;
+  afterHoursReturnNotes!: string | null;
+  afterHoursReturnInstructionsSnapshot!: string | null;
+
   static fromEntity(this: void, reservation: Reservation): ReservationResponseDto {
     return {
       id: reservation.id,
@@ -69,6 +73,10 @@ export class ReservationResponseDto {
       returnFuelPercent: reservation.returnFuelPercent,
       pickupConditionNotes: reservation.pickupConditionNotes,
       returnConditionNotes: reservation.returnConditionNotes,
+      afterHoursReturnReportedAt: reservation.afterHoursReturnReportedAt ?? null,
+      afterHoursReturnNotes: reservation.afterHoursReturnNotes ?? null,
+      afterHoursReturnInstructionsSnapshot:
+        reservation.afterHoursReturnInstructionsSnapshot ?? null,
 
       vehicle:
         reservation.vehicleSnapshot ?? PublicVehicleResponseDto.fromEntity(reservation.vehicle),

@@ -1,3 +1,5 @@
+import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
@@ -25,6 +27,8 @@ function collectPositions(vehicles: readonly FleetVehicle[]): L.LatLngTuple[] {
 }
 
 export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProps) {
+  const tr = useT();
+  const { language } = useLanguage();
   const elementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -65,6 +69,18 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
     };
   }, []);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.zoomControl.remove();
+    map.zoomControl = L.control
+      .zoom({
+        zoomInTitle: language === 'cs' ? 'Přiblížit' : 'Zoom in',
+        zoomOutTitle: language === 'cs' ? 'Oddálit' : 'Zoom out',
+      })
+      .addTo(map);
+  }, [language]);
+
   // Markers follow both the vehicles and the selection; the view does not.
   useEffect(() => {
     const map = mapRef.current;
@@ -86,7 +102,7 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
       marker.on('click', () => onSelect(vehicle.id));
       marker.addTo(layer);
     }
-  }, [vehicles, selectedVehicleId, onSelect]);
+  }, [vehicles, selectedVehicleId, onSelect, language]);
 
   /**
    * Auto-fit runs only when the plotted set of positions actually changes.
@@ -107,5 +123,5 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
     map.fitBounds(L.latLngBounds(positions), { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM });
   }, [vehicles]);
 
-  return <div className="fleet-map" ref={elementRef} aria-label="Fleet vehicle map" />;
+  return <div className="fleet-map" ref={elementRef} aria-label={tr('Fleet vehicle map')} />;
 }

@@ -35,31 +35,41 @@ const openingPeriodSchema = z
     message: 'Closing time must be after opening time',
   });
 
-const branchSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(120),
-  address: z.string().trim().max(240),
-  timeZone: z.string().trim().min(1, 'Time zone is required'),
-  latitude: z
-    .string()
-    .refine(
-      (value) => value === '' || (Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 90),
-      'Invalid latitude',
-    ),
-  longitude: z
-    .string()
-    .refine(
-      (value) => value === '' || (Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 180),
-      'Invalid longitude',
-    ),
-  /** Unrestricted means the branch is never closed; the backend models that as null. */
-  isUnrestricted: z.boolean(),
-  openingHours: z.array(openingPeriodSchema).max(MAX_OPENING_PERIODS),
-});
+const branchSchema = z
+  .object({
+    allowAfterHoursReturn: z.boolean(),
+    afterHoursReturnInstructions: z.string().trim().max(1000),
+    name: z.string().trim().min(1, 'Name is required').max(120),
+    address: z.string().trim().max(240),
+    timeZone: z.string().trim().min(1, 'Time zone is required'),
+    latitude: z
+      .string()
+      .refine(
+        (value) =>
+          value === '' || (Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 90),
+        'Invalid latitude',
+      ),
+    longitude: z
+      .string()
+      .refine(
+        (value) =>
+          value === '' || (Number.isFinite(Number(value)) && Math.abs(Number(value)) <= 180),
+        'Invalid longitude',
+      ),
+    /** Unrestricted means the branch is never closed; the backend models that as null. */
+    isUnrestricted: z.boolean(),
+    openingHours: z.array(openingPeriodSchema).max(MAX_OPENING_PERIODS),
+  })
+  .refine(
+    (value) => !value.allowAfterHoursReturn || value.afterHoursReturnInstructions.length > 0,
+    { path: ['afterHoursReturnInstructions'], message: 'Return instructions are required' },
+  );
 
 export type BranchFormValues = z.infer<typeof branchSchema>;
 
 /** The shape both create and update accept; `isActive` is toggled from the table. */
 export interface BranchFormOutput {
+  readonly afterHoursReturnInstructions: string | null;
   readonly name: string;
   readonly address?: string;
   readonly timeZone: string;
@@ -69,6 +79,7 @@ export interface BranchFormOutput {
 }
 
 const SERVER_FIELDS = [
+  'afterHoursReturnInstructions',
   'name',
   'address',
   'timeZone',
@@ -78,6 +89,9 @@ const SERVER_FIELDS = [
 ] as const satisfies readonly (keyof BranchFormValues)[];
 
 const EMPTY_BRANCH: BranchFormValues = {
+  allowAfterHoursReturn: true,
+  afterHoursReturnInstructions:
+    'Vozidlo zaparkujte na označeném místě pro vrácení u pobočky, uzamkněte jej a klíče vložte do označené schránky. Poté v detailu rezervace nahlaste odevzdání. Pokud místo nebo schránku nenajdete, kontaktujte pobočku; klíče nenechávejte volně u vozidla.',
   name: '',
   address: '',
   timeZone: 'Europe/Prague',
@@ -89,6 +103,8 @@ const EMPTY_BRANCH: BranchFormValues = {
 
 function toFormValues(branch: Branch): BranchFormValues {
   return {
+    allowAfterHoursReturn: branch.afterHoursReturnInstructions !== null,
+    afterHoursReturnInstructions: branch.afterHoursReturnInstructions ?? '',
     name: branch.name,
     address: branch.address ?? '',
     timeZone: branch.timeZone,
@@ -105,6 +121,9 @@ function toFormValues(branch: Branch): BranchFormValues {
 
 function toOutput(values: BranchFormValues): BranchFormOutput {
   return {
+    afterHoursReturnInstructions: values.allowAfterHoursReturn
+      ? values.afterHoursReturnInstructions.trim()
+      : null,
     name: values.name.trim(),
     address: values.address.trim() === '' ? undefined : values.address.trim(),
     timeZone: values.timeZone.trim(),
@@ -130,7 +149,11 @@ interface BranchFormProps {
 
 export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormProps) {
   const tr = useT();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<unknown>(null);
+  const errorMessage = summarizeServerError(
+    submissionError,
+    splitServerFieldErrors(submissionError, SERVER_FIELDS),
+  );
   const [isSaved, setIsSaved] = useState(false);
 
   const form = useForm<BranchFormValues>({
@@ -142,24 +165,25 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
   const isUnrestricted = form.watch('isUnrestricted');
 
   const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
+    setSubmissionError(null);
     setIsSaved(false);
     try {
       await onSubmit(toOutput(values));
       setIsSaved(true);
       if (branch === undefined) form.reset(EMPTY_BRANCH);
     } catch (error: unknown) {
-      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS, 'en');
       for (const field of assigned.fields) {
         form.setError(field.name, { type: 'server', message: field.message });
       }
-      setErrorMessage(summarizeServerError(error, assigned));
+      setSubmissionError(error);
     }
   });
 
   return (
     <wa-card>
       <form
+        noValidate
         className="wa-stack wa-gap-m"
         onSubmit={(event) => {
           void submit(event);
@@ -207,7 +231,7 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
               {periods.fields.length === 0 && (
                 <p className="muted">
                   {tr(
-                    'No period defined. The branch counts as closed all week and cannot be booked.',
+                    'No opening period defined. Pick-up is unavailable; enabled key drops remain available.',
                   )}
                 </p>
               )}
@@ -218,7 +242,7 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
                     <select {...form.register(`openingHours.${index}.dayOfWeek`)}>
                       {WEEKDAYS.map(([value, label]) => (
                         <option key={value} value={String(value)}>
-                          {label}
+                          {tr(label)}
                         </option>
                       ))}
                     </select>
@@ -266,6 +290,31 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
           )}
         </fieldset>
 
+        <fieldset className="wa-stack wa-gap-m">
+          <legend>{tr('After-hours return')}</legend>
+          <label>
+            <input type="checkbox" {...form.register('allowAfterHoursReturn')} />
+            {tr('Allow after-hours key drop')}
+          </label>
+          <p className="muted">
+            {tr(
+              'Pick-up still requires the branch to be open. Staff must inspect the vehicle before completing the rental.',
+            )}
+          </p>
+          {form.watch('allowAfterHoursReturn') && (
+            <label>
+              {tr('Return instructions')}
+              <textarea
+                rows={4}
+                maxLength={1000}
+                {...form.register('afterHoursReturnInstructions')}
+              />
+              <span className="field-error">
+                {tr(form.formState.errors.afterHoursReturnInstructions?.message ?? '')}
+              </span>
+            </label>
+          )}
+        </fieldset>
         {errorMessage !== null && (
           <wa-callout variant="danger" role="alert">
             <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
@@ -279,7 +328,7 @@ export function BranchForm({ title, submitLabel, branch, onSubmit }: BranchFormP
           </wa-callout>
         )}
         <button className="wa-brand wa-accent" type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? 'Saving…' : submitLabel}
+          {form.formState.isSubmitting ? tr('Saving…') : submitLabel}
         </button>
       </form>
     </wa-card>

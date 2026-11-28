@@ -104,6 +104,11 @@ export enum ReservationStatus {
   'chk_reservations_cancellation',
   '(status = \'CANCELLED\') = ("cancelledAt" IS NOT NULL) AND ("cancellationReason" IS NULL OR (status = \'CANCELLED\' AND length(btrim("cancellationReason")) > 0))',
 )
+@Check(
+  'chk_reservations_dropoff_report',
+  `("afterHoursReturnReportedAt" IS NULL AND "afterHoursReturnNotes" IS NULL AND "afterHoursReturnInstructionsSnapshot" IS NULL) OR ("afterHoursReturnReportedAt" IS NOT NULL AND "pickupAt" IS NOT NULL AND "afterHoursReturnReportedAt" >= "pickupAt" AND status IN ('CONFIRMED', 'COMPLETED') AND "afterHoursReturnInstructionsSnapshot" IS NOT NULL AND length(btrim("afterHoursReturnInstructionsSnapshot")) > 0)`,
+)
+@Index('idx_reservations_unverified_dropoff', { synchronize: false })
 export class Reservation {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -217,6 +222,15 @@ export class Reservation {
 
   @Column({ type: 'varchar', length: 2000, nullable: true })
   returnConditionNotes!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  afterHoursReturnReportedAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  afterHoursReturnNotes!: string | null;
+
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  afterHoursReturnInstructionsSnapshot!: string | null;
 
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   createdAt!: Date;

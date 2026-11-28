@@ -46,7 +46,11 @@ interface ServiceRecordFormProps {
 
 export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordFormProps) {
   const tr = useT();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<unknown>(null);
+  const errorMessage = summarizeServerError(
+    submissionError,
+    splitServerFieldErrors(submissionError, SERVER_FIELDS),
+  );
   const form = useForm<ServiceFormValues>({
     resolver: zodResolver(serviceSchema),
     defaultValues: {
@@ -60,7 +64,7 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
   });
 
   const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
+    setSubmissionError(null);
     try {
       await createServiceRecord(vehicleId, {
         completedAt: new Date(values.completedAt).toISOString(),
@@ -73,17 +77,18 @@ export function ServiceRecordForm({ vehicleId, blocks, onSaved }: ServiceRecordF
       form.reset();
       await onSaved();
     } catch (error: unknown) {
-      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS, 'en');
       for (const field of assigned.fields) {
         form.setError(field.name, { type: 'server', message: field.message });
       }
-      setErrorMessage(summarizeServerError(error, assigned));
+      setSubmissionError(error);
     }
   });
 
   return (
     <wa-card>
       <form
+        noValidate
         className="wa-stack wa-gap-m"
         onSubmit={(event) => {
           void submit(event);

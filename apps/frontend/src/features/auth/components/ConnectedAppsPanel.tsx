@@ -1,3 +1,4 @@
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,7 +13,7 @@ export const CONNECTED_APPS_QUERY_KEY = [queryKeys.connectedApps] as const;
 export function ConnectedAppsPanel() {
   const tr = useT();
   const queryClient = useQueryClient();
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<Error | null>(null);
   const appsQuery = useQuery({ queryKey: CONNECTED_APPS_QUERY_KEY, queryFn: getConnectedApps });
 
   const revokeMutation = useMutation({
@@ -20,7 +21,7 @@ export function ConnectedAppsPanel() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: CONNECTED_APPS_QUERY_KEY });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => setActionError(error),
   });
 
   return (
@@ -34,12 +35,7 @@ export function ConnectedAppsPanel() {
         </p>
       </div>
       <div className="wa-stack wa-gap-m">
-        {actionError !== null && (
-          <wa-callout variant="danger" role="alert">
-            <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-            {actionError}
-          </wa-callout>
-        )}
+        {actionError !== null && <ErrorPanel error={actionError} />}
         <QueryPanel
           isPending={appsQuery.isPending}
           error={appsQuery.error}
@@ -53,7 +49,7 @@ export function ConnectedAppsPanel() {
                 <thead>
                   <tr>
                     <th>{tr('Application')}</th>
-                    <th aria-label="Actions" />
+                    <th aria-label={tr('Actions')} />
                   </tr>
                 </thead>
                 <tbody>

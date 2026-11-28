@@ -20,6 +20,7 @@ import {
 } from './services/oauth.service';
 import {
   oauthHtmlCsp,
+  renderOAuthErrorPage,
   renderOAuthConsentPage,
   renderOAuthRegistrationConflict,
   renderOAuthRegistrationPage,
@@ -97,7 +98,36 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
     },
   );
 
-  const handleOAuthError = (error: unknown, response: Response): void => {
+  const handleOAuthError = (error: unknown, response: Response, request: Request): void => {
+    const htmlRoute =
+      ['/oauth/authorize', '/oauth/consent', '/oauth/continue', '/oauth/register-account'].includes(
+        request.path,
+      ) ||
+      (request.method === 'GET' && request.path === '/oauth/register');
+    if (htmlRoute && request.headers.accept?.includes('text/html')) {
+      if (!(error instanceof OAuthError) && !(error instanceof UnauthorizedException))
+        logger.error('OAuth flow failed', error instanceof Error ? error.stack : undefined);
+      setOAuthHtmlHeaders(response);
+      response
+        .status(
+          error instanceof OAuthError
+            ? error.status
+            : error instanceof UnauthorizedException
+              ? 401
+              : 500,
+        )
+        .send(
+          renderOAuthErrorPage(
+            getOAuthLanguage(request),
+            error instanceof UnauthorizedException
+              ? 'credentials'
+              : error instanceof OAuthError
+                ? 'request'
+                : 'server',
+          ),
+        );
+      return;
+    }
     if (error instanceof OAuthError) {
       response.status(error.status).json({ error: error.code }); // Standard OAuth error identifiers must remain unchanged.
     } else if (error instanceof UnauthorizedException) {
@@ -142,7 +172,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       const client = await oauth.register(request.body);
       response.status(201).json(client);
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
   expressApp.get('/oauth/authorize', async (request: Request, response: Response) => {
@@ -160,7 +190,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         }),
       );
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
   expressApp.get('/oauth/consent', async (request: Request, response: Response) => {
@@ -181,7 +211,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         }),
       );
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
 
@@ -200,7 +230,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         }),
       );
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
 
@@ -244,7 +274,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
           }),
         );
       } else {
-        handleOAuthError(error, response);
+        handleOAuthError(error, response, request);
       }
     }
   });
@@ -270,7 +300,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         }),
       );
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
 
@@ -325,7 +355,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
           /* An expired authorization falls back to the protocol error. */
         }
       }
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
   expressApp.post('/oauth/token', oauth.createTokenHandler());
@@ -336,7 +366,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       await oauth.revoke(parsed.data.client_id, parsed.data.token);
       response.status(200).send();
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
 }

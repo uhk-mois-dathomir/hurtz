@@ -1,3 +1,4 @@
+import { AfterHoursReturnsService } from '../services/after-hours-returns.service';
 import { PaymentsController } from '../../payments/controllers/payments.controller';
 import { PaymentsService } from '../../payments/services/payments.service';
 import assert from 'node:assert/strict';
@@ -33,6 +34,7 @@ describe('OpenAPI pagination contracts', () => {
         PaymentsController,
       ],
       providers: [
+        { provide: AfterHoursReturnsService, useValue: {} },
         { provide: PaymentsService, useValue: {} },
         { provide: VehiclesService, useValue: {} },
         { provide: FleetService, useValue: {} },

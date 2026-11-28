@@ -71,7 +71,11 @@ const SERVER_FIELDS = [
 export function ProfilePage() {
   const tr = useT();
   const queryClient = useQueryClient();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<unknown>(null);
+  const errorMessage = summarizeServerError(
+    submissionError,
+    splitServerFieldErrors(submissionError, SERVER_FIELDS),
+  );
   const [isSaved, setIsSaved] = useState(false);
   const profileQuery = useQuery({ queryKey: [queryKeys.customerProfile], queryFn: getMyProfile });
 
@@ -117,17 +121,17 @@ export function ProfilePage() {
   });
 
   const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
+    setSubmissionError(null);
     setIsSaved(false);
     try {
       await saveMutation.mutateAsync(values);
       setIsSaved(true);
     } catch (error: unknown) {
-      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS, 'en');
       for (const field of assigned.fields) {
         form.setError(field.name, { type: 'server', message: field.message });
       }
-      setErrorMessage(summarizeServerError(error, assigned));
+      setSubmissionError(error);
     }
   });
 
@@ -167,6 +171,7 @@ export function ProfilePage() {
 
             <wa-card>
               <form
+                noValidate
                 className="wa-stack wa-gap-m"
                 onSubmit={(event) => {
                   void submit(event);

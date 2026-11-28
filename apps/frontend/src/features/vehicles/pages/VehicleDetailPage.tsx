@@ -1,5 +1,5 @@
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { queryKeys } from '../../../shared/api/query-keys';
-import { ApiError } from '../../../shared/api/http';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { useT } from '../../../shared/i18n/translate';
 import { formatDateTime, formatWeekday } from '../../../shared/utils/date';
@@ -76,14 +76,7 @@ export function VehicleDetailPage() {
 
   if (vehicleQuery.isLoading) return <LoadingPanel label={tr('Loading vehicle…')} />;
   if (vehicleQuery.isError) {
-    return (
-      <wa-callout variant="danger" role="alert">
-        <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-        {vehicleQuery.error instanceof ApiError
-          ? vehicleQuery.error.getLocalizedMessage()
-          : vehicleQuery.error.message}
-      </wa-callout>
-    );
+    return <ErrorPanel error={vehicleQuery.error} />;
   }
   if (vehicle === undefined) {
     return (

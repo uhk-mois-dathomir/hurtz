@@ -1,3 +1,6 @@
+import { BranchResponseDto } from '../../branches/dto/branch-response.dto';
+import { AfterHoursReturnsService } from '../services/after-hours-returns.service';
+import { ReportAfterHoursReturnDto } from '../dto/report-after-hours-return.dto';
 import {
   Body,
   Controller,
@@ -61,6 +64,7 @@ export class ReservationsController {
     private readonly changeService: ReservationChangeService,
     private readonly lifecycleService: RentalLifecycleService,
     private readonly vehicleBlocksService: VehicleBlocksService,
+    private readonly afterHoursReturns: AfterHoursReturnsService,
   ) {}
 
   @Get('availability')
@@ -205,6 +209,32 @@ export class ReservationsController {
       customerEmail: user.email,
       idempotencyKey,
     });
+  }
+
+  @Get(':id/return-branch')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER)
+  @ApiOkResponse({ type: BranchResponseDto })
+  getReturnBranch(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<BranchResponseDto> {
+    return this.afterHoursReturns.getReturnBranch(id, user.id);
+  }
+
+  @Post(':id/after-hours-return')
+  @HttpCode(200)
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER)
+  @ApiOkResponse({ type: ReservationResponseDto })
+  reportAfterHoursReturn(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: ReportAfterHoursReturnDto,
+  ): Promise<ReservationResponseDto> {
+    return this.afterHoursReturns.report(id, user.id, input);
   }
 
   @Post(':id/change-quote')

@@ -1,10 +1,10 @@
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { queryKeys } from '../../../shared/api/query-keys';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { ApiError } from '../../../shared/api/http';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { useT } from '../../../shared/i18n/translate';
 import { moneyInput } from '../../../shared/schemas/money-input';
@@ -54,6 +54,7 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
         <span className="muted">{tr('Fully refunded')}</span>
       ) : (
         <form
+          noValidate
           className="wa-stack wa-gap-m"
           onSubmit={(event) => {
             void form.handleSubmit((values) => mutation.mutate(Number(values.amount)))(event);
@@ -86,14 +87,7 @@ export function RefundPaymentForm({ payment, onRefunded }: RefundPaymentFormProp
           </button>
         </form>
       )}
-      {mutation.isError && (
-        <wa-callout variant="danger" size="s" role="alert">
-          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {mutation.error instanceof ApiError
-            ? mutation.error.getLocalizedMessage()
-            : mutation.error.message}
-        </wa-callout>
-      )}
+      {mutation.isError && <ErrorPanel error={mutation.error} />}
     </QueryPanel>
   );
 }

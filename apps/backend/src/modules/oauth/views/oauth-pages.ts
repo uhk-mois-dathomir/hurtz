@@ -217,13 +217,13 @@ export function renderOAuthConsentPage(input: {
       : `
     <section class="stack">
       <h2>${t(language, 'account')}</h2><p class="muted">${escapeOAuthHtml(accountEmail)}</p>
-      <form method="post" action="/oauth/consent">${hidden}
+      <form novalidate method="post" action="/oauth/consent">${hidden}
         <button class="button button-primary button-wide" type="submit" name="approved" value="yes">${t(language, 'useAccount')}</button>
       </form>
     </section><hr class="divider">`;
   const login = `
     <h2>${accountEmail === null ? t(language, 'loginFirst') : t(language, 'login')}</h2>
-    <form method="post" action="/oauth/consent" class="stack">
+    <form novalidate method="post" action="/oauth/consent" class="stack">
       ${hidden}
       <label>${t(language, 'email')}<input type="email" name="email" maxlength="254" required autocomplete="username"></label>
       <label>${t(language, 'password')}<input type="password" name="password" required autocomplete="current-password"></label>
@@ -233,7 +233,7 @@ export function renderOAuthConsentPage(input: {
       <a class="helper-link" href="${languageUrl('/oauth/register?ticket=' + encodeURIComponent(ticket), language)}">${t(language, 'register')}</a>
     </p>
     <hr class="divider">
-    <form method="post" action="/oauth/consent">${hidden}
+    <form novalidate method="post" action="/oauth/consent">${hidden}
       <button class="button button-secondary button-wide" type="submit" name="approved" value="no">${t(language, 'deny')}</button>
     </form>`;
   return renderShell({
@@ -265,7 +265,7 @@ export function renderOAuthRegistrationPage(input: {
     title: t(language, 'registerTitle'),
     lead: t(language, 'registerLead'),
     main: `<h2>${t(language, 'register')}</h2>
-      <form method="post" action="/oauth/register-account" class="stack">
+      <form novalidate method="post" action="/oauth/register-account" class="stack">
         <input type="hidden" name="ticket" value="${escapeOAuthHtml(ticket)}">
         <input type="hidden" name="lang" value="${language}">
         <label>${t(language, 'fullName')}<input type="text" name="fullName" required minlength="2" maxlength="120" autocomplete="name"></label>
@@ -294,5 +294,22 @@ export function renderOAuthRegistrationConflict(input: {
       <a class="button button-primary" href="${languageUrl('/oauth/consent?ticket=' + encodeURIComponent(ticket), language)}">${t(language, 'loginFirst')}</a>
       <a class="button button-secondary" href="${languageUrl('/oauth/register?ticket=' + encodeURIComponent(ticket), language)}">${t(language, 'returnToRegistration')}</a>`,
     aside: `<h2>${t(language, 'important')}</h2><p class="notice">${t(language, 'registrationNote')}</p>`,
+  });
+}
+
+export function renderOAuthErrorPage(
+  language: OAuthLanguage,
+  kind: 'credentials' | 'request' | 'server',
+): string {
+  const cs = language === 'cs';
+  return renderShell({
+    language,
+    pageUrl: '/oauth/consent',
+    title: cs ? 'Připojení se nezdařilo' : 'Connection failed',
+    lead: cs
+      ? 'Připojení aplikace se nepodařilo dokončit.'
+      : 'The application connection could not be completed.',
+    main: `<h2>${cs ? 'Co dál?' : 'What next?'}</h2><p role="alert">${kind === 'credentials' ? (cs ? 'Přihlášení se nezdařilo. Zkontrolujte e-mail a heslo.' : 'Sign-in failed. Check your email and password.') : kind === 'server' ? (cs ? 'Služba je dočasně nedostupná. Zkuste připojení později.' : 'The service is temporarily unavailable. Try connecting again later.') : cs ? 'Požadavek je neplatný nebo vypršel. Vraťte se do připojované aplikace a spusťte připojení znovu.' : 'The request is invalid or has expired. Return to the connecting application and start the connection again.'}</p><a class="button button-primary" href="/">${cs ? 'Zpět na Hurtz' : 'Back to Hurtz'}</a>`,
+    aside: `<p>${t(language, 'notice')}</p>`,
   });
 }

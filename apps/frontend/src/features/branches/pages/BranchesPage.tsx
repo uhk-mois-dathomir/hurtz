@@ -1,7 +1,7 @@
 import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
 import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
-import { ApiError } from '../../../shared/api/http';
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -32,7 +32,7 @@ function describeCoordinates(branch: Branch): string {
 export function BranchesPage() {
   const tr = useT();
   const queryClient = useQueryClient();
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<Error | null>(null);
   const [selectedBranchName, setSelectedBranchName] = useState<string>();
   // Deactivation hides a branch from customers, so it asks first.
   const [branchToDeactivate, setBranchToDeactivate] = useState<Branch>();
@@ -49,8 +49,7 @@ export function BranchesPage() {
   const toggleMutation = useMutation({
     mutationFn: (branch: Branch) => updateBranch(branch.name, { isActive: !branch.isActive }),
     onSuccess: refresh,
-    onError: (error: Error) =>
-      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) => setActionError(error),
   });
 
   const saveBranch = async (input: BranchFormOutput): Promise<void> => {
@@ -73,16 +72,11 @@ export function BranchesPage() {
       <PageHeader
         title={tr('Branches')}
         description={tr(
-          'Opening hours gate both quoting and hand-over. A booking outside them is rejected. Coordinates feed the weather forecast shown with a vehicle.',
+          'Pick-up requires an open branch. After-hours return is enabled by default and can be configured for each branch. Coordinates feed the vehicle weather forecast.',
         )}
       />
 
-      {actionError !== null && (
-        <wa-callout variant="danger" role="alert">
-          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {actionError}
-        </wa-callout>
-      )}
+      {actionError !== null && <ErrorPanel error={actionError} />}
 
       <QueryPanel
         isPending={branchesQuery.isPending}
@@ -101,6 +95,7 @@ export function BranchesPage() {
                   <th>{tr('Coordinates')}</th>
                   <th>{tr('Time zone')}</th>
                   <th>{tr('Opening hours')}</th>
+                  <th>{tr('After-hours return')}</th>
                   <th>{tr('Active')}</th>
                   <th aria-label={tr('Actions')} />
                 </tr>
@@ -116,6 +111,7 @@ export function BranchesPage() {
                     <td>{describeCoordinates(branch)}</td>
                     <td>{branch.timeZone}</td>
                     <td>{describeHours(branch, tr)}</td>
+                    <td>{tr(branch.afterHoursReturnInstructions ? 'Yes' : 'No')}</td>
                     <td>
                       <wa-tag
                         variant={branch.isActive ? 'success' : 'neutral'}

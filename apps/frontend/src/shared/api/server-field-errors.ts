@@ -1,3 +1,6 @@
+import { describeError } from './describe-error';
+import { translateText } from '../i18n/translate';
+import { currentLanguage, type Language } from '../i18n/language-store';
 import { ApiError } from './http';
 import { translateValidationMessage } from '../i18n/validation';
 
@@ -16,6 +19,7 @@ export interface ServerFieldErrors<TName extends string> {
 export function splitServerFieldErrors<TName extends string>(
   error: unknown,
   knownFields: readonly TName[],
+  language: Language = currentLanguage(),
 ): ServerFieldErrors<TName> {
   if (!(error instanceof ApiError)) return { fields: [], unassigned: [] };
 
@@ -39,7 +43,7 @@ export function splitServerFieldErrors<TName extends string>(
   return {
     fields: [...byName].map(([name, messages]) => ({
       name,
-      message: messages.map(translateValidationMessage).join('; '),
+      message: messages.map((message) => translateValidationMessage(message, language)).join('; '),
     })),
     unassigned,
   };
@@ -55,11 +59,10 @@ export function summarizeServerError<TName extends string>(
 ): string | null {
   if (error === null || error === undefined) return null;
   if (assigned.unassigned.length > 0)
-    return assigned.unassigned.map(translateValidationMessage).join('; ');
+    return assigned.unassigned.map((message) => translateValidationMessage(message)).join('; ');
   if (assigned.fields.length > 0) return null;
-  return error instanceof ApiError
-    ? error.getLocalizedMessage()
-    : error instanceof Error
-      ? error.message
-      : 'Request failed';
+  const described = describeError(error);
+  return described.isLocalized
+    ? described.message
+    : translateText(described.message, currentLanguage());
 }

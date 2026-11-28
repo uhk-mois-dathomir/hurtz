@@ -385,8 +385,12 @@ export class ReservationsRepository {
       .leftJoinAndSelect('reservation.vehicle', 'vehicle')
       .where('reservation.status = :status', { status: ReservationStatus.CONFIRMED })
       .andWhere('reservation.pickupAt IS NOT NULL AND reservation.returnAt IS NULL')
-      .andWhere('reservation.endAt >= :now', { now })
-      .orderBy('reservation.endAt', 'ASC')
+      .andWhere(
+        '(reservation.endAt >= :now OR reservation.afterHoursReturnReportedAt IS NOT NULL)',
+        { now },
+      )
+      .orderBy('reservation.afterHoursReturnReportedAt', 'ASC', 'NULLS LAST')
+      .addOrderBy('reservation.endAt', 'ASC')
       .addOrderBy('reservation.id', 'ASC')
       .take(5)
       .getMany();

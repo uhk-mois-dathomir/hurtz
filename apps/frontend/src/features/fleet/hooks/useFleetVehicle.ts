@@ -1,6 +1,5 @@
 import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
 import { queryKeys } from '../../../shared/api/query-keys';
-import { ApiError } from '../../../shared/api/http';
 import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -28,7 +27,7 @@ const HISTORY_PAGE_SIZE = 20;
 export function useFleetVehicle(vehicleId: string) {
   const tr = useT();
   const queryClient = useQueryClient();
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<Error | null>(null);
   const [blockStart, setBlockStart] = useState('');
   const [blockEnd, setBlockEnd] = useState('');
   const [blockReason, setBlockReason] = useState('');
@@ -87,8 +86,7 @@ export function useFleetVehicle(vehicleId: string) {
       setImageDescription('');
       await invalidateRentalData(queryClient);
     },
-    onError: (error: Error) =>
-      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) => setActionError(error),
   });
 
   const blockMutation = useMutation({
@@ -104,8 +102,7 @@ export function useFleetVehicle(vehicleId: string) {
       setBlockReason('');
       await invalidateRentalData(queryClient);
     },
-    onError: (error: Error) =>
-      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) => setActionError(error),
   });
 
   const removeBlockMutation = useMutation({
@@ -113,8 +110,7 @@ export function useFleetVehicle(vehicleId: string) {
     onSuccess: async () => {
       await invalidateRentalData(queryClient);
     },
-    onError: (error: Error) =>
-      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) => setActionError(error),
   });
 
   const images = imagesQuery.data ?? [];

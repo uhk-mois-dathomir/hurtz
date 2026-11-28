@@ -53,6 +53,7 @@ export function FleetCalendarPage() {
       </PageHeader>
       <wa-card>
         <form
+          noValidate
           className="filter-form"
           onSubmit={(event) => {
             event.preventDefault();
