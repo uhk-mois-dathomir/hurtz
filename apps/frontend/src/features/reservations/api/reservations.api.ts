@@ -6,6 +6,8 @@ import {
   ReservationsControllerQuoteChangeResponse,
 } from '../../../shared/api/generated/hurtz.zod';
 import {
+  branchSchema,
+  type Branch,
   myReservationsPageSchema,
   reservationQuoteSchema,
   reservationSchema,
@@ -28,6 +30,7 @@ export interface ConfirmReservationInput extends RentalPeriodInput {
 }
 
 export interface MyReservationsQuery {
+  readonly view?: 'upcoming' | 'active' | 'history';
   readonly page?: number;
   readonly limit?: number;
 }
@@ -55,6 +58,7 @@ export function createReservation(input: ConfirmReservationInput): Promise<Reser
 
 export function getMyReservations(query: MyReservationsQuery = {}): Promise<Page<Reservation>> {
   const params = new URLSearchParams();
+  if (query.view !== undefined) params.set('view', query.view);
   if (query.page !== undefined) params.set('page', String(query.page));
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   const suffix = params.size === 0 ? '' : `?${params.toString()}`;
@@ -98,4 +102,15 @@ export function changeReservation(id: string, input: ChangeReservationInput): Pr
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+export function getReservationReturnBranch(id: string): Promise<Branch> {
+  return apiFetch(`/api/reservations/${encodeURIComponent(id)}/return-branch`, branchSchema);
+}
+export function reportAfterHoursReturn(id: string, notes?: string): Promise<Reservation> {
+  return apiFetch(
+    `/api/reservations/${encodeURIComponent(id)}/after-hours-return`,
+    reservationSchema,
+    { method: 'POST', body: JSON.stringify({ notes }) },
+  );
 }

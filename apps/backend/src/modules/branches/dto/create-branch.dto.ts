@@ -61,7 +61,7 @@ export class CreateBranchDto {
 
   @ApiPropertyOptional({
     description:
-      'Public parking and key drop instructions. Set to null to disable after-hours returns.',
+      'Public parking and key drop instructions. Omitted on create = enabled with standard instructions. Set to null to disable after-hours returns.',
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))

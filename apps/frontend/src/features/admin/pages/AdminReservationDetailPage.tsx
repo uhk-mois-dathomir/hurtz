@@ -1,10 +1,13 @@
-import { ApiError } from '../../../shared/api/http';
+import { ErrorPanel } from '../../../shared/components/ErrorPanel';
+import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { DropoffReport } from '../../reservations';
 import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
@@ -30,16 +33,16 @@ export function AdminReservationDetailPage() {
   const { language } = useLanguage();
   const { reservationId = '' } = useParams();
   const queryClient = useQueryClient();
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<Error | null>(null);
   const [isNoShowConfirmOpen, setNoShowConfirmOpen] = useState(false);
 
   const reservationQuery = useQuery({
-    queryKey: ['admin-reservation', reservationId],
+    queryKey: [queryKeys.adminReservation, reservationId],
     queryFn: () => getAdminReservation(reservationId),
     enabled: reservationId !== '',
   });
   const verificationQuery = useQuery({
-    queryKey: ['driver-verification', reservationId],
+    queryKey: [queryKeys.driverVerification, reservationId],
     queryFn: () => getDriverVerification(reservationId),
     enabled: reservationId !== '',
   });
@@ -50,32 +53,19 @@ export function AdminReservationDetailPage() {
   const customerUserId = reservation?.customerUserId ?? null;
 
   const profileQuery = useQuery({
-    queryKey: ['customer-profile', customerUserId],
+    queryKey: [queryKeys.customerProfile, customerUserId],
     queryFn: () => getCustomerProfile(customerUserId ?? ''),
     enabled: customerUserId !== null,
   });
 
   const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['admin-reservation', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['driver-verification', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['fleet-vehicle', reservation?.vehicle.id] }),
-      queryClient.invalidateQueries({
-        queryKey: ['fleet-vehicle-history', reservation?.vehicle.id],
-      }),
-      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
-      queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['admin-reservations'] }),
-      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
-      queryClient.invalidateQueries({ queryKey: ['fleet'] }),
-    ]);
+    await invalidateRentalData(queryClient);
   };
 
   const noShowMutation = useMutation({
     mutationFn: () => markNoShow(reservationId),
     onSuccess: refresh,
-    onError: (error: Error) =>
-      setActionError(error instanceof ApiError ? error.getLocalizedMessage() : error.message),
+    onError: (error: Error) => setActionError(error),
   });
 
   const isAwaitingPickup = reservation?.status === 'CONFIRMED' && reservation.pickupAt === null;
@@ -91,12 +81,7 @@ export function AdminReservationDetailPage() {
         <PageHeader title={reservation?.reservationNumber ?? tr('Reservation')} />
       </div>
 
-      {actionError !== null && (
-        <wa-callout variant="danger" role="alert">
-          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {actionError}
-        </wa-callout>
-      )}
+      {actionError !== null && <ErrorPanel error={actionError} />}
 
       <QueryPanel
         isPending={reservationQuery.isPending}
@@ -113,6 +98,7 @@ export function AdminReservationDetailPage() {
                   </h2>
                   <StatusTag status={reservation.status} />
                 </div>
+                <DropoffReport reservation={reservation} />
                 <dl className="spec-grid">
                   <div>
                     <dt className="muted">{tr('Customer')}</dt>
@@ -239,7 +225,8 @@ export function AdminReservationDetailPage() {
                   error={verificationQuery.error}
                   loadingLabel={tr('Loading licence…')}
                 >
-                  {verificationQuery.data?.snapshot === null ? (
+                  {verificationQuery.data === undefined ||
+                  verificationQuery.data.snapshot === null ? (
                     <>
                       <wa-callout variant="warning" size="s">
                         <wa-icon slot="icon" name="id-card"></wa-icon>

@@ -1,7 +1,8 @@
 export {
   getReservationStatement,
+  getRefundablePayment,
+  recordSimulatedPayment,
   getReservationPayments,
-  getAllReservationPayments,
   refundPayment,
   createPayment,
   setPaymentStatus,
@@ -9,4 +10,3 @@ export {
 export type { Payment, PaymentStatement } from './api/payments.api';
 export { PaymentGatewayDialog } from './components/PaymentGatewayDialog';
 export { PaymentHistory } from './components/PaymentHistory';
-export { refundableCents } from './utils/refundable-cents';

@@ -1,3 +1,6 @@
+import { FleetCalendarQueryDto } from '../dto/fleet-calendar-query.dto';
+import { FleetCalendarResponseDto } from '../dto/fleet-calendar-response.dto';
+import { FleetCalendarService } from '../services/fleet-calendar.service';
 import {
   Body,
   Controller,
@@ -21,6 +24,7 @@ import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
+import { FleetQueryDto } from '../../vehicles/dto/fleet-query.dto';
 import { FleetVehicleResponseDto } from '../../vehicles/dto/fleet-vehicle-response.dto';
 import { VehicleEventResponseDto } from '../../vehicles/dto/vehicle-event-response.dto';
 import { CreateFleetVehicleDto } from '../dto/create-fleet-vehicle.dto';
@@ -33,12 +37,27 @@ import { FleetService } from '../services/fleet.service';
 @Roles(UserRole.ADMIN)
 @Controller('fleet')
 export class FleetController {
-  constructor(private readonly fleetService: FleetService) {}
+  constructor(
+    private readonly fleetService: FleetService,
+    private readonly calendarService: FleetCalendarService,
+  ) {}
 
   @Get()
   @ApiPaginatedResponse(FleetVehicleResponseDto)
-  list(@Query() query: PaginationQueryDto): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
+  list(@Query() query: FleetQueryDto): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
     return this.fleetService.listPage(query);
+  }
+
+  @Get('calendar')
+  @ApiOkResponse({ type: FleetCalendarResponseDto })
+  calendar(@Query() query: FleetCalendarQueryDto): Promise<FleetCalendarResponseDto> {
+    return this.calendarService.getCalendar(query);
+  }
+
+  @Get('map')
+  @ApiOkResponse({ type: [FleetVehicleResponseDto] })
+  map(@Query() query: FleetQueryDto): Promise<FleetVehicleResponseDto[]> {
+    return this.fleetService.map(query);
   }
 
   @Get(':id')

@@ -100,6 +100,12 @@ export class AuthService {
     return AuthUserResponseDto.fromEntity(user);
   }
 
+  getUserIdentities(
+    ids: readonly string[],
+  ): Promise<{ id: string; fullName: string; email: string }[]> {
+    return this.usersRepository.findIdentities(ids);
+  }
+
   async authenticate(sessionToken: string): Promise<AuthenticatedUser> {
     const tokenHash = hashSessionToken(sessionToken);
     const session = await this.sessionsRepository.findByTokenHash(tokenHash);

@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
-import { ApiError } from '../api/http';
+import { ErrorPanel } from './ErrorPanel';
 import type { AuthUser } from '../api/types';
 import { isUnauthenticated, useCurrentUser } from '../auth/useCurrentUser';
 import { useT } from '../i18n/translate';
@@ -24,14 +24,7 @@ export function RequireAuth({ role }: RequireAuthProps) {
 
   if (userQuery.data === undefined) {
     if (!isUnauthenticated(userQuery.error)) {
-      return (
-        <wa-callout variant="danger" role="alert">
-          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {userQuery.error instanceof ApiError
-            ? userQuery.error.getLocalizedMessage()
-            : (userQuery.error?.message ?? tr('Session check failed'))}
-        </wa-callout>
-      );
+      return <ErrorPanel error={userQuery.error} />;
     }
     const redirect = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/account?redirect=${redirect}`} replace />;

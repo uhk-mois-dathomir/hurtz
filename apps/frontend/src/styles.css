@@ -25,7 +25,7 @@ body {
  * track collapses to nothing.
  */
 wa-page.has-sidebar {
-  --menu-width: 15rem;
+  --menu-width: var(--wa-hurtz-dimension-15rem);
 }
 
 wa-page.has-sidebar[view='mobile'] {
@@ -44,7 +44,7 @@ wa-page [slot='navigation'] {
 }
 
 .page-container {
-  width: min(1440px, 100%);
+  width: min(var(--wa-hurtz-dimension-1440px), 100%);
   margin-inline: auto;
   padding: var(--wa-space-xl) var(--wa-space-l) var(--wa-space-4xl);
 }
@@ -197,7 +197,7 @@ h4 {
 }
 
 .page-header-text {
-  min-width: min(28rem, 100%);
+  min-width: min(var(--wa-hurtz-dimension-28rem), 100%);
 }
 
 .page-header h1 {
@@ -222,7 +222,7 @@ h4 {
 .form-grid,
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--wa-hurtz-dimension-13rem), 1fr));
   gap: var(--wa-space-m);
   align-items: start;
 }
@@ -258,7 +258,7 @@ h4 {
 /* Dates and branch are what most searches change; the rest is behind a toggle. */
 .search-primary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(11rem, 1fr)) auto;
+  grid-template-columns: repeat(3, minmax(var(--wa-hurtz-dimension-11rem), 1fr)) auto;
   gap: var(--wa-space-m);
   align-items: start;
 }
@@ -309,7 +309,7 @@ h4 {
 /* Licence categories are many short options; packing them beats a form grid. */
 .checkbox-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--wa-hurtz-dimension-5rem), 1fr));
   gap: var(--wa-space-2xs);
 }
 
@@ -319,7 +319,7 @@ h4 {
 
 .vehicle-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--wa-hurtz-dimension-17rem), 1fr));
   /* Equal rows, so the price and the actions line up across every card. */
   grid-auto-rows: 1fr;
   gap: var(--wa-space-l);
@@ -397,7 +397,7 @@ h4 {
 
 .detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(21rem, 0.85fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(var(--wa-hurtz-dimension-21rem), 0.85fr);
   gap: var(--wa-space-l);
   align-items: start;
 }
@@ -409,7 +409,7 @@ h4 {
 
 .spec-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--wa-hurtz-dimension-10rem), 1fr));
   gap: var(--wa-space-2xs);
   margin: 0;
 }
@@ -436,14 +436,14 @@ h4 {
 
 .gallery-image {
   width: 100%;
-  max-height: 32rem;
+  max-height: var(--wa-hurtz-dimension-32rem);
   border-radius: var(--wa-border-radius-m);
   object-fit: contain;
 }
 
 .weather-days {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--wa-hurtz-dimension-7rem), 1fr));
   gap: var(--wa-space-2xs);
 }
 
@@ -459,7 +459,7 @@ h4 {
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(var(--wa-hurtz-dimension-13rem), 1fr));
   gap: var(--wa-space-m);
 }
 
@@ -486,19 +486,19 @@ h4 {
 
 .fleet-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(21rem, 0.85fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(var(--wa-hurtz-dimension-21rem), 0.85fr);
   gap: var(--wa-space-l);
   align-items: start;
 }
 
 .fleet-map {
   width: 100%;
-  min-height: 32rem;
+  min-height: var(--wa-hurtz-dimension-32rem);
 }
 
 .image-thumb {
-  width: 6.75rem;
-  height: 4.5rem;
+  width: var(--wa-hurtz-dimension-6_75rem);
+  height: var(--wa-hurtz-dimension-4_5rem);
   border-radius: var(--wa-border-radius-m);
   background-color: var(--wa-color-surface-lowered);
   object-fit: cover;
@@ -519,7 +519,7 @@ h4 {
 /* A sign-in form reads better as a narrow column than as a full-width band. */
 .auth-card {
   display: block;
-  width: min(26rem, 100%);
+  width: min(var(--wa-hurtz-dimension-26rem), 100%);
   margin-inline: auto;
 }
 
@@ -561,4 +561,647 @@ h4 {
   .page-container {
     padding-inline: var(--wa-space-m);
   }
+}
+
+/* Industrial Hurtz theme. The image is decorative; content retains opaque contrast. */
+body {
+  background: var(--wa-color-surface-lowered);
+  isolation: isolate;
+}
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: calc(-1 * var(--wa-space-xl));
+  content: '';
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--wa-color-surface-lowered) 65%, transparent),
+      color-mix(in srgb, var(--wa-color-surface-lowered) 92%, transparent)
+    ),
+    url('/images/parking.webp') center / cover;
+  filter: blur(var(--wa-hurtz-blur));
+  pointer-events: none;
+}
+wa-page {
+  --main-width: var(--wa-hurtz-content-width);
+  background: transparent;
+}
+wa-page main {
+  background: transparent;
+  min-width: 0;
+}
+wa-page::part(header) {
+  background: color-mix(in srgb, var(--wa-color-surface-lowered) 95%, transparent);
+  border-bottom: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+wa-page [slot='navigation'] {
+  background: color-mix(in srgb, var(--wa-color-surface-lowered) 94%, transparent);
+}
+.page-container {
+  width: min(var(--wa-hurtz-content-width), 100%);
+  padding-block-start: var(--wa-space-2xl);
+}
+.app-header {
+  min-height: var(--wa-space-4xl);
+  max-width: var(--wa-hurtz-content-width);
+  margin-inline: auto;
+}
+.brand {
+  font-family: var(--wa-font-family-heading);
+  font-weight: var(--wa-font-weight-bold);
+  font-size: var(--wa-font-size-2xl);
+  letter-spacing: -0.03em;
+}
+.brand-dot,
+.feature-icon {
+  color: var(--wa-color-brand-fill-loud);
+}
+.nav-link {
+  padding-block: var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+.account-link {
+  font-size: var(--wa-font-size-s);
+}
+.nav-link.active {
+  color: var(--wa-color-brand-fill-loud);
+}
+h1,
+h2,
+h3 {
+  font-family: var(--wa-font-family-heading);
+  font-weight: var(--wa-font-weight-bold);
+  line-height: 1.1;
+}
+h1,
+.page-header h1 {
+  font-size: var(--wa-font-size-3xl);
+}
+h2 {
+  font-size: var(--wa-font-size-2xl);
+}
+h3 {
+  font-size: var(--wa-font-size-xl);
+}
+.page-header {
+  padding-block-end: var(--wa-space-l);
+  border-bottom: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+.page-header-text {
+  min-width: 0;
+}
+.page-header-text p {
+  font-size: var(--wa-font-size-s);
+  margin-block-start: var(--wa-space-s);
+}
+wa-card {
+  --background-color: color-mix(in srgb, var(--wa-color-surface-default) 94%, transparent);
+  --border-color: var(--wa-color-surface-border);
+}
+wa-card::part(base) {
+  box-shadow: var(--wa-shadow-s);
+}
+.vehicle-card {
+  transition: translate 180ms ease;
+}
+.vehicle-card:hover {
+  translate: 0 calc(-1 * var(--wa-space-3xs));
+}
+.vehicle-card::part(footer) {
+  border-top-color: var(--wa-color-surface-border);
+}
+.vehicle-title {
+  font-family: var(--wa-font-family-heading);
+  font-size: var(--wa-font-size-xl);
+}
+.vehicle-card .price strong {
+  color: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-heading);
+  font-size: var(--wa-font-size-2xl);
+}
+.vehicle-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--wa-hurtz-dimension-18rem)), 1fr));
+}
+.vehicle-specs {
+  padding-block: var(--wa-space-s);
+}
+.vehicle-photo {
+  transition: filter 180ms ease;
+}
+.vehicle-photo-link:hover .vehicle-photo {
+  filter: brightness(1.1);
+}
+.vehicle-photo-link wa-tag {
+  --wa-border-radius-m: 0;
+}
+input,
+select,
+textarea {
+  min-width: 0;
+}
+input[type='datetime-local'] {
+  color-scheme: dark;
+}
+:focus-visible {
+  outline: var(--wa-border-width-m) solid var(--wa-color-focus);
+  outline-offset: var(--wa-space-3xs);
+}
+.app-footer {
+  padding: var(--wa-space-xl) var(--wa-space-l);
+  border-top: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  background: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-s);
+}
+.home-intro {
+  position: relative;
+  display: grid;
+  min-height: var(--wa-hurtz-dimension-34rem);
+  align-items: center;
+  padding: var(--wa-space-2xl);
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  border-radius: var(--wa-border-radius-l);
+  overflow: hidden;
+  background:
+    linear-gradient(
+      90deg,
+      var(--wa-color-surface-lowered),
+      color-mix(in srgb, var(--wa-color-surface-lowered) 30%, transparent)
+    ),
+    url('/images/garage.webp') center / cover;
+}
+.home-intro-copy {
+  max-width: var(--wa-hurtz-dimension-40rem);
+  align-items: start;
+}
+.home-title {
+  margin: 0;
+  font-size: var(--wa-hurtz-display-size);
+  line-height: 0.98;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+.home-title span {
+  color: var(--wa-color-brand-fill-loud);
+}
+.home-intro-copy p {
+  max-width: 44ch;
+  line-height: 1.7;
+  color: var(--wa-color-text-quiet);
+}
+.home-image-caption {
+  position: absolute;
+  right: var(--wa-space-l);
+  bottom: var(--wa-space-l);
+  display: flex;
+  gap: var(--wa-space-xs);
+  align-items: center;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+.home-benefits,
+.home-steps {
+  --min-column-size: var(--wa-hurtz-dimension-16rem);
+}
+.home-benefits > div {
+  padding: var(--wa-space-s) var(--wa-space-l);
+  border-inline-start: var(--wa-border-width-m) solid var(--wa-color-brand-fill-loud);
+}
+.home-benefits strong {
+  display: block;
+  margin-block-start: var(--wa-space-s);
+}
+.home-benefits p {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+.home-benefits wa-icon,
+.feature-icon {
+  font-size: var(--wa-font-size-xl);
+}
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--wa-space-m);
+}
+.category-tile {
+  padding: var(--wa-space-xl) var(--wa-space-l);
+  background: var(--wa-color-surface-default);
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  border-radius: var(--wa-border-radius-m);
+  color: var(--wa-color-text-normal);
+  text-decoration: none;
+}
+.category-tile:hover {
+  border-color: var(--wa-color-brand-border-loud);
+  background: var(--wa-color-surface-raised);
+}
+.category-tile wa-icon {
+  color: var(--wa-color-brand-fill-loud);
+  font-size: var(--wa-font-size-2xl);
+  margin-block-end: var(--wa-space-l);
+}
+.category-tile strong {
+  font-family: var(--wa-font-family-heading);
+  font-size: var(--wa-font-size-xl);
+}
+.category-tile span {
+  font-size: var(--wa-font-size-xs);
+  color: var(--wa-color-text-quiet);
+}
+.branch-grid,
+.home-checklist {
+  --min-column-size: var(--wa-hurtz-dimension-22rem);
+}
+.opening-hours {
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+}
+.opening-hours > div {
+  padding-block: var(--wa-space-2xs);
+  border-bottom: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+.opening-hours dd {
+  margin: 0;
+  text-align: end;
+}
+#branches,
+#how-it-works {
+  scroll-margin-top: var(--wa-space-4xl);
+}
+.audit-metadata {
+  max-width: 60ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--wa-font-size-s);
+}
+@media (max-width: 60rem) {
+  .category-grid {
+    grid-template-columns: repeat(auto-fit, minmax(var(--wa-hurtz-dimension-9rem), 1fr));
+  }
+  .home-intro {
+    padding: var(--wa-space-xl);
+    min-height: var(--wa-hurtz-dimension-30rem);
+  }
+  .home-intro-copy {
+    padding-block-end: var(--wa-space-xl);
+  }
+}
+@media (max-width: 40rem) {
+  .app-header {
+    gap: var(--wa-space-s);
+  }
+  .header-nav {
+    order: 3;
+    flex-basis: 100%;
+    gap: var(--wa-space-l);
+  }
+  .app-header > div:last-child {
+    margin-inline-start: auto;
+  }
+  .account-link span {
+    max-width: 11ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .home-title {
+    font-size: var(--wa-font-size-4xl);
+  }
+  .home-intro {
+    padding: var(--wa-space-l);
+  }
+  .home-intro-copy p {
+    color: var(--wa-color-text-normal);
+  }
+  .home-image-caption {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vehicle-card,
+  .vehicle-photo {
+    transition: none;
+  }
+}
+
+.occupancy-table {
+  min-width: var(--wa-hurtz-calendar-width);
+  table-layout: fixed;
+}
+.occupancy-table th:first-child {
+  width: var(--wa-hurtz-calendar-vehicle-width);
+}
+.occupancy-table td {
+  vertical-align: top;
+  padding: var(--wa-space-2xs);
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+.calendar-event {
+  display: grid;
+  gap: var(--wa-space-3xs);
+  padding: var(--wa-space-xs);
+  margin-block-end: var(--wa-space-2xs);
+  border-radius: var(--wa-border-radius-s);
+  text-decoration: none;
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+.calendar-reservation {
+  background: var(--wa-color-brand-fill-quiet);
+  color: var(--wa-color-brand-on-quiet);
+}
+.calendar-rental {
+  background: var(--wa-color-success-fill-quiet);
+  color: var(--wa-color-success-on-quiet);
+}
+.calendar-maintenance {
+  background: var(--wa-color-warning-fill-quiet);
+  color: var(--wa-color-warning-on-quiet);
+}
+.calendar-legend {
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-radius: var(--wa-border-radius-s);
+  font-size: var(--wa-font-size-s);
+}
+
+/* Contain wide operational data without creating page-level horizontal scroll. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+#root,
+wa-page,
+wa-card,
+wa-scroller,
+wa-tab-group,
+wa-tab-panel,
+.wa-stack,
+.wa-grid,
+.detail-layout > *,
+.fleet-layout > * {
+  min-width: 0;
+  max-width: 100%;
+}
+wa-scroller {
+  display: block;
+}
+wa-card::part(body),
+wa-card::part(header),
+wa-card::part(footer) {
+  min-width: 0;
+}
+img {
+  max-width: 100%;
+}
+label {
+  overflow-wrap: anywhere;
+}
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+button,
+.wa-button {
+  white-space: normal;
+}
+.data-table td,
+.data-table th {
+  overflow-wrap: anywhere;
+}
+.data-table {
+  min-width: var(--wa-hurtz-table-width);
+}
+.occupancy-table {
+  min-width: var(--wa-hurtz-calendar-width);
+}
+.auth-card {
+  margin-block: var(--wa-space-xl);
+}
+.metric-link {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+}
+.metric-link wa-card {
+  height: 100%;
+}
+.task-link {
+  display: grid;
+  gap: var(--wa-space-3xs);
+  padding-block: var(--wa-space-s);
+  color: var(--wa-color-text-normal);
+  text-decoration: none;
+  border-bottom: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+.task-link:hover {
+  color: var(--wa-color-brand-fill-loud);
+}
+.task-link span {
+  font-size: var(--wa-font-size-s);
+}
+.operations-grid {
+  --min-column-size: var(--wa-hurtz-column-width);
+}
+.estimate {
+  font-size: var(--wa-font-size-xs);
+  margin-block: var(--wa-space-xs) 0;
+}
+.home-page h2,
+.home-page h3 {
+  margin-block-start: 0;
+}
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--wa-space-xl);
+  align-items: center;
+}
+.auth-visual {
+  align-self: stretch;
+  min-height: var(--wa-hurtz-auth-height);
+  border-radius: var(--wa-border-radius-l);
+  background:
+    linear-gradient(0deg, var(--wa-color-surface-lowered), transparent),
+    url('/images/vintage.webp') center / cover;
+  padding: var(--wa-space-2xl);
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+}
+.auth-visual h2 {
+  margin: 0;
+  font-size: var(--wa-font-size-4xl);
+}
+.auth-visual p {
+  color: var(--wa-color-text-quiet);
+}
+@media (max-width: 55rem) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-visual {
+    min-height: var(--wa-hurtz-mobile-auth-height);
+    padding: var(--wa-space-l);
+  }
+  .auth-card {
+    margin-block: 0;
+  }
+  .form-grid,
+  .filter-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--wa-hurtz-field-width)), 1fr));
+  }
+  .app-footer {
+    flex-direction: column;
+    align-items: start;
+    gap: var(--wa-space-s);
+  }
+}
+@media (max-width: 40rem) {
+  .app-header {
+    padding-inline: var(--wa-space-m);
+    column-gap: var(--wa-space-xs);
+  }
+  .brand {
+    font-size: var(--wa-font-size-xl);
+  }
+  .language-switch {
+    max-width: var(--wa-hurtz-language-width);
+  }
+  .app-header > div:last-child {
+    gap: var(--wa-space-xs);
+  }
+  .header-nav {
+    justify-content: start;
+    flex-wrap: wrap;
+    row-gap: var(--wa-space-2xs);
+  }
+  .page-container {
+    padding-block-start: var(--wa-space-l);
+  }
+  .page-header {
+    align-items: start;
+  }
+  .page-header > .wa-cluster {
+    width: 100%;
+  }
+  .page-header > .wa-cluster > :is(button, .wa-button) {
+    flex: 1;
+  }
+  .form-grid,
+  .filter-grid,
+  .search-primary,
+  .spec-grid,
+  .metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wa-space-s);
+  }
+  .metric-value {
+    font-size: var(--wa-font-size-2xl);
+    overflow-wrap: anywhere;
+  }
+  .metric-grid wa-card::part(body) {
+    padding: var(--wa-space-m);
+  }
+  .detail-layout,
+  .fleet-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-grid > button {
+    margin-block-start: 0;
+  }
+  .gallery-image {
+    max-height: var(--wa-hurtz-mobile-gallery-height);
+  }
+  .home-checklist,
+  .branch-grid,
+  .home-steps,
+  .home-benefits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .category-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .category-tile:last-child {
+    grid-column: 1 / -1;
+  }
+  [class~='wa-flank:end'] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  [class~='wa-flank:end'] > * {
+    width: 100%;
+  }
+  [class~='wa-flank:end'] .wa-align-items-end {
+    align-items: start;
+  }
+  :is(button, .wa-button, input, select) {
+    min-height: var(--wa-hurtz-touch-target);
+  }
+}
+
+.home-numbers {
+  padding: var(--wa-space-xl) 0;
+  border-block: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+.home-numbers > div {
+  display: grid;
+  gap: var(--wa-space-2xs);
+  flex: 1;
+}
+.home-numbers strong,
+.contact-number {
+  font-family: var(--wa-font-family-heading);
+  font-size: var(--wa-font-size-3xl);
+  color: var(--wa-color-brand-fill-loud);
+}
+.home-numbers span,
+.contact-panel span {
+  font-size: var(--wa-font-size-s);
+}
+.category-tile .category-price {
+  color: var(--wa-color-brand-fill-loud);
+  font-weight: var(--wa-font-weight-semibold);
+}
+.contact-panel {
+  padding: var(--wa-space-xl);
+  border: var(--wa-border-width-s) solid var(--wa-color-brand-border-loud);
+  border-radius: var(--wa-border-radius-l);
+  background: var(--wa-color-surface-lowered);
+  gap: var(--wa-space-l);
+}
+@media (max-width: 40rem) {
+  .home-numbers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .contact-panel {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+
+.branch-photo {
+  position: relative;
+}
+.branch-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+}
+.branch-photo span {
+  position: absolute;
+  bottom: var(--wa-space-xs);
+  right: var(--wa-space-xs);
+  padding: var(--wa-space-3xs) var(--wa-space-xs);
+  border-radius: var(--wa-border-radius-s);
+  background: var(--wa-color-surface-lowered);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
 }

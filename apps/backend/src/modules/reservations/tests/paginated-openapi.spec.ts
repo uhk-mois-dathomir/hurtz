@@ -1,3 +1,4 @@
+import { AfterHoursReturnsService } from '../services/after-hours-returns.service';
 import { PaymentsController } from '../../payments/controllers/payments.controller';
 import { PaymentsService } from '../../payments/services/payments.service';
 import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ import { AuditService } from '../../audit/services/audit.service';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { FleetController } from '../../fleet/controllers/fleet.controller';
+import { FleetCalendarService } from '../../fleet/services/fleet-calendar.service';
 import { FleetService } from '../../fleet/services/fleet.service';
 import { VehiclesController } from '../../vehicles/controllers/vehicles.controller';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
@@ -32,9 +34,11 @@ describe('OpenAPI pagination contracts', () => {
         PaymentsController,
       ],
       providers: [
+        { provide: AfterHoursReturnsService, useValue: {} },
         { provide: PaymentsService, useValue: {} },
         { provide: VehiclesService, useValue: {} },
         { provide: FleetService, useValue: {} },
+        { provide: FleetCalendarService, useValue: {} },
         { provide: ReservationsService, useValue: {} },
         { provide: ReservationQuoteService, useValue: {} },
         { provide: ReservationChangeService, useValue: {} },

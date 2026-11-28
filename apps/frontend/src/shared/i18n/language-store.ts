@@ -26,6 +26,15 @@ export function subscribeLanguage(listener: () => void): () => void {
 export function persistLanguage(value: Language): void {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = value;
+    document.title = value === 'cs' ? 'HURTZ · Autopůjčovna' : 'HURTZ · Car rental';
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute(
+        'content',
+        value === 'cs'
+          ? 'Hurtz autopůjčovna. Vyberte si vůz, ověřte dostupnost a rezervujte online.'
+          : 'Hurtz car rental. Choose a vehicle, check availability and book online.',
+      );
     document.cookie = `hurtz-language=${value}; Path=/; SameSite=Lax; Max-Age=31536000`;
   }
   try {

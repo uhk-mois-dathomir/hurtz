@@ -1,3 +1,5 @@
+import { useT } from '../../../shared/i18n/translate';
+import { useLanguage } from '../../../shared/i18n/language';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
@@ -25,6 +27,8 @@ function collectPositions(vehicles: readonly FleetVehicle[]): L.LatLngTuple[] {
 }
 
 export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProps) {
+  const tr = useT();
+  const { language } = useLanguage();
   const elementRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -33,7 +37,10 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
   useEffect(() => {
     if (elementRef.current === null) return;
 
-    const map = L.map(elementRef.current, { zoomControl: true }).setView(DEFAULT_CENTER, 8);
+    const map = L.map(elementRef.current, { zoomControl: true, zoomAnimation: false }).setView(
+      DEFAULT_CENTER,
+      8,
+    );
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
@@ -48,16 +55,31 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
      * `wa-card`, so the element is still being laid out when the effect runs
      * and the cached size would leave most of the map as empty grey tiles.
      */
-    const resizeObserver = new ResizeObserver(() => map.invalidateSize());
+    const resizeObserver = new ResizeObserver(() => {
+      if (mapRef.current === map) map.invalidateSize();
+    });
     resizeObserver.observe(elementRef.current);
 
     return () => {
       resizeObserver.disconnect();
+      map.stop();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.zoomControl.remove();
+    map.zoomControl = L.control
+      .zoom({
+        zoomInTitle: language === 'cs' ? 'Přiblížit' : 'Zoom in',
+        zoomOutTitle: language === 'cs' ? 'Oddálit' : 'Zoom out',
+      })
+      .addTo(map);
+  }, [language]);
 
   // Markers follow both the vehicles and the selection; the view does not.
   useEffect(() => {
@@ -80,7 +102,7 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
       marker.on('click', () => onSelect(vehicle.id));
       marker.addTo(layer);
     }
-  }, [vehicles, selectedVehicleId, onSelect]);
+  }, [vehicles, selectedVehicleId, onSelect, language]);
 
   /**
    * Auto-fit runs only when the plotted set of positions actually changes.
@@ -101,5 +123,5 @@ export function FleetMap({ vehicles, selectedVehicleId, onSelect }: FleetMapProp
     map.fitBounds(L.latLngBounds(positions), { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM });
   }, [vehicles]);
 
-  return <div className="fleet-map" ref={elementRef} aria-label="Fleet vehicle map" />;
+  return <div className="fleet-map" ref={elementRef} aria-label={tr('Fleet vehicle map')} />;
 }

@@ -47,14 +47,18 @@ interface ChangePasswordFormProps {
 
 export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
   const tr = useT();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<unknown>(null);
+  const errorMessage = summarizeServerError(
+    submissionError,
+    splitServerFieldErrors(submissionError, SERVER_FIELDS),
+  );
   const form = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   });
 
   const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
+    setSubmissionError(null);
     try {
       await changePassword({
         currentPassword: values.currentPassword,
@@ -63,17 +67,18 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
       form.reset();
       onChanged();
     } catch (error: unknown) {
-      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS, 'en');
       for (const field of assigned.fields) {
         form.setError(field.name, { type: 'server', message: field.message });
       }
-      setErrorMessage(summarizeServerError(error, assigned));
+      setSubmissionError(error);
     }
   });
 
   return (
     <wa-card>
       <form
+        noValidate
         className="wa-stack wa-gap-m"
         onSubmit={(event) => {
           void submit(event);
@@ -119,7 +124,7 @@ export function ChangePasswordForm({ onChanged }: ChangePasswordFormProps) {
             {errorMessage}
           </wa-callout>
         )}
-        <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+        <button className="wa-brand wa-accent" type="submit" disabled={form.formState.isSubmitting}>
           {tr(form.formState.isSubmitting ? 'Saving…' : 'Change password')}
         </button>
       </form>

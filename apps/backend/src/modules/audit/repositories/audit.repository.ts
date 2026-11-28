@@ -75,6 +75,24 @@ export class AuditRepository {
       .getMany();
   }
 
+  async getOptions(): Promise<{ actions: string[]; entityTypes: string[] }> {
+    const [actions, types] = await Promise.all([
+      this.repository
+        .createQueryBuilder('audit')
+        .select('audit.action', 'value')
+        .distinct(true)
+        .orderBy('audit.action', 'ASC')
+        .getRawMany<{ value: string }>(),
+      this.repository
+        .createQueryBuilder('audit')
+        .select('audit.entityType', 'value')
+        .distinct(true)
+        .orderBy('audit.entityType', 'ASC')
+        .getRawMany<{ value: string }>(),
+    ]);
+    return { actions: actions.map((row) => row.value), entityTypes: types.map((row) => row.value) };
+  }
+
   async create(input: CreateAuditLogInput): Promise<void> {
     const repository = this.repository;
     await repository.save(

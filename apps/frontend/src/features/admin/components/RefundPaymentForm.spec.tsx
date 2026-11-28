@@ -35,13 +35,11 @@ it('accepts a partial amount and rejects amounts exceeding the remaining balance
   setLanguage('en');
   vi.mocked(refundPayment).mockResolvedValue(payment);
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
-  client.setQueryData(
-    ['reservation-payments', 'booking', 'all'],
-    [
-      payment,
-      { ...payment, id: 'refund', kind: 'REFUND', amount: 25, originalPaymentId: payment.id },
-    ],
-  );
+  client.setQueryData(['payment-refundable', payment.id], {
+    paymentId: payment.id,
+    currency: payment.currency,
+    remainingAmount: 75,
+  });
   const container = document.createElement('div');
   const root = createRoot(container);
   const onRefunded = vi.fn().mockResolvedValue(undefined);
@@ -101,7 +99,11 @@ it('refunds the remaining amount and refreshes billing after an earlier partial 
   };
   vi.mocked(refundPayment).mockResolvedValue(refund);
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
-  client.setQueryData(['reservation-payments', 'booking', 'all'], [payment, refund]);
+  client.setQueryData(['payment-refundable', payment.id], {
+    paymentId: payment.id,
+    currency: payment.currency,
+    remainingAmount: 75,
+  });
   const onRefunded = vi.fn().mockResolvedValue(undefined);
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -127,10 +129,11 @@ it('refunds the remaining amount and refreshes billing after an earlier partial 
     expect(refundPayment).toHaveBeenCalledWith('original', { amount: 75 });
     expect(onRefunded).toHaveBeenCalledOnce();
     await act(async () => {
-      client.setQueryData(
-        ['reservation-payments', 'booking', 'all'],
-        [payment, { ...refund, amount: 100 }],
-      );
+      client.setQueryData(['payment-refundable', payment.id], {
+        paymentId: payment.id,
+        currency: payment.currency,
+        remainingAmount: 0,
+      });
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(container.textContent).toContain('Fully refunded');

@@ -1,3 +1,4 @@
+import { queryKeys } from '../api/query-keys';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '../api/http';
@@ -5,7 +6,7 @@ import { ApiError } from '../api/http';
 const CHANNEL_NAME = 'hurtz-session';
 const STORAGE_KEY = 'hurtz-session-change';
 const LOCAL_EVENT = 'hurtz-session-change';
-const AUTH_KEY = ['auth-user'] as const;
+const AUTH_KEY = [queryKeys.authUser] as const;
 
 /** Only an invalidation signal crosses tabs. The httpOnly cookie stays server-owned. */
 export function announceSessionChange(): void {

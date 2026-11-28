@@ -1,9 +1,12 @@
+import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { AfterHoursReturnPanel } from '../components/AfterHoursReturnPanel';
 import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { StatusTag } from '../../../shared/components/StatusTag';
@@ -25,24 +28,19 @@ export function ReservationDetailPage() {
   const [isCancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
   const reservationQuery = useQuery({
-    queryKey: ['reservation', reservationId],
+    queryKey: [queryKeys.reservation, reservationId],
     queryFn: () => getMyReservation(reservationId),
     enabled: reservationId !== '',
   });
 
   const statementQuery = useQuery({
-    queryKey: ['reservation-statement', reservationId],
+    queryKey: [queryKeys.reservationStatement, reservationId],
     queryFn: () => getReservationStatement(reservationId),
     enabled: reservationId !== '',
   });
 
   const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['reservation', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['reservation-statement', reservationId] }),
-      queryClient.invalidateQueries({ queryKey: ['my-reservations'] }),
-      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] }),
-    ]);
+    await invalidateRentalData(queryClient);
   };
 
   const cancelMutation = useMutation({
@@ -74,6 +72,7 @@ export function ReservationDetailPage() {
             const canChangeDates =
               reservation.status === 'CONFIRMED' &&
               reservation.returnAt === null &&
+              reservation.afterHoursReturnReportedAt === null &&
               new Date(reservation.endAt).getTime() > Date.now();
 
             return (
@@ -135,6 +134,18 @@ export function ReservationDetailPage() {
                           `, ${tr('Fuel')} ${reservation.returnFuelPercent}%`}
                       </p>
                     )}
+                    {reservation.pickupConditionNotes && (
+                      <p>
+                        <strong>{tr('Pick-up condition notes')}:</strong>{' '}
+                        {reservation.pickupConditionNotes}
+                      </p>
+                    )}
+                    {reservation.returnConditionNotes && (
+                      <p>
+                        <strong>{tr('Return condition notes')}:</strong>{' '}
+                        {reservation.returnConditionNotes}
+                      </p>
+                    )}
                     {reservation.cancelledAt !== null && (
                       <p className="muted">
                         {tr('Cancelled')} {formatDateTime(reservation.cancelledAt)}
@@ -143,6 +154,7 @@ export function ReservationDetailPage() {
                       </p>
                     )}
 
+                    <AfterHoursReturnPanel key={reservation.id} reservation={reservation} />
                     {canCancel && (
                       <div className="wa-stack wa-gap-s">
                         <label>

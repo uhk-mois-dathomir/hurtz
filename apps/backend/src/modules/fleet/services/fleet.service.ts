@@ -4,7 +4,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { isUniqueConstraintViolation } from '../../../common/database/postgres-errors';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
-import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { FleetQueryDto } from '../../vehicles/dto/fleet-query.dto';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
@@ -43,12 +43,10 @@ export class FleetService {
     private readonly auditService: AuditService,
   ) {}
 
-  async listPage(
-    query: PaginationQueryDto,
-  ): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
+  async listPage(query: FleetQueryDto): Promise<PaginatedResponseDto<FleetVehicleResponseDto>> {
     return loadPage(
       () => this.list(query),
-      () => this.vehiclesService.countFleet(),
+      () => this.vehiclesService.countFleet(query),
       query.page,
       query.limit,
       query.includeTotal,
@@ -70,16 +68,25 @@ export class FleetService {
     );
   }
 
-  async list(query: PaginationQueryDto): Promise<FleetVehicleResponseDto[]> {
+  async list(query: FleetQueryDto): Promise<FleetVehicleResponseDto[]> {
     const vehicles = await this.vehiclesService.listFleet(
       query.page,
       query.limit,
       query.includeTotal,
+      query,
     );
     const blocked = await this.vehicleBlocksService.findActiveMaintenanceVehicleIds(
       vehicles
         .filter((vehicle) => vehicle.status === VehicleStatus.AVAILABLE)
         .map((vehicle) => vehicle.id),
+    );
+    return vehicles.map((vehicle) => this.withEffectiveStatus(vehicle, blocked));
+  }
+
+  async map(query: FleetQueryDto): Promise<FleetVehicleResponseDto[]> {
+    const vehicles = await this.vehiclesService.listFleetMap(query);
+    const blocked = await this.vehicleBlocksService.findActiveMaintenanceVehicleIds(
+      vehicles.map((vehicle) => vehicle.id),
     );
     return vehicles.map((vehicle) => this.withEffectiveStatus(vehicle, blocked));
   }

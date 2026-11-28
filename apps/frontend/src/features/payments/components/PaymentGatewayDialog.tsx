@@ -148,6 +148,7 @@ export function PaymentGatewayDialog({
 
         {phase.status !== 'approved' && (
           <form
+            noValidate
             id="gateway-form"
             className="wa-stack wa-gap-m"
             onSubmit={(event) => {
@@ -227,13 +228,13 @@ export function PaymentGatewayDialog({
       </div>
 
       {phase.status === 'approved' ? (
-        <button slot="footer" className="wa-brand wa-filled" type="button" onClick={onClose}>
+        <button slot="footer" className="wa-brand wa-accent" type="button" onClick={onClose}>
           {tr('Done')}
         </button>
       ) : (
         <button
           slot="footer"
-          className="wa-brand wa-filled"
+          className="wa-brand wa-accent"
           type="submit"
           form="gateway-form"
           disabled={isBusy}

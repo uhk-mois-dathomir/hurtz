@@ -1,3 +1,4 @@
+import { PaymentsRepository } from '../../modules/payments/repositories/payments.repository';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { DataSource } from 'typeorm';
@@ -267,6 +268,106 @@ describe('authenticated rental lifecycle e2e', () => {
       await cleanDatabase();
       await dataSource.destroy();
     }
+  });
+
+  it('enables key drop by default and safely records customer reports before staff inspection', async () => {
+    const fixture = await createRentalFixture();
+    const path = `/reservations/${fixture.reservationId}`;
+    const post = (cookie = fixture.customer, body: unknown = { notes: '  Keys deposited  ' }) =>
+      request(`${path}/after-hours-return`, { method: 'POST', cookie, body });
+    const branch = await request(`${path}/return-branch`, { cookie: fixture.customer });
+    assert.equal(branch.response.status, 200);
+    assert.ok(getObject(branch.body).afterHoursReturnInstructions);
+    assert.equal((await post()).response.status, 409);
+    assert.equal(
+      (await request(`${path}/after-hours-return`, { method: 'POST', body: {} })).response.status,
+      401,
+    );
+    assert.equal((await post(fixture.admin)).response.status, 403);
+    const other = await register('other-dropoff@example.com', 'Other Driver');
+    assert.equal((await post(other)).response.status, 404);
+    assert.equal((await request(`${path}/return-branch`, { cookie: other })).response.status, 404);
+    assert.equal(
+      (
+        await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+          method: 'PATCH',
+          cookie: fixture.admin,
+          body: { odometerKm: 100 },
+        })
+      ).response.status,
+      200,
+    );
+    await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { afterHoursReturnInstructions: null },
+    });
+    assert.equal((await post()).response.status, 409);
+    await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { afterHoursReturnInstructions: 'Use the marked return bay and key box.' },
+    });
+    assert.equal((await post(fixture.customer, { notes: 'x'.repeat(2001) })).response.status, 400);
+    const reports = await Promise.all([post(), post()]);
+    for (const report of reports) assert.equal(report.response.status, 200);
+    const report = getObject(reports[0]?.body);
+    assert.equal(
+      report.afterHoursReturnReportedAt,
+      getObject(reports[1]?.body).afterHoursReturnReportedAt,
+    );
+    assert.equal(report.afterHoursReturnNotes, 'Keys deposited');
+    assert.equal(
+      report.afterHoursReturnInstructionsSnapshot,
+      'Use the marked return bay and key box.',
+    );
+    assert.equal(report.status, 'CONFIRMED');
+    assert.equal(report.returnAt, null);
+    assert.equal(
+      (await dataSource.getRepository(Vehicle).findOneByOrFail({ id: fixture.vehicleId })).status,
+      VehicleStatus.RENTED,
+    );
+    assert.equal(
+      await dataSource
+        .getRepository(AuditLog)
+        .countBy({ entityId: fixture.reservationId, action: 'report_after_hours_return' }),
+      1,
+    );
+    assert.equal(
+      (
+        await request(`${path}/change-quote`, {
+          method: 'POST',
+          cookie: fixture.customer,
+          body: { startAt: report.startAt, endAt: new Date(Date.now() + 172800000).toISOString() },
+        })
+      ).response.status,
+      409,
+    );
+    await request('/branches/Rental%20start', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { afterHoursReturnInstructions: null, isActive: false },
+    });
+    assert.equal(
+      (await request(`${path}/return-branch`, { cookie: fixture.customer })).response.status,
+      200,
+    );
+    const returned = await request(`/reservations/admin/${fixture.reservationId}/return`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 150 },
+    });
+    assert.equal(returned.response.status, 200);
+    assert.equal(getObject(returned.body).status, 'COMPLETED');
+    assert.equal(
+      getObject(returned.body).afterHoursReturnReportedAt,
+      report.afterHoursReturnReportedAt,
+    );
+    assert.equal(
+      (await dataSource.getRepository(Vehicle).findOneByOrFail({ id: fixture.vehicleId })).status,
+      VehicleStatus.AVAILABLE,
+    );
+    assert.equal((await post()).response.status, 200);
   });
 
   it('rolls back pickup, vehicle history and audit together when a nested service fails', async (t) => {
@@ -1489,7 +1590,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const saved = await request('/branches/Rental%20start', {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { openingHours: hours, timeZone: 'Europe/Prague' },
+      body: { openingHours: hours, timeZone: 'Europe/Prague', afterHoursReturnInstructions: null },
     });
     assert.equal(saved.response.status, 200);
     assert.deepEqual(getObject(saved.body).openingHours, hours);
@@ -1544,7 +1645,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const closedDestination = await request('/branches/Rental%20destination', {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { openingHours: [] },
+      body: { openingHours: [], afterHoursReturnInstructions: null },
     });
     assert.equal(closedDestination.response.status, 200);
     assert.equal(
@@ -1653,7 +1754,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const closed = await request('/branches/Rental%20start', {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { openingHours: [] },
+      body: { openingHours: [], afterHoursReturnInstructions: null },
     });
     assert.equal(closed.response.status, 200);
     const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
@@ -1667,5 +1768,104 @@ describe('authenticated rental lifecycle e2e', () => {
         .pickupAt,
       null,
     );
+  });
+  it('reads paginated fleet occupancy, full-map filters and customer views from PostgreSQL', async () => {
+    const fixture = await createRentalFixture();
+    const reservation = await dataSource
+      .getRepository(Reservation)
+      .findOneByOrFail({ id: fixture.reservationId });
+    const params = new URLSearchParams({
+      startAt: new Date(reservation.startAt.getTime() - 60000).toISOString(),
+      endAt: reservation.endAt.toISOString(),
+      query: 'octavia',
+      limit: '1',
+    });
+    const calendar = await request(`/fleet/calendar?${params}`, { cookie: fixture.admin });
+    assert.equal(calendar.response.status, 200);
+    const calendarBody = getObject(calendar.body);
+    assert.equal(getArray(calendar.body).length, 1);
+    assert.ok(Array.isArray(calendarBody.events));
+    assert.equal(getObject(calendarBody.events[0]).reservationId, fixture.reservationId);
+    assert.equal(
+      (await request(`/fleet/calendar?${params}`, { cookie: fixture.customer })).response.status,
+      403,
+    );
+    assert.equal(
+      (await request(`/fleet/map?query=NEW-0001`, { cookie: fixture.admin })).response.status,
+      200,
+    );
+    const upcoming = await request('/reservations?view=upcoming', { cookie: fixture.customer });
+    assert.equal(getArray(upcoming.body).length, 1);
+    assert.equal(
+      getArray((await request('/reservations?view=history', { cookie: fixture.customer })).body)
+        .length,
+      0,
+    );
+    const invalid = await request(
+      '/fleet/calendar?startAt=2026-01-01T00:00:00Z&endAt=2027-01-01T00:00:00Z',
+      { cookie: fixture.admin },
+    );
+    assert.equal(invalid.response.status, 400);
+    const dashboard = await request('/admin/dashboard', { cookie: fixture.admin });
+    assert.equal(dashboard.response.status, 200);
+    assert.equal(getObject(dashboard.body).unpaidReservations, 1);
+  });
+
+  it('rolls back the entire simulated payment on failure and computes refund balances on the server', async () => {
+    const fixture = await createRentalFixture();
+    assert.ok(app);
+    const repository = app.get(PaymentsRepository);
+    const save = repository.save.bind(repository);
+    repository.save = async () => {
+      throw new Error('Simulated status write failure');
+    };
+    try {
+      const failed = await request('/payments/simulated', {
+        method: 'POST',
+        cookie: fixture.admin,
+        body: {
+          reservationId: fixture.reservationId,
+          amount: 1000,
+          kind: 'RENTAL',
+          method: 'SIMULATED',
+        },
+      });
+      assert.equal(failed.response.status, 500);
+      assert.equal(await repository.count(fixture.reservationId), 0);
+    } finally {
+      repository.save = save;
+    }
+    const paid = await request('/payments/simulated', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        reservationId: fixture.reservationId,
+        amount: 1000,
+        kind: 'RENTAL',
+        method: 'SIMULATED',
+      },
+    });
+    assert.equal(paid.response.status, 201);
+    const id = getObject(paid.body).id;
+    assert.equal(typeof id, 'string');
+    assert.equal(getObject(paid.body).status, 'PAID');
+    const refunded = await request(`/payments/${String(id)}/refunds`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { amount: 250 },
+    });
+    assert.equal(refunded.response.status, 201);
+    const balance = await request(`/payments/${String(id)}/refundable`, { cookie: fixture.admin });
+    assert.equal(getObject(balance.body).remainingAmount, 750);
+    assert.equal(
+      (await request(`/payments/${String(id)}/refundable`, { cookie: fixture.customer })).response
+        .status,
+      403,
+    );
+    const audit = await request('/admin/audit?action=create_payment', { cookie: fixture.admin });
+    const entries = getObject(audit.body).items;
+    assert.ok(Array.isArray(entries));
+    assert.equal(entries.length, 1);
+    assert.equal(getObject(entries[0]).actorName, 'Rental Admin');
   });
 });

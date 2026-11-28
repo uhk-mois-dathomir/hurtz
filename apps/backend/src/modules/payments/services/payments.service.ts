@@ -15,8 +15,9 @@ import {
 } from '../../reservations/services/reservations.service';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { PaymentResponseDto } from '../dto/payment-response.dto';
+import { RefundablePaymentResponseDto } from '../dto/refundable-payment-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
-import { Payment, PaymentKind, PaymentStatus } from '../entities/payment.entity';
+import { Payment, PaymentKind, PaymentMethod, PaymentStatus } from '../entities/payment.entity';
 import { PaymentsRepository } from '../repositories/payments.repository';
 
 const PAYMENT_INVALID_AMOUNT_ERROR = {
@@ -88,6 +89,29 @@ export class PaymentsService {
       await this.reservations.getByCustomerId(reservationId, user.id);
     }
     return this.readStatement(reservationId);
+  }
+
+  async refundable(id: string): Promise<RefundablePaymentResponseDto> {
+    const payment = await this.findPaymentOrThrow(id);
+    const refunded = await this.payments.refundedAmount(id);
+    return {
+      paymentId: id,
+      currency: payment.currency,
+      remainingAmount:
+        payment.kind === PaymentKind.RENTAL && payment.status === PaymentStatus.PAID
+          ? fromMoneyCents(Math.max(0, toMoneyCents(payment.amount) - toMoneyCents(refunded)))
+          : 0,
+    };
+  }
+
+  /** A failed status update rolls back the created payment and both audit entries. */
+  @Transactional()
+  async recordSimulated(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
+    const payment = await this.create(
+      { ...input, kind: PaymentKind.RENTAL, method: PaymentMethod.SIMULATED },
+      actorUserId,
+    );
+    return this.setStatus(payment.id, PaymentStatus.PAID, actorUserId);
   }
 
   async create(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {

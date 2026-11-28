@@ -179,6 +179,7 @@ export class ReservationChangeService {
     if (
       reservation.status !== ReservationStatus.CONFIRMED ||
       reservation.returnAt !== null ||
+      reservation.afterHoursReturnReportedAt != null ||
       now >= reservation.endAt ||
       (!isPickedUp && now >= reservation.startAt)
     ) {

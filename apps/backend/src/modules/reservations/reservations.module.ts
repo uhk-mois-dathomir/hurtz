@@ -1,3 +1,4 @@
+import { AfterHoursReturnsService } from './services/after-hours-returns.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -29,6 +30,7 @@ import { VehicleBlocksService } from './services/vehicle-blocks.service';
   ],
   controllers: [ReservationsController],
   providers: [
+    AfterHoursReturnsService,
     ReservationsRepository,
     VehicleBlocksRepository,
     ReservationQuoteService,
@@ -38,6 +40,7 @@ import { VehicleBlocksService } from './services/vehicle-blocks.service';
     ReservationsService,
   ],
   exports: [
+    AfterHoursReturnsService,
     ReservationsService,
     ReservationQuoteService,
     ReservationChangeService,

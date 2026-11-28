@@ -97,6 +97,7 @@ export function ChangeReservationDatesForm({
 
   return (
     <form
+      noValidate
       className="wa-stack wa-gap-m"
       onSubmit={(event) => {
         void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
@@ -158,7 +159,7 @@ export function ChangeReservationDatesForm({
           </p>
           <div className="wa-cluster wa-gap-s">
             <button
-              className="wa-brand wa-filled"
+              className="wa-brand wa-accent"
               type="button"
               disabled={confirmMutation.isPending}
               onClick={() => confirmMutation.mutate(quote)}

@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
@@ -63,7 +64,7 @@ export function AdminReservationsPage() {
   });
 
   const reservationsQuery = useQuery({
-    queryKey: ['admin-reservations', filters],
+    queryKey: [queryKeys.adminReservations, filters],
     queryFn: () => getAdminReservations({ ...filters, limit: ADMIN_PAGE_SIZE }),
   });
   const page = reservationsQuery.data;
@@ -80,6 +81,7 @@ export function AdminReservationsPage() {
 
       <wa-card>
         <form
+          noValidate
           className="filter-form"
           onSubmit={(event) => {
             void form.handleSubmit((value) => setFilters({ ...toFilters(value), page: 1 }))(event);
@@ -88,7 +90,7 @@ export function AdminReservationsPage() {
           <div className="filter-grid">
             <label>
               {tr('Search')}
-              <input placeholder="Customer, e-mail or vehicle" {...form.register('query')} />
+              <input placeholder={tr('Customer, e-mail or vehicle')} {...form.register('query')} />
             </label>
             <label>
               {tr('Status')}
@@ -112,7 +114,7 @@ export function AdminReservationsPage() {
               </span>
             </label>
           </div>
-          <button className="wa-brand wa-filled" type="submit">
+          <button className="wa-brand wa-accent" type="submit">
             <wa-icon name="filter"></wa-icon>
             <span>{tr('Apply filters')}</span>
           </button>
@@ -134,7 +136,7 @@ export function AdminReservationsPage() {
                   <th>{tr('Rental')}</th>
                   <th>{tr('Status')}</th>
                   <th>{tr('Price')}</th>
-                  <th aria-label="Actions" />
+                  <th aria-label={tr('Actions')} />
                 </tr>
               </thead>
               <tbody>

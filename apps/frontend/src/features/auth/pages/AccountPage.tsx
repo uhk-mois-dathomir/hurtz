@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -27,7 +28,7 @@ export function AccountPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const userQuery = useQuery({
-    queryKey: ['auth-user'],
+    queryKey: [queryKeys.authUser],
     queryFn: getCurrentUser,
     retry: false,
   });
@@ -110,80 +111,87 @@ export function AccountPage() {
   }
 
   return (
-    <wa-card className="auth-card">
-      <div slot="header">
-        <h1>{tr(mode === 'login' ? 'Sign in' : 'Create an account')}</h1>
-        <p className="muted">
-          {tr('An account is required to book a car and manage your reservations.')}
-        </p>
-      </div>
-      <form
-        className="wa-stack wa-gap-m"
-        onSubmit={(event) => {
-          event.preventDefault();
-          signInMutation.mutate();
-        }}
-      >
-        {mode === 'register' && (
+    <div className="auth-layout">
+      <section className="auth-visual">
+        <h2>{tr('Your next journey starts here.')}</h2>
+        <p>{tr('Everything in one place')}</p>
+      </section>
+      <wa-card className="auth-card">
+        <div slot="header">
+          <h1>{tr(mode === 'login' ? 'Sign in' : 'Create an account')}</h1>
+          <p className="muted">
+            {tr('An account is required to book a car and manage your reservations.')}
+          </p>
+        </div>
+        <form
+          noValidate
+          className="wa-stack wa-gap-m"
+          onSubmit={(event) => {
+            event.preventDefault();
+            signInMutation.mutate();
+          }}
+        >
+          {mode === 'register' && (
+            <label>
+              {tr('Full name')}
+              <input
+                value={fullName}
+                minLength={2}
+                maxLength={120}
+                required
+                autoComplete="name"
+                onChange={(event) => setFullName(event.target.value)}
+              />
+              <span className="field-error">{tr(messageFor('fullName') ?? '')}</span>
+            </label>
+          )}
           <label>
-            {tr('Full name')}
+            E-mail
             <input
-              value={fullName}
-              minLength={2}
-              maxLength={120}
+              type="email"
+              value={email}
               required
-              autoComplete="name"
-              onChange={(event) => setFullName(event.target.value)}
+              autoComplete="email"
+              onChange={(event) => setEmail(event.target.value)}
             />
-            <span className="field-error">{tr(messageFor('fullName') ?? '')}</span>
+            <span className="field-error">{tr(messageFor('email') ?? '')}</span>
           </label>
-        )}
-        <label>
-          E-mail
-          <input
-            type="email"
-            value={email}
-            required
-            autoComplete="email"
-            onChange={(event) => setEmail(event.target.value)}
-          />
-          <span className="field-error">{tr(messageFor('email') ?? '')}</span>
-        </label>
-        <label>
-          {tr('Password')}
-          <input
-            type="password"
-            value={password}
-            minLength={10}
-            maxLength={128}
-            required
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-          <span className="field-error">{tr(messageFor('password') ?? '')}</span>
-        </label>
-        {summary !== null && (
-          <wa-callout variant="danger" role="alert">
-            <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-            {summary}
-          </wa-callout>
-        )}
-        <button type="submit" className="wa-brand wa-filled" disabled={signInMutation.isPending}>
-          <wa-icon name="right-to-bracket"></wa-icon>
-          <span>{tr(mode === 'login' ? 'Sign in' : 'Register')}</span>
+          <label>
+            {tr('Password')}
+            <input
+              type="password"
+              value={password}
+              minLength={10}
+              maxLength={128}
+              required
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <span className="field-error">{tr(messageFor('password') ?? '')}</span>
+          </label>
+          {summary !== null && (
+            <wa-callout variant="danger" role="alert">
+              <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+              {summary}
+            </wa-callout>
+          )}
+          <button type="submit" className="wa-brand wa-accent" disabled={signInMutation.isPending}>
+            <wa-icon name="right-to-bracket"></wa-icon>
+            <span>{tr(mode === 'login' ? 'Sign in' : 'Register')}</span>
+          </button>
+        </form>
+        <button
+          slot="footer"
+          type="button"
+          className="wa-neutral wa-plain"
+          onClick={() => {
+            setMode(mode === 'login' ? 'register' : 'login');
+            signInMutation.reset();
+          }}
+        >
+          {tr(mode === 'login' ? 'Create new account' : 'Already have an account? Sign in')}
         </button>
-      </form>
-      <button
-        slot="footer"
-        type="button"
-        className="wa-neutral wa-plain"
-        onClick={() => {
-          setMode(mode === 'login' ? 'register' : 'login');
-          signInMutation.reset();
-        }}
-      >
-        {tr(mode === 'login' ? 'Create new account' : 'Already have an account? Sign in')}
-      </button>
-    </wa-card>
+      </wa-card>
+    </div>
   );
 }

@@ -73,7 +73,11 @@ export function CreateFleetVehicleForm({
   onCreate,
 }: CreateFleetVehicleFormProps) {
   const tr = useT();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<unknown>(null);
+  const errorMessage = summarizeServerError(
+    submissionError,
+    splitServerFieldErrors(submissionError, SERVER_FIELDS),
+  );
   const form = useForm<CreateVehicleFormValues>({
     resolver: zodResolver(createVehicleSchema),
     defaultValues: {
@@ -93,7 +97,7 @@ export function CreateFleetVehicleForm({
   });
 
   const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
+    setSubmissionError(null);
     try {
       await onCreate({
         registrationPlate: values.registrationPlate.trim(),
@@ -112,17 +116,18 @@ export function CreateFleetVehicleForm({
       });
       form.reset();
     } catch (error: unknown) {
-      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS, 'en');
       for (const field of assigned.fields) {
         form.setError(field.name, { type: 'server', message: field.message });
       }
-      setErrorMessage(summarizeServerError(error, assigned));
+      setSubmissionError(error);
     }
   });
 
   return (
     <wa-card>
       <form
+        noValidate
         className="wa-stack wa-gap-m"
         onSubmit={(event) => {
           void submit(event);
@@ -244,7 +249,7 @@ export function CreateFleetVehicleForm({
             {errorMessage}
           </wa-callout>
         )}
-        <button className="wa-brand wa-filled" type="submit" disabled={isPending}>
+        <button className="wa-brand wa-accent" type="submit" disabled={isPending}>
           <wa-icon name="plus"></wa-icon>
           <span>{tr(isPending ? 'Adding vehicle…' : 'Add vehicle')}</span>
         </button>

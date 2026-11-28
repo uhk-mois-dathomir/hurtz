@@ -47,7 +47,7 @@ export function ConfirmDialog({
       </div>
       <button
         slot="footer"
-        className="wa-brand wa-filled"
+        className="wa-brand wa-accent"
         type="button"
         autoFocus
         disabled={isPending}

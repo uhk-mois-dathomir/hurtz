@@ -4,6 +4,7 @@ import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
+import type { AuthService } from '../../auth/services/auth.service';
 import { AuditLogsQueryDto } from '../dto/audit-logs-query.dto';
 import type { AuditRepository } from '../repositories/audit.repository';
 import { AuditService } from '../services/audit.service';
@@ -46,7 +47,9 @@ describe('Audit log pagination and input validation', () => {
         return [];
       },
     } as unknown as AuditRepository;
-    const service = new AuditService(repository);
+    const service = new AuditService(repository, {
+      getUserIdentities: async () => [],
+    } as unknown as AuthService);
     await assert.rejects(
       () =>
         service.listPage({

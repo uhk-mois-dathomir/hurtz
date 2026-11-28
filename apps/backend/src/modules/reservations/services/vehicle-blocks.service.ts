@@ -1,3 +1,4 @@
+import { OccupancyEventDto } from '../dto/occupancy-event.dto';
 import { Transactional } from '@nestjs-cls/transactional';
 import {
   BadRequestException,
@@ -23,8 +24,32 @@ export class VehicleBlocksService {
     private readonly auditService: AuditService,
   ) {}
 
+  async getUpcoming(): Promise<VehicleBlockResponseDto[]> {
+    return (await this.vehicleBlocksRepository.listUpcoming(new Date())).map(
+      VehicleBlockResponseDto.fromEntity,
+    );
+  }
+
   findActiveMaintenanceVehicleIds(vehicleIds: readonly string[]): Promise<Set<string>> {
     return this.vehicleBlocksRepository.findActiveVehicleIds(vehicleIds, new Date());
+  }
+
+  async getOccupancy(
+    vehicleIds: readonly string[],
+    startAt: Date,
+    endAt: Date,
+  ): Promise<OccupancyEventDto[]> {
+    return (await this.vehicleBlocksRepository.listOverlapping(vehicleIds, startAt, endAt)).map(
+      (block) => ({
+        id: block.id,
+        vehicleId: block.vehicleId,
+        kind: 'MAINTENANCE',
+        label: block.reason,
+        startAt: block.startAt,
+        endAt: block.endAt,
+        reservationId: null,
+      }),
+    );
   }
 
   async getVehicleBlockForServiceRecord(

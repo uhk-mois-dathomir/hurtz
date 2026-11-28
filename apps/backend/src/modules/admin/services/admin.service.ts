@@ -1,3 +1,4 @@
+import { VehicleBlocksService } from '../../reservations/services/vehicle-blocks.service';
 import { Injectable } from '@nestjs/common';
 
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -9,14 +10,17 @@ export class AdminService {
   constructor(
     private readonly vehiclesService: VehiclesService,
     private readonly reservationsService: ReservationsService,
+    private readonly blocks: VehicleBlocksService,
   ) {}
 
   async getDashboard(): Promise<AdminDashboardResponseDto> {
-    const [fleet, reservations] = await Promise.all([
+    const [fleet, reservations, upcomingReturns, upcomingMaintenance] = await Promise.all([
       this.vehiclesService.getFleetStats(),
       this.reservationsService.getAdminStats(),
+      this.reservationsService.getUpcomingReturns(),
+      this.blocks.getUpcoming(),
     ]);
 
-    return { ...fleet, ...reservations };
+    return { ...fleet, ...reservations, upcomingReturns, upcomingMaintenance };
   }
 }

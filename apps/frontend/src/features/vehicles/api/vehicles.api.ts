@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
-import { PublicVehicleImagesControllerListResponse } from '../../../shared/api/generated/hurtz.zod';
+import {
+  PublicVehicleImagesControllerListResponse,
+  VehiclesControllerSummaryResponse,
+} from '../../../shared/api/generated/hurtz.zod';
 import {
   availabilityPageSchema,
   branchSchema,
@@ -85,4 +88,8 @@ export function getBranches(): Promise<string[]> {
 
 export function getBranchDetails(): Promise<Branch[]> {
   return apiFetch('/api/branches', z.array(branchSchema));
+}
+
+export function getCatalogueSummary() {
+  return apiFetch('/api/vehicles/summary', VehiclesControllerSummaryResponse);
 }

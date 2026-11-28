@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { mcpAuthMetadataRouter } from '@modelcontextprotocol/express';
 import { buildOAuthProtectedResourceMetadata } from '@modelcontextprotocol/server';
 import { ConflictException, type Logger, UnauthorizedException } from '@nestjs/common';
@@ -19,6 +20,7 @@ import {
 } from './services/oauth.service';
 import {
   oauthHtmlCsp,
+  renderOAuthErrorPage,
   renderOAuthConsentPage,
   renderOAuthRegistrationConflict,
   renderOAuthRegistrationPage,
@@ -55,6 +57,19 @@ export interface OAuthRoutesOptions {
 
 export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOptions): void {
   const { publicMcpUrl, oauthIssuer, authCookieSecure, oauth, authService, logger } = options;
+  const assetRoot = resolve(__dirname, '../../../../frontend/public');
+  for (const asset of [
+    'images/parking.webp',
+    'images/garage.webp',
+    'images/vintage.webp',
+    'fonts/inter-400.ttf',
+    'fonts/inter-600.ttf',
+    'fonts/barlow-condensed-700.ttf',
+  ]) {
+    expressApp.get('/oauth/assets/' + asset, (_request: Request, response: Response) => {
+      response.sendFile(asset, { root: assetRoot, dotfiles: 'deny', maxAge: '1d' });
+    });
+  }
   const resource = publicMcpUrl.replace(/\/$/, '');
   const issuer = oauthIssuer.replace(/\/$/, '');
   const authorizationMetadata = {
@@ -83,7 +98,36 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
     },
   );
 
-  const handleOAuthError = (error: unknown, response: Response): void => {
+  const handleOAuthError = (error: unknown, response: Response, request: Request): void => {
+    const htmlRoute =
+      ['/oauth/authorize', '/oauth/consent', '/oauth/continue', '/oauth/register-account'].includes(
+        request.path,
+      ) ||
+      (request.method === 'GET' && request.path === '/oauth/register');
+    if (htmlRoute && request.headers.accept?.includes('text/html')) {
+      if (!(error instanceof OAuthError) && !(error instanceof UnauthorizedException))
+        logger.error('OAuth flow failed', error instanceof Error ? error.stack : undefined);
+      setOAuthHtmlHeaders(response);
+      response
+        .status(
+          error instanceof OAuthError
+            ? error.status
+            : error instanceof UnauthorizedException
+              ? 401
+              : 500,
+        )
+        .send(
+          renderOAuthErrorPage(
+            getOAuthLanguage(request),
+            error instanceof UnauthorizedException
+              ? 'credentials'
+              : error instanceof OAuthError
+                ? 'request'
+                : 'server',
+          ),
+        );
+      return;
+    }
     if (error instanceof OAuthError) {
       response.status(error.status).json({ error: error.code }); // Standard OAuth error identifiers must remain unchanged.
     } else if (error instanceof UnauthorizedException) {
@@ -128,7 +172,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       const client = await oauth.register(request.body);
       response.status(201).json(client);
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
   expressApp.get('/oauth/authorize', async (request: Request, response: Response) => {
@@ -146,9 +190,31 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         }),
       );
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
+  expressApp.get('/oauth/consent', async (request: Request, response: Response) => {
+    try {
+      const ticket = request.query.ticket;
+      if (typeof ticket !== 'string' || !OAUTH_OPAQUE_TOKEN_PATTERN.test(ticket))
+        throw new OAuthError('invalid_request');
+      const pending = await oauth.getPendingAuthorization(ticket);
+      setOAuthHtmlHeaders(response, pending.redirectOrigin);
+      response.send(
+        renderOAuthConsentPage({
+          language: getOAuthLanguage(request),
+          pageUrl: request.originalUrl,
+          ticket,
+          clientName: pending.clientName,
+          scope: pending.scope,
+          accountEmail: (await findSessionUser(request))?.email ?? null,
+        }),
+      );
+    } catch (error: unknown) {
+      handleOAuthError(error, response, request);
+    }
+  });
+
   expressApp.get('/oauth/register', async (request: Request, response: Response) => {
     try {
       const ticket = request.query.ticket;
@@ -164,7 +230,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         }),
       );
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
 
@@ -208,7 +274,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
           }),
         );
       } else {
-        handleOAuthError(error, response);
+        handleOAuthError(error, response, request);
       }
     }
   });
@@ -234,7 +300,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
         }),
       );
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
 
@@ -264,7 +330,32 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       }
       response.redirect(303, redirect);
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      const input = oauthConsentSchema.safeParse(request.body);
+      if (error instanceof UnauthorizedException && input.success) {
+        try {
+          const pending = await oauth.getPendingAuthorization(input.data.ticket);
+          const language = getOAuthLanguage(request);
+          setOAuthHtmlHeaders(response, pending.redirectOrigin);
+          response.status(401).send(
+            renderOAuthConsentPage({
+              language,
+              pageUrl: '/oauth/consent?ticket=' + encodeURIComponent(input.data.ticket),
+              ticket: input.data.ticket,
+              clientName: pending.clientName,
+              scope: pending.scope,
+              accountEmail: null,
+              errorMessage:
+                language === 'cs'
+                  ? 'Přihlášení se nezdařilo. Zkontrolujte e-mail a heslo a zkuste to znovu.'
+                  : 'Sign-in failed. Check your email and password and try again.',
+            }),
+          );
+          return;
+        } catch {
+          /* An expired authorization falls back to the protocol error. */
+        }
+      }
+      handleOAuthError(error, response, request);
     }
   });
   expressApp.post('/oauth/token', oauth.createTokenHandler());
@@ -275,7 +366,7 @@ export function registerOAuthRoutes(expressApp: Express, options: OAuthRoutesOpt
       await oauth.revoke(parsed.data.client_id, parsed.data.token);
       response.status(200).send();
     } catch (error: unknown) {
-      handleOAuthError(error, response);
+      handleOAuthError(error, response, request);
     }
   });
 }

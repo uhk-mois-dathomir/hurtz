@@ -1,109 +1,64 @@
-import { moneyInput } from '../../../shared/schemas/money-input';
+import { estimateRentalDays } from '../schemas/rental-estimate';
+import { queryKeys } from '../../../shared/api/query-keys';
 import { Pagination } from '../../../shared/components/Pagination';
 import { useT } from '../../../shared/i18n/translate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
-import { z } from 'zod';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { VehicleThumbnail } from '../components/VehicleThumbnail';
-import { defaultRentalInterval } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
+import { getBranchDetails, searchAvailableVehicles } from '../api/vehicles.api';
 import {
-  getBranches,
-  searchAvailableVehicles,
-  type AvailabilityFilters,
-} from '../api/vehicles.api';
+  readSearch,
+  readSearchPage,
+  searchParamsFor,
+  searchSchema,
+  toFilters,
+  type SearchForm,
+} from '../schemas/search-state';
 import { PageHeader } from '../../../shared/components/PageHeader';
 
 const RESULTS_PER_PAGE = 12;
 
-const searchSchema = z
-  .object({
-    startAt: z.string().min(1, 'Start date is required'),
-    endAt: z.string().min(1, 'End date is required'),
-    query: z.string().max(100),
-    category: z.enum(['', 'ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
-    transmission: z.enum(['', 'MANUAL', 'AUTOMATIC']),
-    fuelType: z.enum(['', 'PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
-    seats: z.string(),
-    maxDailyRate: z.union([z.literal(''), moneyInput(0, 'Enter a valid daily rate')]),
-    branch: z.string().max(120),
-  })
-  .superRefine((value, context) => {
-    if (new Date(value.endAt).getTime() <= new Date(value.startAt).getTime()) {
-      context.addIssue({
-        code: 'custom',
-        path: ['endAt'],
-        message: 'End must be after start',
-      });
-    }
-    if (value.seats !== '' && (!Number.isInteger(Number(value.seats)) || Number(value.seats) < 1)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['seats'],
-        message: 'Seats must be a positive integer',
-      });
-    }
-  });
-
-type SearchForm = z.infer<typeof searchSchema>;
-
-/**
- * Computed per mount, never at module load: a tab left open overnight must not
- * pre-fill yesterday's pick-up date.
- */
-function createDefaultValues(): SearchForm {
-  return {
-    ...defaultRentalInterval(),
-    query: '',
-    category: '',
-    transmission: '',
-    fuelType: '',
-    seats: '',
-    maxDailyRate: '',
-    branch: '',
-  };
-}
-
-function toFilters(form: SearchForm): AvailabilityFilters {
-  return {
-    startAt: new Date(form.startAt).toISOString(),
-    endAt: new Date(form.endAt).toISOString(),
-    query: form.query.trim() === '' ? undefined : form.query.trim(),
-    category: form.category === '' ? undefined : form.category,
-    transmission: form.transmission === '' ? undefined : form.transmission,
-    fuelType: form.fuelType === '' ? undefined : form.fuelType,
-    seats: form.seats === '' ? undefined : Number(form.seats),
-    maxDailyRate: form.maxDailyRate === '' ? undefined : Number(form.maxDailyRate),
-    branch: form.branch.trim() === '' ? undefined : form.branch.trim(),
-  };
-}
-
 export function VehicleSearchPage() {
+  const [params] = useSearchParams();
+  return <VehicleSearchContent key={params.toString()} params={params} />;
+}
+
+function VehicleSearchContent({ params }: { readonly params: URLSearchParams }) {
   const tr = useT();
-  const [defaultValues] = useState(createDefaultValues);
-  const [filters, setFilters] = useState<AvailabilityFilters>(() => toFilters(defaultValues));
+  const [, setParams] = useSearchParams();
+  const [defaultValues] = useState(() => readSearch(params));
+  const filters = { ...toFilters(defaultValues), page: readSearchPage(params) };
+  const setFilters = (value: typeof filters | ReturnType<typeof toFilters>) =>
+    setParams(searchParamsFor(value));
   const form = useForm<SearchForm>({
     resolver: zodResolver(searchSchema),
     defaultValues,
   });
 
   const branchesQuery = useQuery({
-    queryKey: ['vehicle-branches'],
-    queryFn: getBranches,
+    queryKey: [queryKeys.branches],
+    queryFn: getBranchDetails,
     staleTime: 5 * 60_000,
   });
 
   const vehiclesQuery = useQuery({
-    queryKey: ['vehicle-availability', filters],
+    queryKey: [queryKeys.vehicleAvailability, filters],
     queryFn: () => searchAvailableVehicles({ ...filters, limit: RESULTS_PER_PAGE }),
   });
   const vehicles = vehiclesQuery.data?.items;
+  const estimatedDays = new Map(
+    branchesQuery.data?.map((branch) => [
+      branch.name,
+      estimateRentalDays(filters.startAt, filters.endAt, branch.timeZone),
+    ]),
+  );
 
   const reserveSearch = new URLSearchParams({
     startAt: filters.startAt,
@@ -117,8 +72,9 @@ export function VehicleSearchPage() {
         description={tr('Search by dates, vehicle, category, fuel, transmission, seats and price.')}
       />
 
-      <wa-card>
+      <wa-card className="search-card">
         <form
+          noValidate
           className="filter-form"
           onSubmit={(event) => {
             void form.handleSubmit((value) => setFilters(toFilters(value)))(event);
@@ -139,19 +95,17 @@ export function VehicleSearchPage() {
             </label>
             <label>
               {tr('Branch')}
-              <input
-                list="vehicle-branches"
-                placeholder={tr('Any branch')}
-                {...form.register('branch')}
-              />
-              <datalist id="vehicle-branches">
+              <select {...form.register('branch')}>
+                <option value="">{tr('Any branch')}</option>
                 {branchesQuery.data?.map((branch) => (
-                  <option key={branch} value={branch} />
+                  <option key={branch.id} value={branch.name}>
+                    {branch.name}
+                  </option>
                 ))}
-              </datalist>
+              </select>
               <span className="field-error" />
             </label>
-            <button className="wa-brand wa-filled" type="submit">
+            <button className="wa-brand wa-accent" type="submit">
               <wa-icon name="magnifying-glass"></wa-icon>
               <span>{tr('Search cars')}</span>
             </button>
@@ -237,7 +191,7 @@ export function VehicleSearchPage() {
           <wa-card key={vehicle.id} className="vehicle-card">
             <Link
               slot="media"
-              to={`/vehicles/${vehicle.id}`}
+              to={`/vehicles/${vehicle.id}?${searchParamsFor(filters)}`}
               className="vehicle-photo-link"
               aria-label={`${vehicle.make} ${vehicle.model}`}
             >
@@ -273,15 +227,24 @@ export function VehicleSearchPage() {
               <span className="muted">{tr('/ day')}</span>
             </p>
 
+            {estimatedDays.get(vehicle.branchName) !== undefined && (
+              <p className="muted estimate">
+                {tr('Estimated rental total')}:{' '}
+                {formatMoney(
+                  vehicle.dailyRate * (estimatedDays.get(vehicle.branchName) ?? 1),
+                  vehicle.currency,
+                )}
+              </p>
+            )}
             <div slot="footer" className="vehicle-actions">
               <Link
                 className="wa-button wa-neutral wa-outlined wa-size-s"
-                to={`/vehicles/${vehicle.id}`}
+                to={`/vehicles/${vehicle.id}?${searchParamsFor(filters)}`}
               >
                 {tr('Details')}
               </Link>
               <Link
-                className="wa-button wa-brand wa-filled wa-size-s"
+                className="wa-button wa-brand wa-accent wa-size-s"
                 to={`/reserve/${vehicle.id}?${reserveSearch}`}
               >
                 {tr('Reserve')}

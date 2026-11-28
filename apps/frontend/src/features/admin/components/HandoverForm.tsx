@@ -60,18 +60,22 @@ export function HandoverForm({
   onSubmit,
 }: HandoverFormProps) {
   const tr = useT();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<unknown>(null);
+  const errorMessage = summarizeServerError(
+    submissionError,
+    splitServerFieldErrors(submissionError, SERVER_FIELDS),
+  );
   const form = useForm<HandoverFormValues>({
     resolver: zodResolver(handoverSchema),
     defaultValues: { odometerKm: String(odometerHint), fuelPercent: '', conditionNotes: '' },
   });
 
   const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
+    setSubmissionError(null);
     if (minimumOdometerKm !== undefined && Number(values.odometerKm) < minimumOdometerKm) {
       form.setError('odometerKm', {
         type: 'validate',
-        message: `Cannot be lower than the pick-up reading (${minimumOdometerKm.toLocaleString('cs-CZ')} km)`,
+        message: 'Cannot be lower than the pick-up reading',
       });
       return;
     }
@@ -83,16 +87,17 @@ export function HandoverForm({
       });
       form.reset({ odometerKm: values.odometerKm, fuelPercent: '', conditionNotes: '' });
     } catch (error: unknown) {
-      const assigned = splitServerFieldErrors(error, SERVER_FIELDS);
+      const assigned = splitServerFieldErrors(error, SERVER_FIELDS, 'en');
       for (const field of assigned.fields) {
         form.setError(field.name, { type: 'server', message: field.message });
       }
-      setErrorMessage(summarizeServerError(error, assigned));
+      setSubmissionError(error);
     }
   });
 
   return (
     <form
+      noValidate
       className="wa-stack wa-gap-m"
       onSubmit={(event) => {
         void submit(event);
@@ -135,7 +140,7 @@ export function HandoverForm({
           {errorMessage}
         </wa-callout>
       )}
-      <button className="wa-brand wa-filled" type="submit" disabled={form.formState.isSubmitting}>
+      <button className="wa-brand wa-accent" type="submit" disabled={form.formState.isSubmitting}>
         <wa-icon name="key"></wa-icon>
         <span>{form.formState.isSubmitting ? tr('Saving…') : submitLabel}</span>
       </button>

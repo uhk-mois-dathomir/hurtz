@@ -5,11 +5,14 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setLanguage } from '../../../shared/i18n/language-store';
-import { getBranches, searchAvailableVehicles } from '../api/vehicles.api';
+import { getBranchDetails, searchAvailableVehicles } from '../api/vehicles.api';
 import { VehicleSearchPage } from './VehicleSearchPage';
 import { changePage, currentPage } from '../../../test/pagination';
 
-vi.mock('../api/vehicles.api', () => ({ getBranches: vi.fn(), searchAvailableVehicles: vi.fn() }));
+vi.mock('../api/vehicles.api', () => ({
+  getBranchDetails: vi.fn(),
+  searchAvailableVehicles: vi.fn(),
+}));
 afterEach(() => {
   setLanguage('cs');
   vi.unstubAllGlobals();
@@ -19,7 +22,7 @@ afterEach(() => {
 it('requests subsequent pages and resets pagination on a submitted search', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   setLanguage('en');
-  vi.mocked(getBranches).mockResolvedValue([]);
+  vi.mocked(getBranchDetails).mockResolvedValue([]);
   vi.mocked(searchAvailableVehicles).mockImplementation((filters) =>
     Promise.resolve({
       items: [],

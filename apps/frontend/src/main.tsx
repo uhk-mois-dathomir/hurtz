@@ -3,10 +3,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
+import { ApplicationErrorBoundary } from './shared/components/ApplicationErrorBoundary';
 import { App } from './app/App';
 import './shared/webawesome/webawesome';
 import { synchronizeSessionTabs } from './shared/auth/session-sync';
 import { currentLanguage, persistLanguage } from './shared/i18n/language-store';
+import './theme.css';
 import './styles.css';
 
 persistLanguage(currentLanguage());
@@ -32,7 +34,9 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <ApplicationErrorBoundary>
+          <App />
+        </ApplicationErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

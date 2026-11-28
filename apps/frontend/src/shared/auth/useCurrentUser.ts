@@ -1,10 +1,11 @@
+import { queryKeys } from '../api/query-keys';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import { getCurrentUser } from '../../features/auth/api/auth.api';
 import { ApiError } from '../api/http';
 import type { AuthUser } from '../api/types';
 
-export const CURRENT_USER_QUERY_KEY = ['auth-user'] as const;
+export const CURRENT_USER_QUERY_KEY = [queryKeys.authUser] as const;
 
 /**
  * The session cookie is httpOnly, so the server is the only source of truth about

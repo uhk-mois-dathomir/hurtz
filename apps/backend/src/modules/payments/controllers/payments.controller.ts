@@ -22,6 +22,7 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
+import { RefundablePaymentResponseDto } from '../dto/refundable-payment-response.dto';
 import { PaymentResponseDto } from '../dto/payment-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import { RefundPaymentDto } from '../dto/refund-payment.dto';
@@ -52,6 +53,23 @@ export class PaymentsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaymentStatementDto> {
     return this.payments.statement(id, user);
+  }
+
+  @Get(':id/refundable')
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: RefundablePaymentResponseDto })
+  refundable(@Param('id', ParseUUIDPipe) id: string): Promise<RefundablePaymentResponseDto> {
+    return this.payments.refundable(id);
+  }
+
+  @Post('simulated')
+  @Roles(UserRole.ADMIN)
+  @ApiCreatedResponse({ type: PaymentResponseDto })
+  recordSimulated(
+    @Body() input: CreatePaymentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<PaymentResponseDto> {
+    return this.payments.recordSimulated(input, user.id);
   }
 
   @Post()

@@ -1,3 +1,4 @@
+import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -23,7 +24,7 @@ export function AdminOverdueRentalsPage() {
   const tr = useT();
   const [page, setPage] = useState(1);
   const overdueQuery = useQuery({
-    queryKey: ['admin-overdue-rentals', page],
+    queryKey: [queryKeys.adminOverdueRentals, page],
     queryFn: () => getOverdueRentals({ page, limit: OVERDUE_PAGE_SIZE }),
   });
   const overduePage = overdueQuery.data;
@@ -60,7 +61,7 @@ export function AdminOverdueRentalsPage() {
                     <th>{tr('Due back')}</th>
                     <th>{tr('Overdue by')}</th>
                     <th>{tr('Picked up')}</th>
-                    <th aria-label="Actions" />
+                    <th aria-label={tr('Actions')} />
                   </tr>
                 </thead>
                 <tbody>
@@ -76,7 +77,14 @@ export function AdminOverdueRentalsPage() {
                         </strong>
                         <span className="cell-sub">{reservation.returnBranchNameSnapshot}</span>
                       </td>
-                      <td>{formatDateTime(reservation.endAt)}</td>
+                      <td>
+                        {formatDateTime(reservation.endAt)}
+                        {reservation.afterHoursReturnReportedAt && (
+                          <span className="cell-sub">
+                            {tr('Drop-off reported · awaiting inspection')}
+                          </span>
+                        )}
+                      </td>
                       <td>
                         <wa-tag variant="danger" appearance="filled" size="s" pill>
                           {describeDelay(reservation.endAt, now)}

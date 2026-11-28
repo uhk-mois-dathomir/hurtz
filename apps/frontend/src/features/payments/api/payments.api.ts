@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { apiFetch } from '../../../shared/api/http';
 import {
   PaymentsControllerCreateBody,
+  PaymentsControllerRefundableResponse,
   PaymentsControllerListResponse,
   PaymentsControllerRefundBody,
   PaymentsControllerSetStatusBody,
@@ -29,17 +30,6 @@ export function getReservationPayments(reservationId: string, page = 1): Promise
   );
 }
 
-/** Refund limits must include refunds outside the currently displayed page. */
-export async function getAllReservationPayments(reservationId: string): Promise<Payment[]> {
-  const payments: Payment[] = [];
-  for (let page = 1; page <= 10_000; page += 1) {
-    const result = await getReservationPayments(reservationId, page);
-    payments.push(...result.items);
-    if (!result.hasMore) return payments;
-  }
-  throw new Error('Payment history is too large to calculate a refund.');
-}
-
 export function getReservationStatement(reservationId: string): Promise<PaymentStatement> {
   return apiFetch(reservationPath(reservationId) + '/statement', paymentStatementSchema);
 }
@@ -60,6 +50,19 @@ export function setPaymentStatus(id: string, input: PaymentStatusInput): Promise
 
 export function refundPayment(id: string, input: RefundInput): Promise<Payment> {
   return apiFetch('/api/payments/' + encodeURIComponent(id) + '/refunds', paymentSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function getRefundablePayment(id: string) {
+  return apiFetch(
+    `/api/payments/${encodeURIComponent(id)}/refundable`,
+    PaymentsControllerRefundableResponse,
+  );
+}
+export function recordSimulatedPayment(input: CreatePaymentInput): Promise<Payment> {
+  return apiFetch('/api/payments/simulated', paymentSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });

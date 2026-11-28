@@ -59,6 +59,9 @@ it('refreshes the captured driver licence and cached fleet state after pickup', 
     status: 'CONFIRMED',
     cancelledAt: null,
     cancellationReason: null,
+    afterHoursReturnReportedAt: null,
+    afterHoursReturnNotes: null,
+    afterHoursReturnInstructionsSnapshot: null,
     pickupAt: null,
     pickupOdometerKm: null,
     pickupFuelPercent: null,
@@ -122,6 +125,9 @@ it('refreshes the captured driver licence and cached fleet state after pickup', 
     expect(client.getQueryState(['fleet-vehicle', 'vehicle'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['fleet-vehicle-history', 'vehicle', 1])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['vehicle-availability'])?.isInvalidated).toBe(true);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(container.textContent).toContain('AB123456');
   } finally {
     await act(() => {

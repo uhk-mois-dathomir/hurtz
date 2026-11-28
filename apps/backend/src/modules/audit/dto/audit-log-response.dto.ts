@@ -9,6 +9,11 @@ export class AuditLogResponseDto {
   @ApiProperty({ format: 'uuid' })
   actorUserId!: string;
 
+  @ApiProperty({ type: String, nullable: true })
+  actorName!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  actorEmail!: string | null;
+
   source!: AuditSource;
 
   action!: string;
@@ -26,6 +31,8 @@ export class AuditLogResponseDto {
     return {
       id: entity.id,
       actorUserId: entity.actorUserId,
+      actorName: null,
+      actorEmail: null,
       source: entity.source,
       action: entity.action,
       entityType: entity.entityType,
