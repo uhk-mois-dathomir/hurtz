@@ -2,11 +2,11 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { UnauthorizedException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 
-import { UserRole } from '../entities/user.entity';
+import { AccountStatus, UserRole } from '../entities/user.entity';
 import { AuthSessionsRepository } from '../repositories/auth-sessions.repository';
 import { UsersRepository } from '../repositories/users.repository';
 import { hashPassword } from '../security/password-hash';
@@ -606,6 +606,104 @@ describe('credential revocation during login', () => {
         module.get(AuthService).login({ email: 'test@example.com', password: 'correct-password' }),
       UnauthorizedException,
     );
+    await module.close();
+  });
+
+  it('creates an offline PENDING customer without password and refuses login or OAuth credential version', async () => {
+    const stored: {
+      id: string;
+      fullName: string;
+      email: string;
+      passwordHash: string | null;
+      role: UserRole;
+      accountStatus: AccountStatus;
+      isActive: boolean;
+      authVersion: number;
+      createdAt: Date;
+    }[] = [];
+
+    const module = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: ConfigService, useValue: {} },
+        {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
+            transaction: async (run: (manager: object) => Promise<unknown>) => run({}),
+          }),
+        },
+        {
+          provide: UsersRepository,
+          useValue: {
+            findByEmail: async (email: string) => stored.find((u) => u.email === email) ?? null,
+            findById: async (id: string) => stored.find((u) => u.id === id) ?? null,
+            create: async (input: {
+              fullName: string;
+              email: string;
+              passwordHash: string | null;
+              role: UserRole;
+              accountStatus: AccountStatus;
+            }) => {
+              const user = {
+                id: '99999999-9999-4999-8999-999999999999',
+                ...input,
+                isActive: true,
+                authVersion: 0,
+                createdAt: new Date(),
+              };
+              stored.push(user);
+              return user;
+            },
+          },
+        },
+        {
+          provide: AuthSessionsRepository,
+          useValue: {
+            create: async () => {
+              throw new Error('Offline customer must never receive a login session');
+            },
+          },
+        },
+      ],
+    }).compile();
+
+    const service = module.get(AuthService);
+    const created = await service.createOfflineCustomer({
+      fullName: '  Walk In  ',
+      email: ' Walk.In@Example.com ',
+    });
+    assert.equal(created.email, 'walk.in@example.com');
+    assert.equal(created.accountStatus, AccountStatus.PENDING);
+
+    // Offline customer cannot sign in or obtain OAuth credential version.
+    await assert.rejects(
+      () => service.login({ email: 'walk.in@example.com', password: 'any-password' }),
+      UnauthorizedException,
+    );
+    assert.equal(await service.getActiveCredentialVersion(created.id), null);
+    // Active customer lookup for admin reservation/profile works, while token version check fails.
+    assert.notEqual(await service.findActiveUser(created.id), null);
+    assert.equal(await service.findActiveUser(created.id, 0), null);
+
+    // Duplicate customer email returns CUSTOMER_EMAIL_EXISTS; registration cannot hijack it.
+    await assert.rejects(
+      () =>
+        service.createOfflineCustomer({
+          fullName: 'Duplicate',
+          email: 'walk.in@example.com',
+        }),
+      ConflictException,
+    );
+    await assert.rejects(
+      () =>
+        service.register({
+          fullName: 'Hijack',
+          email: 'walk.in@example.com',
+          password: 'long-enough-password',
+        }),
+      ConflictException,
+    );
+
     await module.close();
   });
 });

@@ -104,11 +104,12 @@ export class ReservationChangeService {
   async changeForAdmin(
     actorUserId: string,
     input: ApprovedReservationChangeInput,
+    source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     return this.runChange(() =>
       this.applyChange(this.anyReservationLoader(), input, {
         actorUserId,
-        source: AuditSource.REST,
+        source,
       }),
     );
   }

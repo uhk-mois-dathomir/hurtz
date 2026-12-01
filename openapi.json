@@ -196,6 +196,49 @@
         "tags": [
           "customers"
         ]
+      },
+      "patch": {
+        "operationId": "CustomersController_updateProfile",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
       }
     },
     "/auth/register": {
@@ -1262,7 +1305,25 @@
       },
       "post": {
         "operationId": "ReservationsController_createForAdmin",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Unique client retry key, 1–128 printable ASCII characters. Matching retries return the original booking.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1450,6 +1511,41 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DriverVerificationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/pickup-readiness": {
+      "get": {
+        "operationId": "ReservationsController_getPickupReadiness",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickupReadinessResponseDto"
                 }
               }
             }
@@ -3756,7 +3852,7 @@
             "name": "query",
             "required": false,
             "in": "query",
-            "description": "Matches the customer name or e-mail.",
+            "description": "Matches the customer name, e-mail or phone number.",
             "schema": {
               "maxLength": 120,
               "type": "string"
@@ -3801,6 +3897,40 @@
                     "total",
                     "hasMore"
                   ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_createCustomer",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCustomerDetailDto"
                 }
               }
             }
@@ -5190,6 +5320,108 @@
         },
         "required": [
           "snapshot"
+        ]
+      },
+      "PickupBlockerCode": {
+        "type": "string",
+        "enum": [
+          "RESERVATION_STATUS",
+          "PICKUP_WINDOW",
+          "BRANCH_OPEN",
+          "VEHICLE_AVAILABLE",
+          "DRIVER_PROFILE"
+        ]
+      },
+      "PickupReadinessCheckDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickupBlockerCode"
+              }
+            ]
+          },
+          "reasonCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "isOk": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "isOk"
+        ]
+      },
+      "PickupPaymentInfoDto": {
+        "type": "object",
+        "properties": {
+          "paymentStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReservationPaymentStatus"
+              }
+            ]
+          },
+          "isPaid": {
+            "type": "boolean"
+          },
+          "remainingAmount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentStatus",
+          "isPaid",
+          "remainingAmount",
+          "currency"
+        ]
+      },
+      "PickupReadinessResponseDto": {
+        "type": "object",
+        "properties": {
+          "canPickup": {
+            "type": "boolean",
+            "description": "True only when every server-side hard blocker passes."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickupReadinessCheckDto"
+            }
+          },
+          "driverReadiness": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DriverReadinessResponseDto"
+              }
+            ]
+          },
+          "payment": {
+            "description": "Informative payment status; unpaid rent does not block vehicle hand-over.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickupPaymentInfoDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canPickup",
+          "checks",
+          "driverReadiness",
+          "payment"
         ]
       },
       "AdminReservationResponseDto": {
@@ -6753,12 +6985,28 @@
           "unpaidReservations"
         ]
       },
+      "AccountStatus": {
+        "type": "string",
+        "enum": [
+          "ENABLED",
+          "PENDING"
+        ],
+        "description": "ENABLED for online accounts, PENDING for walk-in/phone customers without login."
+      },
       "AdminCustomerListItemDto": {
         "type": "object",
         "properties": {
           "userId": {
             "type": "string",
             "format": "uuid"
+          },
+          "accountStatus": {
+            "description": "ENABLED for online accounts, PENDING for walk-in/phone customers without login.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              }
+            ]
           },
           "isProfileComplete": {
             "type": "boolean",
@@ -6796,6 +7044,7 @@
         },
         "required": [
           "userId",
+          "accountStatus",
           "isProfileComplete",
           "unpaidCount",
           "lastReservationAt",
@@ -6807,12 +7056,48 @@
           "reservationCount"
         ]
       },
+      "AdminCreateCustomerDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Jan Novak"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "example": "jan.novak@example.com"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "pattern": "^\\+?[0-9][0-9 ()-]{5,30}[0-9]$",
+            "example": "+420 777 123 456"
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "phone"
+        ]
+      },
       "AdminCustomerDetailDto": {
         "type": "object",
         "properties": {
           "userId": {
             "type": "string",
             "format": "uuid"
+          },
+          "accountStatus": {
+            "description": "ENABLED for online accounts, PENDING for walk-in/phone customers without login.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              }
+            ]
           },
           "isProfileComplete": {
             "type": "boolean",
@@ -6856,6 +7141,7 @@
         },
         "required": [
           "userId",
+          "accountStatus",
           "isProfileComplete",
           "unpaidCount",
           "lastReservationAt",

@@ -2,6 +2,8 @@ import type { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
 import {
+  AdminControllerCreateCustomerBody,
+  AdminControllerCreateCustomerResponse,
   AdminControllerGetCustomerResponse,
   AdminControllerListCustomersResponse,
   AdminControllerGetDashboardResponse,
@@ -88,6 +90,7 @@ const customerDetailSchema = AdminControllerGetCustomerResponse;
 
 export type AdminCustomer = z.infer<typeof customersPageSchema>['items'][number];
 export type AdminCustomerDetail = z.infer<typeof customerDetailSchema>;
+export type AdminCreateCustomerInput = z.infer<typeof AdminControllerCreateCustomerBody>;
 
 export interface CustomerQuery extends PageQuery {
   readonly query?: string;
@@ -104,4 +107,11 @@ export function getAdminCustomers(query: CustomerQuery = {}): Promise<Page<Admin
 
 export function getAdminCustomer(userId: string): Promise<AdminCustomerDetail> {
   return apiFetch(`/api/admin/customers/${encodeURIComponent(userId)}`, customerDetailSchema);
+}
+
+export function createAdminCustomer(input: AdminCreateCustomerInput): Promise<AdminCustomerDetail> {
+  return apiFetch('/api/admin/customers', AdminControllerCreateCustomerResponse, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }

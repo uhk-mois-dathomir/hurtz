@@ -99,3 +99,40 @@ it('does not hand the car over until the licence check is confirmed', async () =
     });
   }
 });
+
+it('uses isolated handover-checklist layout, electric battery label and respects server-side blocking', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const onSubmit = vi.fn(() => Promise.resolve());
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(() => {
+      root.render(
+        <HandoverForm
+          mode="pickup"
+          title="Hand over"
+          submitLabel="Confirm"
+          odometerHint={12000}
+          fuelType="ELECTRIC"
+          isBlocked
+          blockedMessage="Profile incomplete"
+          onSubmit={onSubmit}
+        />,
+      );
+      return Promise.resolve();
+    });
+    const form = container.querySelector('form')!;
+    expect(form.querySelector('fieldset.handover-checklist')).not.toBeNull();
+    expect(form.querySelector('fieldset.checkbox-grid')).toBeNull();
+    expect(form.querySelector('fieldset.handover-documents')).not.toBeNull();
+    expect(form.textContent).toContain('Stav nabití (%)');
+    expect(form.textContent).toContain('Profile incomplete');
+    await click(form.querySelector('input[name="documentsVerified"]'));
+    expect(form.querySelector('button[type="submit"]')?.hasAttribute('disabled')).toBe(true);
+  } finally {
+    await act(() => {
+      root.unmount();
+      return Promise.resolve();
+    });
+  }
+});

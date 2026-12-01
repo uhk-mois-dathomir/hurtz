@@ -17,6 +17,8 @@ import { BranchesService } from '../../branches/services/branches.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
 import { UserRole } from '../../auth/entities/user.entity';
+import { AfterHoursReturnsService } from '../../reservations/services/after-hours-returns.service';
+import { RentalLifecycleService } from '../../reservations/services/rental-lifecycle.service';
 import { ReservationChangeService } from '../../reservations/services/reservation-change.service';
 import { ReservationQuoteService } from '../../reservations/services/reservation-quote.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -53,6 +55,8 @@ async function setup(
     admin?: Record<string, unknown>;
     fleet?: Record<string, unknown>;
     images?: Record<string, unknown>;
+    lifecycle?: Record<string, unknown>;
+    afterHours?: Record<string, unknown>;
   } = {},
 ) {
   const moduleRef = await Test.createTestingModule({
@@ -69,6 +73,8 @@ async function setup(
       { provide: ReservationsService, useValue: reservations },
       { provide: ReservationQuoteService, useValue: reservations },
       { provide: ReservationChangeService, useValue: reservations },
+      { provide: RentalLifecycleService, useValue: options.lifecycle ?? {} },
+      { provide: AfterHoursReturnsService, useValue: options.afterHours ?? {} },
       { provide: BranchesService, useValue: options.branches ?? {} },
       { provide: VehiclesService, useValue: options.vehicles ?? {} },
       {
@@ -679,5 +685,108 @@ describe('administrator MCP tools', () => {
       ForbiddenException,
     );
     assert.equal(calls, 1);
+  });
+
+  it('delegates new admin customer, reservation, lifecycle and payment tools with AuditSource.MCP', async () => {
+    const calls: unknown[][] = [];
+    const customerId = '44444444-4444-4444-8444-444444444444';
+    const reservationId = '55555555-5555-4555-8555-555555555555';
+    const { service } = await setup(
+      {
+        createForAdmin: async (...args: unknown[]) => {
+          calls.push(['createForAdmin', ...args]);
+          return { id: reservationId };
+        },
+        cancelForAdmin: async (...args: unknown[]) => {
+          calls.push(['cancelForAdmin', ...args]);
+          return { id: reservationId, status: 'CANCELLED' };
+        },
+      },
+      {
+        auth: adminAuth,
+        admin: {
+          createCustomer: async (...args: unknown[]) => {
+            calls.push(['createCustomer', ...args]);
+            return { userId: customerId, accountStatus: 'PENDING' };
+          },
+        },
+        customers: {
+          updateProfile: async (...args: unknown[]) => {
+            calls.push(['updateProfile', ...args]);
+            return { userId: customerId, phone: '+420 777 111 222' };
+          },
+        },
+        lifecycle: {
+          pickupForAdmin: async (...args: unknown[]) => {
+            calls.push(['pickupForAdmin', ...args]);
+            return { id: reservationId };
+          },
+        },
+        payments: {
+          create: async (...args: unknown[]) => {
+            calls.push(['recordPayment', ...args]);
+            return { id: '66666666-6666-4666-8666-666666666666' };
+          },
+        },
+      },
+    );
+
+    await service.executeTool('admin_create_customer', {
+      fullName: 'Karel Novak',
+      email: 'karel@example.com',
+      phone: '+420 777 111 222',
+    });
+    await service.executeTool('admin_update_customer_profile', {
+      userId: customerId,
+      driverLicenseNumber: 'AB123456',
+    });
+    await service.executeTool('admin_create_reservation', {
+      customerUserId: customerId,
+      vehicleId,
+      startAt: period.startAt,
+      endAt: period.endAt,
+      quoteFingerprint: fingerprint,
+      quotedTotalPriceCents: 120000,
+      quotedCurrency: 'CZK',
+    });
+    await service.executeTool('admin_pickup_reservation', {
+      reservationId,
+      odometerKm: 42000,
+      documentsVerified: true,
+    });
+    await service.executeTool('admin_record_payment', {
+      reservationId,
+      amount: 1200,
+      method: 'CASH',
+    });
+    await service.executeTool('admin_cancel_reservation', {
+      reservationId,
+      reason: 'Customer called',
+    });
+
+    // Never allow CARD or SIMULATED in admin_record_payment.
+    await assert.rejects(() =>
+      service.executeTool('admin_record_payment', {
+        reservationId,
+        amount: 1200,
+        method: 'CARD',
+      }),
+    );
+    // Physical document verification is required for pickup.
+    await assert.rejects(() =>
+      service.executeTool('admin_pickup_reservation', {
+        reservationId,
+        odometerKm: 42000,
+        documentsVerified: false,
+      }),
+    );
+
+    assert.equal(calls.length, 6);
+    assert.equal(calls[0]?.at(-1), AuditSource.MCP);
+    assert.equal(calls[1]?.[3], AuditSource.MCP);
+    assert.equal(calls[2]?.at(-1), AuditSource.MCP);
+    assert.equal(calls[3]?.at(-1), AuditSource.MCP);
+    assert.equal(calls[4]?.at(-1), AuditSource.MCP);
+    assert.equal(calls[5]?.at(-1), AuditSource.MCP);
   });
 });

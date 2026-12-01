@@ -69,7 +69,7 @@ export async function findCustomerReservationForUpdateOrThrow(
   return reservation;
 }
 
-/** Records a REST administrator audit entry inside the active transaction when an actor is present. */
+/** Records an administrator audit entry inside the active transaction when an actor is present. */
 export async function recordOptionalAdminAudit(
   auditService: Pick<AuditService, 'record'>,
   actorUserId: string | undefined,
@@ -77,11 +77,12 @@ export async function recordOptionalAdminAudit(
   entityType: string,
   entityId: string,
   metadata: Record<string, unknown>,
+  source: AuditSource = AuditSource.REST,
 ): Promise<void> {
   if (actorUserId === undefined) return;
   await auditService.record({
     actorUserId,
-    source: AuditSource.REST,
+    source,
     action,
     entityType,
     entityId,

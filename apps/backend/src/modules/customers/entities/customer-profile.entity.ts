@@ -1,8 +1,9 @@
-import { Check, Column, Entity, ForeignKey, PrimaryColumn } from 'typeorm';
+import { Check, Column, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm';
 
 import type { DriverLicenseCategory } from '../types/driver-license-category';
 
 @Entity({ name: 'customer_profiles' })
+@Index('idx_customer_profiles_phone_trgm', { synchronize: false })
 @Check('chk_customer_birth_date', '"dateOfBirth" <= (CURRENT_TIMESTAMP AT TIME ZONE \'UTC\')::date')
 @Check(
   'chk_license_categories',

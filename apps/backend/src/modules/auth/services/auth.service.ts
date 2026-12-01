@@ -7,7 +7,7 @@ import { AuthUserResponseDto } from '../dto/auth-user-response.dto';
 import { ChangePasswordDto } from '../dto/change-password.dto';
 import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
-import { type User, UserRole } from '../entities/user.entity';
+import { AccountStatus, type User, UserRole } from '../entities/user.entity';
 import { AuthSessionsRepository } from '../repositories/auth-sessions.repository';
 import {
   UsersRepository,
@@ -45,6 +45,15 @@ function sessionRequiredException(): UnauthorizedException {
     message: 'Authentication is required',
     code: 'AUTH_SESSION_REQUIRED',
   });
+}
+
+function canUserSignIn(user: User): boolean {
+  if (typeof user.canSignIn === 'function') return user.canSignIn();
+  return (
+    user.isActive &&
+    (user.accountStatus ?? AccountStatus.ENABLED) === AccountStatus.ENABLED &&
+    user.passwordHash !== null
+  );
 }
 
 @Injectable()
@@ -88,7 +97,49 @@ export class AuthService {
 
   async getActiveCredentialVersion(userId: string): Promise<number | null> {
     const user = await this.usersRepository.findById(userId);
-    return user !== null && user.isActive ? user.authVersion : null;
+    return user !== null && canUserSignIn(user) ? user.authVersion : null;
+  }
+
+  /**
+   * Creates a customer record without online login credentials (walk-in or phone booking).
+   * Never issues a session or OAuth grant, and never matches or reassigns an ADMIN account.
+   */
+  async createOfflineCustomer(input: {
+    readonly fullName: string;
+    readonly email: string;
+  }): Promise<CustomerAccount> {
+    const email = input.email.trim().toLowerCase();
+    const existing = await this.usersRepository.findByEmail(email);
+    if (existing !== null) {
+      throw this.offlineCustomerEmailConflict(existing);
+    }
+
+    try {
+      const created = await this.usersRepository.create({
+        fullName: input.fullName.trim(),
+        email,
+        passwordHash: null,
+        role: UserRole.CUSTOMER,
+        accountStatus: AccountStatus.PENDING,
+      });
+      return {
+        id: created.id,
+        fullName: created.fullName,
+        email: created.email,
+        isActive: created.isActive,
+        accountStatus: created.accountStatus,
+        createdAt: created.createdAt,
+      };
+    } catch (error: unknown) {
+      if (isUniqueViolation(error)) {
+        const raced = await this.usersRepository.findByEmail(email);
+        if (raced !== null) {
+          throw this.offlineCustomerEmailConflict(raced);
+        }
+        throw emailExistsException();
+      }
+      throw error;
+    }
   }
 
   /** Administrator directory of customer accounts; never lists administrators. */
@@ -96,8 +147,8 @@ export class AuthService {
     return this.usersRepository.findCustomers(filter);
   }
 
-  countCustomerAccounts(query?: string): Promise<number> {
-    return this.usersRepository.countCustomers(query);
+  countCustomerAccounts(query?: string, matchingUserIds?: readonly string[]): Promise<number> {
+    return this.usersRepository.countCustomers(query, matchingUserIds);
   }
 
   findCustomerAccount(id: string): Promise<CustomerAccount | null> {
@@ -112,7 +163,8 @@ export class AuthService {
     if (
       user === null ||
       !user.isActive ||
-      (requiredAuthVersion !== undefined && user.authVersion !== requiredAuthVersion)
+      (requiredAuthVersion !== undefined &&
+        (!canUserSignIn(user) || user.authVersion !== requiredAuthVersion))
     ) {
       return null;
     }
@@ -129,7 +181,11 @@ export class AuthService {
     const tokenHash = hashSessionToken(sessionToken);
     const session = await this.sessionsRepository.findByTokenHash(tokenHash);
 
-    if (session === null || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) {
+    if (
+      session === null ||
+      session.expiresAt.getTime() <= Date.now() ||
+      !canUserSignIn(session.user)
+    ) {
       if (session !== null) {
         await this.sessionsRepository.deleteByTokenHash(tokenHash);
       }
@@ -144,7 +200,8 @@ export class AuthService {
     const user = await this.usersRepository.findByIdForUpdate(userId);
     if (
       user === null ||
-      !user.isActive ||
+      !canUserSignIn(user) ||
+      user.passwordHash === null ||
       !(await verifyPassword(dto.currentPassword, user.passwordHash))
     ) {
       throw new UnauthorizedException({
@@ -162,7 +219,7 @@ export class AuthService {
   @Transactional()
   async logoutAll(userId: string): Promise<void> {
     const user = await this.usersRepository.findByIdForUpdate(userId);
-    if (user === null || !user.isActive) {
+    if (user === null || !canUserSignIn(user)) {
       throw sessionRequiredException();
     }
     user.authVersion = (user.authVersion ?? 0) + 1;
@@ -179,9 +236,25 @@ export class AuthService {
     await this.sessionsRepository.deleteByTokenHash(hashSessionToken(sessionToken));
   }
 
+  private offlineCustomerEmailConflict(existing: User): ConflictException {
+    if (existing.role !== UserRole.CUSTOMER) {
+      return emailExistsException();
+    }
+    return new ConflictException({
+      message: 'A customer with this email already exists.',
+      code: 'CUSTOMER_EMAIL_EXISTS',
+      params: { existingUserId: existing.id },
+    });
+  }
+
   private async verifyEmailAndPassword(email: string, password: string): Promise<User> {
     const user = await this.usersRepository.findByEmail(email.trim().toLowerCase());
-    if (user === null || !user.isActive || !(await verifyPassword(password, user.passwordHash))) {
+    if (
+      user === null ||
+      !canUserSignIn(user) ||
+      user.passwordHash === null ||
+      !(await verifyPassword(password, user.passwordHash))
+    ) {
       throw invalidCredentialsException();
     }
     return user;
@@ -206,7 +279,7 @@ export class AuthService {
     const user = await this.usersRepository.findByIdForUpdate(candidate.id);
     if (
       user === null ||
-      !user.isActive ||
+      !canUserSignIn(user) ||
       user.passwordHash !== candidate.passwordHash ||
       user.authVersion !== candidate.authVersion
     ) {
@@ -226,6 +299,7 @@ export class AuthService {
       email,
       passwordHash,
       role: UserRole.CUSTOMER,
+      accountStatus: AccountStatus.ENABLED,
     });
 
     return this.createLoginResult(user);

@@ -22,6 +22,28 @@ export class CustomerProfilesRepository {
     return this.repository.findBy({ userId: In([...userIds]) });
   }
 
+  async findUserIdsByPhone(query: string): Promise<string[]> {
+    const trimmed = query.trim();
+    if (trimmed === '') return [];
+    const escaped = trimmed.replace(/[\\%_]/g, (character) => `\\${character}`);
+    const digitsOnly = trimmed.replace(/[^0-9+]/g, '');
+    const builder = this.repository
+      .createQueryBuilder('profile')
+      .select('profile.userId', 'userId')
+      .where('profile.phone IS NOT NULL');
+    if (digitsOnly.length >= 2) {
+      const escapedDigits = digitsOnly.replace(/[\\%_]/g, (character) => `\\${character}`);
+      builder.andWhere(
+        "(profile.phone ILIKE :pattern ESCAPE '\\' OR regexp_replace(profile.phone, '[^0-9+]', '', 'g') ILIKE :digitPattern ESCAPE '\\')",
+        { pattern: `%${escaped}%`, digitPattern: `%${escapedDigits}%` },
+      );
+    } else {
+      builder.andWhere("profile.phone ILIKE :pattern ESCAPE '\\'", { pattern: `%${escaped}%` });
+    }
+    const rows = await builder.getRawMany<{ userId: string }>();
+    return rows.map((row) => row.userId);
+  }
+
   async lock(userId: string): Promise<CustomerProfile> {
     const repository = this.repository;
     await repository.createQueryBuilder().insert().values({ userId }).orIgnore().execute();

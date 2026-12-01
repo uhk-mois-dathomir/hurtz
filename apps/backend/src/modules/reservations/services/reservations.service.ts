@@ -283,17 +283,21 @@ export class ReservationsService {
   async createForAdmin(
     input: AdminCreateReservationInput,
     actorUserId: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     const customer = await this.authService.findActiveUser(input.customerUserId);
     if (customer === null || customer.role !== UserRole.CUSTOMER) {
       throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
     }
-    return this.create({
-      ...input,
-      customerName: customer.fullName,
-      customerEmail: customer.email,
-      actorUserId,
-    });
+    return this.create(
+      {
+        ...input,
+        customerName: customer.fullName,
+        customerEmail: customer.email,
+        actorUserId,
+      },
+      source,
+    );
   }
 
   async create(
@@ -441,11 +445,12 @@ export class ReservationsService {
     id: string,
     actorUserId: string,
     cancellationReason?: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     assertCancellationReason(cancellationReason);
     await this.cancelReservation(
       () => findReservationForUpdateOrThrow(this.reservationsRepository, id),
-      { actorUserId, source: AuditSource.REST, canCancelAfterStart: true },
+      { actorUserId, source, canCancelAfterStart: true },
       cancellationReason,
     );
     return findReservationDtoOrThrow(this.reservationsRepository, id);

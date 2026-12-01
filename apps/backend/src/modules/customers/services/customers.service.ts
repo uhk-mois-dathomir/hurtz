@@ -12,12 +12,16 @@ import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthService } from '../../auth/services/auth.service';
-import { evaluateDriverReadiness, type DriverReadiness } from '../domain/driver-readiness';
+import {
+  DriverReadinessCheck,
+  DriverReadinessResult,
+  evaluateDriverReadiness,
+  type DriverReadiness,
+} from '../domain/driver-readiness';
 import { CustomerProfileResponseDto } from '../dto/customer-profile-response.dto';
 import { UpdateCustomerProfileDto } from '../dto/update-customer-profile.dto';
 import type { CustomerProfile } from '../entities/customer-profile.entity';
 import { CustomerProfilesRepository } from '../repositories/customer-profiles.repository';
-import { DriverLicenseCategory } from '../types/driver-license-category';
 
 @Injectable()
 export class CustomersService {
@@ -28,7 +32,7 @@ export class CustomersService {
     private readonly config: ConfigService,
   ) {}
 
-  async assertCanDrive(userId: string | null, at: Date): Promise<void> {
+  async assertCanDrive(userId: string | null, startAt: Date, endAt: Date = startAt): Promise<void> {
     if (userId === null) {
       throw new ConflictException({
         message: 'A customer account with valid driver-license details is required',
@@ -37,18 +41,25 @@ export class CustomersService {
     }
     await this.requireCustomer(userId);
     const profile = await this.profiles.lock(userId);
-    const localDate = getLocalDate(at, getBusinessTimeZone(this.config));
-    if (
-      !profile.driverLicenseNumber ||
-      profile.driverLicenseValidUntil === null ||
-      profile.driverLicenseValidUntil < localDate ||
-      !profile.driverLicenseCategories.includes(DriverLicenseCategory.B)
-    ) {
-      throw new ConflictException({
-        message: 'Pickup requires a valid category B driving licence.',
-        code: 'CUSTOMER_LICENCE_REQUIRED',
-      });
-    }
+    const readiness = this.evaluateReadiness(profile, startAt, endAt);
+    if (readiness.isReady) return;
+
+    const failedChecks = readiness.checks
+      .filter((item) => item.result !== DriverReadinessResult.OK)
+      .map((item) => item.check);
+    const isLicenceIssue = failedChecks.some(
+      (check) =>
+        check === DriverReadinessCheck.LICENCE_NUMBER ||
+        check === DriverReadinessCheck.LICENCE_CATEGORY_B ||
+        check === DriverReadinessCheck.LICENCE_VALIDITY,
+    );
+    throw new ConflictException({
+      message: isLicenceIssue
+        ? 'Pickup requires a valid category B driving licence for the full rental period.'
+        : 'Pickup requires a complete driver profile (contact phone and minimum age 18+).',
+      code: isLicenceIssue ? 'CUSTOMER_LICENCE_REQUIRED' : 'CUSTOMER_DRIVER_NOT_READY',
+      params: { failedChecks },
+    });
   }
 
   private async requireCustomer(userId: string): Promise<void> {
@@ -107,6 +118,10 @@ export class CustomersService {
     });
   }
 
+  findUserIdsByPhone(query: string): Promise<string[]> {
+    return this.profiles.findUserIdsByPhone(query);
+  }
+
   async getProfile(userId: string): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);
     return CustomerProfileResponseDto.fromEntity(userId, await this.profiles.findByUserId(userId));
@@ -116,9 +131,10 @@ export class CustomersService {
     userId: string,
     input: UpdateCustomerProfileDto,
     source: AuditSource = AuditSource.REST,
+    actorUserId: string = userId,
   ): Promise<CustomerProfileResponseDto> {
     await this.requireCustomer(userId);
-    return this.saveProfile(userId, input, source);
+    return this.saveProfile(userId, input, source, actorUserId);
   }
 
   @Transactional()
@@ -126,6 +142,7 @@ export class CustomersService {
     userId: string,
     input: UpdateCustomerProfileDto,
     source: AuditSource = AuditSource.REST,
+    actorUserId: string = userId,
   ): Promise<CustomerProfileResponseDto> {
     const profile = await this.profiles.lock(userId);
     if (input.dateOfBirth !== undefined) {
@@ -163,7 +180,7 @@ export class CustomersService {
     profile.updatedAt = new Date();
     const saved = await this.profiles.save(profile);
     await this.audit.record({
-      actorUserId: userId,
+      actorUserId,
       source,
       action: 'update_customer_profile',
       entityType: 'customer_profile',

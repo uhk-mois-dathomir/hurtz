@@ -611,9 +611,11 @@ describe('real HTTP OAuth and MCP endpoints', () => {
         'cancel_reservation',
         'get_my_profile',
         'update_my_profile',
+        'get_my_driver_readiness',
         'get_reservation_statement',
         'list_reservation_payments',
         'get_rental_instructions',
+        'report_after_hours_return',
         'quote_reservation_change',
         'change_reservation',
       ].sort(),
@@ -625,6 +627,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
           'create_reservation',
           'cancel_reservation',
           'update_my_profile',
+          'report_after_hours_return',
           'change_reservation',
         ].includes(tool.name),
       );
@@ -936,6 +939,118 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     assert.deepEqual(audits.map(({ action, source }) => [action, source]).sort(), [
       ['replace_vehicle_images', AuditSource.MCP],
       ['update_fleet_vehicle', AuditSource.MCP],
+    ]);
+
+    // End-to-end admin MCP flow: offline customer -> profile -> availability -> quote -> booking -> payment -> cancel.
+    const createdCustomer = await call(adminToken, 'admin_create_customer', {
+      fullName: 'MCP Walk In',
+      email: 'mcp-walkin@example.com',
+      phone: '+420 777 555 666',
+    });
+    assert.notEqual(createdCustomer.isError, true);
+    const offlineCustomerId = z
+      .object({ userId: z.uuid(), accountStatus: z.literal('PENDING') })
+      .parse(createdCustomer.structuredContent?.customer).userId;
+
+    const listedCustomers = await call(adminToken, 'admin_list_customers', { query: '555666' });
+    assert.notEqual(listedCustomers.isError, true);
+    assert.equal(
+      z
+        .object({ items: z.array(z.object({ userId: z.uuid() })) })
+        .parse(listedCustomers.structuredContent?.customers).items[0]?.userId,
+      offlineCustomerId,
+    );
+
+    const updatedProfile = await call(adminToken, 'admin_update_customer_profile', {
+      userId: offlineCustomerId,
+      dateOfBirth: '1993-04-12',
+      driverLicenseNumber: 'MC123456',
+      driverLicenseValidUntil: '2032-12-31',
+      driverLicenseCategories: ['B'],
+    });
+    assert.notEqual(updatedProfile.isError, true);
+
+    const startAt = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    const endAt = new Date(Date.now() + 12 * 86_400_000).toISOString();
+    const readiness = await call(adminToken, 'admin_get_customer_driver_readiness', {
+      userId: offlineCustomerId,
+      startAt,
+      endAt,
+    });
+    assert.equal(
+      z.object({ isReady: z.boolean() }).parse(readiness.structuredContent?.readiness).isReady,
+      true,
+    );
+
+    const available = await call(adminToken, 'admin_search_available_vehicles', {
+      startAt,
+      endAt,
+      sort: 'PRICE_ASC',
+      limit: 5,
+    });
+    assert.notEqual(available.isError, true);
+    const chosenVehicleId = z
+      .object({ items: z.array(z.object({ id: z.uuid() })).min(1) })
+      .parse(available.structuredContent?.vehicles).items[0]!.id;
+
+    const quote = z
+      .object({
+        fingerprint: z.string(),
+        totalPriceCents: z.number().int(),
+        currency: z.string(),
+      })
+      .parse(
+        (
+          await call(adminToken, 'admin_quote_reservation', {
+            vehicleId: chosenVehicleId,
+            startAt,
+            endAt,
+          })
+        ).structuredContent?.quote,
+      );
+
+    const booking = z.object({ id: z.uuid() }).parse(
+      (
+        await call(adminToken, 'admin_create_reservation', {
+          customerUserId: offlineCustomerId,
+          vehicleId: chosenVehicleId,
+          startAt,
+          endAt,
+          quoteFingerprint: quote.fingerprint,
+          quotedTotalPriceCents: quote.totalPriceCents,
+          quotedCurrency: quote.currency,
+        })
+      ).structuredContent?.reservation,
+    );
+
+    const recordedPayment = await call(adminToken, 'admin_record_payment', {
+      reservationId: booking.id,
+      amount: 500,
+      method: 'CASH',
+    });
+    assert.notEqual(recordedPayment.isError, true);
+
+    const statement = z
+      .object({ paidAmount: z.number() })
+      .parse(
+        (await call(adminToken, 'admin_get_reservation_statement', { reservationId: booking.id }))
+          .structuredContent?.statement,
+      );
+    assert.equal(statement.paidAmount, 500);
+
+    const cancelled = await call(adminToken, 'admin_cancel_reservation', {
+      reservationId: booking.id,
+      reason: 'Cancelled via admin MCP test',
+    });
+    assert.notEqual(cancelled.isError, true);
+
+    const reservationAudits = await dataSource.getRepository(AuditLog).find({
+      where: { entityId: booking.id },
+      select: { action: true, source: true },
+    });
+    assert.deepEqual(reservationAudits.map(({ action, source }) => [action, source]).sort(), [
+      ['cancel_reservation', AuditSource.MCP],
+      ['create_reservation', AuditSource.MCP],
     ]);
   });
 });

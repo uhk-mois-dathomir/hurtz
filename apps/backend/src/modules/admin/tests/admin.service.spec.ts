@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Test } from '@nestjs/testing';
 
+import { AuditService } from '../../audit/services/audit.service';
+import { AccountStatus } from '../../auth/entities/user.entity';
 import { AuthService } from '../../auth/services/auth.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -13,12 +15,20 @@ const NOW = new Date('2026-12-01T10:00:00Z');
 
 async function directoryFixture(): Promise<AdminService> {
   const accounts = [
-    { id: 'a', fullName: 'Jan Novák', email: 'jan@example.com', isActive: true, createdAt: NOW },
+    {
+      id: 'a',
+      fullName: 'Jan Novák',
+      email: 'jan@example.com',
+      isActive: true,
+      accountStatus: AccountStatus.ENABLED,
+      createdAt: NOW,
+    },
     {
       id: 'b',
       fullName: 'Lucie Dvořáková',
       email: 'lucie@example.com',
       isActive: true,
+      accountStatus: AccountStatus.PENDING,
       createdAt: NOW,
     },
   ];
@@ -27,6 +37,7 @@ async function directoryFixture(): Promise<AdminService> {
       AdminService,
       { provide: VehicleBlocksService, useValue: {} },
       { provide: VehiclesService, useValue: {} },
+      { provide: AuditService, useValue: { record: async () => undefined } },
       {
         provide: AuthService,
         useValue: {
@@ -39,6 +50,7 @@ async function directoryFixture(): Promise<AdminService> {
       {
         provide: CustomersService,
         useValue: {
+          findUserIdsByPhone: async () => [],
           getProfileSummaries: async (ids: readonly string[]) =>
             new Map(
               ids.map((id) => [
@@ -115,6 +127,7 @@ describe('AdminService', () => {
         },
         { provide: AuthService, useValue: {} },
         { provide: CustomersService, useValue: {} },
+        { provide: AuditService, useValue: { record: async () => undefined } },
         {
           provide: ReservationsService,
           useValue: {

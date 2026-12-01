@@ -11,6 +11,7 @@ import {
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
+import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -75,5 +76,16 @@ export class CustomersController {
   @ApiOkResponse({ type: CustomerProfileResponseDto })
   getProfile(@Param('userId', ParseUUIDPipe) userId: string): Promise<CustomerProfileResponseDto> {
     return this.customers.getProfile(userId);
+  }
+
+  @Patch(':userId')
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: CustomerProfileResponseDto })
+  updateProfile(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() input: UpdateCustomerProfileDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<CustomerProfileResponseDto> {
+    return this.customers.updateProfile(userId, input, AuditSource.REST, actor.id);
   }
 }

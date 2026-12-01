@@ -3,18 +3,20 @@ import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-t
 import { Injectable } from '@nestjs/common';
 import { In, type Repository, type SelectQueryBuilder } from 'typeorm';
 
-import { User, UserRole } from '../entities/user.entity';
+import { AccountStatus, User, UserRole } from '../entities/user.entity';
 
 export interface CustomerAccount {
   readonly id: string;
   readonly fullName: string;
   readonly email: string;
   readonly isActive: boolean;
+  readonly accountStatus: AccountStatus;
   readonly createdAt: Date;
 }
 
 export interface CustomerAccountFilter {
   readonly query?: string;
+  readonly matchingUserIds?: readonly string[];
   readonly page: number;
   readonly limit: number;
   readonly includeTotal: boolean;
@@ -25,14 +27,16 @@ const CUSTOMER_ACCOUNT_COLUMNS = [
   'user.fullName',
   'user.email',
   'user.isActive',
+  'user.accountStatus',
   'user.createdAt',
 ] as const;
 
 interface CreateUserInput {
   readonly fullName: string;
   readonly email: string;
-  readonly passwordHash: string;
+  readonly passwordHash: string | null;
   readonly role: UserRole;
+  readonly accountStatus?: AccountStatus;
 }
 
 function escapeLikePattern(value: string): string {
@@ -58,7 +62,7 @@ export class UsersRepository {
   }
 
   findCustomers(filter: CustomerAccountFilter): Promise<CustomerAccount[]> {
-    return this.customerQuery(filter.query)
+    return this.customerQuery(filter.query, filter.matchingUserIds)
       .select([...CUSTOMER_ACCOUNT_COLUMNS])
       .orderBy('user.fullName', 'ASC')
       .addOrderBy('user.id', 'ASC')
@@ -67,8 +71,8 @@ export class UsersRepository {
       .getMany();
   }
 
-  countCustomers(query?: string): Promise<number> {
-    return this.customerQuery(query).getCount();
+  countCustomers(query?: string, matchingUserIds?: readonly string[]): Promise<number> {
+    return this.customerQuery(query, matchingUserIds).getCount();
   }
 
   findCustomer(id: string): Promise<CustomerAccount | null> {
@@ -78,15 +82,28 @@ export class UsersRepository {
       .getOne();
   }
 
-  private customerQuery(query?: string): SelectQueryBuilder<User> {
+  private customerQuery(
+    query?: string,
+    matchingUserIds?: readonly string[],
+  ): SelectQueryBuilder<User> {
     const builder = this.repository
       .createQueryBuilder('user')
       .where('user.role = :role', { role: UserRole.CUSTOMER });
     const searchText = query?.trim();
     if (searchText) {
-      builder.andWhere("(user.fullName || ' ' || user.email) ILIKE :searchText ESCAPE '\\'", {
-        searchText: `%${escapeLikePattern(searchText)}%`,
-      });
+      if (matchingUserIds !== undefined && matchingUserIds.length > 0) {
+        builder.andWhere(
+          "((user.fullName || ' ' || user.email) ILIKE :searchText ESCAPE '\\' OR user.id IN (:...matchingUserIds))",
+          {
+            searchText: `%${escapeLikePattern(searchText)}%`,
+            matchingUserIds,
+          },
+        );
+      } else {
+        builder.andWhere("(user.fullName || ' ' || user.email) ILIKE :searchText ESCAPE '\\'", {
+          searchText: `%${escapeLikePattern(searchText)}%`,
+        });
+      }
     }
     return builder;
   }

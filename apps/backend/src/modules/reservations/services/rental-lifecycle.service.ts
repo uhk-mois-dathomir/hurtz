@@ -1,15 +1,24 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 
+import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
+import { DriverReadinessResponseDto } from '../../customers/dto/driver-readiness.dto';
 import { CustomersService } from '../../customers/services/customers.service';
+import { VehicleStatus } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import {
   findReservationDtoOrThrow,
   findReservationForUpdateOrThrow,
+  findReservationOrThrow,
   recordOptionalAdminAudit,
 } from '../domain/reservation-helpers';
+import {
+  PickupBlockerCode,
+  PickupReadinessCheckDto,
+  PickupReadinessResponseDto,
+} from '../dto/pickup-readiness-response.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
@@ -20,6 +29,21 @@ import { ReservationQuoteService } from './reservation-quote.service';
 
 const MAX_EARLY_PICKUP_HOURS = 12;
 const MAX_EARLY_PICKUP_MS = MAX_EARLY_PICKUP_HOURS * 60 * 60 * 1000;
+
+function extractErrorCode(error: unknown): string | null {
+  if (error instanceof ConflictException || error instanceof BadRequestException) {
+    const response = error.getResponse();
+    if (
+      typeof response === 'object' &&
+      response !== null &&
+      'code' in response &&
+      typeof response.code === 'string'
+    ) {
+      return response.code;
+    }
+  }
+  return null;
+}
 
 @Injectable()
 export class RentalLifecycleService {
@@ -33,11 +57,89 @@ export class RentalLifecycleService {
     private readonly auditService: AuditService,
   ) {}
 
+  /**
+   * Authoritative server-side pre-handover readiness check mirroring pickupForAdmin.
+   * Payment status is returned as informative context and never blocks pickup.
+   */
+  async getPickupReadiness(id: string): Promise<PickupReadinessResponseDto> {
+    const reservation = await findReservationOrThrow(this.reservationsRepository, id);
+    const dto = ReservationResponseDto.fromEntity(reservation);
+    const now = new Date();
+    const checks: PickupReadinessCheckDto[] = [];
+
+    // 1. Reservation status
+    const isConfirmedAndUncollected =
+      reservation.status === ReservationStatus.CONFIRMED && reservation.pickupAt === null;
+    checks.push({
+      code: PickupBlockerCode.RESERVATION_STATUS,
+      isOk: isConfirmedAndUncollected,
+      reasonCode: isConfirmedAndUncollected
+        ? null
+        : reservation.pickupAt !== null
+          ? 'PICKUP_ALREADY_COMPLETED'
+          : 'PICKUP_REQUIRES_CONFIRMED_RESERVATION',
+      detail: null,
+    });
+
+    // 2. Pickup time window & early-pickup conflicts
+    const windowCheck = await this.evaluatePickupWindowCheck(reservation, now);
+    checks.push(windowCheck);
+
+    // 3. Pickup branch opening hours
+    const branchCheck = await this.evaluateBranchOpenCheck(reservation.pickupBranchId, now);
+    checks.push(branchCheck);
+
+    // 4. Vehicle availability & branch
+    const vehicleCheck = this.evaluateVehicleCheck(reservation);
+    checks.push(vehicleCheck);
+
+    // 5. Driver profile readiness across [now, reservation.endAt] (or [startAt, endAt] if after endAt)
+    const readinessStart = now.getTime() <= reservation.endAt.getTime() ? now : reservation.startAt;
+    let driverReadiness: DriverReadinessResponseDto | null = null;
+    let isDriverReady = false;
+    let driverReasonCode: string | null = null;
+    if (reservation.customerUserId === null) {
+      driverReasonCode = 'CUSTOMER_ACCOUNT_REQUIRED_FOR_PICKUP';
+    } else {
+      try {
+        const evaluated = await this.customers.getDriverReadiness(
+          reservation.customerUserId,
+          readinessStart,
+          reservation.endAt,
+        );
+        driverReadiness = DriverReadinessResponseDto.fromReadiness(evaluated);
+        isDriverReady = evaluated.isReady;
+        driverReasonCode = isDriverReady ? null : 'CUSTOMER_DRIVER_NOT_READY';
+      } catch (error: unknown) {
+        driverReasonCode = extractErrorCode(error) ?? 'CUSTOMER_NOT_FOUND';
+      }
+    }
+    checks.push({
+      code: PickupBlockerCode.DRIVER_PROFILE,
+      isOk: isDriverReady,
+      reasonCode: driverReasonCode,
+      detail: null,
+    });
+
+    return {
+      canPickup: checks.every((check) => check.isOk),
+      checks,
+      driverReadiness,
+      payment: {
+        isPaid: dto.balance.remainingAmount === 0,
+        remainingAmount: dto.balance.remainingAmount,
+        currency: dto.currency,
+        paymentStatus: dto.balance.paymentStatus,
+      },
+    };
+  }
+
   @Transactional()
   async pickupForAdmin(
     id: string,
     dto: PickupReservationDto,
     actorUserId?: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     const reservation = await findReservationForUpdateOrThrow(this.reservationsRepository, id);
     const now = new Date();
@@ -46,7 +148,7 @@ export class RentalLifecycleService {
       await this.branchesService.getActiveById(reservation.pickupBranchId),
       now,
     );
-    await this.customers.assertCanDrive(reservation.customerUserId, now);
+    await this.customers.assertCanDrive(reservation.customerUserId, now, reservation.endAt);
     await this.vehiclesService.checkOutForRental(
       reservation.vehicleId,
       dto.odometerKm,
@@ -73,6 +175,7 @@ export class RentalLifecycleService {
         plannedStartAt: reservation.startAt.toISOString(),
         actualPickupAt: now.toISOString(),
       },
+      source,
     );
 
     return findReservationDtoOrThrow(this.reservationsRepository, id);
@@ -83,6 +186,7 @@ export class RentalLifecycleService {
     id: string,
     dto: ReturnReservationDto,
     actorUserId?: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     const reservation = await findReservationForUpdateOrThrow(this.reservationsRepository, id);
     this.assertReturnAllowed(reservation, dto.odometerKm);
@@ -111,13 +215,18 @@ export class RentalLifecycleService {
         fuelPercent: dto.fuelPercent ?? null,
         inspectionChecklist: dto.inspectionChecklist ?? [],
       },
+      source,
     );
 
     return findReservationDtoOrThrow(this.reservationsRepository, id);
   }
 
   @Transactional()
-  async markNoShowForAdmin(id: string, actorUserId?: string): Promise<ReservationResponseDto> {
+  async markNoShowForAdmin(
+    id: string,
+    actorUserId?: string,
+    source: AuditSource = AuditSource.REST,
+  ): Promise<ReservationResponseDto> {
     const reservation = await findReservationForUpdateOrThrow(this.reservationsRepository, id);
     if (reservation.status === ReservationStatus.NO_SHOW) {
       return findReservationDtoOrThrow(this.reservationsRepository, id);
@@ -150,8 +259,118 @@ export class RentalLifecycleService {
       'reservation',
       reservation.id,
       { vehicleId: reservation.vehicleId },
+      source,
     );
     return findReservationDtoOrThrow(this.reservationsRepository, id);
+  }
+
+  private async evaluatePickupWindowCheck(
+    reservation: Reservation,
+    now: Date,
+  ): Promise<PickupReadinessCheckDto> {
+    if (now.getTime() >= reservation.endAt.getTime()) {
+      return {
+        code: PickupBlockerCode.PICKUP_WINDOW,
+        isOk: false,
+        reasonCode: 'PICKUP_AFTER_RENTAL_END',
+        detail: reservation.endAt.toISOString(),
+      };
+    }
+    if (now.getTime() < reservation.startAt.getTime()) {
+      if (reservation.startAt.getTime() - now.getTime() > MAX_EARLY_PICKUP_MS) {
+        const opensAt = new Date(reservation.startAt.getTime() - MAX_EARLY_PICKUP_MS);
+        return {
+          code: PickupBlockerCode.PICKUP_WINDOW,
+          isOk: false,
+          reasonCode: 'PICKUP_TOO_EARLY',
+          detail: opensAt.toISOString(),
+        };
+      }
+      if (
+        await this.reservationsRepository.hasOverlap(
+          reservation.vehicleId,
+          now,
+          reservation.startAt,
+          reservation.id,
+        )
+      ) {
+        return {
+          code: PickupBlockerCode.PICKUP_WINDOW,
+          isOk: false,
+          reasonCode: 'PICKUP_EARLY_RESERVATION_CONFLICT',
+          detail: null,
+        };
+      }
+      if (
+        await this.vehicleBlocksRepository.hasOverlap(
+          reservation.vehicleId,
+          now,
+          reservation.startAt,
+        )
+      ) {
+        return {
+          code: PickupBlockerCode.PICKUP_WINDOW,
+          isOk: false,
+          reasonCode: 'PICKUP_EARLY_MAINTENANCE_CONFLICT',
+          detail: null,
+        };
+      }
+    }
+    return {
+      code: PickupBlockerCode.PICKUP_WINDOW,
+      isOk: true,
+      reasonCode: null,
+      detail: null,
+    };
+  }
+
+  private async evaluateBranchOpenCheck(
+    pickupBranchId: string,
+    now: Date,
+  ): Promise<PickupReadinessCheckDto> {
+    try {
+      const branch = await this.branchesService.getActiveById(pickupBranchId);
+      this.branchesService.assertOpenAt(branch, now);
+      return {
+        code: PickupBlockerCode.BRANCH_OPEN,
+        isOk: true,
+        reasonCode: null,
+        detail: branch.name,
+      };
+    } catch (error: unknown) {
+      return {
+        code: PickupBlockerCode.BRANCH_OPEN,
+        isOk: false,
+        reasonCode: extractErrorCode(error) ?? 'BRANCH_CLOSED',
+        detail: error instanceof Error ? error.message : null,
+      };
+    }
+  }
+
+  private evaluateVehicleCheck(reservation: Reservation): PickupReadinessCheckDto {
+    const vehicle = reservation.vehicle;
+    if (vehicle.status !== VehicleStatus.AVAILABLE) {
+      return {
+        code: PickupBlockerCode.VEHICLE_AVAILABLE,
+        isOk: false,
+        reasonCode: 'VEHICLE_NOT_AVAILABLE',
+        detail: vehicle.status,
+      };
+    }
+    if (vehicle.branchId !== reservation.pickupBranchId) {
+      return {
+        code: PickupBlockerCode.VEHICLE_AVAILABLE,
+        isOk: false,
+        reasonCode: 'VEHICLE_AT_OTHER_BRANCH',
+        detail: vehicle.branchName,
+      };
+    }
+    return {
+      code: PickupBlockerCode.VEHICLE_AVAILABLE,
+      isOk: true,
+      reasonCode: null,
+      detail: vehicle.status,
+    };
   }
 
   private async assertPickupAllowed(reservation: Reservation, now: Date): Promise<void> {

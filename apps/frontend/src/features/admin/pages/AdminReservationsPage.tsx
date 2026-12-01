@@ -232,13 +232,13 @@ export function AdminReservationsPage() {
             <table className="data-table wa-zebra-rows wa-hover-rows wa-tabular-nums">
               <thead>
                 <tr>
-                  <th>{tr('Reservation')}</th>
-                  <th>{tr('Customer')}</th>
-                  <th>{tr('Vehicle')}</th>
-                  <th>{tr('Rental')}</th>
-                  <th>{tr('Status')}</th>
-                  <th>{tr('Payment')}</th>
-                  <th aria-label={tr('Actions')} />
+                  <th className="col-code">{tr('Reservation')}</th>
+                  <th className="col-customer">{tr('Customer')}</th>
+                  <th className="col-vehicle">{tr('Vehicle')}</th>
+                  <th className="col-rental">{tr('Rental')}</th>
+                  <th className="col-status">{tr('Status')}</th>
+                  <th className="col-payment">{tr('Payment')}</th>
+                  <th className="col-actions">{tr('Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -295,10 +295,14 @@ function ReservationRow({ reservation }: { readonly reservation: Reservation }) 
   const isUnpaidOpenBooking =
     state === 'AWAITING_PICKUP' && reservation.balance.remainingAmount > 0;
 
+  const isCancelledOrNoShow =
+    reservation.status === 'CANCELLED' || reservation.status === 'NO_SHOW';
+  const { balance } = reservation;
+
   return (
     <tr>
-      <td>
-        <Link to={detailPath}>
+      <td className="col-code">
+        <Link className="cell-code" to={detailPath}>
           <strong>{reservation.reservationNumber}</strong>
         </Link>
         {reservation.afterHoursReturnReportedAt !== null && reservation.returnAt === null && (
@@ -308,35 +312,56 @@ function ReservationRow({ reservation }: { readonly reservation: Reservation }) 
           </span>
         )}
       </td>
-      <td>
-        <strong>{reservation.customerName}</strong>
-        <span className="cell-sub">{reservation.customerEmail}</span>
+      <td className="col-customer">
+        <strong className="cell-primary">{reservation.customerName}</strong>
+        <span className="cell-sub cell-email" title={reservation.customerEmail}>
+          {reservation.customerEmail}
+        </span>
       </td>
-      <td>
-        <strong>
+      <td className="col-vehicle">
+        <strong className="cell-primary">
           {reservation.vehicle.make} {reservation.vehicle.model}
         </strong>
       </td>
-      <td>
-        {formatDateTime(reservation.startAt)} · {reservation.pickupBranchNameSnapshot}
+      <td className="col-rental">
+        <span className="cell-primary">
+          {formatDateTime(reservation.startAt)} · {reservation.pickupBranchNameSnapshot}
+        </span>
         <span className="cell-sub">
           {tr('to')} {formatDateTime(reservation.endAt)} · {reservation.returnBranchNameSnapshot}
         </span>
       </td>
-      <td>
+      <td className="col-status">
         <StatusTag status={reservation.status} />
         {state !== 'CLOSED' && (
           <span className="cell-sub">{tr(OPERATIONAL_STATE_LABELS[state])}</span>
         )}
       </td>
-      <td>
-        <PaymentStatusTag status={reservation.balance.paymentStatus} />
-        <span className="cell-sub">
-          {formatMoney(reservation.totalPrice, reservation.currency)}
+      <td className="col-payment">
+        <PaymentStatusTag
+          status={
+            isCancelledOrNoShow && balance.paymentStatus === 'UNPAID'
+              ? 'NOTHING_DUE'
+              : balance.paymentStatus
+          }
+        />
+        <span className="cell-sub cell-money">
+          {tr('Price')}: {formatMoney(reservation.totalPrice, reservation.currency)}
         </span>
+        {!isCancelledOrNoShow && balance.remainingAmount > 0 && (
+          <span className="cell-sub cell-money cell-due">
+            {tr('Remaining to pay')}: {formatMoney(balance.remainingAmount, reservation.currency)}
+          </span>
+        )}
+        {balance.overpaidAmount > 0 && (
+          <span className="cell-sub cell-money cell-overpaid">
+            {tr('Overpayment to refund')}:{' '}
+            {formatMoney(balance.overpaidAmount, reservation.currency)}
+          </span>
+        )}
       </td>
-      <td>
-        <div className="wa-cluster wa-gap-2xs">
+      <td className="col-actions">
+        <div className="table-actions">
           <Link
             className={`wa-button ${state === 'CLOSED' ? 'wa-neutral wa-outlined' : 'wa-brand wa-accent'} wa-size-s`}
             to={detailPath + action.anchor}

@@ -33,6 +33,7 @@ export class AfterHoursReturnsService {
     id: string,
     userId: string,
     input: ReportAfterHoursReturnDto,
+    source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     const reservation = await findCustomerReservationForUpdateOrThrow(
       this.reservations,
@@ -65,7 +66,7 @@ export class AfterHoursReturnsService {
     await this.reservations.save(reservation);
     await this.audit.record({
       actorUserId: userId,
-      source: AuditSource.REST,
+      source,
       action: 'report_after_hours_return',
       entityType: 'reservation',
       entityId: id,

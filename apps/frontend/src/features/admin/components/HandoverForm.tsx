@@ -90,6 +90,9 @@ interface HandoverBaseProps {
   readonly submitLabel: string;
   /** Pre-fills the odometer with the last known reading. */
   readonly odometerHint: number;
+  readonly fuelType?: string;
+  readonly isBlocked?: boolean;
+  readonly blockedMessage?: string;
 }
 
 interface PickupFormProps extends HandoverBaseProps {
@@ -112,8 +115,9 @@ type HandoverFormProps = PickupFormProps | ReturnFormProps;
  * because the driver profile only states that one exists.
  */
 export function HandoverForm(props: HandoverFormProps) {
-  const { title, submitLabel, odometerHint } = props;
+  const { title, submitLabel, odometerHint, fuelType, isBlocked = false, blockedMessage } = props;
   const tr = useT();
+  const isElectric = fuelType === 'ELECTRIC';
   const [submissionError, setSubmissionError] = useState<unknown>(null);
   const errorMessage = summarizeServerError(
     submissionError,
@@ -192,7 +196,7 @@ export function HandoverForm(props: HandoverFormProps) {
           <span className="field-error">{tr(form.formState.errors.odometerKm?.message ?? '')}</span>
         </label>
         <label>
-          {tr('Fuel level (%)')}
+          {tr(isElectric ? 'Charge level (%)' : 'Fuel level (%)')}
           <input
             inputMode="numeric"
             placeholder={tr('optional')}
@@ -213,12 +217,12 @@ export function HandoverForm(props: HandoverFormProps) {
         />
       )}
 
-      <fieldset className="checkbox-grid">
+      <fieldset className="handover-checklist">
         <legend>{tr('Vehicle inspection')}</legend>
         {INSPECTION_ITEMS.map((item) => (
-          <label key={item}>
-            <input type="checkbox" {...form.register(`inspection.${item}`)} />{' '}
-            {tr(INSPECTION_LABELS[item])}
+          <label key={item} className="handover-checklist-item">
+            <input type="checkbox" {...form.register(`inspection.${item}`)} />
+            <span>{tr(INSPECTION_LABELS[item])}</span>
           </label>
         ))}
       </fieldset>
@@ -237,15 +241,23 @@ export function HandoverForm(props: HandoverFormProps) {
       </label>
 
       {props.mode === 'pickup' && (
-        <label className="confirmation-check">
-          <span>
-            <input type="checkbox" {...form.register('documentsVerified')} />{' '}
-            {tr('I checked the physical driving licence and identity document')}
-          </span>
+        <fieldset className="handover-documents">
+          <legend>{tr('Document verification')}</legend>
+          <label className="handover-checklist-item">
+            <input type="checkbox" {...form.register('documentsVerified')} />
+            <span>{tr('I checked the physical driving licence and identity document')}</span>
+          </label>
           <span className="field-error">
             {tr(form.formState.errors.documentsVerified?.message ?? '')}
           </span>
-        </label>
+        </fieldset>
+      )}
+
+      {isBlocked && blockedMessage !== undefined && (
+        <wa-callout variant="warning" size="s">
+          <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+          {blockedMessage}
+        </wa-callout>
       )}
 
       {errorMessage !== null && (
@@ -257,7 +269,11 @@ export function HandoverForm(props: HandoverFormProps) {
       <button
         className="wa-brand wa-accent wa-align-self-start"
         type="submit"
-        disabled={form.formState.isSubmitting || (props.mode === 'pickup' && !documentsVerified)}
+        disabled={
+          isBlocked ||
+          form.formState.isSubmitting ||
+          (props.mode === 'pickup' && !documentsVerified)
+        }
       >
         <wa-icon name="key"></wa-icon>
         <span>{form.formState.isSubmitting ? tr('Saving…') : submitLabel}</span>

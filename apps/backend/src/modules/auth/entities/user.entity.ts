@@ -7,9 +7,19 @@ export enum UserRole {
   ADMIN = 'ADMIN',
 }
 
+export enum AccountStatus {
+  ENABLED = 'ENABLED',
+  PENDING = 'PENDING',
+}
+
 @Entity({ name: 'users' })
 @Index('idx_users_email', ['email'], { unique: true })
 @Check('users_role_check', "\"role\" IN ('CUSTOMER','ADMIN')")
+@Check('users_account_status_check', "\"accountStatus\" IN ('ENABLED','PENDING')")
+@Check(
+  'users_password_status_check',
+  '("accountStatus" = \'ENABLED\' AND "passwordHash" IS NOT NULL) OR ("accountStatus" = \'PENDING\' AND "passwordHash" IS NULL AND "role" = \'CUSTOMER\')',
+)
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -20,11 +30,14 @@ export class User {
   @Column({ type: 'varchar', length: 254 })
   email!: string;
 
-  @Column({ type: 'varchar', length: 255 })
-  passwordHash!: string;
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  passwordHash!: string | null;
 
   @Column({ type: 'varchar', length: 32, default: UserRole.CUSTOMER })
   role!: UserRole;
+
+  @Column({ type: 'varchar', length: 32, default: AccountStatus.ENABLED })
+  accountStatus!: AccountStatus;
 
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
@@ -41,4 +54,10 @@ export class User {
 
   @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   updatedAt!: Date;
+
+  canSignIn(): boolean {
+    return (
+      this.isActive && this.accountStatus === AccountStatus.ENABLED && this.passwordHash !== null
+    );
+  }
 }

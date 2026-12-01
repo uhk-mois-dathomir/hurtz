@@ -12,6 +12,7 @@ import type {
 import {
   getAdminReservation,
   getDriverVerification,
+  getPickupReadiness,
   pickupReservation,
 } from '../../reservations/api/reservation-admin.api';
 import { AdminReservationDetailPage } from './AdminReservationDetailPage';
@@ -19,6 +20,7 @@ import { AdminReservationDetailPage } from './AdminReservationDetailPage';
 vi.mock('../../reservations/api/reservation-admin.api', () => ({
   getAdminReservation: vi.fn(),
   getDriverVerification: vi.fn(),
+  getPickupReadiness: vi.fn(),
   pickupReservation: vi.fn(),
   returnReservation: vi.fn(),
   markNoShow: vi.fn(),
@@ -96,6 +98,17 @@ it('requires the licence check and refreshes the captured licence and fleet stat
   vi.mocked(getAdminReservation).mockResolvedValue(pickedUp);
   vi.mocked(pickupReservation).mockResolvedValue(pickedUp);
   vi.mocked(getDriverVerification).mockResolvedValue(snapshot);
+  vi.mocked(getPickupReadiness).mockResolvedValue({
+    canPickup: true,
+    checks: [],
+    driverReadiness: null,
+    payment: {
+      isPaid: false,
+      remainingAmount: 2000,
+      currency: 'CZK',
+      paymentStatus: 'UNPAID',
+    },
+  });
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });

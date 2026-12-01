@@ -55,3 +55,13 @@ export function updateMyProfile(input: UpdateCustomerProfileInput): Promise<Cust
 export function getCustomerProfile(userId: string): Promise<CustomerProfile> {
   return apiFetch('/api/customers/' + encodeURIComponent(userId), customerProfileSchema);
 }
+
+export function updateCustomerProfile(
+  userId: string,
+  input: UpdateCustomerProfileInput,
+): Promise<CustomerProfile> {
+  return apiFetch('/api/customers/' + encodeURIComponent(userId), customerProfileSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}

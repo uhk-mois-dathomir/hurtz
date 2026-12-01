@@ -24,6 +24,7 @@ import {
   changeAdminReservation,
   getAdminReservation,
   getDriverVerification,
+  getPickupReadiness,
   markNoShow,
   pickupReservation,
   quoteAdminReservationChange,
@@ -74,6 +75,11 @@ export function AdminReservationDetailPage() {
   const vehicleQuery = useQuery({
     queryKey: [queryKeys.fleetVehicle, vehicleId],
     queryFn: () => getFleetVehicle(vehicleId),
+    enabled: isAwaitingPickup,
+  });
+  const pickupReadinessQuery = useQuery({
+    queryKey: [queryKeys.adminReservation, reservationId, 'pickup-readiness'],
+    queryFn: () => getPickupReadiness(reservationId),
     enabled: isAwaitingPickup,
   });
 
@@ -191,15 +197,39 @@ export function AdminReservationDetailPage() {
               </wa-card>
 
               {isAwaitingPickup && (
-                <wa-card id="handover">
+                <wa-card id="handover" className="anchor-section">
                   <div className="wa-stack wa-gap-m">
-                    <HandoverReadiness reservation={reservation} vehicle={vehicleQuery.data} />
+                    <HandoverReadiness
+                      customerUserId={customerUserId}
+                      customerProfile={profileQuery.data}
+                      readiness={pickupReadinessQuery.data}
+                      isPending={pickupReadinessQuery.isPending}
+                      error={pickupReadinessQuery.error}
+                      onProfileUpdated={async () => {
+                        await Promise.all([profileQuery.refetch(), pickupReadinessQuery.refetch()]);
+                      }}
+                    />
                     <HandoverForm
                       key={vehicleQuery.data?.odometerKm ?? 'unknown'}
                       mode="pickup"
                       title={tr('Hand over the car')}
                       submitLabel={tr('Confirm pick-up')}
                       odometerHint={vehicleQuery.data?.odometerKm ?? 0}
+                      fuelType={reservation.vehicle.fuelType}
+                      isBlocked={
+                        pickupReadinessQuery.isPending ||
+                        pickupReadinessQuery.isError ||
+                        pickupReadinessQuery.data?.canPickup !== true
+                      }
+                      blockedMessage={
+                        pickupReadinessQuery.isPending
+                          ? tr('Waiting for server pick-up readiness check…')
+                          : pickupReadinessQuery.isError
+                            ? tr('Pick-up readiness could not be verified by the server.')
+                            : tr(
+                                'Resolve the blocking checks above (e.g. driver details or opening hours) before confirming pick-up.',
+                              )
+                      }
                       onSubmit={async (values) => {
                         setActionError(null);
                         await pickupReservation(reservationId, values);
@@ -208,7 +238,7 @@ export function AdminReservationDetailPage() {
                     />
                     <p className="muted">
                       {tr(
-                        'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',
+                        'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a complete driver profile.',
                       )}
                     </p>
                     <wa-divider></wa-divider>
@@ -243,12 +273,13 @@ export function AdminReservationDetailPage() {
               )}
 
               {isOnRental && (
-                <wa-card id="handover">
+                <wa-card id="handover" className="anchor-section">
                   <HandoverForm
                     mode="return"
                     title={tr('Take the car back')}
                     submitLabel={tr('Confirm return')}
                     odometerHint={reservation.pickupOdometerKm ?? 0}
+                    fuelType={reservation.vehicle.fuelType}
                     pickupOdometerKm={reservation.pickupOdometerKm ?? 0}
                     pickupFuelPercent={reservation.pickupFuelPercent}
                     onSubmit={async (values) => {
@@ -264,11 +295,12 @@ export function AdminReservationDetailPage() {
             </div>
 
             <div className="wa-stack wa-gap-xl">
-              <ReservationBilling
-                id="billing"
-                reservationId={reservationId}
-                reservationNumber={reservation.reservationNumber}
-              />
+              <div id="billing" className="anchor-section">
+                <ReservationBilling
+                  reservationId={reservationId}
+                  reservationNumber={reservation.reservationNumber}
+                />
+              </div>
 
               <wa-card>
                 <h2 slot="header">{tr('Driver licence')}</h2>
