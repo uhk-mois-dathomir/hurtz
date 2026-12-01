@@ -292,7 +292,7 @@ describe('authenticated rental lifecycle e2e', () => {
         await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
           method: 'PATCH',
           cookie: fixture.admin,
-          body: { odometerKm: 100 },
+          body: { documentsVerified: true, odometerKm: 100 },
         })
       ).response.status,
       200,
@@ -399,7 +399,11 @@ describe('authenticated rental lifecycle e2e', () => {
     await assert.rejects(
       app
         .get(RentalLifecycleService)
-        .pickupForAdmin(fixture.reservationId, { odometerKm: 110 }, actor.id),
+        .pickupForAdmin(
+          fixture.reservationId,
+          { odometerKm: 110, documentsVerified: true },
+          actor.id,
+        ),
       failure,
     );
     assert.equal(host.isTransactionActive(), false);
@@ -422,7 +426,11 @@ describe('authenticated rental lifecycle e2e', () => {
     auditMock.mock.restore();
     await app
       .get(RentalLifecycleService)
-      .pickupForAdmin(fixture.reservationId, { odometerKm: 110 }, actor.id);
+      .pickupForAdmin(
+        fixture.reservationId,
+        { odometerKm: 110, documentsVerified: true },
+        actor.id,
+      );
     assert.equal(
       (await dataSource.getRepository(Vehicle).findOneByOrFail({ id: fixture.vehicleId })).status,
       VehicleStatus.RENTED,
@@ -517,7 +525,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { odometerKm: 100 },
+      body: { documentsVerified: true, odometerKm: 100 },
     });
     assert.equal(pickup.response.status, 200);
     const returned = await request(`/reservations/admin/${fixture.reservationId}/return`, {
@@ -531,8 +539,8 @@ describe('authenticated rental lifecycle e2e', () => {
       cookie: fixture.customer,
     });
     assert.equal(statement.response.status, 200);
-    assert.equal(getObject(statement.body).totalDue, 1000);
-    assert.equal(getObject(statement.body).rentalRemaining, 1000);
+    assert.equal(getObject(statement.body).amountDue, 1000);
+    assert.equal(getObject(statement.body).remainingAmount, 1000);
   });
 
   it('enforces auth roles ownership and the pickup-return lifecycle', async () => {
@@ -751,7 +759,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const pickup = await request(`/reservations/admin/${reservationId}/pickup`, {
       method: 'PATCH',
       cookie: adminCookie,
-      body: { odometerKm: 100 },
+      body: { documentsVerified: true, odometerKm: 100 },
     });
     assert.equal(pickup.response.status, 200);
 
@@ -897,32 +905,22 @@ describe('authenticated rental lifecycle e2e', () => {
   });
   it('records rental payments and concurrent refund limits', async () => {
     const fixture = await createRentalFixture();
+    const cardThroughOfficeForm = await request('/payments', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { reservationId: fixture.reservationId, method: 'CARD', amount: 300 },
+    });
+    assert.equal(cardThroughOfficeForm.response.status, 400);
     const payment = await request('/payments', {
       method: 'POST',
       cookie: fixture.admin,
-      body: {
-        reservationId: fixture.reservationId,
-        kind: 'RENTAL',
-        method: 'SIMULATED',
-        amount: 300,
-      },
+      body: { reservationId: fixture.reservationId, method: 'CASH', amount: 300 },
     });
     assert.equal(payment.response.status, 201);
     const id = getObject(payment.body).id;
     assert.ok(typeof id === 'string');
     assert.equal(getObject(payment.body).currency, 'CZK');
-    const unprocessed = await request(`/payments/${id}/refunds`, {
-      method: 'POST',
-      cookie: fixture.admin,
-      body: { amount: 1 },
-    });
-    assert.equal(unprocessed.response.status, 409);
-    const paid = await request(`/payments/${id}/status`, {
-      method: 'PATCH',
-      cookie: fixture.admin,
-      body: { status: 'PAID' },
-    });
-    assert.equal(paid.response.status, 200);
+    assert.equal(getObject(payment.body).status, 'PAID');
     await assert.rejects(dataSource.query('DELETE FROM payments WHERE id = $1', [id]), (error) =>
       hasConstraint(error, 'payment_immutable'),
     );
@@ -932,7 +930,7 @@ describe('authenticated rental lifecycle e2e', () => {
     await assert.rejects(
       dataSource.query(
         `INSERT INTO payments ("reservationId", kind, status, method, amount, currency, "recordedBy")
-      VALUES ($1, 'RENTAL', 'PENDING', 'SIMULATED', 'NaN', 'CZK', $2)`,
+      VALUES ($1, 'RENTAL', 'PENDING', 'CARD', 'NaN', 'CZK', $2)`,
         [fixture.reservationId, recorder.id],
       ),
       (error) => hasConstraint(error, 'chk_payment_amount'),
@@ -976,7 +974,6 @@ describe('authenticated rental lifecycle e2e', () => {
       cookie: fixture.admin,
       body: {
         reservationId: fixture.reservationId,
-        kind: 'RENTAL',
         method: 'BANK_TRANSFER',
         amount: 1000.01,
       },
@@ -1025,8 +1022,8 @@ describe('authenticated rental lifecycle e2e', () => {
     const statement = await request(`/payments/reservations/${fixture.reservationId}/statement`, {
       cookie: fixture.customer,
     });
-    assert.equal(getObject(statement.body).rentalPaid, 0);
-    assert.equal(getObject(statement.body).rentalRemaining, 1000);
+    assert.equal(getObject(statement.body).paidAmount, 0);
+    assert.equal(getObject(statement.body).remainingAmount, 1000);
     assert.equal(
       (
         await request(`/payments/reservations/${fixture.reservationId}?page=10001`, {
@@ -1046,7 +1043,7 @@ describe('authenticated rental lifecycle e2e', () => {
         await request('/payments', {
           method: 'POST',
           cookie: fixture.customer,
-          body: { reservationId: fixture.reservationId, kind: 'RENTAL', method: 'CASH', amount: 1 },
+          body: { reservationId: fixture.reservationId, method: 'CASH', amount: 1 },
         })
       ).response.status,
       403,
@@ -1075,7 +1072,12 @@ describe('authenticated rental lifecycle e2e', () => {
     const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { odometerKm: 100, fuelPercent: 80, conditionNotes: 'Scratch on rear bumper' },
+      body: {
+        documentsVerified: true,
+        odometerKm: 100,
+        fuelPercent: 80,
+        conditionNotes: 'Scratch on rear bumper',
+      },
     });
     assert.equal(pickup.response.status, 200);
     const invalidReturn = await request(`/reservations/admin/${fixture.reservationId}/return`, {
@@ -1273,7 +1275,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { odometerKm: 100 },
+      body: { documentsVerified: true, odometerKm: 100 },
     });
     assert.equal(pickup.response.status, 200);
     assert.equal(getObject(pickup.body).startAt, plannedStart.toISOString());
@@ -1332,7 +1334,7 @@ describe('authenticated rental lifecycle e2e', () => {
       request(`/reservations/admin/${fixture.reservationId}/pickup`, {
         method: 'PATCH',
         cookie: fixture.admin,
-        body: { odometerKm: 100 },
+        body: { documentsVerified: true, odometerKm: 100 },
       });
 
     await request('/customers/me', {
@@ -1760,7 +1762,7 @@ describe('authenticated rental lifecycle e2e', () => {
     const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
       method: 'PATCH',
       cookie: fixture.admin,
-      body: { odometerKm: 100 },
+      body: { documentsVerified: true, odometerKm: 100 },
     });
     assert.equal(pickup.response.status, 409);
     assert.equal(
@@ -1813,15 +1815,10 @@ describe('authenticated rental lifecycle e2e', () => {
 
   it('voids mistaken refunds atomically without changing or deleting the original payment', async () => {
     const fixture = await createRentalFixture();
-    const pay = await request('/payments/simulated', {
+    const pay = await request('/payments/card', {
       method: 'POST',
       cookie: fixture.admin,
-      body: {
-        reservationId: fixture.reservationId,
-        amount: 1000,
-        kind: 'RENTAL',
-        method: 'SIMULATED',
-      },
+      body: { reservationId: fixture.reservationId, amount: 1000 },
     });
     assert.equal(pay.response.status, 201);
     const originalId = String(getObject(pay.body).id);
@@ -1851,7 +1848,7 @@ describe('authenticated rental lifecycle e2e', () => {
       request(`/payments/reservations/${fixture.reservationId}/statement`, {
         cookie: fixture.admin,
       });
-    assert.equal(getObject((await statement()).body).rentalRemaining, 100);
+    assert.equal(getObject((await statement()).body).remainingAmount, 100);
     assert.ok(app);
     const auditService = app.get(AuditService);
     const record = auditService.record.bind(auditService);
@@ -1866,7 +1863,7 @@ describe('authenticated rental lifecycle e2e', () => {
     } finally {
       auditService.record = record;
     }
-    assert.equal(getObject((await statement()).body).rentalRemaining, 100);
+    assert.equal(getObject((await statement()).body).remainingAmount, 100);
     const results = await Promise.all([
       request(path, { method: 'POST', cookie: fixture.admin }),
       request(path, { method: 'POST', cookie: fixture.admin }),
@@ -1877,7 +1874,7 @@ describe('authenticated rental lifecycle e2e', () => {
       assert.ok(getObject(result.body).voidedAt);
     }
     assert.equal(getObject(results[0]?.body).voidedAt, getObject(results[1]?.body).voidedAt);
-    assert.equal(getObject((await statement()).body).rentalRemaining, 0);
+    assert.equal(getObject((await statement()).body).remainingAmount, 0);
     const raw: unknown = await dataSource.query('SELECT status,amount FROM payments WHERE id=$1', [
       refundId,
     ]);
@@ -1904,15 +1901,15 @@ describe('authenticated rental lifecycle e2e', () => {
       body: { amount: 1000 },
     });
     assert.equal(full.response.status, 201);
-    assert.equal(getObject((await statement()).body).rentalRemaining, 1000);
+    assert.equal(getObject((await statement()).body).remainingAmount, 1000);
   });
   it('prevents voiding a refund after its balance has already been repaid', async () => {
     const fixture = await createRentalFixture();
     const pay = (amount: number) =>
-      request('/payments/simulated', {
+      request('/payments/card', {
         method: 'POST',
         cookie: fixture.admin,
-        body: { reservationId: fixture.reservationId, amount, kind: 'RENTAL', method: 'SIMULATED' },
+        body: { reservationId: fixture.reservationId, amount },
       });
     const original = await pay(1000);
     const originalId = String(getObject(original.body).id);
@@ -1951,40 +1948,34 @@ describe('authenticated rental lifecycle e2e', () => {
     );
   });
 
-  it('rolls back the entire simulated payment on failure and computes refund balances on the server', async () => {
+  it('rolls back a card payment whose audit record fails and computes refund balances on the server', async () => {
     const fixture = await createRentalFixture();
     assert.ok(app);
     const repository = app.get(PaymentsRepository);
-    const save = repository.save.bind(repository);
-    repository.save = async () => {
-      throw new Error('Simulated status write failure');
+    const auditService = app.get(AuditService);
+    const record = auditService.record.bind(auditService);
+    auditService.record = async () => {
+      throw new Error('Audit write failed');
     };
-    try {
-      const failed = await request('/payments/simulated', {
+    const payByCard = (cookie: string, amount: number) =>
+      request('/payments/card', {
         method: 'POST',
-        cookie: fixture.admin,
-        body: {
-          reservationId: fixture.reservationId,
-          amount: 1000,
-          kind: 'RENTAL',
-          method: 'SIMULATED',
-        },
+        cookie,
+        body: { reservationId: fixture.reservationId, amount },
       });
+    try {
+      const failed = await payByCard(fixture.admin, 1000);
       assert.equal(failed.response.status, 500);
       assert.equal(await repository.count(fixture.reservationId), 0);
     } finally {
-      repository.save = save;
+      auditService.record = record;
     }
-    const paid = await request('/payments/simulated', {
-      method: 'POST',
-      cookie: fixture.admin,
-      body: {
-        reservationId: fixture.reservationId,
-        amount: 1000,
-        kind: 'RENTAL',
-        method: 'SIMULATED',
-      },
-    });
+    const partial = await payByCard(fixture.customer, 400);
+    assert.equal(partial.response.status, 409);
+    assert.equal(getObject(partial.body).code, 'PAYMENT_AMOUNT_CHANGED');
+    const stranger = await register('card-stranger@example.com', 'Card Stranger');
+    assert.equal((await payByCard(stranger, 1000)).response.status, 404);
+    const paid = await payByCard(fixture.customer, 1000);
     assert.equal(paid.response.status, 201);
     const id = getObject(paid.body).id;
     assert.equal(typeof id, 'string');
@@ -2002,10 +1993,140 @@ describe('authenticated rental lifecycle e2e', () => {
         .status,
       403,
     );
-    const audit = await request('/admin/audit?action=create_payment', { cookie: fixture.admin });
+    const statement = await request(`/payments/reservations/${fixture.reservationId}/statement`, {
+      cookie: fixture.customer,
+    });
+    assert.equal(getObject(statement.body).totalPaid, 1000);
+    assert.equal(getObject(statement.body).totalRefunded, 250);
+    assert.equal(getObject(statement.body).paymentStatus, 'PARTIALLY_PAID');
+    const audit = await request('/admin/audit?action=record_payment', { cookie: fixture.admin });
     const entries = getObject(audit.body).items;
     assert.ok(Array.isArray(entries));
     assert.equal(entries.length, 1);
-    assert.equal(getObject(entries[0]).actorName, 'Rental Admin');
+    assert.equal(getObject(entries[0]).actorName, 'Rental Customer');
+  });
+
+  it('lets the rental office book, reschedule and cancel on behalf of a customer', async () => {
+    const fixture = await createRentalFixture();
+    const directory = await request('/admin/customers?query=rental-customer', {
+      cookie: fixture.admin,
+    });
+    assert.equal(directory.response.status, 200);
+    const [listed] = getArray(directory.body);
+    const customer = getObject(listed);
+    assert.equal(customer.email, 'rental-customer@example.com');
+    assert.equal(customer.reservationCount, 1);
+    assert.equal(customer.unpaidCount, 1);
+    assert.equal(customer.isProfileComplete, false);
+    const customerUserId = String(customer.userId);
+    assert.equal(
+      (await request('/admin/customers', { cookie: fixture.customer })).response.status,
+      403,
+    );
+
+    const start = Date.now() + 3 * 86_400_000;
+    const period = {
+      vehicleId: fixture.vehicleId,
+      startAt: new Date(start).toISOString(),
+      endAt: new Date(start + 2 * 86_400_000).toISOString(),
+    };
+    const quote = await request('/reservations/quote', { method: 'POST', body: period });
+    assert.equal(quote.response.status, 200);
+    const booking = { ...period, quoteFingerprint: getObject(quote.body).fingerprint };
+    assert.equal(
+      (
+        await request('/reservations/admin', {
+          method: 'POST',
+          cookie: fixture.customer,
+          body: { ...booking, customerUserId },
+        })
+      ).response.status,
+      403,
+    );
+    const created = await request('/reservations/admin', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { ...booking, customerUserId },
+    });
+    assert.equal(created.response.status, 201);
+    const reservation = getObject(created.body);
+    const reservationId = String(reservation.id);
+    assert.equal(reservation.customerEmail, 'rental-customer@example.com');
+    assert.equal(reservation.totalPrice, 2000);
+    assert.equal(getObject(reservation.balance).paymentStatus, 'UNPAID');
+    assert.equal(
+      (await request(`/reservations/${reservationId}`, { cookie: fixture.customer })).response
+        .status,
+      200,
+    );
+    const audit = await dataSource
+      .getRepository(AuditLog)
+      .findOneByOrFail({ entityId: reservationId, action: 'create_reservation' });
+    const admin = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ email: 'rental-admin@example.com' });
+    assert.equal(audit.actorUserId, admin.id);
+
+    const cash = await request('/payments', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { reservationId, method: 'CASH', amount: 2000 },
+    });
+    assert.equal(cash.response.status, 201);
+
+    const shorter = { startAt: period.startAt, endAt: new Date(start + 86_400_000).toISOString() };
+    const changeQuote = await request(`/reservations/admin/${reservationId}/change-quote`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: shorter,
+    });
+    assert.equal(changeQuote.response.status, 200);
+    const changed = await request(`/reservations/admin/${reservationId}/change`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: {
+        ...shorter,
+        quoteFingerprint: getObject(changeQuote.body).fingerprint,
+        quotedTotalPriceCents: getObject(changeQuote.body).totalPriceCents,
+        quotedCurrency: 'CZK',
+      },
+    });
+    assert.equal(changed.response.status, 200);
+    const changedReservation = getObject(changed.body);
+    assert.equal(changedReservation.totalPrice, 1000);
+    assert.equal(changedReservation.bookedTotalPrice, 2000);
+    assert.equal(getObject(changedReservation.balance).paymentStatus, 'OVERPAID');
+    assert.equal(getObject(changedReservation.balance).overpaidAmount, 1000);
+    await assert.rejects(
+      dataSource.query('UPDATE reservations SET "bookedTotalPrice" = 1 WHERE id = $1', [
+        reservationId,
+      ]),
+      (error) => hasConstraint(error, 'reservation_terms_immutable'),
+    );
+
+    const unpaid = await request('/reservations/admin?view=UNPAID', { cookie: fixture.admin });
+    assert.deepEqual(
+      getArray(unpaid.body).map((item) => getObject(item).id),
+      [fixture.reservationId],
+    );
+    const forCustomer = await request(
+      `/reservations/admin?customerUserId=${customerUserId}&order=ASC`,
+      { cookie: fixture.admin },
+    );
+    assert.equal(getArray(forCustomer.body).length, 2);
+
+    const cancelled = await request(`/reservations/admin/${reservationId}/cancel`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { reason: 'Customer called the branch' },
+    });
+    assert.equal(cancelled.response.status, 200);
+    assert.equal(getObject(cancelled.body).status, 'CANCELLED');
+    const statement = await request(`/payments/reservations/${reservationId}/statement`, {
+      cookie: fixture.customer,
+    });
+    assert.equal(getObject(statement.body).amountDue, 0);
+    assert.equal(getObject(statement.body).overpaidAmount, 2000);
+    assert.equal(getObject(statement.body).canCollectPayment, false);
   });
 });

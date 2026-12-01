@@ -28,3 +28,10 @@ export function formatWeekday(isoDate: string): string {
     weekday: 'short',
   }).format(new Date(`${isoDate}T12:00:00`));
 }
+
+/** A plain `YYYY-MM-DD` calendar date, read at local noon so no time zone shifts the day. */
+export function formatDate(isoDate: string): string {
+  return new Intl.DateTimeFormat(currentLanguage() === 'cs' ? 'cs-CZ' : 'en-GB', {
+    dateStyle: 'medium',
+  }).format(new Date(`${isoDate}T12:00:00`));
+}

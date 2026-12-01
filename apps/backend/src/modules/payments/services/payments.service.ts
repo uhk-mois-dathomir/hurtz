@@ -4,6 +4,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { getDatabaseConstraintName } from '../../../common/database/postgres-errors';
 import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { DEFAULT_PAGE, DEFAULT_PAGE_LIMIT } from '../../../common/dto/pagination';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { fromMoneyCents, moneyToCents, toMoneyCents } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
@@ -13,7 +14,7 @@ import {
   ReservationsService,
   type ReservationPaymentContext,
 } from '../../reservations/services/reservations.service';
-import { CreatePaymentDto } from '../dto/create-payment.dto';
+import { CreateCardPaymentDto, CreatePaymentDto } from '../dto/create-payment.dto';
 import { PaymentResponseDto } from '../dto/payment-response.dto';
 import { RefundablePaymentResponseDto } from '../dto/refundable-payment-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
@@ -62,6 +63,13 @@ function calculateRemainingRentalCents(totalPrice: number, paidCents: number): n
   return Math.max(0, toMoneyCents(totalPrice) - paidCents);
 }
 
+interface NewRentalPayment {
+  readonly reservationId: string;
+  readonly method: PaymentMethod;
+  readonly amount: number;
+  readonly amountCents: number;
+}
+
 function formatMoney(cents: number, currency: string): string {
   const amount = fromMoneyCents(cents).toLocaleString('en-GB', {
     minimumFractionDigits: 2,
@@ -76,6 +84,7 @@ export class PaymentsService {
     private readonly payments: PaymentsRepository,
     private readonly reservations: ReservationsService,
     private readonly audit: AuditService,
+    private readonly writeLimiter: UserWriteRateLimiter,
   ) {}
 
   async list(
@@ -118,19 +127,31 @@ export class PaymentsService {
     };
   }
 
-  /** A failed status update rolls back the created payment and both audit entries. */
-  @Transactional()
-  async recordSimulated(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
-    const payment = await this.create(
-      { ...input, kind: PaymentKind.RENTAL, method: PaymentMethod.SIMULATED },
-      actorUserId,
-    );
-    return this.setStatus(payment.id, PaymentStatus.PAID, actorUserId);
-  }
-
+  /** Records cash or a bank transfer the administrator has actually received. */
   async create(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
     const amountCents = moneyToCents(input.amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
-    return this.runPaymentWrite(() => this.createPayment(input, amountCents, actorUserId));
+    return this.runPaymentWrite(() =>
+      this.recordReceivedPayment({ ...input, amountCents }, actorUserId, AuditSource.REST),
+    );
+  }
+
+  /**
+   * Records a card payment approved by the demo gateway. The card details never
+   * reach the server; a customer may only settle the exact remaining balance of
+   * their own booking, so a stale page cannot charge a different amount.
+   */
+  async recordCardPayment(
+    input: CreateCardPaymentDto,
+    user: AuthenticatedUser,
+  ): Promise<PaymentResponseDto> {
+    const amountCents = moneyToCents(input.amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
+    const payment: NewRentalPayment = { ...input, method: PaymentMethod.CARD, amountCents };
+    if (user.role !== UserRole.ADMIN) await this.writeLimiter.assertAllowed(user.id);
+    return this.runPaymentWrite(() =>
+      user.role === UserRole.ADMIN
+        ? this.recordReceivedPayment(payment, user.id, AuditSource.REST)
+        : this.recordCustomerCardPayment(payment, user.id),
+    );
   }
 
   async setStatus(
@@ -200,32 +221,66 @@ export class PaymentsService {
   }
 
   @Transactional()
-  private async createPayment(
-    input: CreatePaymentDto,
-    amountCents: number,
-    actorUserId: string,
+  private async recordCustomerCardPayment(
+    payment: NewRentalPayment,
+    customerUserId: string,
   ): Promise<PaymentResponseDto> {
-    const reservation = await this.reservations.getPaymentContext(input.reservationId);
-    if (!reservation.canCollectPayment) {
+    const reservation = await this.reservations.getPaymentContextForCustomer(
+      payment.reservationId,
+      customerUserId,
+    );
+    this.assertReservationAcceptsPayment(reservation);
+    const paidCents = await this.payments.rentalPaidCents(payment.reservationId);
+    const remainingCents = calculateRemainingRentalCents(reservation.totalPrice, paidCents);
+    if (payment.amountCents !== remainingCents) {
       throw new ConflictException({
-        message: 'Payments cannot be recorded for a cancelled or missed reservation.',
-        code: 'PAYMENT_RESERVATION_CLOSED',
+        message: `The amount to pay is now ${formatMoney(remainingCents, reservation.currency)}. Review the updated balance before paying.`,
+        code: 'PAYMENT_AMOUNT_CHANGED',
+        params: { remainingCents, currency: reservation.currency },
       });
     }
-    await this.assertRentalPaymentFits(input.reservationId, amountCents, reservation);
-    const payment = await this.payments.insert({
-      reservationId: input.reservationId,
-      kind: input.kind,
-      amount: input.amount,
+    return this.insertPaidRentalPayment(payment, reservation, customerUserId, AuditSource.REST);
+  }
+
+  @Transactional()
+  private async recordReceivedPayment(
+    payment: NewRentalPayment,
+    actorUserId: string,
+    source: AuditSource,
+  ): Promise<PaymentResponseDto> {
+    const reservation = await this.reservations.getPaymentContext(payment.reservationId);
+    this.assertReservationAcceptsPayment(reservation);
+    await this.assertRentalPaymentFits(payment.reservationId, payment.amountCents, reservation);
+    return this.insertPaidRentalPayment(payment, reservation, actorUserId, source);
+  }
+
+  private async insertPaidRentalPayment(
+    payment: NewRentalPayment,
+    reservation: ReservationPaymentContext,
+    actorUserId: string,
+    source: AuditSource,
+  ): Promise<PaymentResponseDto> {
+    const recorded = await this.payments.insert({
+      reservationId: payment.reservationId,
+      kind: PaymentKind.RENTAL,
+      amount: payment.amount,
       currency: reservation.currency,
-      method: input.method,
-      status: PaymentStatus.PENDING,
+      method: payment.method,
+      status: PaymentStatus.PAID,
       originalPaymentId: null,
-      paidAt: null,
+      paidAt: new Date(),
       recordedBy: actorUserId,
     });
-    await this.recordAudit(payment, actorUserId, 'create_payment');
-    return PaymentResponseDto.fromEntity(payment);
+    await this.recordAudit(recorded, actorUserId, 'record_payment', source);
+    return PaymentResponseDto.fromEntity(recorded);
+  }
+
+  private assertReservationAcceptsPayment(reservation: ReservationPaymentContext): void {
+    if (reservation.canCollectPayment) return;
+    throw new ConflictException({
+      message: 'Payments cannot be recorded for a cancelled or missed reservation.',
+      code: 'PAYMENT_RESERVATION_CLOSED',
+    });
   }
 
   @Transactional()
@@ -319,12 +374,7 @@ export class PaymentsService {
     payment: Payment,
     reservation: ReservationPaymentContext,
   ): Promise<void> {
-    if (!reservation.canCollectPayment) {
-      throw new ConflictException({
-        message: 'Payment cannot be collected for a cancelled or missed reservation.',
-        code: 'PAYMENT_RESERVATION_CLOSED',
-      });
-    }
+    this.assertReservationAcceptsPayment(reservation);
     await this.assertRentalPaymentFits(
       payment.reservationId,
       toMoneyCents(payment.amount),
@@ -373,16 +423,22 @@ export class PaymentsService {
     }
   }
 
-  private recordAudit(payment: Payment, actorUserId: string, action: string): Promise<void> {
+  private recordAudit(
+    payment: Payment,
+    actorUserId: string,
+    action: string,
+    source: AuditSource = AuditSource.REST,
+  ): Promise<void> {
     return this.audit.record({
       actorUserId,
-      source: AuditSource.REST,
+      source,
       action,
       entityType: 'payment',
       entityId: payment.id,
       metadata: {
         reservationId: payment.reservationId,
         kind: payment.kind,
+        method: payment.method,
         amount: payment.amount,
         currency: payment.currency,
         status: payment.status,
@@ -393,14 +449,25 @@ export class PaymentsService {
   @Transactional()
   private async readStatement(reservationId: string): Promise<PaymentStatementDto> {
     const context = await this.reservations.getPaymentContext(reservationId);
-    const paidCents = await this.payments.rentalPaidCents(reservationId);
+    const ledger = await this.payments.ledgerTotalsCents(reservationId);
+    const netPaidCents = ledger.paidCents - ledger.refundedCents;
+    const balance = this.reservations.calculateBalance(context, netPaidCents);
     return {
       reservationId,
       currency: context.currency,
-      baseRent: context.totalPrice,
-      totalDue: context.totalPrice,
-      rentalPaid: fromMoneyCents(paidCents),
-      rentalRemaining: fromMoneyCents(calculateRemainingRentalCents(context.totalPrice, paidCents)),
+      bookedPrice: context.bookedTotalPrice,
+      priceChange: fromMoneyCents(
+        toMoneyCents(context.totalPrice) - toMoneyCents(context.bookedTotalPrice),
+      ),
+      currentPrice: context.totalPrice,
+      amountDue: balance.amountDue,
+      totalPaid: fromMoneyCents(ledger.paidCents),
+      totalRefunded: fromMoneyCents(ledger.refundedCents),
+      paidAmount: balance.paidAmount,
+      remainingAmount: balance.remainingAmount,
+      overpaidAmount: balance.overpaidAmount,
+      paymentStatus: balance.paymentStatus,
+      canCollectPayment: context.canCollectPayment && balance.remainingAmount > 0,
     };
   }
 }

@@ -13,10 +13,16 @@ import { StatusTag } from '../../../shared/components/StatusTag';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
-import { getReservationStatement, PaymentHistory } from '../../payments';
+import {
+  BillingSummary,
+  CardPaymentButton,
+  PaymentHistory,
+  useReservationStatement,
+} from '../../payments';
 import { cancelReservation, getMyReservation } from '../api/reservations.api';
 import { ChangeReservationDatesForm } from '../components/ChangeReservationDatesForm';
 import { formatMoney } from '../../../shared/utils/money';
+import { PaymentStatusTag } from '../../../shared/components/PaymentStatusTag';
 import { PageHeader } from '../../../shared/components/PageHeader';
 
 export function ReservationDetailPage() {
@@ -33,11 +39,7 @@ export function ReservationDetailPage() {
     enabled: reservationId !== '',
   });
 
-  const statementQuery = useQuery({
-    queryKey: [queryKeys.reservationStatement, reservationId],
-    queryFn: () => getReservationStatement(reservationId),
-    enabled: reservationId !== '',
-  });
+  const statementQuery = useReservationStatement(reservationId);
 
   const refresh = async (): Promise<void> => {
     await invalidateRentalData(queryClient);
@@ -84,7 +86,10 @@ export function ReservationDetailPage() {
                         {reservation.vehicle.make} {reservation.vehicle.model}
                       </h2>
                       <p className="muted">{reservation.reservationNumber}</p>
-                      <StatusTag status={reservation.status} />
+                      <div className="wa-cluster wa-gap-xs">
+                        <StatusTag status={reservation.status} />
+                        <PaymentStatusTag status={reservation.balance.paymentStatus} />
+                      </div>
                     </div>
 
                     <dl className="spec-grid">
@@ -210,45 +215,30 @@ export function ReservationDetailPage() {
                       loadingLabel={tr('Loading statement…')}
                     >
                       {statementQuery.data !== undefined && (
-                        <dl className="spec-grid">
-                          <div>
-                            <dt className="muted">{tr('Base rent')}</dt>
-                            <dd>
-                              {formatMoney(
-                                statementQuery.data.baseRent,
-                                statementQuery.data.currency,
+                        <>
+                          <BillingSummary statement={statementQuery.data} />
+                          {statementQuery.data.canCollectPayment && (
+                            <div className="wa-stack wa-gap-2xs wa-align-items-start">
+                              <CardPaymentButton
+                                reservationId={reservationId}
+                                reference={reservation.reservationNumber}
+                                amount={statementQuery.data.remainingAmount}
+                                currency={statementQuery.data.currency}
+                              />
+                              <small className="muted">
+                                {tr('Demo payment gateway HurtzPay · no real money is charged')}
+                              </small>
+                            </div>
+                          )}
+                          {statementQuery.data.overpaidAmount > 0 && (
+                            <wa-callout variant="neutral">
+                              <wa-icon slot="icon" name="rotate-left"></wa-icon>
+                              {tr(
+                                'The branch refunds the overpayment; you do not need to do anything.',
                               )}
-                            </dd>
-                          </div>
-
-                          <div>
-                            <dt className="muted">{tr('Total due')}</dt>
-                            <dd className="price-large">
-                              {formatMoney(
-                                statementQuery.data.totalDue,
-                                statementQuery.data.currency,
-                              )}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="muted">{tr('Paid')}</dt>
-                            <dd>
-                              {formatMoney(
-                                statementQuery.data.rentalPaid,
-                                statementQuery.data.currency,
-                              )}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="muted">{tr('Remaining')}</dt>
-                            <dd>
-                              {formatMoney(
-                                statementQuery.data.rentalRemaining,
-                                statementQuery.data.currency,
-                              )}
-                            </dd>
-                          </div>
-                        </dl>
+                            </wa-callout>
+                          )}
+                        </>
                       )}
                     </QueryPanel>
                     <PaymentHistory key={reservationId} reservationId={reservationId} />

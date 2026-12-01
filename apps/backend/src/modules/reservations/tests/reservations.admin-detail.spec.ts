@@ -1,3 +1,4 @@
+import { AuthService } from '../../auth/services/auth.service';
 import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -64,6 +65,7 @@ async function createService(findById: () => Promise<unknown>): Promise<Reservat
   const moduleRef = await Test.createTestingModule({
     providers: [
       ReservationsService,
+      { provide: AuthService, useValue: {} },
       { provide: ReservationQuoteService, useValue: {} },
       { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
       { provide: AuditService, useValue: { record: async () => undefined } },

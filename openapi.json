@@ -61,6 +61,108 @@
         ]
       }
     },
+    "/customers/me/driver-readiness": {
+      "get": {
+        "operationId": "CustomersController_getMyDriverReadiness",
+        "parameters": [
+          {
+            "name": "startAt",
+            "required": false,
+            "in": "query",
+            "description": "Planned pick-up; defaults to now.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endAt",
+            "required": false,
+            "in": "query",
+            "description": "Planned return; the licence must still be valid then.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverReadinessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/customers/{userId}/driver-readiness": {
+      "get": {
+        "operationId": "CustomersController_getDriverReadiness",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startAt",
+            "required": false,
+            "in": "query",
+            "description": "Planned pick-up; defaults to now.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endAt",
+            "required": false,
+            "in": "query",
+            "description": "Planned return; the licence must still be valid then.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverReadinessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "customers"
+        ]
+      }
+    },
     "/customers/{userId}": {
       "get": {
         "operationId": "CustomersController_getProfile",
@@ -596,16 +698,16 @@
         ]
       }
     },
-    "/payments/simulated": {
+    "/payments/card": {
       "post": {
-        "operationId": "PaymentsController_recordSimulated",
+        "operationId": "PaymentsController_recordCardPayment",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreatePaymentDto"
+                "$ref": "#/components/schemas/CreateCardPaymentDto"
               }
             }
           }
@@ -826,6 +928,26 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Defaults to the lowest daily rate first.",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleSort"
+            }
+          },
+          {
+            "name": "maxTotalPrice",
+            "required": false,
+            "in": "query",
+            "description": "Upper limit for the total rental price of the interval.",
+            "schema": {
+              "minimum": 0,
+              "maximum": 99999999.99,
               "type": "number"
             }
           },
@@ -1053,6 +1175,25 @@
             }
           },
           {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "description": "Operational queue; \"today\" uses the business time zone.",
+            "schema": {
+              "$ref": "#/components/schemas/AdminReservationView"
+            }
+          },
+          {
+            "name": "customerUserId",
+            "required": false,
+            "in": "query",
+            "description": "Only reservations of this customer account.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -1105,6 +1246,175 @@
                     "total",
                     "hasMore"
                   ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      },
+      "post": {
+        "operationId": "ReservationsController_createForAdmin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/change-quote": {
+      "post": {
+        "operationId": "ReservationsController_quoteChangeForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteReservationChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationChangeQuoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/change": {
+      "patch": {
+        "operationId": "ReservationsController_changeForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/admin/{id}/cancel": {
+      "patch": {
+        "operationId": "ReservationsController_cancelForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReservationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReservationResponseDto"
                 }
               }
             }
@@ -1471,7 +1781,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/ReservationResponseDto"
+                        "$ref": "#/components/schemas/CustomerReservationListItemDto"
                       }
                     },
                     "page": {
@@ -2137,6 +2447,15 @@
               "maximum": 100,
               "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Defaults to the lowest daily rate first.",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleSort"
             }
           },
           {
@@ -3397,6 +3716,141 @@
         ]
       }
     },
+    "/admin/customers": {
+      "get": {
+        "operationId": "AdminController_listCustomers",
+        "parameters": [
+          {
+            "name": "includeTotal",
+            "required": false,
+            "in": "query",
+            "description": "Set false to omit the exact count; total is null and hasMore indicates another page.",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Matches the customer name or e-mail.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdminCustomerListItemDto"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "nullable": true
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "page",
+                    "limit",
+                    "total",
+                    "hasMore"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/customers/{userId}": {
+      "get": {
+        "operationId": "AdminController_getCustomer",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCustomerDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/weather/forecast": {
       "get": {
         "operationId": "WeatherController_getForecast",
@@ -3645,6 +4099,65 @@
           }
         }
       },
+      "DriverReadinessCheck": {
+        "type": "string",
+        "enum": [
+          "CONTACT",
+          "AGE",
+          "LICENCE_NUMBER",
+          "LICENCE_CATEGORY_B",
+          "LICENCE_VALIDITY"
+        ]
+      },
+      "DriverReadinessResult": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "MISSING",
+          "INVALID"
+        ]
+      },
+      "DriverReadinessItemDto": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DriverReadinessCheck"
+              }
+            ]
+          },
+          "result": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DriverReadinessResult"
+              }
+            ]
+          }
+        },
+        "required": [
+          "check",
+          "result"
+        ]
+      },
+      "DriverReadinessResponseDto": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DriverReadinessItemDto"
+            }
+          },
+          "isReady": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checks",
+          "isReady"
+        ]
+      },
       "RegisterDto": {
         "type": "object",
         "properties": {
@@ -3859,7 +4372,7 @@
             "enum": [
               "CASH",
               "BANK_TRANSFER",
-              "SIMULATED"
+              "CARD"
             ],
             "type": "string"
           },
@@ -3893,6 +4406,16 @@
           "createdAt"
         ]
       },
+      "ReservationPaymentStatus": {
+        "type": "string",
+        "enum": [
+          "UNPAID",
+          "PARTIALLY_PAID",
+          "PAID",
+          "OVERPAID",
+          "NOTHING_DUE"
+        ]
+      },
       "PaymentStatementDto": {
         "type": "object",
         "properties": {
@@ -3900,29 +4423,69 @@
             "type": "string",
             "format": "uuid"
           },
+          "bookedPrice": {
+            "type": "number",
+            "description": "Price accepted when the reservation was booked."
+          },
+          "priceChange": {
+            "type": "number",
+            "description": "Current price minus the booked price after date changes."
+          },
+          "amountDue": {
+            "type": "number",
+            "description": "Rent owed: the current price, or 0 for a cancelled or missed booking."
+          },
+          "totalPaid": {
+            "type": "number",
+            "description": "All paid rental payments before refunds."
+          },
+          "totalRefunded": {
+            "type": "number",
+            "description": "Paid refunds that have not been voided."
+          },
+          "paidAmount": {
+            "type": "number",
+            "description": "Net amount held: totalPaid minus totalRefunded."
+          },
+          "overpaidAmount": {
+            "type": "number",
+            "description": "Held beyond the amount due and still to be refunded."
+          },
+          "paymentStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReservationPaymentStatus"
+              }
+            ]
+          },
+          "canCollectPayment": {
+            "type": "boolean",
+            "description": "A rental payment can be recorded now."
+          },
           "currency": {
             "type": "string"
           },
-          "baseRent": {
+          "currentPrice": {
             "type": "number"
           },
-          "totalDue": {
-            "type": "number"
-          },
-          "rentalPaid": {
-            "type": "number"
-          },
-          "rentalRemaining": {
+          "remainingAmount": {
             "type": "number"
           }
         },
         "required": [
           "reservationId",
+          "bookedPrice",
+          "priceChange",
+          "amountDue",
+          "totalPaid",
+          "totalRefunded",
+          "paidAmount",
+          "overpaidAmount",
+          "paymentStatus",
+          "canCollectPayment",
           "currency",
-          "baseRent",
-          "totalDue",
-          "rentalPaid",
-          "rentalRemaining"
+          "currentPrice",
+          "remainingAmount"
         ]
       },
       "RefundablePaymentResponseDto": {
@@ -3944,38 +4507,55 @@
           "remainingAmount"
         ]
       },
-      "CreatePaymentDto": {
+      "CreateCardPaymentDto": {
         "type": "object",
         "properties": {
           "reservationId": {
             "type": "string",
             "format": "uuid"
           },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "RENTAL"
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 99999999.99
+          }
+        },
+        "required": [
+          "reservationId",
+          "amount"
+        ]
+      },
+      "OfficePaymentMethod": {
+        "type": "string",
+        "enum": [
+          "CASH",
+          "BANK_TRANSFER"
+        ]
+      },
+      "CreatePaymentDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OfficePaymentMethod"
+              }
             ]
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
           },
           "amount": {
             "type": "number",
             "minimum": 0.01,
             "maximum": 99999999.99
-          },
-          "method": {
-            "enum": [
-              "CASH",
-              "BANK_TRANSFER",
-              "SIMULATED"
-            ],
-            "type": "string"
           }
         },
         "required": [
+          "method",
           "reservationId",
-          "kind",
-          "amount",
-          "method"
+          "amount"
         ]
       },
       "UpdatePaymentStatusDto": {
@@ -4095,6 +4675,14 @@
           "branchName"
         ]
       },
+      "VehicleSort": {
+        "type": "string",
+        "enum": [
+          "PRICE_ASC",
+          "PRICE_DESC",
+          "NAME_ASC"
+        ]
+      },
       "PublicVehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -4159,6 +4747,40 @@
           "branchName"
         ]
       },
+      "ReservationBalanceDto": {
+        "type": "object",
+        "properties": {
+          "amountDue": {
+            "type": "number",
+            "description": "Rent owed: the current price, or 0 for a cancelled or missed booking."
+          },
+          "paidAmount": {
+            "type": "number",
+            "description": "Rental payments minus refunds."
+          },
+          "overpaidAmount": {
+            "type": "number",
+            "description": "Paid beyond the amount due; to be refunded by the rental office."
+          },
+          "paymentStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReservationPaymentStatus"
+              }
+            ]
+          },
+          "remainingAmount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "amountDue",
+          "paidAmount",
+          "overpaidAmount",
+          "paymentStatus",
+          "remainingAmount"
+        ]
+      },
       "ReservationResponseDto": {
         "type": "object",
         "properties": {
@@ -4166,6 +4788,10 @@
             "type": "string",
             "example": "HZ-100000",
             "readOnly": true
+          },
+          "bookedTotalPrice": {
+            "type": "number",
+            "description": "Price accepted when the reservation was booked."
           },
           "id": {
             "type": "string"
@@ -4198,6 +4824,9 @@
           },
           "totalPrice": {
             "type": "number"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ReservationBalanceDto"
           },
           "status": {
             "enum": [
@@ -4279,6 +4908,7 @@
         },
         "required": [
           "reservationNumber",
+          "bookedTotalPrice",
           "id",
           "vehicle",
           "customerName",
@@ -4289,6 +4919,7 @@
           "rentalDays",
           "currency",
           "totalPrice",
+          "balance",
           "status",
           "cancelledAt",
           "cancellationReason",
@@ -4308,6 +4939,207 @@
           "afterHoursReturnNotes",
           "afterHoursReturnInstructionsSnapshot"
         ]
+      },
+      "AdminReservationView": {
+        "type": "string",
+        "enum": [
+          "TODAY_PICKUPS",
+          "TODAY_RETURNS",
+          "UNPAID",
+          "OVERDUE",
+          "AWAITING_INSPECTION"
+        ]
+      },
+      "AdminCreateReservationDto": {
+        "type": "object",
+        "properties": {
+          "quoteFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Fingerprint received from POST /reservations/quote."
+          },
+          "customerUserId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Customer account the booking belongs to."
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pickupBranchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "returnBranchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quoteFingerprint",
+          "customerUserId",
+          "vehicleId",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "QuoteReservationChangeDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ]
+      },
+      "ReservationChangeQuoteResponseDto": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "priceDifference": {
+            "type": "number",
+            "description": "New total minus the previous one; negative means cheaper"
+          },
+          "totalPriceCents": {
+            "type": "number",
+            "description": "New total in minor currency units; replay it unchanged when confirming"
+          },
+          "previousStartAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "previousEndAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "previousTotalPrice": {
+            "type": "number"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchName": {
+            "type": "string"
+          },
+          "returnBranchName": {
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dailyRate": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "reservationId",
+          "priceDifference",
+          "totalPriceCents",
+          "previousStartAt",
+          "previousEndAt",
+          "previousTotalPrice",
+          "vehicle",
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchName",
+          "returnBranchName",
+          "startAt",
+          "endAt",
+          "dailyRate",
+          "rentalDays",
+          "currency",
+          "totalPrice"
+        ]
+      },
+      "ChangeReservationDto": {
+        "type": "object",
+        "properties": {
+          "quoteFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Fingerprint received from POST /reservations/:id/change-quote."
+          },
+          "quotedTotalPriceCents": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Quoted new total in minor units"
+          },
+          "quotedCurrency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "example": "CZK"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quoteFingerprint",
+          "quotedTotalPriceCents",
+          "quotedCurrency",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "CancelReservationDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        }
       },
       "DriverVerificationSnapshotDto": {
         "type": "object",
@@ -4368,6 +5200,10 @@
             "example": "HZ-100000",
             "readOnly": true
           },
+          "bookedTotalPrice": {
+            "type": "number",
+            "description": "Price accepted when the reservation was booked."
+          },
           "customerUserId": {
             "type": "string",
             "nullable": true,
@@ -4405,6 +5241,9 @@
           },
           "totalPrice": {
             "type": "number"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ReservationBalanceDto"
           },
           "status": {
             "enum": [
@@ -4486,6 +5325,7 @@
         },
         "required": [
           "reservationNumber",
+          "bookedTotalPrice",
           "customerUserId",
           "id",
           "vehicle",
@@ -4497,6 +5337,7 @@
           "rentalDays",
           "currency",
           "totalPrice",
+          "balance",
           "status",
           "cancelledAt",
           "cancellationReason",
@@ -4574,6 +5415,175 @@
           "reason",
           "startAt",
           "endAt"
+        ]
+      },
+      "CustomerReservationListItemDto": {
+        "type": "object",
+        "properties": {
+          "reservationNumber": {
+            "type": "string",
+            "example": "HZ-100000",
+            "readOnly": true
+          },
+          "bookedTotalPrice": {
+            "type": "number",
+            "description": "Price accepted when the reservation was booked."
+          },
+          "vehicleThumbnail": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleThumbnailDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicVehicleResponseDto"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string"
+          },
+          "startAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dailyRateSnapshot": {
+            "type": "number"
+          },
+          "rentalDays": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "totalPrice": {
+            "type": "number"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/ReservationBalanceDto"
+          },
+          "status": {
+            "enum": [
+              "CONFIRMED",
+              "CANCELLED",
+              "COMPLETED",
+              "NO_SHOW"
+            ],
+            "type": "string"
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "cancellationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickupAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "pickupOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "returnOdometerKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupBranchId": {
+            "type": "string"
+          },
+          "returnBranchId": {
+            "type": "string"
+          },
+          "pickupBranchNameSnapshot": {
+            "type": "string"
+          },
+          "returnBranchNameSnapshot": {
+            "type": "string"
+          },
+          "pickupFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnFuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "pickupConditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "returnConditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "afterHoursReturnReportedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "afterHoursReturnNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "afterHoursReturnInstructionsSnapshot": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "reservationNumber",
+          "bookedTotalPrice",
+          "vehicleThumbnail",
+          "id",
+          "vehicle",
+          "customerName",
+          "customerEmail",
+          "startAt",
+          "endAt",
+          "dailyRateSnapshot",
+          "rentalDays",
+          "currency",
+          "totalPrice",
+          "balance",
+          "status",
+          "cancelledAt",
+          "cancellationReason",
+          "pickupAt",
+          "pickupOdometerKm",
+          "returnAt",
+          "returnOdometerKm",
+          "pickupBranchId",
+          "returnBranchId",
+          "pickupBranchNameSnapshot",
+          "returnBranchNameSnapshot",
+          "pickupFuelPercent",
+          "returnFuelPercent",
+          "pickupConditionNotes",
+          "returnConditionNotes",
+          "afterHoursReturnReportedAt",
+          "afterHoursReturnNotes",
+          "afterHoursReturnInstructionsSnapshot"
         ]
       },
       "CreateReservationDto": {
@@ -4789,144 +5799,15 @@
           }
         }
       },
-      "QuoteReservationChangeDto": {
-        "type": "object",
-        "properties": {
-          "startAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "endAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "startAt",
-          "endAt"
-        ]
-      },
-      "ReservationChangeQuoteResponseDto": {
-        "type": "object",
-        "properties": {
-          "fingerprint": {
-            "type": "string",
-            "description": "Submit this fingerprint with the reservation to accept the displayed vehicle and price."
-          },
-          "reservationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "priceDifference": {
-            "type": "number",
-            "description": "New total minus the previous one; negative means cheaper"
-          },
-          "totalPriceCents": {
-            "type": "number",
-            "description": "New total in minor currency units; replay it unchanged when confirming"
-          },
-          "previousStartAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "previousEndAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "previousTotalPrice": {
-            "type": "number"
-          },
-          "vehicle": {
-            "$ref": "#/components/schemas/PublicVehicleResponseDto"
-          },
-          "pickupBranchId": {
-            "type": "string"
-          },
-          "returnBranchId": {
-            "type": "string"
-          },
-          "pickupBranchName": {
-            "type": "string"
-          },
-          "returnBranchName": {
-            "type": "string"
-          },
-          "startAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "endAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "dailyRate": {
-            "type": "number"
-          },
-          "rentalDays": {
-            "type": "number"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "totalPrice": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "fingerprint",
-          "reservationId",
-          "priceDifference",
-          "totalPriceCents",
-          "previousStartAt",
-          "previousEndAt",
-          "previousTotalPrice",
-          "vehicle",
-          "pickupBranchId",
-          "returnBranchId",
-          "pickupBranchName",
-          "returnBranchName",
-          "startAt",
-          "endAt",
-          "dailyRate",
-          "rentalDays",
-          "currency",
-          "totalPrice"
-        ]
-      },
-      "ChangeReservationDto": {
-        "type": "object",
-        "properties": {
-          "quoteFingerprint": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$",
-            "description": "Fingerprint received from POST /reservations/:id/change-quote."
-          },
-          "quotedTotalPriceCents": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Quoted new total in minor units"
-          },
-          "quotedCurrency": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$",
-            "example": "CZK"
-          },
-          "startAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "endAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "quoteFingerprint",
-          "quotedTotalPriceCents",
-          "quotedCurrency",
-          "startAt",
-          "endAt"
-        ]
+      "VehicleInspectionItem": {
+        "type": "string",
+        "enum": [
+          "EXTERIOR_WITHOUT_DAMAGE",
+          "INTERIOR_CLEAN",
+          "LIGHTS_AND_TYRES_OK",
+          "KEYS_AND_DOCUMENTS"
+        ],
+        "description": "Inspection items confirmed as fine; recorded in the audit trail."
       },
       "PickupReservationDto": {
         "type": "object",
@@ -4937,10 +5818,25 @@
             "maximum": 100,
             "description": "Fuel or battery level in percent."
           },
+          "inspectionChecklist": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleInspectionItem"
+            },
+            "description": "Inspection items confirmed as fine; recorded in the audit trail."
+          },
           "odometerKm": {
             "type": "number",
             "minimum": 0,
             "example": 42500
+          },
+          "documentsVerified": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Staff confirm they checked the physical driving licence and identity document."
           },
           "conditionNotes": {
             "type": "string",
@@ -4948,7 +5844,8 @@
           }
         },
         "required": [
-          "odometerKm"
+          "odometerKm",
+          "documentsVerified"
         ]
       },
       "ReturnReservationDto": {
@@ -4959,6 +5856,14 @@
             "minimum": 0,
             "maximum": 100,
             "description": "Fuel or battery level in percent."
+          },
+          "inspectionChecklist": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleInspectionItem"
+            },
+            "description": "Inspection items confirmed as fine; recorded in the audit trail."
           },
           "odometerKm": {
             "type": "number",
@@ -4973,16 +5878,6 @@
         "required": [
           "odometerKm"
         ]
-      },
-      "CancelReservationDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "pattern": "\\S"
-          }
-        }
       },
       "CreateBranchDto": {
         "type": "object",
@@ -5791,6 +6686,10 @@
               "$ref": "#/components/schemas/VehicleBlockResponseDto"
             }
           },
+          "awaitingInspection": {
+            "type": "number",
+            "description": "After-hours drop-offs reported and waiting for the staff check."
+          },
           "bookedRevenue": {
             "type": "number",
             "description": "Booked revenue in CZK only; no cross-currency addition."
@@ -5838,6 +6737,7 @@
         "required": [
           "upcomingReturns",
           "upcomingMaintenance",
+          "awaitingInspection",
           "bookedRevenue",
           "bookedRevenueByCurrency",
           "totalVehicles",
@@ -5851,6 +6751,122 @@
           "todayReturns",
           "overdueRentals",
           "unpaidReservations"
+        ]
+      },
+      "AdminCustomerListItemDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isProfileComplete": {
+            "type": "boolean",
+            "description": "The driver profile passes every pre-booking check for today."
+          },
+          "unpaidCount": {
+            "type": "number",
+            "description": "Bookings that still owe rent."
+          },
+          "lastReservationAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "reservationCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "userId",
+          "isProfileComplete",
+          "unpaidCount",
+          "lastReservationAt",
+          "fullName",
+          "email",
+          "isActive",
+          "createdAt",
+          "phone",
+          "reservationCount"
+        ]
+      },
+      "AdminCustomerDetailDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isProfileComplete": {
+            "type": "boolean",
+            "description": "The driver profile passes every pre-booking check for today."
+          },
+          "unpaidCount": {
+            "type": "number",
+            "description": "Bookings that still owe rent."
+          },
+          "lastReservationAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "reservationCount": {
+            "type": "number"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/CustomerProfileResponseDto"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/DriverReadinessResponseDto"
+          }
+        },
+        "required": [
+          "userId",
+          "isProfileComplete",
+          "unpaidCount",
+          "lastReservationAt",
+          "fullName",
+          "email",
+          "isActive",
+          "createdAt",
+          "phone",
+          "reservationCount",
+          "profile",
+          "readiness"
         ]
       },
       "WeatherForecastDayDto": {

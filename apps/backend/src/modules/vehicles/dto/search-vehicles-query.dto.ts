@@ -14,6 +14,12 @@ import {
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { FuelType, Transmission, VehicleCategory } from '../entities/vehicle.entity';
 
+export enum VehicleSort {
+  PRICE_ASC = 'PRICE_ASC',
+  PRICE_DESC = 'PRICE_DESC',
+  NAME_ASC = 'NAME_ASC',
+}
+
 export class SearchVehiclesQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional()
   override limit: number = 20;
@@ -52,4 +58,13 @@ export class SearchVehiclesQueryDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(120)
   branch?: string;
+
+  @ApiPropertyOptional({
+    enum: VehicleSort,
+    enumName: 'VehicleSort',
+    description: 'Defaults to the lowest daily rate first.',
+  })
+  @IsOptional()
+  @IsEnum(VehicleSort)
+  sort?: VehicleSort;
 }

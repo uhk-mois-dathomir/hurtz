@@ -2,6 +2,9 @@ import type { z } from 'zod';
 
 import { apiFetch, apiSend } from '../../../shared/api/http';
 import {
+  ReservationsControllerChangeForAdminBody,
+  ReservationsControllerCreateForAdminBody,
+  ReservationsControllerQuoteChangeForAdminResponse,
   ReservationsControllerGetForAdminResponse,
   ReservationsControllerCreateMaintenanceBody,
   ReservationsControllerGetDriverVerificationResponse,
@@ -22,6 +25,11 @@ export type DriverVerification = z.infer<
 >;
 export type HandoverInput = z.infer<typeof ReservationsControllerPickupForAdminBody>;
 export type ReturnInput = z.infer<typeof ReservationsControllerReturnForAdminBody>;
+export type AdminCreateReservationInput = z.infer<typeof ReservationsControllerCreateForAdminBody>;
+export type AdminChangeReservationInput = z.infer<typeof ReservationsControllerChangeForAdminBody>;
+export type AdminReservationChangeQuote = z.infer<
+  typeof ReservationsControllerQuoteChangeForAdminResponse
+>;
 export type CreateVehicleBlockInput = z.infer<typeof ReservationsControllerCreateMaintenanceBody>;
 
 const adminPath = (id: string): string => '/api/reservations/admin/' + encodeURIComponent(id);
@@ -45,6 +53,47 @@ export function returnReservation(id: string, input: ReturnInput): Promise<Reser
   return apiFetch(adminPath(id) + '/return', reservationSchema, {
     method: 'PATCH',
     body: JSON.stringify(input),
+  });
+}
+
+/** Phone or walk-in booking: the server applies the same rules as a customer booking. */
+export function createReservationForCustomer(
+  input: AdminCreateReservationInput,
+): Promise<Reservation> {
+  return apiFetch('/api/reservations/admin', reservationSchema, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function quoteAdminReservationChange(
+  id: string,
+  input: { readonly startAt: string; readonly endAt: string },
+): Promise<AdminReservationChangeQuote> {
+  return apiFetch(
+    adminPath(id) + '/change-quote',
+    ReservationsControllerQuoteChangeForAdminResponse,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function changeAdminReservation(
+  id: string,
+  input: AdminChangeReservationInput,
+): Promise<Reservation> {
+  return apiFetch(adminPath(id) + '/change', reservationSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function cancelAdminReservation(id: string, reason?: string): Promise<Reservation> {
+  return apiFetch(adminPath(id) + '/cancel', reservationSchema, {
+    method: 'PATCH',
+    body: JSON.stringify(reason === undefined ? {} : { reason }),
   });
 }
 

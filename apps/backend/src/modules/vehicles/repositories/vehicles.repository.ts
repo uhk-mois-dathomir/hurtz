@@ -7,7 +7,7 @@ import type { Repository, SelectQueryBuilder } from 'typeorm';
 import { foldSearchText, foldedSearchColumn } from '../../../common/database/search-text';
 import { FleetQueryDto } from '../dto/fleet-query.dto';
 import { ReservationStatus } from '../../reservations/entities/reservation.entity';
-import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
+import { SearchVehiclesQueryDto, VehicleSort } from '../dto/search-vehicles-query.dto';
 import { Vehicle, VehicleStatus, VehicleCategory } from '../entities/vehicle.entity';
 import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 
@@ -34,9 +34,27 @@ const VEHICLE_SELECT = [
   'vehicle.updatedAt',
 ] as const;
 
-interface AvailabilityInterval {
+export interface AvailabilityInterval {
   readonly startAt: Date;
   readonly endAt: Date;
+  /** Upper limit for dailyRate × rentalDays, the price the booking will charge. */
+  readonly maxTotalPrice?: { readonly amount: number; readonly rentalDays: number };
+}
+
+const SORT_ORDER: Readonly<Record<VehicleSort, readonly [string, 'ASC' | 'DESC'][]>> = {
+  [VehicleSort.PRICE_ASC]: [['vehicle.dailyRate', 'ASC']],
+  [VehicleSort.PRICE_DESC]: [['vehicle.dailyRate', 'DESC']],
+  [VehicleSort.NAME_ASC]: [
+    ['vehicle.make', 'ASC'],
+    ['vehicle.model', 'ASC'],
+  ],
+};
+
+/** A stable tiebreaker keeps OFFSET pages from repeating or skipping vehicles. */
+function applySort(qb: SelectQueryBuilder<Vehicle>, sort = VehicleSort.PRICE_ASC): void {
+  qb.orderBy();
+  for (const [column, direction] of SORT_ORDER[sort]) qb.addOrderBy(column, direction);
+  qb.addOrderBy('vehicle.id', 'ASC');
 }
 
 export interface FleetStats {
@@ -99,7 +117,13 @@ export class VehiclesRepository {
     interval: AvailabilityInterval,
     now: Date,
   ): void {
-    const { startAt, endAt } = interval;
+    const { startAt, endAt, maxTotalPrice } = interval;
+    if (maxTotalPrice !== undefined) {
+      qb.andWhere('vehicle.dailyRate * :rentalDays <= :maxTotalPrice', {
+        rentalDays: maxTotalPrice.rentalDays,
+        maxTotalPrice: maxTotalPrice.amount,
+      });
+    }
     qb.addSelect(plannedBranchId, 'planned_branch_id')
       .addSelect(plannedBranchName, 'planned_branch_name')
       .andWhere(
@@ -234,26 +258,25 @@ export class VehiclesRepository {
   }
 
   search(query: SearchVehiclesQueryDto): Promise<Vehicle[]> {
-    return this.buildPublicSearchQuery(query)
-      .orderBy('vehicle.dailyRate', 'ASC')
-      .addOrderBy('vehicle.id', 'ASC')
+    const qb = this.buildPublicSearchQuery(query);
+    applySort(qb, query.sort);
+    return qb
       .skip((query.page - 1) * query.limit)
       .take(query.limit + (query.includeTotal === false ? 1 : 0))
       .getMany();
   }
 
-  countAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<number> {
-    return this.buildPublicSearchQuery(query, { startAt, endAt }, new Date()).getCount();
+  countAvailable(query: SearchVehiclesQueryDto, interval: AvailabilityInterval): Promise<number> {
+    return this.buildPublicSearchQuery(query, interval, new Date()).getCount();
   }
 
   async findAvailable(
     query: SearchVehiclesQueryDto,
-    startAt: Date,
-    endAt: Date,
+    interval: AvailabilityInterval,
   ): Promise<Vehicle[]> {
-    const result = await this.buildPublicSearchQuery(query, { startAt, endAt }, new Date())
-      .orderBy('vehicle.dailyRate', 'ASC')
-      .addOrderBy('vehicle.id', 'ASC')
+    const qb = this.buildPublicSearchQuery(query, interval, new Date());
+    applySort(qb, query.sort);
+    const result = await qb
       .skip((query.page - 1) * query.limit)
       .take(query.limit + (query.includeTotal === false ? 1 : 0))
       .getRawAndEntities<{

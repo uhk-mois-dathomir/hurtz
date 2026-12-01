@@ -383,7 +383,7 @@ export class CustomerMcpTools {
       defineCustomerTool({
         name: 'get_reservation_statement',
         description:
-          'Read the billing statement for your own reservation: base rent, rental payments and remaining balance. Amounts are in major currency units.  Does not collect payments or issue refunds.',
+          'Read the billing statement for your own reservation: booked and current price, paid and refunded amounts, remaining balance or overpayment and payment status. Amounts are in major currency units. Does not collect payments or issue refunds.',
         inputSchema: reservationIdInput,
         annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
         run: async ({ reservationId }, user) =>

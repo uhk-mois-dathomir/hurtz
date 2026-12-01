@@ -9,10 +9,16 @@ import { LoginDto } from '../dto/login.dto';
 import { RegisterDto } from '../dto/register.dto';
 import { type User, UserRole } from '../entities/user.entity';
 import { AuthSessionsRepository } from '../repositories/auth-sessions.repository';
-import { UsersRepository } from '../repositories/users.repository';
+import {
+  UsersRepository,
+  type CustomerAccount,
+  type CustomerAccountFilter,
+} from '../repositories/users.repository';
 import { hashPassword, verifyPassword } from '../security/password-hash';
 import { createSessionToken, hashSessionToken } from '../security/session-token';
 import type { AuthenticatedUser } from '../types/authenticated-user';
+
+export type { CustomerAccount } from '../repositories/users.repository';
 
 export interface LoginResult {
   readonly user: AuthUserResponseDto;
@@ -83,6 +89,19 @@ export class AuthService {
   async getActiveCredentialVersion(userId: string): Promise<number | null> {
     const user = await this.usersRepository.findById(userId);
     return user !== null && user.isActive ? user.authVersion : null;
+  }
+
+  /** Administrator directory of customer accounts; never lists administrators. */
+  findCustomerAccounts(filter: CustomerAccountFilter): Promise<CustomerAccount[]> {
+    return this.usersRepository.findCustomers(filter);
+  }
+
+  countCustomerAccounts(query?: string): Promise<number> {
+    return this.usersRepository.countCustomers(query);
+  }
+
+  findCustomerAccount(id: string): Promise<CustomerAccount | null> {
+    return this.usersRepository.findCustomer(id);
   }
 
   async findActiveUser(

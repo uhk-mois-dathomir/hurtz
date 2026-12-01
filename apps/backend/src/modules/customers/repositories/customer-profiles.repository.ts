@@ -1,7 +1,7 @@
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 
 import { CustomerProfile } from '../entities/customer-profile.entity';
 
@@ -15,6 +15,11 @@ export class CustomerProfilesRepository {
 
   findByUserId(userId: string): Promise<CustomerProfile | null> {
     return this.repository.findOneBy({ userId });
+  }
+
+  findByUserIds(userIds: readonly string[]): Promise<CustomerProfile[]> {
+    if (userIds.length === 0) return Promise.resolve([]);
+    return this.repository.findBy({ userId: In([...userIds]) });
   }
 
   async lock(userId: string): Promise<CustomerProfile> {

@@ -2,6 +2,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { Injectable } from '@nestjs/common';
 import type { Repository } from 'typeorm';
+import { z } from 'zod';
 
 import { PaymentVoid } from '../entities/payment-void.entity';
 import { Payment, PaymentKind, PaymentStatus } from '../entities/payment.entity';
@@ -44,23 +45,40 @@ export class PaymentsRepository {
     return this.repository.countBy({ reservationId });
   }
 
+  /** Net rental amount paid, using the shared PostgreSQL definition of the balance. */
   async rentalPaidCents(reservationId: string): Promise<number> {
+    const rows: unknown = await this.repository.query(
+      'SELECT reservation_rental_paid($1) * 100 AS cents',
+      [reservationId],
+    );
+    const [row] = z.array(z.object({ cents: z.string() })).parse(rows);
+    return Math.round(Number(row?.cents ?? 0));
+  }
+
+  /** Gross rental payments and refunds that still stand; voided refunds no longer count. */
+  async ledgerTotalsCents(
+    reservationId: string,
+  ): Promise<{ readonly paidCents: number; readonly refundedCents: number }> {
     const row = await this.repository
       .createQueryBuilder('payment')
       .leftJoin(Payment, 'original', 'original.id = payment.originalPaymentId')
       .select(
-        `COALESCE(SUM(CASE
-        WHEN payment.kind = :rental THEN payment.amount
-        WHEN payment.kind = :refund AND original.kind = :rental THEN -payment.amount
-        ELSE 0 END), 0) * 100`,
-        'cents',
+        'COALESCE(SUM(payment.amount) FILTER (WHERE payment.kind = :rental), 0) * 100',
+        'paid',
+      )
+      .addSelect(
+        'COALESCE(SUM(payment.amount) FILTER (WHERE payment.kind = :refund AND original.kind = :rental), 0) * 100',
+        'refunded',
       )
       .where('payment.reservationId = :reservationId', { reservationId })
       .andWhere('payment.status = :paid', { paid: PaymentStatus.PAID })
       .andWhere('NOT EXISTS (SELECT 1 FROM payment_voids v WHERE v."refundPaymentId" = payment.id)')
       .setParameters({ rental: PaymentKind.RENTAL, refund: PaymentKind.REFUND })
-      .getRawOne<{ cents: string }>();
-    return Number(row?.cents ?? 0);
+      .getRawOne<{ paid: string; refunded: string }>();
+    return {
+      paidCents: Math.round(Number(row?.paid ?? 0)),
+      refundedCents: Math.round(Number(row?.refunded ?? 0)),
+    };
   }
 
   async refundedAmount(originalPaymentId: string): Promise<number> {

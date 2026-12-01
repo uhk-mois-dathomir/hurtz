@@ -30,7 +30,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('refreshes the captured driver licence and cached fleet state after pickup', async () => {
+it('requires the licence check and refreshes the captured licence and fleet state after pickup', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const reservation: AdminReservation = {
     id: 'booking',
@@ -56,6 +56,14 @@ it('refreshes the captured driver licence and cached fleet state after pickup', 
     rentalDays: 2,
     currency: 'CZK',
     totalPrice: 2000,
+    bookedTotalPrice: 2000,
+    balance: {
+      amountDue: 2000,
+      paidAmount: 0,
+      remainingAmount: 2000,
+      overpaidAmount: 0,
+      paymentStatus: 'UNPAID',
+    },
     status: 'CONFIRMED',
     cancelledAt: null,
     cancellationReason: null,
@@ -116,11 +124,33 @@ it('refreshes the captured driver licence and cached fleet state after pickup', 
     });
     const form = container.querySelector('form');
     if (!form) throw new Error('Missing pickup form');
+    const documentsCheck = form.querySelector<HTMLInputElement>('input[name="documentsVerified"]');
+    if (!documentsCheck) throw new Error('Missing licence confirmation');
+    const checkboxes = [
+      documentsCheck,
+      ...form.querySelectorAll<HTMLInputElement>('input[name^="inspection."]'),
+    ];
+    for (const checkbox of checkboxes) {
+      await act(() => {
+        checkbox.click();
+        return Promise.resolve();
+      });
+    }
     await act(async () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await vi.waitFor(() => expect(getDriverVerification).toHaveBeenCalledOnce());
     });
     expect(pickupReservation).toHaveBeenCalledOnce();
+    expect(vi.mocked(pickupReservation).mock.calls[0]?.[1]).toMatchObject({
+      documentsVerified: true,
+      odometerKm: 0,
+      inspectionChecklist: [
+        'EXTERIOR_WITHOUT_DAMAGE',
+        'INTERIOR_CLEAN',
+        'LIGHTS_AND_TYRES_OK',
+        'KEYS_AND_DOCUMENTS',
+      ],
+    });
     expect(client.getQueryData(['driver-verification', 'booking'])).toEqual(snapshot);
     expect(client.getQueryState(['fleet-vehicle', 'vehicle'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['fleet-vehicle-history', 'vehicle', 1])?.isInvalidated).toBe(true);

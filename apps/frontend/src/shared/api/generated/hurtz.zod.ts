@@ -50,6 +50,24 @@ export const CustomersControllerUpdateMineResponse = zod.object({
 })
 
 
+export const CustomersControllerGetMyDriverReadinessResponse = zod.object({
+  "checks": zod.array(zod.object({
+  "check": zod.enum(['CONTACT', 'AGE', 'LICENCE_NUMBER', 'LICENCE_CATEGORY_B', 'LICENCE_VALIDITY']),
+  "result": zod.enum(['OK', 'MISSING', 'INVALID'])
+})),
+  "isReady": zod.boolean()
+})
+
+
+export const CustomersControllerGetDriverReadinessResponse = zod.object({
+  "checks": zod.array(zod.object({
+  "check": zod.enum(['CONTACT', 'AGE', 'LICENCE_NUMBER', 'LICENCE_CATEGORY_B', 'LICENCE_VALIDITY']),
+  "result": zod.enum(['OK', 'MISSING', 'INVALID'])
+})),
+  "isReady": zod.boolean()
+})
+
+
 export const CustomersControllerGetProfileResponse = zod.object({
   "userId": zod.uuid(),
   "dateOfBirth": zod.iso.date().nullable(),
@@ -180,7 +198,7 @@ export const PaymentsControllerListResponse = zod.object({
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'CARD']),
   "amount": zod.number(),
   "currency": zod.string(),
   "paidAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -195,11 +213,18 @@ export const PaymentsControllerListResponse = zod.object({
 
 export const PaymentsControllerStatementResponse = zod.object({
   "reservationId": zod.uuid(),
+  "bookedPrice": zod.number().describe('Price accepted when the reservation was booked.'),
+  "priceChange": zod.number().describe('Current price minus the booked price after date changes.'),
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "totalPaid": zod.number().describe('All paid rental payments before refunds.'),
+  "totalRefunded": zod.number().describe('Paid refunds that have not been voided.'),
+  "paidAmount": zod.number().describe('Net amount held: totalPaid minus totalRefunded.'),
+  "overpaidAmount": zod.number().describe('Held beyond the amount due and still to be refunded.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "canCollectPayment": zod.boolean().describe('A rental payment can be recorded now.'),
   "currency": zod.string(),
-  "baseRent": zod.number(),
-  "totalDue": zod.number(),
-  "rentalPaid": zod.number(),
-  "rentalRemaining": zod.number()
+  "currentPrice": zod.number(),
+  "remainingAmount": zod.number()
 })
 
 
@@ -210,26 +235,24 @@ export const PaymentsControllerRefundableResponse = zod.object({
 })
 
 
-export const paymentsControllerRecordSimulatedBodyAmountMin = 0.01;
-export const paymentsControllerRecordSimulatedBodyAmountMax = 99999999.99;
+export const paymentsControllerRecordCardPaymentBodyAmountMin = 0.01;
+export const paymentsControllerRecordCardPaymentBodyAmountMax = 99999999.99;
 
 
 
-export const PaymentsControllerRecordSimulatedBody = zod.object({
+export const PaymentsControllerRecordCardPaymentBody = zod.object({
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL']),
-  "amount": zod.number().min(paymentsControllerRecordSimulatedBodyAmountMin).max(paymentsControllerRecordSimulatedBodyAmountMax),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED'])
+  "amount": zod.number().min(paymentsControllerRecordCardPaymentBodyAmountMin).max(paymentsControllerRecordCardPaymentBodyAmountMax)
 })
 
-export const PaymentsControllerRecordSimulatedResponse = zod.object({
+export const PaymentsControllerRecordCardPaymentResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'CARD']),
   "amount": zod.number(),
   "currency": zod.string(),
   "paidAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -243,10 +266,9 @@ export const paymentsControllerCreateBodyAmountMax = 99999999.99;
 
 
 export const PaymentsControllerCreateBody = zod.object({
+  "method": zod.enum(['CASH', 'BANK_TRANSFER']),
   "reservationId": zod.uuid(),
-  "kind": zod.enum(['RENTAL']),
-  "amount": zod.number().min(paymentsControllerCreateBodyAmountMin).max(paymentsControllerCreateBodyAmountMax),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED'])
+  "amount": zod.number().min(paymentsControllerCreateBodyAmountMin).max(paymentsControllerCreateBodyAmountMax)
 })
 
 export const PaymentsControllerCreateResponse = zod.object({
@@ -256,7 +278,7 @@ export const PaymentsControllerCreateResponse = zod.object({
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'CARD']),
   "amount": zod.number(),
   "currency": zod.string(),
   "paidAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -275,7 +297,7 @@ export const PaymentsControllerSetStatusResponse = zod.object({
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'CARD']),
   "amount": zod.number(),
   "currency": zod.string(),
   "paidAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -290,7 +312,7 @@ export const PaymentsControllerVoidRefundResponse = zod.object({
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'CARD']),
   "amount": zod.number(),
   "currency": zod.string(),
   "paidAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -314,7 +336,7 @@ export const PaymentsControllerRefundResponse = zod.object({
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
-  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'SIMULATED']),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'CARD']),
   "amount": zod.number(),
   "currency": zod.string(),
   "paidAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -361,6 +383,7 @@ export const reservationsControllerFindForAdminResponseTotalMin = 0;
 export const ReservationsControllerFindForAdminResponse = zod.object({
   "items": zod.array(zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -382,6 +405,13 @@ export const ReservationsControllerFindForAdminResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -408,26 +438,22 @@ export const ReservationsControllerFindForAdminResponse = zod.object({
 })
 
 
-export const ReservationsControllerGetDriverVerificationResponse = zod.object({
-  "snapshot": zod.object({
-  "customerUserId": zod.uuid(),
-  "driverLicenseValidUntil": zod.iso.date(),
-  "capturedAt": zod.iso.datetime({"offset":true}),
-  "driverLicenseNumber": zod.string(),
-  "driverLicenseCategories": zod.array(zod.string())
-}).nullable().describe('Immutable verification captured at pickup; null before pickup or for legacy rentals')
+export const reservationsControllerCreateForAdminBodyQuoteFingerprintRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const ReservationsControllerCreateForAdminBody = zod.object({
+  "quoteFingerprint": zod.string().regex(reservationsControllerCreateForAdminBodyQuoteFingerprintRegExp).describe('Fingerprint received from POST /reservations/quote.'),
+  "customerUserId": zod.uuid().describe('Customer account the booking belongs to.'),
+  "vehicleId": zod.uuid(),
+  "pickupBranchId": zod.uuid().optional(),
+  "returnBranchId": zod.uuid().optional(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true})
 })
 
-
-
-
-export const reservationsControllerFindOverdueRentalsForAdminResponseTotalMin = 0;
-
-
-
-export const ReservationsControllerFindOverdueRentalsForAdminResponse = zod.object({
-  "items": zod.array(zod.object({
+export const ReservationsControllerCreateForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -449,6 +475,249 @@ export const ReservationsControllerFindOverdueRentalsForAdminResponse = zod.obje
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
+  "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+  "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "pickupAt": zod.iso.datetime({"offset":true}).nullable(),
+  "pickupOdometerKm": zod.number().nullable(),
+  "returnAt": zod.iso.datetime({"offset":true}).nullable(),
+  "returnOdometerKm": zod.number().nullable(),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchNameSnapshot": zod.string(),
+  "returnBranchNameSnapshot": zod.string(),
+  "pickupFuelPercent": zod.number().nullable(),
+  "returnFuelPercent": zod.number().nullable(),
+  "pickupConditionNotes": zod.string().nullable(),
+  "returnConditionNotes": zod.string().nullable(),
+  "afterHoursReturnReportedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "afterHoursReturnNotes": zod.string().nullable(),
+  "afterHoursReturnInstructionsSnapshot": zod.string().nullable()
+})
+
+
+export const ReservationsControllerQuoteChangeForAdminBody = zod.object({
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true})
+})
+
+export const ReservationsControllerQuoteChangeForAdminResponse = zod.object({
+  "fingerprint": zod.string().describe('Submit this fingerprint with the reservation to accept the displayed vehicle and price.'),
+  "reservationId": zod.uuid(),
+  "priceDifference": zod.number().describe('New total minus the previous one; negative means cheaper'),
+  "totalPriceCents": zod.number().describe('New total in minor currency units; replay it unchanged when confirming'),
+  "previousStartAt": zod.iso.datetime({"offset":true}),
+  "previousEndAt": zod.iso.datetime({"offset":true}),
+  "previousTotalPrice": zod.number(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchName": zod.string(),
+  "returnBranchName": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRate": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number()
+})
+
+
+export const reservationsControllerChangeForAdminBodyQuoteFingerprintRegExp = new RegExp('^[a-f0-9]{64}$');
+export const reservationsControllerChangeForAdminBodyQuotedTotalPriceCentsMin = 0;
+
+export const reservationsControllerChangeForAdminBodyQuotedCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+
+
+export const ReservationsControllerChangeForAdminBody = zod.object({
+  "quoteFingerprint": zod.string().regex(reservationsControllerChangeForAdminBodyQuoteFingerprintRegExp).describe('Fingerprint received from POST /reservations/:id/change-quote.'),
+  "quotedTotalPriceCents": zod.number().min(reservationsControllerChangeForAdminBodyQuotedTotalPriceCentsMin).describe('Quoted new total in minor units'),
+  "quotedCurrency": zod.string().regex(reservationsControllerChangeForAdminBodyQuotedCurrencyRegExp),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true})
+})
+
+export const ReservationsControllerChangeForAdminResponse = zod.object({
+  "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
+  "id": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "customerName": zod.string(),
+  "customerEmail": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRateSnapshot": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
+  "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+  "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "pickupAt": zod.iso.datetime({"offset":true}).nullable(),
+  "pickupOdometerKm": zod.number().nullable(),
+  "returnAt": zod.iso.datetime({"offset":true}).nullable(),
+  "returnOdometerKm": zod.number().nullable(),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchNameSnapshot": zod.string(),
+  "returnBranchNameSnapshot": zod.string(),
+  "pickupFuelPercent": zod.number().nullable(),
+  "returnFuelPercent": zod.number().nullable(),
+  "pickupConditionNotes": zod.string().nullable(),
+  "returnConditionNotes": zod.string().nullable(),
+  "afterHoursReturnReportedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "afterHoursReturnNotes": zod.string().nullable(),
+  "afterHoursReturnInstructionsSnapshot": zod.string().nullable()
+})
+
+
+export const reservationsControllerCancelForAdminBodyReasonMax = 500;
+
+
+export const reservationsControllerCancelForAdminBodyReasonRegExp = new RegExp('\\S');
+
+
+export const ReservationsControllerCancelForAdminBody = zod.object({
+  "reason": zod.string().max(reservationsControllerCancelForAdminBodyReasonMax).regex(reservationsControllerCancelForAdminBodyReasonRegExp).optional()
+})
+
+export const ReservationsControllerCancelForAdminResponse = zod.object({
+  "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
+  "id": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "customerName": zod.string(),
+  "customerEmail": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRateSnapshot": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
+  "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
+  "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "pickupAt": zod.iso.datetime({"offset":true}).nullable(),
+  "pickupOdometerKm": zod.number().nullable(),
+  "returnAt": zod.iso.datetime({"offset":true}).nullable(),
+  "returnOdometerKm": zod.number().nullable(),
+  "pickupBranchId": zod.string(),
+  "returnBranchId": zod.string(),
+  "pickupBranchNameSnapshot": zod.string(),
+  "returnBranchNameSnapshot": zod.string(),
+  "pickupFuelPercent": zod.number().nullable(),
+  "returnFuelPercent": zod.number().nullable(),
+  "pickupConditionNotes": zod.string().nullable(),
+  "returnConditionNotes": zod.string().nullable(),
+  "afterHoursReturnReportedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "afterHoursReturnNotes": zod.string().nullable(),
+  "afterHoursReturnInstructionsSnapshot": zod.string().nullable()
+})
+
+
+export const ReservationsControllerGetDriverVerificationResponse = zod.object({
+  "snapshot": zod.object({
+  "customerUserId": zod.uuid(),
+  "driverLicenseValidUntil": zod.iso.date(),
+  "capturedAt": zod.iso.datetime({"offset":true}),
+  "driverLicenseNumber": zod.string(),
+  "driverLicenseCategories": zod.array(zod.string())
+}).nullable().describe('Immutable verification captured at pickup; null before pickup or for legacy rentals')
+})
+
+
+
+
+export const reservationsControllerFindOverdueRentalsForAdminResponseTotalMin = 0;
+
+
+
+export const ReservationsControllerFindOverdueRentalsForAdminResponse = zod.object({
+  "items": zod.array(zod.object({
+  "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
+  "id": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.string(),
+  "make": zod.string(),
+  "model": zod.string(),
+  "category": zod.enum(['ECONOMY', 'COMPACT', 'SUV', 'VAN', 'PREMIUM']),
+  "transmission": zod.enum(['MANUAL', 'AUTOMATIC']),
+  "fuelType": zod.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
+  "seats": zod.number(),
+  "dailyRate": zod.number(),
+  "currency": zod.string(),
+  "branchName": zod.string()
+}),
+  "customerName": zod.string(),
+  "customerEmail": zod.string(),
+  "startAt": zod.iso.datetime({"offset":true}),
+  "endAt": zod.iso.datetime({"offset":true}),
+  "dailyRateSnapshot": zod.number(),
+  "rentalDays": zod.number(),
+  "currency": zod.string(),
+  "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -477,6 +746,7 @@ export const ReservationsControllerFindOverdueRentalsForAdminResponse = zod.obje
 
 export const ReservationsControllerGetForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "customerUserId": zod.uuid().nullable().describe('Account the reservation belongs to; null for a deleted account'),
   "id": zod.string(),
   "vehicle": zod.object({
@@ -499,6 +769,13 @@ export const ReservationsControllerGetForAdminResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -563,6 +840,11 @@ export const reservationsControllerFindByCustomerResponseTotalMin = 0;
 export const ReservationsControllerFindByCustomerResponse = zod.object({
   "items": zod.array(zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
+  "vehicleThumbnail": zod.object({
+  "url": zod.string(),
+  "description": zod.string()
+}).nullable(),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -584,6 +866,13 @@ export const ReservationsControllerFindByCustomerResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -624,6 +913,7 @@ export const ReservationsControllerCreateBody = zod.object({
 
 export const ReservationsControllerCreateResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -645,6 +935,13 @@ export const ReservationsControllerCreateResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -668,6 +965,7 @@ export const ReservationsControllerCreateResponse = zod.object({
 
 export const ReservationsControllerGetMineResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -689,6 +987,13 @@ export const ReservationsControllerGetMineResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -778,6 +1083,7 @@ export const ReservationsControllerReportAfterHoursReturnBody = zod.object({
 
 export const ReservationsControllerReportAfterHoursReturnResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -799,6 +1105,13 @@ export const ReservationsControllerReportAfterHoursReturnResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -874,6 +1187,7 @@ export const ReservationsControllerChangeBody = zod.object({
 
 export const ReservationsControllerChangeResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -895,6 +1209,13 @@ export const ReservationsControllerChangeResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -927,12 +1248,15 @@ export const reservationsControllerPickupForAdminBodyConditionNotesMax = 2000;
 
 export const ReservationsControllerPickupForAdminBody = zod.object({
   "fuelPercent": zod.number().min(reservationsControllerPickupForAdminBodyFuelPercentMin).max(reservationsControllerPickupForAdminBodyFuelPercentMax).optional().describe('Fuel or battery level in percent.'),
+  "inspectionChecklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS']).describe('Inspection items confirmed as fine; recorded in the audit trail.')).optional().describe('Inspection items confirmed as fine; recorded in the audit trail.'),
   "odometerKm": zod.number().min(reservationsControllerPickupForAdminBodyOdometerKmMin),
+  "documentsVerified": zod.literal(true).describe('Staff confirm they checked the physical driving licence and identity document.'),
   "conditionNotes": zod.string().max(reservationsControllerPickupForAdminBodyConditionNotesMax).optional()
 })
 
 export const ReservationsControllerPickupForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -954,6 +1278,13 @@ export const ReservationsControllerPickupForAdminResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -986,12 +1317,14 @@ export const reservationsControllerReturnForAdminBodyConditionNotesMax = 2000;
 
 export const ReservationsControllerReturnForAdminBody = zod.object({
   "fuelPercent": zod.number().min(reservationsControllerReturnForAdminBodyFuelPercentMin).max(reservationsControllerReturnForAdminBodyFuelPercentMax).optional().describe('Fuel or battery level in percent.'),
+  "inspectionChecklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS']).describe('Inspection items confirmed as fine; recorded in the audit trail.')).optional().describe('Inspection items confirmed as fine; recorded in the audit trail.'),
   "odometerKm": zod.number().min(reservationsControllerReturnForAdminBodyOdometerKmMin),
   "conditionNotes": zod.string().max(reservationsControllerReturnForAdminBodyConditionNotesMax).optional()
 })
 
 export const ReservationsControllerReturnForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -1013,6 +1346,13 @@ export const ReservationsControllerReturnForAdminResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -1036,6 +1376,7 @@ export const ReservationsControllerReturnForAdminResponse = zod.object({
 
 export const ReservationsControllerMarkNoShowForAdminResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -1057,6 +1398,13 @@ export const ReservationsControllerMarkNoShowForAdminResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -1090,6 +1438,7 @@ export const ReservationsControllerCancelBody = zod.object({
 
 export const ReservationsControllerCancelResponse = zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -1111,6 +1460,13 @@ export const ReservationsControllerCancelResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -1772,6 +2128,7 @@ export const VehicleServiceRecordsControllerCreateResponse = zod.object({
 export const AdminControllerGetDashboardResponse = zod.object({
   "upcomingReturns": zod.array(zod.object({
   "reservationNumber": zod.string(),
+  "bookedTotalPrice": zod.number().describe('Price accepted when the reservation was booked.'),
   "id": zod.string(),
   "vehicle": zod.object({
   "id": zod.string(),
@@ -1793,6 +2150,13 @@ export const AdminControllerGetDashboardResponse = zod.object({
   "rentalDays": zod.number(),
   "currency": zod.string(),
   "totalPrice": zod.number(),
+  "balance": zod.object({
+  "amountDue": zod.number().describe('Rent owed: the current price, or 0 for a cancelled or missed booking.'),
+  "paidAmount": zod.number().describe('Rental payments minus refunds.'),
+  "overpaidAmount": zod.number().describe('Paid beyond the amount due; to be refunded by the rental office.'),
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "remainingAmount": zod.number()
+}),
   "status": zod.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']),
   "cancelledAt": zod.iso.datetime({"offset":true}).nullable(),
   "cancellationReason": zod.string().nullable(),
@@ -1820,6 +2184,7 @@ export const AdminControllerGetDashboardResponse = zod.object({
   "reason": zod.string(),
   "createdAt": zod.iso.datetime({"offset":true})
 })),
+  "awaitingInspection": zod.number().describe('After-hours drop-offs reported and waiting for the staff check.'),
   "bookedRevenue": zod.number().describe('Booked revenue in CZK only; no cross-currency addition.'),
   "bookedRevenueByCurrency": zod.array(zod.object({
   "currency": zod.string(),
@@ -1836,6 +2201,61 @@ export const AdminControllerGetDashboardResponse = zod.object({
   "todayReturns": zod.number(),
   "overdueRentals": zod.number(),
   "unpaidReservations": zod.number()
+})
+
+
+
+
+export const adminControllerListCustomersResponseTotalMin = 0;
+
+
+
+export const AdminControllerListCustomersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "userId": zod.uuid(),
+  "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
+  "unpaidCount": zod.number().describe('Bookings that still owe rent.'),
+  "lastReservationAt": zod.iso.datetime({"offset":true}).nullable(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "phone": zod.string().nullable(),
+  "reservationCount": zod.number()
+})),
+  "page": zod.int().min(1),
+  "limit": zod.int().min(1),
+  "total": zod.int().min(adminControllerListCustomersResponseTotalMin).nullable(),
+  "hasMore": zod.boolean()
+})
+
+
+export const AdminControllerGetCustomerResponse = zod.object({
+  "userId": zod.uuid(),
+  "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
+  "unpaidCount": zod.number().describe('Bookings that still owe rent.'),
+  "lastReservationAt": zod.iso.datetime({"offset":true}).nullable(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "phone": zod.string().nullable(),
+  "reservationCount": zod.number(),
+  "profile": zod.object({
+  "userId": zod.uuid(),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "driverLicenseValidUntil": zod.iso.date().nullable(),
+  "phone": zod.string().nullable(),
+  "driverLicenseNumber": zod.string().nullable(),
+  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T']))
+}),
+  "readiness": zod.object({
+  "checks": zod.array(zod.object({
+  "check": zod.enum(['CONTACT', 'AGE', 'LICENCE_NUMBER', 'LICENCE_CATEGORY_B', 'LICENCE_VALIDITY']),
+  "result": zod.enum(['OK', 'MISSING', 'INVALID'])
+})),
+  "isReady": zod.boolean()
+})
 })
 
 

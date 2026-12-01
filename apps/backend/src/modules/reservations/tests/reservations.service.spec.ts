@@ -1,3 +1,4 @@
+import { AuthService } from '../../auth/services/auth.service';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -73,6 +74,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: AuthService, useValue: {} },
         { provide: ReservationQuoteService, useValue: {} },
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
@@ -96,6 +98,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: AuthService, useValue: {} },
         { provide: ReservationQuoteService, useValue: {} },
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
@@ -159,6 +162,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: AuthService, useValue: {} },
         ReservationQuoteService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
@@ -214,6 +218,7 @@ describe('ReservationsService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: AuthService, useValue: {} },
         ReservationQuoteService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
@@ -284,6 +289,7 @@ describe('AI-approved quote revalidation', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: AuthService, useValue: {} },
         ReservationQuoteService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
@@ -358,6 +364,7 @@ describe('Customer reservation paging', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: AuthService, useValue: {} },
         { provide: ReservationQuoteService, useValue: {} },
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
         { provide: AuditService, useValue: { record: async () => undefined } },
@@ -449,6 +456,7 @@ describe('shared reservation mutation budget', () => {
     const module = await Test.createTestingModule({
       providers: [
         ReservationsService,
+        { provide: AuthService, useValue: {} },
         ReservationQuoteService,
         ReservationChangeService,
         { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },

@@ -1,6 +1,11 @@
 import { OccupancyEventDto } from '../dto/occupancy-event.dto';
 import { Transactional } from '@nestjs-cls/transactional';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { isExclusionViolation } from '../../../common/database/postgres-errors';
@@ -10,34 +15,48 @@ import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-l
 import { getBusinessTimeZone, getLocalDayBounds } from '../../../common/time/time-zone';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
+import { UserRole } from '../../auth/entities/user.entity';
+import { AuthService } from '../../auth/services/auth.service';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
-import { VehiclesService } from '../../vehicles/services/vehicles.service';
+import {
+  VehiclesService,
+  type AvailabilityInterval,
+} from '../../vehicles/services/vehicles.service';
 import { validateRentalWindow } from '../domain/rental-policy';
 import {
   findCustomerReservationForUpdateOrThrow,
   findCustomerReservationOrThrow,
   findReservationDtoOrThrow,
+  findReservationForUpdateOrThrow,
   findReservationOrThrow,
   IDEMPOTENCY_KEY_PATTERN,
   MAX_CANCELLATION_REASON_LENGTH,
   reservationNotFoundException,
 } from '../domain/reservation-helpers';
 import type { ReservationQuote } from '../domain/reservation-quote';
+import {
+  calculateReservationBalance,
+  isRentDue,
+  type ReservationBalance,
+} from '../domain/reservation-balance';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
+import { CustomerReservationListItemDto } from '../dto/customer-reservation-list-item.dto';
 import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
-import { ReservationStatus } from '../entities/reservation.entity';
+import { ReservationStatus, type Reservation } from '../entities/reservation.entity';
 import {
   ReservationsRepository,
   type AdminReservationsFilter,
+  type CustomerReservationSummary,
   type ReservationAdminStats,
 } from '../repositories/reservations.repository';
 import { ReservationQuoteService } from './reservation-quote.service';
 
 export { IDEMPOTENCY_KEY_PATTERN };
+export type { CustomerReservationSummary };
 
 export interface CreateReservationInput {
   readonly pickupBranchId?: string;
@@ -53,18 +72,29 @@ export interface CreateReservationInput {
   readonly customerEmail: string;
   readonly startAt: Date;
   readonly endAt: Date;
+  /** Administrator booking on the customer's behalf; defaults to the customer. */
+  readonly actorUserId?: string;
 }
+
+export type AdminCreateReservationInput = Omit<
+  CreateReservationInput,
+  'customerName' | 'customerEmail' | 'actorUserId'
+>;
 
 export interface ReservationPaymentContext {
   readonly id: string;
+  readonly customerUserId: string | null;
+  readonly status: ReservationStatus;
   readonly currency: string;
   readonly totalPrice: number;
+  readonly bookedTotalPrice: number;
   readonly canCollectPayment: boolean;
 }
 
 function reservationRequestHash(input: CreateReservationInput): string {
   return sha256Hex(
     JSON.stringify({
+      customerUserId: input.customerUserId,
       vehicleId: input.vehicleId,
       pickupBranchId: input.pickupBranchId ?? null,
       returnBranchId: input.returnBranchId ?? null,
@@ -77,7 +107,30 @@ function reservationRequestHash(input: CreateReservationInput): string {
   );
 }
 
-function parseAdminReservationsFilter(query: AdminReservationsQueryDto): AdminReservationsFilter {
+interface CancellationPolicy {
+  readonly actorUserId: string;
+  readonly source: AuditSource;
+  readonly canCancelAfterStart: boolean;
+}
+
+function assertCancellationReason(cancellationReason: string | undefined): void {
+  if (
+    cancellationReason !== undefined &&
+    (!cancellationReason.trim() ||
+      cancellationReason.trim().length > MAX_CANCELLATION_REASON_LENGTH)
+  ) {
+    throw new BadRequestException({
+      message: `Cancellation reason must contain 1–${MAX_CANCELLATION_REASON_LENGTH} characters`,
+      code: 'RESERVATION_CANCELLATION_REASON_INVALID',
+    });
+  }
+}
+
+function parseAdminReservationsFilter(
+  query: AdminReservationsQueryDto,
+  timeZone: string,
+  now: Date,
+): AdminReservationsFilter {
   const startFrom = query.startFrom === undefined ? undefined : new Date(query.startFrom);
   const startTo = query.startTo === undefined ? undefined : new Date(query.startTo);
 
@@ -88,6 +141,7 @@ function parseAdminReservationsFilter(query: AdminReservationsQueryDto): AdminRe
     });
   }
 
+  const { start: dayStart, end: dayEnd } = getLocalDayBounds(now, timeZone);
   return {
     includeTotal: query.includeTotal,
     page: query.page,
@@ -97,6 +151,11 @@ function parseAdminReservationsFilter(query: AdminReservationsQueryDto): AdminRe
     startFrom,
     startTo,
     order: query.order,
+    view: query.view,
+    customerUserId: query.customerUserId,
+    dayStart,
+    dayEnd,
+    now,
   };
 }
 
@@ -109,14 +168,16 @@ export class ReservationsService {
     private readonly writeLimiter: UserWriteRateLimiter,
     private readonly config: ConfigService,
     private readonly auditService: AuditService,
+    private readonly authService: AuthService,
   ) {}
 
   async findAvailableVehiclesPage(
     query: AvailabilityQueryDto,
   ): Promise<PaginatedResponseDto<PublicVehicleListItemResponseDto>> {
+    const interval = this.toAvailabilityInterval(query);
     return loadPage(
       () => this.findAvailableVehicles(query),
-      () => this.vehiclesService.countAvailable(query, query.startAt, query.endAt),
+      () => this.vehiclesService.countAvailable(query, interval),
       query.page,
       query.limit,
       query.includeTotal,
@@ -126,9 +187,9 @@ export class ReservationsService {
   async findByCustomerPage(
     userId: string,
     query: ReservationsPageQueryDto,
-  ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+  ): Promise<PaginatedResponseDto<CustomerReservationListItemDto>> {
     return loadPage(
-      () => this.findByCustomerUserId(userId, query),
+      () => this.findCustomerListItems(userId, query),
       () => this.reservationsRepository.countByCustomerUserId(userId, query.view),
       query.page,
       query.limit,
@@ -139,7 +200,11 @@ export class ReservationsService {
   async findForAdminPage(
     query: AdminReservationsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
-    const filter = parseAdminReservationsFilter(query);
+    const filter = parseAdminReservationsFilter(
+      query,
+      getBusinessTimeZone(this.config),
+      new Date(),
+    );
     return loadPage(
       async () =>
         (await this.reservationsRepository.findForAdmin(filter)).map(
@@ -173,8 +238,6 @@ export class ReservationsService {
   async findAvailableVehicles(
     query: AvailabilityQueryDto,
   ): Promise<PublicVehicleListItemResponseDto[]> {
-    validateRentalWindow(query.startAt, query.endAt, getBusinessTimeZone(this.config), new Date());
-
     return this.vehiclesService.searchAvailable(
       {
         includeTotal: query.includeTotal,
@@ -187,21 +250,57 @@ export class ReservationsService {
         seats: query.seats,
         maxDailyRate: query.maxDailyRate,
         branch: query.branch,
+        sort: query.sort,
       },
+      this.toAvailabilityInterval(query),
+    );
+  }
+
+  /** Validates the window and prices it with the same day count the booking will charge. */
+  private toAvailabilityInterval(query: AvailabilityQueryDto): AvailabilityInterval {
+    const rentalDays = validateRentalWindow(
       query.startAt,
       query.endAt,
+      getBusinessTimeZone(this.config),
+      new Date(),
     );
+    return {
+      startAt: query.startAt,
+      endAt: query.endAt,
+      maxTotalPrice:
+        query.maxTotalPrice === undefined ? undefined : { amount: query.maxTotalPrice, rentalDays },
+    };
   }
 
   deleteExpiredIdempotencyKeys(cutoff: Date, limit: number): Promise<number> {
     return this.reservationsRepository.deleteExpiredIdempotencyKeys(cutoff, limit);
   }
 
+  /**
+   * Phone or walk-in booking by the rental office. It runs through exactly the
+   * same quote, availability and pricing rules as a customer booking.
+   */
+  async createForAdmin(
+    input: AdminCreateReservationInput,
+    actorUserId: string,
+  ): Promise<ReservationResponseDto> {
+    const customer = await this.authService.findActiveUser(input.customerUserId);
+    if (customer === null || customer.role !== UserRole.CUSTOMER) {
+      throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
+    }
+    return this.create({
+      ...input,
+      customerName: customer.fullName,
+      customerEmail: customer.email,
+      actorUserId,
+    });
+  }
+
   async create(
     dto: CreateReservationInput,
     source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
-    await this.writeLimiter.assertAllowed(dto.customerUserId);
+    await this.writeLimiter.assertAllowed(dto.actorUserId ?? dto.customerUserId);
     if (dto.idempotencyKey !== undefined && !IDEMPOTENCY_KEY_PATTERN.test(dto.idempotencyKey)) {
       throw new BadRequestException(
         'Idempotency-Key must be 1-128 printable ASCII characters without whitespace',
@@ -238,6 +337,20 @@ export class ReservationsService {
   async getForAdmin(id: string): Promise<AdminReservationResponseDto> {
     const reservation = await findReservationOrThrow(this.reservationsRepository, id);
     return AdminReservationResponseDto.fromEntity(reservation);
+  }
+
+  private async findCustomerListItems(
+    userId: string,
+    query: ReservationsPageQueryDto,
+  ): Promise<CustomerReservationListItemDto[]> {
+    const reservations = await this.findByCustomerUserId(userId, query);
+    const thumbnails = await this.vehiclesService.findThumbnails(
+      reservations.map((reservation) => reservation.vehicle.id),
+    );
+    return reservations.map((reservation) => ({
+      ...reservation,
+      vehicleThumbnail: thumbnails.get(reservation.vehicle.id) ?? null,
+    }));
   }
 
   async findByCustomerUserId(
@@ -288,6 +401,10 @@ export class ReservationsService {
     );
   }
 
+  summarizeCustomers(customerUserIds: readonly string[]): Promise<CustomerReservationSummary[]> {
+    return this.reservationsRepository.summarizeCustomers(customerUserIds);
+  }
+
   getAdminStats(): Promise<ReservationAdminStats> {
     const timeZone = getBusinessTimeZone(this.config);
     const { start, end } = getLocalDayBounds(new Date(), timeZone);
@@ -306,18 +423,31 @@ export class ReservationsService {
     source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     await this.writeLimiter.assertAllowed(customerUserId);
-    if (
-      cancellationReason !== undefined &&
-      (!cancellationReason.trim() ||
-        cancellationReason.trim().length > MAX_CANCELLATION_REASON_LENGTH)
-    ) {
-      throw new BadRequestException({
-        message: `Cancellation reason must contain 1–${MAX_CANCELLATION_REASON_LENGTH} characters`,
-        code: 'RESERVATION_CANCELLATION_REASON_INVALID',
-      });
-    }
+    assertCancellationReason(cancellationReason);
+    await this.cancelReservation(
+      () =>
+        findCustomerReservationForUpdateOrThrow(this.reservationsRepository, id, customerUserId),
+      { actorUserId: customerUserId, source, canCancelAfterStart: false },
+      cancellationReason,
+    );
+    return findReservationDtoOrThrow(this.reservationsRepository, id);
+  }
 
-    await this.cancelReservation(id, customerUserId, cancellationReason, source);
+  /**
+   * The rental office may also release a booking whose pick-up time has passed
+   * but which was never collected, e.g. after the customer called in.
+   */
+  async cancelForAdmin(
+    id: string,
+    actorUserId: string,
+    cancellationReason?: string,
+  ): Promise<ReservationResponseDto> {
+    assertCancellationReason(cancellationReason);
+    await this.cancelReservation(
+      () => findReservationForUpdateOrThrow(this.reservationsRepository, id),
+      { actorUserId, source: AuditSource.REST, canCancelAfterStart: true },
+      cancellationReason,
+    );
     return findReservationDtoOrThrow(this.reservationsRepository, id);
   }
 
@@ -329,12 +459,32 @@ export class ReservationsService {
     }
     return {
       id: reservation.id,
+      customerUserId: reservation.customerUserId,
+      status: reservation.status,
       currency: reservation.currency,
       totalPrice: reservation.totalPrice,
-      canCollectPayment:
-        reservation.status !== ReservationStatus.CANCELLED &&
-        reservation.status !== ReservationStatus.NO_SHOW,
+      bookedTotalPrice: reservation.bookedTotalPrice,
+      canCollectPayment: isRentDue(reservation.status),
     };
+  }
+
+  /** Same context, but a customer only ever sees their own booking. */
+  async getPaymentContextForCustomer(
+    id: string,
+    customerUserId: string,
+  ): Promise<ReservationPaymentContext> {
+    const context = await this.getPaymentContext(id);
+    if (context.customerUserId !== customerUserId) throw reservationNotFoundException();
+    return context;
+  }
+
+  /** The reservation module decides how much rent is owed; the payment ledger supplies what was paid. */
+  calculateBalance(context: ReservationPaymentContext, paidCents: number): ReservationBalance {
+    return calculateReservationBalance({
+      status: context.status,
+      totalPrice: context.totalPrice,
+      paidCents,
+    });
   }
 
   @Transactional()
@@ -342,9 +492,10 @@ export class ReservationsService {
     dto: CreateReservationInput,
     source: AuditSource,
   ): Promise<string> {
+    const actorUserId = dto.actorUserId ?? dto.customerUserId;
     if (dto.idempotencyKey !== undefined) {
       const priorReservationId = await this.claimIdempotencyKey(
-        dto.customerUserId,
+        actorUserId,
         dto.idempotencyKey,
         reservationRequestHash(dto),
       );
@@ -386,17 +537,17 @@ export class ReservationsService {
     });
     // Audit all entry points inside the reservation transaction.
     await this.auditService.record({
-      actorUserId: dto.customerUserId,
+      actorUserId,
       source,
       action: 'create_reservation',
       entityType: 'reservation',
       entityId: reservation.id,
-      metadata: { vehicleId: quote.vehicleId },
+      metadata: { vehicleId: quote.vehicleId, customerUserId: dto.customerUserId },
     });
 
     if (dto.idempotencyKey !== undefined) {
       await this.reservationsRepository.completeIdempotencyKey(
-        dto.customerUserId,
+        actorUserId,
         dto.idempotencyKey,
         reservation.id,
       );
@@ -437,16 +588,11 @@ export class ReservationsService {
 
   @Transactional()
   private async cancelReservation(
-    id: string,
-    customerUserId: string,
+    loadForUpdate: () => Promise<Reservation>,
+    policy: CancellationPolicy,
     cancellationReason: string | undefined,
-    source: AuditSource,
   ): Promise<void> {
-    const reservation = await findCustomerReservationForUpdateOrThrow(
-      this.reservationsRepository,
-      id,
-      customerUserId,
-    );
+    const reservation = await loadForUpdate();
     if (reservation.status === ReservationStatus.CANCELLED) return;
     if (reservation.status !== ReservationStatus.CONFIRMED) {
       throw new ConflictException({
@@ -460,7 +606,7 @@ export class ReservationsService {
         code: 'RESERVATION_CANCELLATION_PICKED_UP',
       });
     }
-    if (reservation.startAt.getTime() <= Date.now()) {
+    if (!policy.canCancelAfterStart && reservation.startAt.getTime() <= Date.now()) {
       throw new ConflictException({
         message: 'Reservation can no longer be cancelled after pick-up time',
         code: 'RESERVATION_CANCELLATION_TOO_LATE',
@@ -472,13 +618,14 @@ export class ReservationsService {
     reservation.cancellationReason = cancellationReason?.trim() ?? null;
     await this.reservationsRepository.save(reservation);
     await this.auditService.record({
-      actorUserId: customerUserId,
-      source,
+      actorUserId: policy.actorUserId,
+      source: policy.source,
       action: 'cancel_reservation',
       entityType: 'reservation',
       entityId: reservation.id,
       metadata: {
         vehicleId: reservation.vehicleId,
+        customerUserId: reservation.customerUserId,
         cancellationReason: reservation.cancellationReason,
       },
     });

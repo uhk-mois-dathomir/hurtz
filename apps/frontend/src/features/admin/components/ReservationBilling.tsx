@@ -1,55 +1,41 @@
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { invalidateRentalData } from '../../../shared/api/invalidate-rental-data';
 import { queryKeys } from '../../../shared/api/query-keys';
-import { moneyInput } from '../../../shared/schemas/money-input';
 import { useT } from '../../../shared/i18n/translate';
 import { Pagination } from '../../../shared/components/Pagination';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import {
-  createPayment,
-  recordSimulatedPayment,
+  BillingSummary,
   getReservationPayments,
-  getReservationStatement,
-  PaymentGatewayDialog,
   setPaymentStatus,
+  useReservationStatement,
 } from '../../payments';
+import { OfficePaymentForm } from './OfficePaymentForm';
 import { VoidRefundButton } from './VoidRefundButton';
 import { RefundPaymentForm } from './RefundPaymentForm';
 
-const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'SIMULATED'] as const;
-
-const paymentSchema = z.object({
-  kind: z.literal('RENTAL'),
-  method: z.enum(PAYMENT_METHODS),
-  amount: moneyInput(0.01, 'Amount must be between 0.01 and 99,999,999.99'),
-});
-
-type PaymentFormValues = z.infer<typeof paymentSchema>;
-
 interface ReservationBillingProps {
+  readonly id?: string;
   readonly reservationId: string;
-  readonly currency: string;
+  readonly reservationNumber: string;
 }
 
-export function ReservationBilling({ reservationId, currency }: ReservationBillingProps) {
+export function ReservationBilling({
+  id,
+  reservationId,
+  reservationNumber,
+}: ReservationBillingProps) {
   const tr = useT();
   const queryClient = useQueryClient();
   const [paymentPage, setPaymentPage] = useState(1);
   const [errorMessage, setErrorMessage] = useState<Error | null>(null);
-  const [isGatewayOpen, setGatewayOpen] = useState(false);
 
-  const statementQuery = useQuery({
-    queryKey: [queryKeys.reservationStatement, reservationId],
-    queryFn: () => getReservationStatement(reservationId),
-  });
+  const statementQuery = useReservationStatement(reservationId);
   const paymentsQuery = useQuery({
     queryKey: [queryKeys.reservationPayments, reservationId, paymentPage],
     queryFn: () => getReservationPayments(reservationId, paymentPage),
@@ -59,11 +45,6 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
     await invalidateRentalData(queryClient);
   };
 
-  const form = useForm<PaymentFormValues>({
-    resolver: zodResolver(paymentSchema),
-    defaultValues: { kind: 'RENTAL', method: 'CASH', amount: '' },
-  });
-
   const statusMutation = useMutation({
     mutationFn: (input: { id: string; status: 'PAID' | 'FAILED' }) =>
       setPaymentStatus(input.id, { status: input.status }),
@@ -71,43 +52,10 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
     onError: (error: Error) => setErrorMessage(error),
   });
 
-  const submit = form.handleSubmit(async (values) => {
-    setErrorMessage(null);
-    try {
-      await createPayment({
-        reservationId,
-        kind: values.kind,
-        method: values.method,
-        amount: Number(values.amount),
-      });
-      form.reset({ kind: values.kind, method: values.method, amount: '' });
-      await refresh();
-    } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error : new Error('Could not record the payment'));
-    }
-  });
-
   const statement = statementQuery.data;
-  const outstanding = statement?.rentalRemaining ?? 0;
-
-  /**
-   * The simulated gateway only reports an authorisation; the payment itself is
-   * recorded through the same endpoint the manual form uses, so the audit trail
-   * and the statement stay the single source of truth.
-   */
-  const recordGatewayPayment = async (): Promise<void> => {
-    setErrorMessage(null);
-    await recordSimulatedPayment({
-      reservationId,
-      kind: 'RENTAL',
-      method: 'SIMULATED',
-      amount: outstanding,
-    });
-    await refresh();
-  };
 
   return (
-    <wa-card>
+    <wa-card id={id}>
       <h2 slot="header">{tr('Payments')}</h2>
       <div className="wa-stack wa-gap-m">
         <QueryPanel
@@ -115,22 +63,28 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
           error={statementQuery.error}
           loadingLabel={tr('Loading statement…')}
         >
-          {statement !== undefined && (
-            <dl className="spec-grid">
-              <div>
-                <dt className="muted">{tr('Total due')}</dt>
-                <dd className="price-large">
-                  {formatMoney(statement.totalDue, statement.currency)}
-                </dd>
-              </div>
-              <div>
-                <dt className="muted">{tr('Rent remaining')}</dt>
-                <dd>{formatMoney(statement.rentalRemaining, statement.currency)}</dd>
-              </div>
-            </dl>
-          )}
+          {statement !== undefined && <BillingSummary statement={statement} />}
         </QueryPanel>
 
+        {statement !== undefined && statement.overpaidAmount > 0 && (
+          <wa-callout variant="warning">
+            <wa-icon slot="icon" name="rotate-left"></wa-icon>
+            {tr('Refund the overpayment to the customer from one of the payments below.')}{' '}
+            <strong>{formatMoney(statement.overpaidAmount, statement.currency)}</strong>
+          </wa-callout>
+        )}
+
+        {statement?.canCollectPayment === true && (
+          <OfficePaymentForm
+            key={statement.remainingAmount}
+            statement={statement}
+            reference={reservationNumber}
+            onRecorded={refresh}
+          />
+        )}
+
+        <wa-divider></wa-divider>
+        <h3>{tr('Payment history')}</h3>
         <QueryPanel
           isPending={paymentsQuery.isPending}
           error={paymentsQuery.error}
@@ -218,82 +172,6 @@ export function ReservationBilling({ reservationId, currency }: ReservationBilli
         )}
 
         {errorMessage !== null && <ErrorPanel error={errorMessage} />}
-
-        {outstanding > 0 && (
-          <div className="wa-stack wa-gap-s wa-align-items-start">
-            <button
-              className="wa-brand wa-accent"
-              type="button"
-              onClick={() => {
-                setErrorMessage(null);
-                setGatewayOpen(true);
-              }}
-            >
-              <wa-icon name="credit-card"></wa-icon>
-              <span>
-                {tr('Pay by card')} ({formatMoney(outstanding, currency)})
-              </span>
-            </button>
-            <small className="muted">
-              {tr('Opens a simulated payment gateway. No real payment is taken.')}
-            </small>
-          </div>
-        )}
-
-        {isGatewayOpen && (
-          <PaymentGatewayDialog
-            amount={outstanding}
-            currency={currency}
-            reference={reservationId}
-            onApproved={recordGatewayPayment}
-            onClose={() => setGatewayOpen(false)}
-          />
-        )}
-
-        <wa-divider></wa-divider>
-
-        <form
-          noValidate
-          className="wa-stack wa-gap-m"
-          onSubmit={(event) => {
-            void submit(event);
-          }}
-        >
-          <h3>
-            {tr('Record a payment')} ({currency})
-          </h3>
-          <div className="form-grid">
-            <label>
-              {tr('Kind')}
-              <select {...form.register('kind')}>
-                <option value="RENTAL">{tr('Rental')}</option>
-              </select>
-            </label>
-            <label>
-              {tr('Method')}
-              <select {...form.register('method')}>
-                {PAYMENT_METHODS.map((method) => (
-                  <option key={method} value={method}>
-                    {tr(method)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {tr('Amount')}
-              <input inputMode="decimal" {...form.register('amount')} />
-              <span className="field-error">{tr(form.formState.errors.amount?.message ?? '')}</span>
-            </label>
-          </div>
-          <button
-            className="wa-brand wa-accent"
-            type="submit"
-            disabled={form.formState.isSubmitting}
-          >
-            <wa-icon name="receipt"></wa-icon>
-            <span>{tr(form.formState.isSubmitting ? 'Saving…' : 'Record a payment')}</span>
-          </button>
-        </form>
       </div>
     </wa-card>
   );

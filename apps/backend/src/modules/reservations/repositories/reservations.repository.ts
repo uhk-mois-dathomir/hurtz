@@ -11,6 +11,7 @@ import {
   type ReservationVehicleSnapshot,
 } from '../entities/reservation.entity';
 import { ReservationIdempotency } from '../entities/reservation-idempotency.entity';
+import { AdminReservationView } from '../domain/admin-reservation-view';
 
 interface ReservationInsert {
   readonly pickupBranchId: string;
@@ -40,6 +41,19 @@ export interface AdminReservationsFilter {
   readonly startTo?: Date;
   /** Newest first by default; ascending serves the "next pick-ups" view. */
   readonly order?: 'ASC' | 'DESC';
+  readonly view?: AdminReservationView;
+  readonly customerUserId?: string;
+  /** Business-day bounds used by the "today" views. */
+  readonly dayStart: Date;
+  readonly dayEnd: Date;
+  readonly now: Date;
+}
+
+export interface CustomerReservationSummary {
+  readonly customerUserId: string;
+  readonly reservationCount: number;
+  readonly unpaidCount: number;
+  readonly lastReservationAt: Date | null;
 }
 
 export interface RevenueByCurrency {
@@ -54,12 +68,25 @@ export interface ReservationAdminStats {
   readonly todayReturns: number;
   readonly overdueRentals: number;
   readonly unpaidReservations: number;
+  readonly awaitingInspection: number;
   /** CZK-only metric kept for the existing dashboard contract. */
   readonly bookedRevenue: number;
   readonly bookedRevenueByCurrency: readonly RevenueByCurrency[];
 }
 
 const ACTIVE_STATUSES = [ReservationStatus.CONFIRMED] as const;
+
+/** Net rental amount paid, defined once in PostgreSQL (migration UnifyPaymentMethodsAndBalances). */
+const RENTAL_PAID_SQL = 'reservation_rental_paid(reservation.id)';
+/** Rent is still owed: the booking can take place and its price exceeds what was paid. */
+const UNPAID_SQL = `reservation.status NOT IN (:cancelledStatus, :noShowStatus) AND reservation."totalPrice" > ${RENTAL_PAID_SQL}`;
+const AWAITING_INSPECTION_SQL =
+  'reservation.status = :confirmedStatus AND reservation."afterHoursReturnReportedAt" IS NOT NULL AND reservation."returnAt" IS NULL';
+const STATUS_PARAMETERS = {
+  confirmedStatus: ReservationStatus.CONFIRMED,
+  cancelledStatus: ReservationStatus.CANCELLED,
+  noShowStatus: ReservationStatus.NO_SHOW,
+} as const;
 
 @Injectable()
 export class ReservationsRepository {
@@ -212,6 +239,7 @@ export class ReservationsRepository {
     const repository = this.repository;
     const reservation = repository.create({
       ...input,
+      bookedTotalPrice: input.totalPrice,
       status: ReservationStatus.CONFIRMED,
       pickupAt: null,
       pickupOdometerKm: null,
@@ -222,10 +250,29 @@ export class ReservationsRepository {
   }
 
   async findById(id: string): Promise<Reservation | null> {
-    return this.repository.findOne({
+    const reservation = await this.repository.findOne({
       where: { id },
       relations: { vehicle: true },
     });
+    if (reservation === null) return null;
+    const [withBalance] = await this.withRentalPaid([reservation]);
+    return withBalance ?? null;
+  }
+
+  /** One batched query per page attaches the paid amount every read model shows. */
+  private async withRentalPaid(reservations: Reservation[]): Promise<Reservation[]> {
+    if (reservations.length === 0) return reservations;
+    const rows = await this.repository
+      .createQueryBuilder('reservation')
+      .select('reservation.id', 'id')
+      .addSelect(`${RENTAL_PAID_SQL} * 100`, 'cents')
+      .where('reservation.id IN (:...ids)', { ids: reservations.map(({ id }) => id) })
+      .getRawMany<{ id: string; cents: string }>();
+    const paidById = new Map(rows.map((row) => [row.id, Math.round(Number(row.cents))]));
+    for (const reservation of reservations) {
+      reservation.rentalPaidCents = paidById.get(reservation.id) ?? 0;
+    }
+    return reservations;
   }
 
   async findByIdForUpdate(id: string): Promise<Reservation | null> {
@@ -286,13 +333,15 @@ export class ReservationsRepository {
     includeTotal = true,
     view?: 'upcoming' | 'active' | 'history',
   ): Promise<Reservation[]> {
-    return this.customerQuery(customerUserId, view)
-      .leftJoinAndSelect('reservation.vehicle', 'vehicle')
-      .orderBy('reservation.startAt', view === 'upcoming' ? 'ASC' : 'DESC')
-      .addOrderBy('reservation.id', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit + (includeTotal ? 0 : 1))
-      .getMany();
+    return this.withRentalPaid(
+      await this.customerQuery(customerUserId, view)
+        .leftJoinAndSelect('reservation.vehicle', 'vehicle')
+        .orderBy('reservation.startAt', view === 'upcoming' ? 'ASC' : 'DESC')
+        .addOrderBy('reservation.id', 'DESC')
+        .skip((page - 1) * limit)
+        .take(limit + (includeTotal ? 0 : 1))
+        .getMany(),
+    );
   }
 
   async hasFutureConfirmedReservation(vehicleId: string, now: Date): Promise<boolean> {
@@ -306,13 +355,13 @@ export class ReservationsRepository {
       .getExists();
   }
 
-  findOverdueRentals(
+  async findOverdueRentals(
     now: Date,
     page = DEFAULT_PAGE,
     limit = MAX_PAGE_LIMIT,
     includeTotal = true,
   ): Promise<Reservation[]> {
-    return this.repository
+    const reservations = await this.repository
       .createQueryBuilder('reservation')
       .innerJoinAndSelect('reservation.vehicle', 'vehicle')
       .where('reservation.status = :status', { status: ReservationStatus.CONFIRMED })
@@ -324,6 +373,7 @@ export class ReservationsRepository {
       .skip((page - 1) * limit)
       .take(limit + (includeTotal ? 0 : 1))
       .getMany();
+    return this.withRentalPaid(reservations);
   }
 
   private buildAdminQuery(filter: AdminReservationsFilter): SelectQueryBuilder<Reservation> {
@@ -362,25 +412,100 @@ export class ReservationsRepository {
     if (filter.startTo !== undefined) {
       query.andWhere('reservation.startAt <= :startTo', { startTo: filter.startTo });
     }
+    if (filter.customerUserId !== undefined) {
+      query.andWhere('reservation.customerUserId = :customerUserId', {
+        customerUserId: filter.customerUserId,
+      });
+    }
+    if (filter.view !== undefined) this.applyAdminView(query, filter);
     return query;
+  }
+
+  private applyAdminView(
+    query: SelectQueryBuilder<Reservation>,
+    filter: AdminReservationsFilter,
+  ): void {
+    query.setParameters({
+      ...STATUS_PARAMETERS,
+      dayStart: filter.dayStart,
+      dayEnd: filter.dayEnd,
+      now: filter.now,
+    });
+    switch (filter.view) {
+      case AdminReservationView.TODAY_PICKUPS:
+        query.andWhere(
+          'reservation.status = :confirmedStatus AND reservation.pickupAt IS NULL AND reservation.startAt >= :dayStart AND reservation.startAt < :dayEnd',
+        );
+        return;
+      case AdminReservationView.TODAY_RETURNS:
+        query.andWhere(
+          'reservation.status = :confirmedStatus AND reservation.returnAt IS NULL AND reservation.endAt >= :dayStart AND reservation.endAt < :dayEnd',
+        );
+        return;
+      case AdminReservationView.UNPAID:
+        query.andWhere(UNPAID_SQL);
+        return;
+      case AdminReservationView.OVERDUE:
+        query.andWhere(
+          'reservation.status = :confirmedStatus AND reservation.pickupAt IS NOT NULL AND reservation.returnAt IS NULL AND reservation.endAt < :now',
+        );
+        return;
+      case AdminReservationView.AWAITING_INSPECTION:
+        query.andWhere(AWAITING_INSPECTION_SQL);
+        return;
+      case undefined:
+        return;
+    }
   }
 
   countForAdmin(filter: AdminReservationsFilter): Promise<number> {
     return this.buildAdminQuery(filter).getCount();
   }
 
-  findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
+  async findForAdmin(filter: AdminReservationsFilter): Promise<Reservation[]> {
     const order = filter.order ?? 'DESC';
-    return this.buildAdminQuery(filter)
-      .orderBy('reservation.startAt', order)
-      .addOrderBy('reservation.id', order)
-      .skip((filter.page - 1) * filter.limit)
-      .take(filter.limit + (filter.includeTotal === false ? 1 : 0))
-      .getMany();
+    return this.withRentalPaid(
+      await this.buildAdminQuery(filter)
+        .orderBy('reservation.startAt', order)
+        .addOrderBy('reservation.id', order)
+        .skip((filter.page - 1) * filter.limit)
+        .take(filter.limit + (filter.includeTotal === false ? 1 : 0))
+        .getMany(),
+    );
   }
 
-  findUpcomingReturns(now: Date): Promise<Reservation[]> {
-    return this.repository
+  /** Per-customer counters for the customer directory, batched for one page of customers. */
+  async summarizeCustomers(
+    customerUserIds: readonly string[],
+  ): Promise<CustomerReservationSummary[]> {
+    if (customerUserIds.length === 0) return [];
+    const rows = await this.repository
+      .createQueryBuilder('reservation')
+      .select('reservation.customerUserId', 'customerUserId')
+      .addSelect('COUNT(reservation.id)', 'reservationCount')
+      .addSelect(`COUNT(reservation.id) FILTER (WHERE ${UNPAID_SQL})`, 'unpaidCount')
+      .addSelect('MAX(reservation.startAt)', 'lastReservationAt')
+      .where('reservation.customerUserId IN (:...customerUserIds)', {
+        customerUserIds: [...customerUserIds],
+      })
+      .setParameters(STATUS_PARAMETERS)
+      .groupBy('reservation.customerUserId')
+      .getRawMany<{
+        customerUserId: string;
+        reservationCount: string;
+        unpaidCount: string;
+        lastReservationAt: Date | null;
+      }>();
+    return rows.map((row) => ({
+      customerUserId: row.customerUserId,
+      reservationCount: Number(row.reservationCount),
+      unpaidCount: Number(row.unpaidCount),
+      lastReservationAt: row.lastReservationAt,
+    }));
+  }
+
+  async findUpcomingReturns(now: Date): Promise<Reservation[]> {
+    const reservations = await this.repository
       .createQueryBuilder('reservation')
       .leftJoinAndSelect('reservation.vehicle', 'vehicle')
       .where('reservation.status = :status', { status: ReservationStatus.CONFIRMED })
@@ -394,6 +519,7 @@ export class ReservationsRepository {
       .addOrderBy('reservation.id', 'ASC')
       .take(5)
       .getMany();
+    return this.withRentalPaid(reservations);
   }
 
   async getAdminStats(dayStart: Date, dayEnd: Date): Promise<ReservationAdminStats> {
@@ -421,9 +547,10 @@ export class ReservationsRepository {
         `COUNT(reservation.id) FILTER (WHERE reservation.status = :confirmedStatus AND reservation."pickupAt" IS NOT NULL AND reservation."returnAt" IS NULL AND reservation."endAt" < :now)`,
         'overdueRentals',
       )
+      .addSelect(`COUNT(reservation.id) FILTER (WHERE ${UNPAID_SQL})`, 'unpaidReservations')
       .addSelect(
-        `COUNT(reservation.id) FILTER (WHERE reservation.status NOT IN (:cancelledStatus, :noShowStatus) AND reservation."totalPrice" > COALESCE((SELECT SUM(CASE WHEN p.kind = 'RENTAL' THEN p.amount WHEN p.kind = 'REFUND' AND original.kind = 'RENTAL' THEN -p.amount ELSE 0 END) FROM payments p LEFT JOIN payments original ON original.id = p."originalPaymentId" WHERE p."reservationId" = reservation.id AND p.status = 'PAID' AND NOT EXISTS (SELECT 1 FROM payment_voids v WHERE v."refundPaymentId" = p.id)), 0))`,
-        'unpaidReservations',
+        `COUNT(reservation.id) FILTER (WHERE ${AWAITING_INSPECTION_SQL})`,
+        'awaitingInspection',
       )
       .addSelect(
         `COALESCE(SUM(reservation.totalPrice) FILTER (
@@ -448,6 +575,7 @@ export class ReservationsRepository {
         todayReturns: string;
         overdueRentals: string;
         unpaidReservations: string;
+        awaitingInspection: string;
         bookedRevenue: string;
       }>();
 
@@ -469,6 +597,7 @@ export class ReservationsRepository {
       todayReturns: Number(row?.todayReturns ?? 0),
       overdueRentals: Number(row?.overdueRentals ?? 0),
       unpaidReservations: Number(row?.unpaidReservations ?? 0),
+      awaitingInspection: Number(row?.awaitingInspection ?? 0),
       bookedRevenue: Number(row?.bookedRevenue ?? 0),
       bookedRevenueByCurrency: revenues.map(({ currency, amount }) => ({
         currency: currency.trim(),

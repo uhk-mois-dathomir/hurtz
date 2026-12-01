@@ -67,6 +67,9 @@ export class RentalLifecycleService {
       {
         vehicleId: reservation.vehicleId,
         odometerKm: dto.odometerKm,
+        fuelPercent: dto.fuelPercent ?? null,
+        documentsVerified: dto.documentsVerified,
+        inspectionChecklist: dto.inspectionChecklist ?? [],
         plannedStartAt: reservation.startAt.toISOString(),
         actualPickupAt: now.toISOString(),
       },
@@ -105,6 +108,8 @@ export class RentalLifecycleService {
       {
         vehicleId: reservation.vehicleId,
         odometerKm: dto.odometerKm,
+        fuelPercent: dto.fuelPercent ?? null,
+        inspectionChecklist: dto.inspectionChecklist ?? [],
       },
     );
 

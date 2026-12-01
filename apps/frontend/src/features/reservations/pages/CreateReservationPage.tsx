@@ -19,6 +19,10 @@ import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { Interval } from '../../../shared/components/Interval';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { createReservation, quoteReservation } from '../api/reservations.api';
+import { BookingConfirmation } from '../components/BookingConfirmation';
+import { BookingSteps } from '../components/BookingSteps';
+import { DriverCheck } from '../components/DriverCheck';
+import { useDriverReadiness } from '../hooks/useDriverReadiness';
 
 const rentalPeriodSchema = z
   .object({
@@ -118,6 +122,12 @@ export function CreateReservationPage() {
     },
   });
 
+  const readinessQuery = useDriverReadiness(
+    quoteMutation.data !== undefined && userQuery.data?.role === 'CUSTOMER'
+      ? quoteMutation.data
+      : undefined,
+  );
+
   // Editing the period or a branch invalidates the quote the customer was shown.
   const quotedField = (name: keyof RentalPeriodForm) => {
     const field = form.register(name);
@@ -154,199 +164,185 @@ export function CreateReservationPage() {
   const isSignedIn = userQuery.data !== undefined;
 
   if (reservation !== undefined) {
-    return (
-      <wa-card appearance="filled-outlined">
-        <div className="wa-stack wa-gap-m wa-align-items-start">
-          <wa-tag variant="success" appearance="filled" pill>
-            <wa-icon name="circle-check"></wa-icon>
-            {tr('CONFIRMED')}
-          </wa-tag>
-          <div>
-            <h1>
-              {vehicle.make} {vehicle.model}
-            </h1>
-            <p className="muted">
-              {tr('Reservation')} {reservation.reservationNumber}
-            </p>
-          </div>
-          <Interval
-            from={formatDateTime(reservation.startAt)}
-            to={formatDateTime(reservation.endAt)}
-          />
-          <p className="muted">
-            {tr('Pick-up')}: {reservation.pickupBranchNameSnapshot}, {tr('Return')}:{' '}
-            {reservation.returnBranchNameSnapshot}
-          </p>
-          {returnBranch && <ReturnInstructions branch={returnBranch} />}
-          <p className="price">
-            <strong className="price-large">
-              {formatMoney(reservation.totalPrice, reservation.currency)}
-            </strong>
-            <span className="muted">{tr('Total')}</span>
-          </p>
-          <Link className="wa-button wa-brand wa-accent" to="/reservations">
-            <wa-icon name="list-check"></wa-icon>
-            <span>{tr('View my reservations')}</span>
-          </Link>
-        </div>
-      </wa-card>
-    );
+    return <BookingConfirmation reservation={reservation} returnBranch={returnBranch} />;
   }
 
-  return (
-    <section className="detail-layout">
-      <wa-card>
-        <form
-          noValidate
-          className="wa-stack wa-gap-l"
-          onSubmit={(event) => {
-            void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
+  const isCustomer = userQuery.data?.role === 'CUSTOMER';
+  const confirmButton = (isDriverReady: boolean, currentQuote: ReservationQuote) => (
+    <div className="wa-stack wa-gap-s">
+      <p className="muted">
+        {tr(
+          'Confirming accepts the price shown on the left. If it changed in the meantime, you will be asked to review a new quote.',
+        )}
+      </p>
+      <div className="wa-cluster wa-gap-s">
+        <button
+          className="wa-brand wa-accent"
+          type="button"
+          disabled={confirmMutation.isPending || !isSignedIn || !isDriverReady}
+          onClick={() => confirmMutation.mutate(currentQuote)}
+        >
+          <wa-icon name="circle-check"></wa-icon>
+          <span>
+            {confirmMutation.isPending
+              ? tr('Creating reservation…')
+              : `${tr('Confirm for')} ${formatMoney(currentQuote.totalPrice, currentQuote.currency)}`}
+          </span>
+        </button>
+        <button
+          className="wa-neutral wa-outlined"
+          type="button"
+          onClick={() => {
+            quoteMutation.reset();
+            confirmMutation.reset();
           }}
         >
-          <h1>{tr('Book your car')}</h1>
-          <div className="form-grid">
-            <label>
-              {tr('Pick-up')}
-              <input type="datetime-local" {...quotedField('startAt')} />
-            </label>
-            <label>
-              {tr('Return')}
-              <input type="datetime-local" {...quotedField('endAt')} />
-              <span className="field-error">{tr(form.formState.errors.endAt?.message ?? '')}</span>
-            </label>
-            <label>
-              {tr('Pick-up branch')}
-              <select {...quotedField('pickupBranchId')} disabled>
-                <option value="">
-                  {tr('Where the car is stationed')} ({vehicle.branchName})
-                </option>
-              </select>
-            </label>
-            <label>
-              {tr('Return branch')}
-              <select {...quotedField('returnBranchId')}>
-                <option value="">{tr('Same as pick-up')}</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
+          {tr('Change dates')}
+        </button>
+      </div>
+    </div>
+  );
+  const currentStep =
+    quote === undefined
+      ? 2
+      : isSignedIn && (!isCustomer || readinessQuery.data?.isReady === true)
+        ? 4
+        : 3;
+
+  return (
+    <div className="wa-stack wa-gap-l">
+      <BookingSteps current={currentStep} />
+      <section className="detail-layout">
+        <wa-card>
+          <form
+            noValidate
+            className="wa-stack wa-gap-l"
+            onSubmit={(event) => {
+              void form.handleSubmit((value) => quoteMutation.mutate(value))(event);
+            }}
+          >
+            <h1>{tr('Book your car')}</h1>
+            <div className="form-grid">
+              <label>
+                {tr('Pick-up')}
+                <input type="datetime-local" {...quotedField('startAt')} />
+              </label>
+              <label>
+                {tr('Return')}
+                <input type="datetime-local" {...quotedField('endAt')} />
+                <span className="field-error">
+                  {tr(form.formState.errors.endAt?.message ?? '')}
+                </span>
+              </label>
+              <label>
+                {tr('Pick-up branch')}
+                <select {...quotedField('pickupBranchId')} disabled>
+                  <option value="">
+                    {tr('Where the car is stationed')} ({vehicle.branchName})
                   </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {returnBranch && <ReturnInstructions branch={returnBranch} />}
-          {branchesQuery.isError && (
-            <p className="muted">
-              {tr('Branches could not be loaded; the booking will use the car&apos;s own branch.')}
-            </p>
-          )}
-
-          {userQuery.error instanceof ApiError && userQuery.error.status === 401 && (
-            <wa-callout variant="brand">
-              <wa-icon slot="icon" name="right-to-bracket"></wa-icon>
-              {tr('Sign in to complete your booking.')}{' '}
-              <Link to={`/account?redirect=${encodeURIComponent(signInRedirect)}`}>
-                {tr('Sign in or register')}
-              </Link>
-            </wa-callout>
-          )}
-
-          {quoteMutation.isError && <ErrorPanel error={quoteMutation.error} />}
-          {confirmMutation.isError && <ErrorPanel error={confirmMutation.error} />}
-
-          {quote === undefined ? (
-            <button
-              className="wa-brand wa-accent wa-align-self-start"
-              type="submit"
-              disabled={quoteMutation.isPending}
-            >
-              <wa-icon name="calculator"></wa-icon>
-              <span>{tr(quoteMutation.isPending ? 'Checking price…' : 'Show price')}</span>
-            </button>
-          ) : (
-            <div className="wa-stack wa-gap-s">
+                </select>
+              </label>
+              <label>
+                {tr('Return branch')}
+                <select {...quotedField('returnBranchId')}>
+                  <option value="">{tr('Same as pick-up')}</option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {returnBranch && <ReturnInstructions branch={returnBranch} />}
+            {branchesQuery.isError && (
               <p className="muted">
                 {tr(
-                  'Confirming accepts the price shown on the left. If it changed in the meantime, you will be asked to review a new quote.',
+                  'Branches could not be loaded; the booking will use the car&apos;s own branch.',
                 )}
               </p>
-              <div className="wa-cluster wa-gap-s">
-                <button
-                  className="wa-brand wa-accent"
-                  type="button"
-                  disabled={confirmMutation.isPending || !isSignedIn}
-                  onClick={() => confirmMutation.mutate(quote)}
-                >
-                  <wa-icon name="circle-check"></wa-icon>
-                  <span>
-                    {confirmMutation.isPending
-                      ? tr('Creating reservation…')
-                      : `${tr('Confirm for')} ${formatMoney(quote.totalPrice, quote.currency)}`}
-                  </span>
-                </button>
-                <button
-                  className="wa-neutral wa-outlined"
-                  type="button"
-                  onClick={() => {
-                    quoteMutation.reset();
-                    confirmMutation.reset();
-                  }}
-                >
-                  {tr('Change dates')}
-                </button>
-              </div>
+            )}
+
+            {userQuery.error instanceof ApiError && userQuery.error.status === 401 && (
+              <wa-callout variant="brand">
+                <wa-icon slot="icon" name="right-to-bracket"></wa-icon>
+                {tr('Sign in to complete your booking.')}{' '}
+                <Link to={`/account?redirect=${encodeURIComponent(signInRedirect)}`}>
+                  {tr('Sign in or register')}
+                </Link>
+              </wa-callout>
+            )}
+
+            {quoteMutation.isError && <ErrorPanel error={quoteMutation.error} />}
+            {confirmMutation.isError && <ErrorPanel error={confirmMutation.error} />}
+
+            {quote === undefined ? (
+              <button
+                className="wa-brand wa-accent wa-align-self-start"
+                type="submit"
+                disabled={quoteMutation.isPending}
+              >
+                <wa-icon name="calculator"></wa-icon>
+                <span>{tr(quoteMutation.isPending ? 'Checking price…' : 'Show price')}</span>
+              </button>
+            ) : isCustomer ? (
+              <DriverCheck readinessQuery={readinessQuery} returnTo={signInRedirect}>
+                {(isDriverReady) => confirmButton(isDriverReady, quote)}
+              </DriverCheck>
+            ) : (
+              confirmButton(isSignedIn, quote)
+            )}
+          </form>
+        </wa-card>
+
+        <wa-card className="sticky-summary">
+          <div className="wa-stack wa-gap-m">
+            <div>
+              <h2>
+                {vehicle.make} {vehicle.model}
+              </h2>
+              <p className="muted">
+                {tr(vehicle.category)} · {tr(vehicle.transmission)} · {vehicle.seats} {tr('seats')}
+              </p>
             </div>
-          )}
-        </form>
-      </wa-card>
-
-      <wa-card className="sticky-summary">
-        <div className="wa-stack wa-gap-m">
-          <div>
-            <h2>
-              {vehicle.make} {vehicle.model}
-            </h2>
-            <p className="muted">
-              {tr(vehicle.category)} · {tr(vehicle.transmission)} · {vehicle.seats} {tr('seats')}
+            {returnBranch && <ReturnInstructions branch={returnBranch} />}
+            <p className="price">
+              <strong className="price-large">
+                {formatMoney(vehicle.dailyRate, vehicle.currency)}
+              </strong>
+              <span className="muted">{tr('/ day')}</span>
             </p>
-          </div>
-          {returnBranch && <ReturnInstructions branch={returnBranch} />}
-          <p className="price">
-            <strong className="price-large">
-              {formatMoney(vehicle.dailyRate, vehicle.currency)}
-            </strong>
-            <span className="muted">{tr('/ day')}</span>
-          </p>
 
-          {quote !== undefined && (
-            <>
-              <wa-divider></wa-divider>
-              <dl className="wa-stack wa-gap-s">
-                <div>
-                  <dt className="muted">{tr('Rental period')}</dt>
-                  <dd>
-                    <Interval
-                      from={formatDateTime(quote.startAt)}
-                      to={formatDateTime(quote.endAt)}
-                    />{' '}
-                    · {quote.rentalDays} {tr(quote.rentalDays === 1 ? 'day' : 'days')}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Branches')}</dt>
-                  <dd>
-                    <Interval from={quote.pickupBranchName} to={quote.returnBranchName} />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Total')}</dt>
-                  <dd className="price-large">{formatMoney(quote.totalPrice, quote.currency)}</dd>
-                </div>
-              </dl>
-            </>
-          )}
-        </div>
-      </wa-card>
-    </section>
+            {quote !== undefined && (
+              <>
+                <wa-divider></wa-divider>
+                <dl className="wa-stack wa-gap-s">
+                  <div>
+                    <dt className="muted">{tr('Rental period')}</dt>
+                    <dd>
+                      <Interval
+                        from={formatDateTime(quote.startAt)}
+                        to={formatDateTime(quote.endAt)}
+                      />{' '}
+                      · {quote.rentalDays} {tr(quote.rentalDays === 1 ? 'day' : 'days')}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Branches')}</dt>
+                    <dd>
+                      <Interval from={quote.pickupBranchName} to={quote.returnBranchName} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Total')}</dt>
+                    <dd className="price-large">{formatMoney(quote.totalPrice, quote.currency)}</dd>
+                  </div>
+                </dl>
+              </>
+            )}
+          </div>
+        </wa-card>
+      </section>
+    </div>
   );
 }

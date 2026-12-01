@@ -23,6 +23,8 @@ export class AdminDashboardResponseDto {
   todayReturns!: number;
   overdueRentals!: number;
   unpaidReservations!: number;
+  @ApiProperty({ description: 'After-hours drop-offs reported and waiting for the staff check.' })
+  awaitingInspection!: number;
   @ApiProperty({ description: 'Booked revenue in CZK only; no cross-currency addition.' })
   bookedRevenue!: number;
   @ApiProperty({ type: [CurrencyRevenueDto] })

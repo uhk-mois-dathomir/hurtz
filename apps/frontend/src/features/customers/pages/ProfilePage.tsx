@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { QueryPanel } from '../../../shared/components/QueryPanel';
@@ -34,6 +35,8 @@ const LICENSE_CATEGORIES = [
 ] as const;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** Only an interrupted booking may send the customer back; anything else is ignored. */
+const BOOKING_RETURN_PREFIX = '/reserve/';
 
 const profileSchema = z.object({
   phone: z
@@ -78,6 +81,9 @@ export function ProfilePage() {
   );
   const [isSaved, setIsSaved] = useState(false);
   const profileQuery = useQuery({ queryKey: [queryKeys.customerProfile], queryFn: getMyProfile });
+  const [searchParams] = useSearchParams();
+  const redirect = searchParams.get('redirect');
+  const bookingReturn = redirect?.startsWith(BOOKING_RETURN_PREFIX) === true ? redirect : null;
 
   const form = useForm<ProfileForm>({
     resolver: zodResolver(profileSchema),
@@ -116,6 +122,7 @@ export function ProfilePage() {
         driverLicenseCategories: values.driverLicenseCategories,
       }),
     onSuccess: async () => {
+      // Also refreshes the booking's driver check, which is keyed under the profile.
       await queryClient.invalidateQueries({ queryKey: [queryKeys.customerProfile] });
     },
   });
@@ -152,6 +159,23 @@ export function ProfilePage() {
           'A current category B licence is required before a car can be handed over. Show your licence at the branch when you collect the car.',
         )}
       />
+
+      {bookingReturn !== null && (
+        <wa-callout variant="brand">
+          <wa-icon slot="icon" name="car-side"></wa-icon>
+          <div className="wa-stack wa-gap-s wa-align-items-start">
+            <span>
+              {tr(
+                'Your booking is waiting. Save the missing details, then continue with the same car and dates.',
+              )}
+            </span>
+            <Link className="wa-button wa-brand wa-accent" to={bookingReturn}>
+              <wa-icon name="arrow-right"></wa-icon>
+              <span>{tr('Continue booking')}</span>
+            </Link>
+          </div>
+        </wa-callout>
+      )}
 
       <QueryPanel
         isPending={profileQuery.isPending}

@@ -67,7 +67,7 @@ describe('OpenAPI pagination contracts', () => {
         ['/reservations/availability', 'PublicVehicleListItemResponseDto'],
         ['/fleet', 'FleetVehicleResponseDto'],
         ['/fleet/{id}/history', 'VehicleEventResponseDto'],
-        ['/reservations', 'ReservationResponseDto'],
+        ['/reservations', 'CustomerReservationListItemDto'],
         ['/reservations/admin', 'ReservationResponseDto'],
         ['/reservations/admin/overdue', 'ReservationResponseDto'],
         ['/admin/audit', 'AuditLogResponseDto'],

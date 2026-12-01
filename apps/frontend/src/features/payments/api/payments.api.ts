@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { apiFetch } from '../../../shared/api/http';
 import {
   PaymentsControllerCreateBody,
+  PaymentsControllerRecordCardPaymentBody,
   PaymentsControllerRefundableResponse,
   PaymentsControllerListResponse,
   PaymentsControllerRefundBody,
@@ -16,7 +17,10 @@ export const paymentStatementSchema = PaymentsControllerStatementResponse;
 
 export type Payment = z.infer<typeof paymentSchema>;
 export type PaymentStatement = z.infer<typeof paymentStatementSchema>;
-export type CreatePaymentInput = z.infer<typeof PaymentsControllerCreateBody>;
+/** Cash or a bank transfer the rental office has actually received. */
+export type OfficePaymentInput = z.infer<typeof PaymentsControllerCreateBody>;
+export type OfficePaymentMethod = OfficePaymentInput['method'];
+export type CardPaymentInput = z.infer<typeof PaymentsControllerRecordCardPaymentBody>;
 export type PaymentStatusInput = z.infer<typeof PaymentsControllerSetStatusBody>;
 export type RefundInput = z.infer<typeof PaymentsControllerRefundBody>;
 
@@ -34,7 +38,7 @@ export function getReservationStatement(reservationId: string): Promise<PaymentS
   return apiFetch(reservationPath(reservationId) + '/statement', paymentStatementSchema);
 }
 
-export function createPayment(input: CreatePaymentInput): Promise<Payment> {
+export function recordOfficePayment(input: OfficePaymentInput): Promise<Payment> {
   return apiFetch('/api/payments', paymentSchema, {
     method: 'POST',
     body: JSON.stringify(input),
@@ -61,8 +65,12 @@ export function getRefundablePayment(id: string) {
     PaymentsControllerRefundableResponse,
   );
 }
-export function recordSimulatedPayment(input: CreatePaymentInput): Promise<Payment> {
-  return apiFetch('/api/payments/simulated', paymentSchema, {
+/**
+ * Records a card payment approved by the demo gateway. Card details never leave
+ * the browser; a customer may only pay the exact balance the server reported.
+ */
+export function recordCardPayment(input: CardPaymentInput): Promise<Payment> {
+  return apiFetch('/api/payments/card', paymentSchema, {
     method: 'POST',
     body: JSON.stringify(input),
   });

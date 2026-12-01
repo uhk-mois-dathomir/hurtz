@@ -2,6 +2,7 @@ import { localizeBranchInstructions } from '../../../shared/i18n/branch-instruct
 import { queryKeys } from '../../../shared/api/query-keys';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { BranchOpeningHours } from '../../../shared/components/BranchOpeningHours';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
@@ -38,7 +39,6 @@ const steps = [
     'Return the car at the agreed time and branch. Follow the fuel instructions agreed at pick-up.',
   ],
 ] as const;
-const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function branchPhoto(branchName: string, index: number): string {
   if (/moravsk/i.test(branchName)) return '/images/branch-moravske-predmesti.webp';
@@ -187,33 +187,7 @@ export function HomePage() {
                 <wa-icon className="feature-icon" name="location-dot"></wa-icon>
                 <h3>{branch.name}</h3>
                 {branch.address && <p>{branch.address}</p>}
-                {branch.openingHours !== null ? (
-                  <dl className="opening-hours">
-                    {weekdays.map((day, index) => {
-                      const periods =
-                        branch.openingHours?.filter((period) => period.dayOfWeek === index + 1) ??
-                        [];
-                      return (
-                        <div className="wa-split" key={day}>
-                          <dt>{tr(day)}</dt>
-                          <dd>
-                            {periods.length
-                              ? periods
-                                  .map((period) => `${period.opensAt}–${period.closesAt}`)
-                                  .join(', ')
-                              : tr('Closed')}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                ) : (
-                  <p className="muted">
-                    {tr(
-                      'Opening hours are not published. Confirm your pick-up time with the branch.',
-                    )}
-                  </p>
-                )}
+                <BranchOpeningHours openingHours={branch.openingHours} />
                 {branch.afterHoursReturnInstructions && (
                   <p className="muted">
                     {localizeBranchInstructions(branch.afterHoursReturnInstructions)}

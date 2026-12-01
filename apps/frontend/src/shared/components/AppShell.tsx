@@ -54,6 +54,10 @@ function AdminNavigation() {
         <wa-icon name="calendar-days"></wa-icon>
         {t('bookings')}
       </NavLink>
+      <NavLink className="sidebar-link" to="/admin/customers" data-drawer="close">
+        <wa-icon name="users"></wa-icon>
+        {tr('Customers')}
+      </NavLink>
       <NavLink className="sidebar-link" to="/admin/overdue" data-drawer="close">
         <wa-icon name="clock"></wa-icon>
         {t('overdue')}

@@ -11,6 +11,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getWeatherForecast } from '../../weather';
 import { getVehicle, getBranchDetails } from '../api/vehicles.api';
 import { VehicleGallery } from '../components/VehicleGallery';
+import { RentalTermSummary } from '../components/RentalTermSummary';
+import { BranchOpeningHours } from '../../../shared/components/BranchOpeningHours';
+import { localizeBranchInstructions } from '../../../shared/i18n/branch-instructions';
 import { BackLink } from '../../../shared/components/BackLink';
 
 interface WeatherAppearance {
@@ -33,10 +36,24 @@ function weatherAppearance(code: number): WeatherAppearance {
 /** Four days fit the forecast strip without it turning into a second page. */
 const FORECAST_DAYS = 4;
 
+function readDate(value: string | null): string | undefined {
+  return value !== null && Number.isFinite(Date.parse(value)) ? value : undefined;
+}
+
+const RENTAL_CONDITIONS = [
+  'A driving licence with category B, valid for the whole rental',
+  'Minimum driver age 18',
+  'An identity document; staff check both documents at pick-up',
+  'Pick-up during branch opening hours, at most 12 hours before the booked start',
+  'Return the car to the agreed branch by the booked return time',
+] as const;
+
 export function VehicleDetailPage() {
   const tr = useT();
   const { vehicleId } = useParams();
   const [params] = useSearchParams();
+  const termStart = readDate(params.get('startAt'));
+  const termEnd = readDate(params.get('endAt'));
   const vehicleQuery = useQuery({
     queryKey: [queryKeys.vehicle, vehicleId],
     queryFn: () => getVehicle(vehicleId ?? ''),
@@ -106,6 +123,10 @@ export function VehicleDetailPage() {
               </div>
               <dl className="spec-grid">
                 <div>
+                  <dt>{tr('Category')}</dt>
+                  <dd>{tr(vehicle.category)}</dd>
+                </div>
+                <div>
                   <dt>{tr('Transmission')}</dt>
                   <dd>{tr(vehicle.transmission)}</dd>
                 </div>
@@ -124,6 +145,13 @@ export function VehicleDetailPage() {
                 </strong>
                 <span className="muted">{tr('/ day')}</span>
               </p>
+              {termStart !== undefined && termEnd !== undefined ? (
+                <RentalTermSummary vehicleId={vehicle.id} startAt={termStart} endAt={termEnd} />
+              ) : (
+                <p className="muted">
+                  {tr('Choose dates in the search to see availability and the total price.')}
+                </p>
+              )}
               <Link
                 className="wa-button wa-brand wa-accent wa-size-l"
                 to={`/reserve/${vehicle.id}?${params}`}
@@ -132,6 +160,46 @@ export function VehicleDetailPage() {
                 <span>{tr('Choose dates and reserve')}</span>
               </Link>
             </div>
+          </wa-card>
+
+          {branch !== undefined && (
+            <wa-card>
+              <h2 slot="header">{tr('Pick-up branch')}</h2>
+              <div className="wa-stack wa-gap-m">
+                <div>
+                  <strong>{branch.name}</strong>
+                  {branch.address !== null && <p className="muted">{branch.address}</p>}
+                </div>
+                <BranchOpeningHours openingHours={branch.openingHours} />
+                {branch.afterHoursReturnInstructions !== null ? (
+                  <wa-callout variant="neutral" size="s">
+                    <wa-icon slot="icon" name="moon"></wa-icon>
+                    <div className="wa-stack wa-gap-2xs">
+                      <strong>{tr('After-hours return possible')}</strong>
+                      <span className="muted">
+                        {localizeBranchInstructions(branch.afterHoursReturnInstructions)}
+                      </span>
+                    </div>
+                  </wa-callout>
+                ) : (
+                  <p className="muted">
+                    {tr('This branch accepts returns only during opening hours.')}
+                  </p>
+                )}
+              </div>
+            </wa-card>
+          )}
+
+          <wa-card>
+            <h2 slot="header">{tr('Rental conditions')}</h2>
+            <ul className="check-list">
+              {RENTAL_CONDITIONS.map((condition) => (
+                <li key={condition} className="check-ok">
+                  <wa-icon name="circle-check"></wa-icon>
+                  <span>{tr(condition)}</span>
+                </li>
+              ))}
+            </ul>
           </wa-card>
 
           <wa-card>

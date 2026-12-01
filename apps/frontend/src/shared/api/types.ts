@@ -37,6 +37,13 @@ export const transmissionSchema = z.enum(['MANUAL', 'AUTOMATIC']);
 export const fuelTypeSchema = z.enum(['PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']);
 export const vehicleStatusSchema = z.enum(['AVAILABLE', 'RENTED', 'MAINTENANCE', 'INACTIVE']);
 export const reservationStatusSchema = z.enum(['CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW']);
+export const reservationPaymentStatusSchema = z.enum([
+  'UNPAID',
+  'PARTIALLY_PAID',
+  'PAID',
+  'OVERPAID',
+  'NOTHING_DUE',
+]);
 
 /** Shape shared by every list endpoint. */
 export interface Page<T> {
@@ -76,6 +83,9 @@ export type BranchOpeningHours = NonNullable<Branch['openingHours']>[number];
 export type AuthUser = z.infer<typeof authUserSchema>;
 export type ReservationQuote = z.infer<typeof reservationQuoteSchema>;
 export type Reservation = z.infer<typeof reservationSchema>;
+export type ReservationBalance = Reservation['balance'];
+export type ReservationPaymentStatus = z.infer<typeof reservationPaymentStatusSchema>;
+export type MyReservation = z.infer<typeof myReservationsPageSchema>['items'][number];
 export type ProblemDetails = z.infer<typeof problemDetailsSchema>;
 
 // The generated enums are structurally identical to the named ones above; if the
@@ -86,4 +96,8 @@ export type VehicleStatusMatchesContract = AssertAssignable<VehicleStatus, Fleet
 export type ReservationStatusMatchesContract = AssertAssignable<
   ReservationStatus,
   Reservation['status']
+>;
+export type ReservationPaymentStatusMatchesContract = AssertAssignable<
+  ReservationPaymentStatus,
+  ReservationBalance['paymentStatus']
 >;

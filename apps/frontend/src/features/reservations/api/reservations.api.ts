@@ -9,6 +9,7 @@ import {
   branchSchema,
   type Branch,
   myReservationsPageSchema,
+  type MyReservation,
   reservationQuoteSchema,
   reservationSchema,
   type Page,
@@ -56,7 +57,7 @@ export function createReservation(input: ConfirmReservationInput): Promise<Reser
   });
 }
 
-export function getMyReservations(query: MyReservationsQuery = {}): Promise<Page<Reservation>> {
+export function getMyReservations(query: MyReservationsQuery = {}): Promise<Page<MyReservation>> {
   const params = new URLSearchParams();
   if (query.view !== undefined) params.set('view', query.view);
   if (query.page !== undefined) params.set('page', String(query.page));

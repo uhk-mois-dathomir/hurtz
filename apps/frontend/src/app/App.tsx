@@ -41,6 +41,15 @@ const AdminOverdueRentalsPage = lazy(async () => ({
 const AdminReservationDetailPage = lazy(async () => ({
   default: (await import('../features/admin')).AdminReservationDetailPage,
 }));
+const AdminCreateReservationPage = lazy(async () => ({
+  default: (await import('../features/admin')).AdminCreateReservationPage,
+}));
+const AdminCustomersPage = lazy(async () => ({
+  default: (await import('../features/admin')).AdminCustomersPage,
+}));
+const AdminCustomerDetailPage = lazy(async () => ({
+  default: (await import('../features/admin')).AdminCustomerDetailPage,
+}));
 const FleetCalendarPage = lazy(async () => ({
   default: (await import('../features/fleet')).FleetCalendarPage,
 }));
@@ -93,8 +102,11 @@ export function App() {
           <Route path="admin" element={<RequireAuth role="ADMIN" />}>
             <Route index element={<AdminDashboardPage />} />
             <Route path="reservations" element={<AdminReservationsPage />} />
+            <Route path="reservations/new" element={<AdminCreateReservationPage />} />
             <Route path="reservations/:reservationId" element={<AdminReservationDetailPage />} />
             <Route path="overdue" element={<AdminOverdueRentalsPage />} />
+            <Route path="customers" element={<AdminCustomersPage />} />
+            <Route path="customers/:userId" element={<AdminCustomerDetailPage />} />
             <Route path="fleet" element={<FleetPage />} />
             <Route path="calendar" element={<FleetCalendarPage />} />
             <Route path="fleet/:vehicleId" element={<FleetVehiclePage />} />

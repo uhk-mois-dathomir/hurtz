@@ -19,6 +19,7 @@ import { validateRentalWindow } from '../domain/rental-policy';
 import {
   findCustomerReservationForUpdateOrThrow,
   findReservationDtoOrThrow,
+  findReservationForUpdateOrThrow,
 } from '../domain/reservation-helpers';
 import type { ReservationQuote } from '../domain/reservation-quote';
 import { createReservationQuoteFingerprint } from '../domain/reservation-quote-fingerprint';
@@ -39,6 +40,8 @@ export interface ApprovedReservationChangeInput extends ReservationChangeInput {
   readonly quotedTotalPriceCents: number;
   readonly quotedCurrency: string;
 }
+
+type ReservationLoader = (reservationId: string) => Promise<Reservation>;
 
 export interface ReservationChangeQuote extends ReservationQuote {
   readonly reservationId: string;
@@ -75,7 +78,13 @@ export class ReservationChangeService {
     customerUserId: string,
     input: ReservationChangeInput,
   ): Promise<ReservationChangeQuote> {
-    return (await this.prepareChange(customerUserId, input)).quote;
+    return (await this.prepareChange(this.customerReservationLoader(customerUserId), input)).quote;
+  }
+
+  /** Administrator variant: same pricing and availability rules, no ownership filter. */
+  @Transactional()
+  async quoteChangeForAdmin(input: ReservationChangeInput): Promise<ReservationChangeQuote> {
+    return (await this.prepareChange(this.anyReservationLoader(), input)).quote;
   }
 
   async changeForCustomer(
@@ -84,8 +93,40 @@ export class ReservationChangeService {
     source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     await this.writeLimiter.assertAllowed(customerUserId);
+    return this.runChange(() =>
+      this.applyChange(this.customerReservationLoader(customerUserId), input, {
+        actorUserId: customerUserId,
+        source,
+      }),
+    );
+  }
+
+  async changeForAdmin(
+    actorUserId: string,
+    input: ApprovedReservationChangeInput,
+  ): Promise<ReservationResponseDto> {
+    return this.runChange(() =>
+      this.applyChange(this.anyReservationLoader(), input, {
+        actorUserId,
+        source: AuditSource.REST,
+      }),
+    );
+  }
+
+  private customerReservationLoader(customerUserId: string): ReservationLoader {
+    return (id) =>
+      findCustomerReservationForUpdateOrThrow(this.reservationsRepository, id, customerUserId);
+  }
+
+  private anyReservationLoader(): ReservationLoader {
+    return (id) => findReservationForUpdateOrThrow(this.reservationsRepository, id);
+  }
+
+  private async runChange(
+    change: () => Promise<ReservationResponseDto>,
+  ): Promise<ReservationResponseDto> {
     try {
-      return await this.applyCustomerChange(customerUserId, input, source);
+      return await change();
     } catch (error: unknown) {
       if (isExclusionViolation(error)) {
         throw new ConflictException({
@@ -98,12 +139,12 @@ export class ReservationChangeService {
   }
 
   @Transactional()
-  private async applyCustomerChange(
-    customerUserId: string,
+  private async applyChange(
+    loadForUpdate: ReservationLoader,
     input: ApprovedReservationChangeInput,
-    source: AuditSource = AuditSource.REST,
+    actor: { readonly actorUserId: string; readonly source: AuditSource },
   ): Promise<ReservationResponseDto> {
-    const { reservation, quote } = await this.prepareChange(customerUserId, input);
+    const { reservation, quote } = await this.prepareChange(loadForUpdate, input);
     if (
       input.quoteFingerprint !== quote.fingerprint ||
       input.quotedTotalPriceCents !== quote.totalPriceCents ||
@@ -120,8 +161,8 @@ export class ReservationChangeService {
     reservation.totalPrice = quote.totalPrice;
     await this.reservationsRepository.save(reservation);
     await this.auditService.record({
-      actorUserId: customerUserId,
-      source,
+      actorUserId: actor.actorUserId,
+      source: actor.source,
       action: 'change_reservation',
       entityType: 'reservation',
       entityId: reservation.id,
@@ -138,15 +179,11 @@ export class ReservationChangeService {
   }
 
   private async prepareChange(
-    customerUserId: string,
+    loadForUpdate: ReservationLoader,
     input: ReservationChangeInput,
   ): Promise<{ reservation: Reservation; quote: ReservationChangeQuote }> {
     // Same reservation -> vehicle lock order as pickup/return/cancellation.
-    const reservation = await findCustomerReservationForUpdateOrThrow(
-      this.reservationsRepository,
-      input.reservationId,
-      customerUserId,
-    );
+    const reservation = await loadForUpdate(input.reservationId);
     const now = new Date();
     const isPickedUp = reservation.pickupAt !== null;
     this.assertChangeAllowed(reservation, input, isPickedUp, now);

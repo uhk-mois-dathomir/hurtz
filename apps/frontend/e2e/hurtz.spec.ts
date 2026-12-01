@@ -205,8 +205,14 @@ test('registration, sign-in, booking, date change and cancellation work through 
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await expect(page).toHaveURL(/\/reservations$/);
+  await page.goto(`/reserve/${car.id}?${new URLSearchParams(interval())}`);
+  await page.getByRole('button', { name: 'Show price', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Complete details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Confirm for/ })).toBeDisabled();
   await page.request.patch('/api/customers/me', {
     data: {
+      phone: '+420 777 123 456',
+      dateOfBirth: '1990-05-20',
       driverLicenseNumber: 'TEST12345',
       driverLicenseValidUntil: '2035-12-31',
       driverLicenseCategories: ['B'],
@@ -215,9 +221,20 @@ test('registration, sign-in, booking, date change and cancellation work through 
   await page.goto(`/reserve/${car.id}?${new URLSearchParams(interval())}`);
   await page.getByRole('button', { name: 'Show price', exact: true }).click();
   await page.getByRole('button', { name: /^Confirm for/ }).click();
-  await expect(page.getByRole('link', { name: 'View my reservations' })).toBeVisible();
-  await page.getByRole('link', { name: 'View my reservations' }).click();
-  await page.getByRole('link', { name: 'Detail and billing' }).first().click();
+  await expect(page.getByRole('link', { name: 'Pay later' })).toBeVisible();
+  await page.getByRole('button', { name: /^Pay by card/ }).click();
+  const gateway = page.locator('wa-dialog');
+  await expect(gateway).toContainText(/simulat/i);
+  await gateway.getByLabel('Cardholder name').fill('UI Test Customer');
+  await gateway.getByLabel('Card number', { exact: true }).fill('4242424242424242');
+  await gateway.getByLabel('Expiry date').fill('12/30');
+  await gateway.getByLabel('Security code').fill('123');
+  await gateway.getByRole('button', { name: /^Pay / }).click();
+  await expect(gateway).toContainText('Payment approved and recorded.');
+  await gateway.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('wa-tag').filter({ hasText: 'Paid in full' })).toBeVisible();
+  await page.goto('/reservations');
+  await page.getByRole('link', { name: 'Reservation detail' }).first().click();
   const end = new Date();
   end.setDate(end.getDate() + 5);
   end.setHours(10, 0, 0, 0);
@@ -236,7 +253,7 @@ test('registration, sign-in, booking, date change and cancellation work through 
   await expect(page.locator('wa-tag').filter({ hasText: 'CANCELLED' })).toBeVisible();
   await page.goto('/reservations');
   await page.getByRole('button', { name: 'History', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Detail and billing' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reservation detail' })).toBeVisible();
   await page.goto('/account');
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.goto('/account');
@@ -256,7 +273,8 @@ test('admin handover, return, payment and refund update the customer record', as
   });
   await admin(page.request);
   await page.goto(`/admin/reservations/${reservation.id}`);
-  await page.getByRole('button', { name: 'Pay by card', exact: false }).click();
+  await expect(page.locator('input[name="amount"]')).toHaveValue('2000.00');
+  await page.getByRole('button', { name: 'Open demo payment gateway', exact: true }).click();
   const dialog = page.locator('wa-dialog');
   await expect(dialog).toContainText(/simulat/i);
   await dialog.getByLabel('Cardholder name').fill('UI Test Driver');
@@ -266,17 +284,22 @@ test('admin handover, return, payment and refund update the customer record', as
   await dialog.getByRole('button', { name: /^Pay / }).click();
   await expect(dialog).toContainText('Payment approved and recorded.');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-  await page
+  const pickupForm = page
     .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Confirm pick-up', exact: true }) })
-    .locator('input[name="odometerKm"]')
-    .fill('100');
+    .filter({ has: page.getByRole('button', { name: 'Confirm pick-up', exact: true }) });
+  await expect(pickupForm.locator('input[name="odometerKm"]')).toHaveValue('100');
+  await expect(page.getByRole('button', { name: 'Confirm pick-up', exact: true })).toBeDisabled();
+  for (const item of await pickupForm.locator('input[name^="inspection."]').all()) {
+    await item.check();
+  }
+  await pickupForm.locator('input[name="documentsVerified"]').check();
   await page.getByRole('button', { name: 'Confirm pick-up', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Confirm return', exact: true })).toBeVisible();
   const returnForm = page
     .locator('form')
     .filter({ has: page.getByRole('button', { name: 'Confirm return', exact: true }) });
   await returnForm.locator('input[name="odometerKm"]').fill('150');
+  await expect(returnForm).toContainText('50 km');
   await returnForm.locator('textarea').fill('Returned clean');
   await page.getByRole('button', { name: 'Confirm return', exact: true }).click();
   await expect(page.getByText('Returned clean', { exact: false })).toBeVisible();
@@ -442,7 +465,7 @@ test('after-hours key drop defaults on, persists a report and requires staff ins
   expect(
     (
       await page.request.patch(`/api/reservations/admin/${reservation.id}/pickup`, {
-        data: { odometerKm: 100 },
+        data: { odometerKm: 100, documentsVerified: true },
       })
     ).ok(),
   ).toBeTruthy();
@@ -480,6 +503,9 @@ test('after-hours key drop defaults on, persists a report and requires staff ins
     .locator('form')
     .filter({ has: page.getByRole('button', { name: 'Confirm return', exact: true }) });
   await returnForm.locator('input[name="odometerKm"]').fill('150');
+  for (const item of await returnForm.locator('input[name^="inspection."]').all()) {
+    await item.check();
+  }
   await returnForm.getByRole('button', { name: 'Confirm return', exact: true }).click();
   await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
   await expect(page.getByText('Reported key drop', { exact: true })).toBeVisible();
@@ -558,10 +584,8 @@ test('a mistaken refund can be voided and payment controls remain readable', asy
   await customer(page.request);
   const reservation = await booking(page.request, car.id);
   await admin(page.request);
-  await json(page.request, '/api/payments/simulated', {
+  await json(page.request, '/api/payments/card', {
     reservationId: reservation.id,
-    kind: 'RENTAL',
-    method: 'SIMULATED',
     amount: reservation.totalPrice,
   });
   await page.goto(`/admin/reservations/${reservation.id}`);
@@ -588,7 +612,7 @@ test('a mistaken refund can be voided and payment controls remain readable', asy
     .click();
   expect(
     (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
-      .rentalRemaining,
+      .remainingAmount,
   ).toBe(0);
   await paid.getByRole('button', { name: 'Review refund', exact: true }).click();
   await page
@@ -600,7 +624,7 @@ test('a mistaken refund can be voided and payment controls remain readable', asy
   ).toBeVisible();
   expect(
     (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
-      .rentalRemaining,
+      .remainingAmount,
   ).toBe(100);
   await page.getByRole('button', { name: 'Void mistaken refund', exact: true }).click();
   await page
@@ -609,7 +633,7 @@ test('a mistaken refund can be voided and payment controls remain readable', asy
     .click();
   expect(
     (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
-      .rentalRemaining,
+      .remainingAmount,
   ).toBe(100);
   await page.getByRole('button', { name: 'Void mistaken refund', exact: true }).click();
   await page
@@ -619,7 +643,7 @@ test('a mistaken refund can be voided and payment controls remain readable', asy
   await expect(page.getByText('VOIDED', { exact: true })).toBeVisible();
   expect(
     (await json(page.request, `/api/payments/reservations/${reservation.id}/statement`))
-      .rentalRemaining,
+      .remainingAmount,
   ).toBe(0);
   await expect(page.getByRole('button', { name: 'Pay by card', exact: false })).toHaveCount(0);
   await noPageOverflow(page);

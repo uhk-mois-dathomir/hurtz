@@ -1287,3 +1287,144 @@ button,
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* #region Billing and booking flow ~~~~~~~~~~ */
+
+/* Settlement lines: label on the left, amount on the right, total emphasised. */
+.billing-lines {
+  display: grid;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+}
+
+.billing-lines > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--wa-space-m);
+}
+
+.billing-lines dt {
+  color: var(--wa-color-text-quiet);
+}
+
+.billing-lines dd {
+  margin: 0;
+  font-weight: var(--wa-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.billing-lines .billing-total {
+  padding-block-start: var(--wa-space-s);
+  border-block-start: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+
+.booking-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-xs) var(--wa-space-l);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking-step {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  color: var(--wa-color-text-quiet);
+}
+
+.booking-step-marker {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--wa-font-size-2xl);
+  block-size: var(--wa-font-size-2xl);
+  border-radius: var(--wa-border-radius-circle);
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.booking-step-current {
+  color: var(--wa-color-text-normal);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.booking-step-current .booking-step-marker {
+  border-color: var(--wa-color-brand-border-loud);
+  background-color: var(--wa-color-brand-fill-loud);
+  color: var(--wa-color-brand-on-loud);
+}
+
+.booking-step-done .booking-step-marker {
+  border-color: var(--wa-color-success-border-loud);
+  color: var(--wa-color-success-on-quiet);
+  background-color: var(--wa-color-success-fill-quiet);
+}
+
+/* Pass/fail checks: icon, what was checked, and the outcome. */
+.check-list {
+  display: grid;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+}
+
+.check-ok wa-icon {
+  color: var(--wa-color-success-fill-loud);
+}
+
+.check-failed wa-icon {
+  color: var(--wa-color-warning-fill-loud);
+}
+
+.confirmation-check {
+  padding: var(--wa-space-s);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.task-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-list li {
+  padding-block: var(--wa-space-s);
+  border-bottom: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+
+.reservation-card-layout {
+  display: grid;
+  grid-template-columns: minmax(0, var(--wa-hurtz-dimension-10rem)) 1fr;
+  gap: var(--wa-space-l);
+  align-items: start;
+}
+
+.reservation-card-layout .vehicle-photo {
+  border-radius: var(--wa-border-radius-m);
+}
+
+@media (max-width: 40rem) {
+  .reservation-card-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.metric-attention {
+  --border-color: var(--wa-color-warning-border-loud);
+  --background-color: var(--wa-color-warning-fill-quiet);
+}
+
+/* #endregion */

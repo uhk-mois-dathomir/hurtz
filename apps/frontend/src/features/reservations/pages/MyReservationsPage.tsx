@@ -6,13 +6,10 @@ import { Link } from 'react-router-dom';
 
 import { ApiError } from '../../../shared/api/http';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
-import { Interval } from '../../../shared/components/Interval';
 import { Pagination } from '../../../shared/components/Pagination';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
-import { StatusTag } from '../../../shared/components/StatusTag';
-import { formatDateTime } from '../../../shared/utils/date';
-import { formatMoney } from '../../../shared/utils/money';
 import { getMyReservations } from '../api/reservations.api';
+import { MyReservationCard } from '../components/MyReservationCard';
 import { PageHeader } from '../../../shared/components/PageHeader';
 
 const MY_RESERVATIONS_PAGE_SIZE = 10;
@@ -76,37 +73,7 @@ export function MyReservationsPage() {
 
       <div className="wa-stack wa-gap-m">
         {reservations?.map((reservation) => (
-          <wa-card key={reservation.id}>
-            <div className="wa-flank:end">
-              <div className="wa-stack wa-gap-2xs">
-                <StatusTag status={reservation.status} />
-                {reservation.afterHoursReturnReportedAt && !reservation.returnAt && (
-                  <wa-tag variant="warning">{tr('Drop-off reported · awaiting inspection')}</wa-tag>
-                )}
-                <h2>
-                  {reservation.vehicle.make} {reservation.vehicle.model}
-                </h2>
-                <p className="muted">
-                  {reservation.reservationNumber} · {reservation.pickupBranchNameSnapshot}
-                </p>
-                <Interval
-                  from={formatDateTime(reservation.startAt)}
-                  to={formatDateTime(reservation.endAt)}
-                />
-              </div>
-              <div className="wa-stack wa-gap-s wa-align-items-end">
-                <strong className="price-large">
-                  {formatMoney(reservation.totalPrice, reservation.currency)}
-                </strong>
-                <Link
-                  className="wa-button wa-neutral wa-outlined"
-                  to={`/reservations/${reservation.id}`}
-                >
-                  {tr('Detail and billing')}
-                </Link>
-              </div>
-            </div>
-          </wa-card>
+          <MyReservationCard key={reservation.id} reservation={reservation} />
         ))}
       </div>
       {reservationsPage !== undefined && (

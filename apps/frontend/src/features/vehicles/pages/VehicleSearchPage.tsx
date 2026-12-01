@@ -7,13 +7,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router-dom';
+import { z } from 'zod';
 
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { LoadingPanel } from '../../../shared/components/QueryPanel';
 import { VehicleThumbnail } from '../components/VehicleThumbnail';
 import { formatMoney } from '../../../shared/utils/money';
 import { getBranchDetails, searchAvailableVehicles } from '../api/vehicles.api';
+import { VEHICLE_SORTS, type VehicleSort } from '../schemas/vehicle-sort';
 import {
+  clearedSearchFor,
   readSearch,
   readSearchPage,
   searchParamsFor,
@@ -24,6 +27,13 @@ import {
 import { PageHeader } from '../../../shared/components/PageHeader';
 
 const RESULTS_PER_PAGE = 12;
+
+const SORT_LABELS: Readonly<Record<VehicleSort, string>> = {
+  PRICE_ASC: 'Price: lowest first',
+  PRICE_DESC: 'Price: highest first',
+  NAME_ASC: 'Make and model A–Z',
+};
+const sortSchema = z.enum(VEHICLE_SORTS);
 
 export function VehicleSearchPage() {
   const [params] = useSearchParams();
@@ -160,6 +170,17 @@ function VehicleSearchContent({ params }: { readonly params: URLSearchParams }) 
                   {tr(form.formState.errors.maxDailyRate?.message ?? '')}
                 </span>
               </label>
+              <label>
+                {tr('Max total rental price')}
+                <input
+                  inputMode="decimal"
+                  placeholder={tr('e.g. 8000')}
+                  {...form.register('maxTotalPrice')}
+                />
+                <span className="field-error">
+                  {tr(form.formState.errors.maxTotalPrice?.message ?? '')}
+                </span>
+              </label>
             </div>
           </wa-details>
         </form>
@@ -180,11 +201,39 @@ function VehicleSearchContent({ params }: { readonly params: URLSearchParams }) 
         </wa-callout>
       )}
 
-      {vehicles !== undefined && vehicles.length > 0 && (
+      <div className="wa-split wa-align-items-end">
         <p className="muted" role="status">
-          {vehiclesQuery.data?.total ?? vehicles.length} {tr('available cars')}
+          {vehicles !== undefined &&
+            vehicles.length > 0 &&
+            `${vehiclesQuery.data?.total ?? vehicles.length} ${tr('available cars')}`}
         </p>
-      )}
+        <div className="wa-cluster wa-gap-s wa-align-items-end">
+          <label>
+            {tr('Sort by')}
+            <select
+              className="wa-size-s"
+              value={filters.sort ?? 'PRICE_ASC'}
+              onChange={(event) =>
+                setFilters({ ...filters, sort: sortSchema.parse(event.target.value), page: 1 })
+              }
+            >
+              {VEHICLE_SORTS.map((sort) => (
+                <option key={sort} value={sort}>
+                  {tr(SORT_LABELS[sort])}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="wa-neutral wa-outlined wa-size-s"
+            type="button"
+            onClick={() => setParams(clearedSearchFor(filters))}
+          >
+            <wa-icon name="filter-circle-xmark"></wa-icon>
+            <span>{tr('Clear all filters')}</span>
+          </button>
+        </div>
+      </div>
 
       <section className="vehicle-grid" aria-label={tr('Available vehicles')}>
         {vehicles?.map((vehicle) => (

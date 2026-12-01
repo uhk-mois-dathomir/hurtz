@@ -62,9 +62,9 @@ export function AdminDashboardPage() {
           <wa-icon name="calendar-days"></wa-icon>
           <span>{tr('Reservations')}</span>
         </Link>
-        <Link className="wa-button wa-neutral wa-outlined" to="/admin/overdue">
-          <wa-icon name="clock"></wa-icon>
-          <span>{tr('Overdue')}</span>
+        <Link className="wa-button wa-neutral wa-outlined" to="/admin/reservations/new">
+          <wa-icon name="calendar-plus"></wa-icon>
+          <span>{tr('New reservation')}</span>
         </Link>
         <Link className="wa-button wa-brand wa-accent" to="/admin/fleet">
           <wa-icon name="car-side"></wa-icon>
@@ -72,20 +72,37 @@ export function AdminDashboardPage() {
         </Link>
       </PageHeader>
 
+      {dashboard.awaitingInspection > 0 && (
+        <wa-callout variant="warning">
+          <wa-icon slot="icon" name="key"></wa-icon>
+          <div className="wa-split">
+            <span>
+              <strong>{dashboard.awaitingInspection}</strong>{' '}
+              {tr('after-hours drop-offs are waiting for a staff inspection.')}
+            </span>
+            <Link to="/admin/reservations?view=AWAITING_INSPECTION">{tr('Inspect now')}</Link>
+          </div>
+        </wa-callout>
+      )}
+
       <section className="metric-grid" aria-label={tr('Today')}>
-        <Metric
-          icon="key"
-          label={tr('Today’s pick-ups')}
-          value={dashboard.todayPickups}
-          note={tr('Upcoming pick-ups')}
-        />
-        <Metric
-          icon="flag-checkered"
-          label={tr('Today’s returns')}
-          value={dashboard.todayReturns}
-          note={tr('Upcoming returns')}
-        />
-        <Link className="metric-link" to="/admin/overdue">
+        <Link className="metric-link" to="/admin/reservations?view=TODAY_PICKUPS">
+          <Metric
+            icon="key"
+            label={tr('Today’s pick-ups')}
+            value={dashboard.todayPickups}
+            note={tr('View all')}
+          />
+        </Link>
+        <Link className="metric-link" to="/admin/reservations?view=TODAY_RETURNS">
+          <Metric
+            icon="flag-checkered"
+            label={tr('Today’s returns')}
+            value={dashboard.todayReturns}
+            note={tr('View all')}
+          />
+        </Link>
+        <Link className="metric-link" to="/admin/reservations?view=OVERDUE">
           <Metric
             icon="clock"
             label={tr('Overdue')}
@@ -93,12 +110,23 @@ export function AdminDashboardPage() {
             note={tr('View all')}
           />
         </Link>
-        <Metric
-          icon="receipt"
-          label={tr('Unpaid rentals')}
-          value={dashboard.unpaidReservations}
-          note={tr('Reservations')}
-        />
+        <Link className="metric-link" to="/admin/reservations?view=UNPAID">
+          <Metric
+            icon="receipt"
+            label={tr('Unpaid rentals')}
+            value={dashboard.unpaidReservations}
+            note={tr('View all')}
+          />
+        </Link>
+        <Link className="metric-link" to="/admin/reservations?view=AWAITING_INSPECTION">
+          <Metric
+            icon="magnifying-glass"
+            label={tr('Awaiting inspection')}
+            value={dashboard.awaitingInspection}
+            note={tr('View all')}
+            isHighlighted={dashboard.awaitingInspection > 0}
+          />
+        </Link>
       </section>
       <wa-card>
         <div className="wa-split" slot="header">
@@ -260,11 +288,15 @@ interface MetricProps {
   readonly label: string;
   readonly value: string | number;
   readonly note: string;
+  readonly isHighlighted?: boolean;
 }
 
-function Metric({ icon, label, value, note }: MetricProps) {
+function Metric({ icon, label, value, note, isHighlighted = false }: MetricProps) {
   return (
-    <wa-card appearance="filled-outlined">
+    <wa-card
+      appearance="filled-outlined"
+      className={isHighlighted ? 'metric-attention' : undefined}
+    >
       <div className="wa-stack wa-gap-3xs">
         <span className="muted wa-cluster wa-gap-2xs">
           <wa-icon name={icon}></wa-icon>

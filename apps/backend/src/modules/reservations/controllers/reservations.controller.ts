@@ -33,6 +33,7 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
+import { AdminCreateReservationDto } from '../dto/admin-create-reservation.dto';
 import { AdminReservationResponseDto } from '../dto/admin-reservation-response.dto';
 import { AdminReservationsQueryDto } from '../dto/admin-reservations-query.dto';
 import { AvailabilityQueryDto } from '../dto/availability-query.dto';
@@ -41,6 +42,7 @@ import { ChangeReservationDto, QuoteReservationChangeDto } from '../dto/change-r
 import { ConfirmReservationDto } from '../dto/confirm-reservation.dto';
 import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
+import { CustomerReservationListItemDto } from '../dto/customer-reservation-list-item.dto';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
@@ -84,6 +86,70 @@ export class ReservationsController {
     @Query() query: AdminReservationsQueryDto,
   ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
     return this.reservationsService.findForAdminPage(query);
+  }
+
+  @Post('admin')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiCreatedResponse({ type: ReservationResponseDto })
+  createForAdmin(
+    @Body() dto: AdminCreateReservationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ReservationResponseDto> {
+    return this.reservationsService.createForAdmin(dto, user.id);
+  }
+
+  @Post('admin/:id/change-quote')
+  @HttpCode(200)
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: ReservationChangeQuoteResponseDto })
+  async quoteChangeForAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: QuoteReservationChangeDto,
+  ): Promise<ReservationChangeQuoteResponseDto> {
+    return ReservationChangeQuoteResponseDto.fromChangeQuote(
+      await this.changeService.quoteChangeForAdmin({
+        reservationId: id,
+        startAt: dto.startAt,
+        endAt: dto.endAt,
+      }),
+    );
+  }
+
+  @Patch('admin/:id/change')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: ReservationResponseDto })
+  changeForAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeReservationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<ReservationResponseDto> {
+    return this.changeService.changeForAdmin(user.id, {
+      reservationId: id,
+      startAt: dto.startAt,
+      endAt: dto.endAt,
+      quoteFingerprint: dto.quoteFingerprint,
+      quotedTotalPriceCents: dto.quotedTotalPriceCents,
+      quotedCurrency: dto.quotedCurrency,
+    });
+  }
+
+  @Patch('admin/:id/cancel')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: ReservationResponseDto })
+  cancelForAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CancelReservationDto = new CancelReservationDto(),
+  ): Promise<ReservationResponseDto> {
+    return this.reservationsService.cancelForAdmin(id, user.id, dto.reason);
   }
 
   @Get('admin/:id/driver-verification')
@@ -161,11 +227,11 @@ export class ReservationsController {
   @Get()
   @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard)
-  @ApiPaginatedResponse(ReservationResponseDto)
+  @ApiPaginatedResponse(CustomerReservationListItemDto)
   findByCustomer(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ReservationsPageQueryDto,
-  ): Promise<PaginatedResponseDto<ReservationResponseDto>> {
+  ): Promise<PaginatedResponseDto<CustomerReservationListItemDto>> {
     return this.reservationsService.findByCustomerPage(user.id, query);
   }
 

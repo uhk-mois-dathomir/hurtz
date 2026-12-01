@@ -74,6 +74,7 @@ export enum ReservationStatus {
   '(("returnOdometerKm" IS NULL) OR ("pickupOdometerKm" IS NULL) OR ("returnOdometerKm" >= "pickupOdometerKm"))',
 )
 @Check('chk_reservations_currency', "(currency ~ '^[A-Z]{3}$'::text)")
+@Check('chk_reservations_booked_total_price', '("bookedTotalPrice" >= (0)::numeric)')
 @Check('chk_reservations_daily_rate_snapshot', '("dailyRateSnapshot" >= (0)::numeric)')
 @Check('chk_reservations_rental_days', '("rentalDays" > 0)')
 @Check('reservations_status_check', "\"status\" IN ('CONFIRMED','CANCELLED','COMPLETED','NO_SHOW')")
@@ -110,6 +111,9 @@ export enum ReservationStatus {
 )
 @Index('idx_reservations_unverified_dropoff', { synchronize: false })
 export class Reservation {
+  /** Net rental amount paid, loaded by the reservations repository for read models; not a column. */
+  rentalPaidCents?: number;
+
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
@@ -164,6 +168,10 @@ export class Reservation {
 
   @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
   totalPrice!: number;
+
+  /** Price accepted at booking; totalPrice follows later changes of the rental dates. */
+  @Column({ type: 'numeric', precision: 10, scale: 2, transformer: numericTransformer })
+  bookedTotalPrice!: number;
 
   @Column({ type: 'jsonb', nullable: true })
   driverVerificationSnapshot!: DriverVerificationSnapshot | null;

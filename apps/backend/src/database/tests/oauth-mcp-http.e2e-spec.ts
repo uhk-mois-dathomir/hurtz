@@ -730,8 +730,8 @@ describe('real HTTP OAuth and MCP endpoints', () => {
     }
     const statement = await call(writeToken, 'get_reservation_statement', ownInput);
     assert.equal(
-      z.object({ rentalRemaining: z.number() }).parse(statement.structuredContent?.statement)
-        .rentalRemaining,
+      z.object({ remainingAmount: z.number() }).parse(statement.structuredContent?.statement)
+        .remainingAmount,
       quote.totalPriceCents / 100,
     );
     const changePeriod = {

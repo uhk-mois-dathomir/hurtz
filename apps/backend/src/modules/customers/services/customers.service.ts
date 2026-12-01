@@ -12,8 +12,10 @@ import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthService } from '../../auth/services/auth.service';
+import { evaluateDriverReadiness, type DriverReadiness } from '../domain/driver-readiness';
 import { CustomerProfileResponseDto } from '../dto/customer-profile-response.dto';
 import { UpdateCustomerProfileDto } from '../dto/update-customer-profile.dto';
+import type { CustomerProfile } from '../entities/customer-profile.entity';
 import { CustomerProfilesRepository } from '../repositories/customer-profiles.repository';
 import { DriverLicenseCategory } from '../types/driver-license-category';
 
@@ -54,6 +56,55 @@ export class CustomersService {
     if (user === null || user.role !== UserRole.CUSTOMER) {
       throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
     }
+  }
+
+  /** Profile completeness for a planned rental (or today), checked before booking. */
+  async getDriverReadiness(
+    userId: string,
+    startAt: Date = new Date(),
+    endAt: Date = startAt,
+  ): Promise<DriverReadiness> {
+    await this.requireCustomer(userId);
+    return this.evaluateReadiness(await this.profiles.findByUserId(userId), startAt, endAt);
+  }
+
+  /** Batched profiles with today's readiness for one page of the customer directory. */
+  async getProfileSummaries(
+    userIds: readonly string[],
+  ): Promise<Map<string, { profile: CustomerProfileResponseDto; readiness: DriverReadiness }>> {
+    const profiles = await this.profiles.findByUserIds(userIds);
+    const byUserId = new Map(profiles.map((profile) => [profile.userId, profile]));
+    const now = new Date();
+    return new Map(
+      userIds.map((userId) => {
+        const profile = byUserId.get(userId) ?? null;
+        return [
+          userId,
+          {
+            profile: CustomerProfileResponseDto.fromEntity(userId, profile),
+            readiness: this.evaluateReadiness(profile, now, now),
+          },
+        ];
+      }),
+    );
+  }
+
+  private evaluateReadiness(
+    profile: CustomerProfile | null,
+    startAt: Date,
+    endAt: Date,
+  ): DriverReadiness {
+    if (endAt.getTime() < startAt.getTime()) {
+      throw new BadRequestException({
+        message: 'endAt must not be before startAt',
+        code: 'CUSTOMER_READINESS_DATES_INVALID',
+      });
+    }
+    const timeZone = getBusinessTimeZone(this.config);
+    return evaluateDriverReadiness(profile, {
+      startDate: getLocalDate(startAt, timeZone),
+      endDate: getLocalDate(endAt, timeZone),
+    });
   }
 
   async getProfile(userId: string): Promise<CustomerProfileResponseDto> {

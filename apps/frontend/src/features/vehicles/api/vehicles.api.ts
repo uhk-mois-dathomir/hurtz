@@ -18,6 +18,8 @@ import {
   type VehicleCategory,
 } from '../../../shared/api/types';
 
+import type { VehicleSort } from '../schemas/vehicle-sort';
+
 export interface AvailabilityFilters {
   readonly startAt: string;
   readonly endAt: string;
@@ -29,7 +31,10 @@ export interface AvailabilityFilters {
   readonly fuelType?: FuelType;
   readonly seats?: number;
   readonly maxDailyRate?: number;
+  /** Upper limit for the whole rental, priced by the server with the booking's day count. */
+  readonly maxTotalPrice?: number;
   readonly branch?: string;
+  readonly sort?: VehicleSort;
 }
 
 export async function searchAvailableVehicles(
@@ -58,8 +63,14 @@ export async function searchAvailableVehicles(
   if (filters.maxDailyRate !== undefined) {
     params.set('maxDailyRate', String(filters.maxDailyRate));
   }
+  if (filters.maxTotalPrice !== undefined) {
+    params.set('maxTotalPrice', String(filters.maxTotalPrice));
+  }
   if (filters.branch !== undefined && filters.branch !== '') {
     params.set('branch', filters.branch);
+  }
+  if (filters.sort !== undefined) {
+    params.set('sort', filters.sort);
   }
   if (filters.page !== undefined) {
     params.set('page', String(filters.page));

@@ -3,11 +3,99 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Test } from '@nestjs/testing';
 
+import { AuthService } from '../../auth/services/auth.service';
+import { CustomersService } from '../../customers/services/customers.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { AdminService } from '../services/admin.service';
 
+const NOW = new Date('2026-12-01T10:00:00Z');
+
+async function directoryFixture(): Promise<AdminService> {
+  const accounts = [
+    { id: 'a', fullName: 'Jan Novák', email: 'jan@example.com', isActive: true, createdAt: NOW },
+    {
+      id: 'b',
+      fullName: 'Lucie Dvořáková',
+      email: 'lucie@example.com',
+      isActive: true,
+      createdAt: NOW,
+    },
+  ];
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      AdminService,
+      { provide: VehicleBlocksService, useValue: {} },
+      { provide: VehiclesService, useValue: {} },
+      {
+        provide: AuthService,
+        useValue: {
+          findCustomerAccounts: async () => accounts,
+          countCustomerAccounts: async () => accounts.length,
+          findCustomerAccount: async (id: string) =>
+            accounts.find((account) => account.id === id) ?? null,
+        },
+      },
+      {
+        provide: CustomersService,
+        useValue: {
+          getProfileSummaries: async (ids: readonly string[]) =>
+            new Map(
+              ids.map((id) => [
+                id,
+                {
+                  profile: {
+                    userId: id,
+                    phone: id === 'a' ? '+420 777 123 456' : null,
+                    dateOfBirth: null,
+                    driverLicenseNumber: null,
+                    driverLicenseValidUntil: null,
+                    driverLicenseCategories: [],
+                  },
+                  readiness: { isReady: id === 'a', checks: [] },
+                },
+              ]),
+            ),
+        },
+      },
+      {
+        provide: ReservationsService,
+        useValue: {
+          summarizeCustomers: async () => [
+            { customerUserId: 'a', reservationCount: 4, unpaidCount: 1, lastReservationAt: NOW },
+          ],
+        },
+      },
+    ],
+  }).compile();
+  return moduleRef.get(AdminService);
+}
+
 describe('AdminService', () => {
+  it('lists customers with profile completeness and booking counters in one batch', async () => {
+    const service = await directoryFixture();
+    const page = await service.listCustomers({ page: 1, limit: 25, includeTotal: true });
+    assert.equal(page.total, 2);
+    assert.deepEqual(
+      page.items.map((item) => [
+        item.userId,
+        item.reservationCount,
+        item.unpaidCount,
+        item.isProfileComplete,
+      ]),
+      [
+        ['a', 4, 1, true],
+        ['b', 0, 0, false],
+      ],
+    );
+  });
+
+  it('rejects an unknown customer account', async () => {
+    const service = await directoryFixture();
+    await assert.rejects(service.getCustomer('missing'), /Customer not found/);
+    assert.equal((await service.getCustomer('a')).phone, '+420 777 123 456');
+  });
+
   it('combines fleet and reservation metrics without loading entity lists', async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -25,6 +113,8 @@ describe('AdminService', () => {
             }),
           },
         },
+        { provide: AuthService, useValue: {} },
+        { provide: CustomersService, useValue: {} },
         {
           provide: ReservationsService,
           useValue: {

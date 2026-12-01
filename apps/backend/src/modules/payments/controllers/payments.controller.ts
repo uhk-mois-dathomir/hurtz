@@ -22,7 +22,7 @@ import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
-import { CreatePaymentDto } from '../dto/create-payment.dto';
+import { CreateCardPaymentDto, CreatePaymentDto } from '../dto/create-payment.dto';
 import { RefundablePaymentResponseDto } from '../dto/refundable-payment-response.dto';
 import { PaymentResponseDto } from '../dto/payment-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
@@ -63,14 +63,15 @@ export class PaymentsController {
     return this.payments.refundable(id);
   }
 
-  @Post('simulated')
-  @Roles(UserRole.ADMIN)
+  /** Card payment approved by the demo gateway; customers may pay only their own booking. */
+  @Post('card')
+  @Roles(UserRole.ADMIN, UserRole.CUSTOMER)
   @ApiCreatedResponse({ type: PaymentResponseDto })
-  recordSimulated(
-    @Body() input: CreatePaymentDto,
+  recordCardPayment(
+    @Body() input: CreateCardPaymentDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<PaymentResponseDto> {
-    return this.payments.recordSimulated(input, user.id);
+    return this.payments.recordCardPayment(input, user);
   }
 
   @Post()

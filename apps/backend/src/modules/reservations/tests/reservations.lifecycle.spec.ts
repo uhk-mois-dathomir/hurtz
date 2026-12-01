@@ -114,6 +114,7 @@ describe('ReservationsService rental lifecycle', () => {
     const service = moduleRef.get(RentalLifecycleService);
     const result = await service.pickupForAdmin(reservation.id, {
       odometerKm: 10_100,
+      documentsVerified: true,
     });
 
     assert.equal(checkoutOdometer, 10_100);
@@ -181,7 +182,7 @@ describe('ReservationsService rental lifecycle', () => {
       }).compile();
       const pending = moduleRef
         .get(RentalLifecycleService)
-        .pickupForAdmin(reservation.id, { odometerKm: 10_100 });
+        .pickupForAdmin(reservation.id, { odometerKm: 10_100, documentsVerified: true });
       if (scenario.allowed) {
         assert.ok((await pending).pickupAt instanceof Date);
         assert.equal(checkedOut, true);

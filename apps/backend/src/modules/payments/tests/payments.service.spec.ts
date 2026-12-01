@@ -6,13 +6,42 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuditService } from '../../audit/services/audit.service';
+import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
+import { ReservationStatus } from '../../reservations/entities/reservation.entity';
+import { calculateReservationBalance } from '../../reservations/domain/reservation-balance';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { Payment, PaymentKind, PaymentStatus, PaymentMethod } from '../entities/payment.entity';
 import { PaymentsRepository } from '../repositories/payments.repository';
 import { PaymentsService } from '../services/payments.service';
 
-async function fixture(): Promise<{ service: PaymentsService; payment: Payment }> {
+interface FixtureOptions {
+  readonly status?: ReservationStatus;
+  readonly customerUserId?: string;
+  readonly ledger?: { paidCents: number; refundedCents: number };
+}
+
+const CUSTOMER = {
+  id: 'customer',
+  role: UserRole.CUSTOMER,
+  email: 'customer@example.com',
+  fullName: 'Customer',
+};
+
+async function fixture(
+  options: FixtureOptions = {},
+): Promise<{ service: PaymentsService; payment: Payment; inserted: Payment[] }> {
+  const inserted: Payment[] = [];
+  const status = options.status ?? ReservationStatus.CONFIRMED;
+  const context = {
+    id: 'booking',
+    customerUserId: options.customerUserId ?? CUSTOMER.id,
+    status,
+    currency: 'CZK',
+    totalPrice: 1,
+    bookedTotalPrice: 1.5,
+    canCollectPayment: status === ReservationStatus.CONFIRMED,
+  };
   const manager = new EntityManager(new DataSource({ type: 'postgres' }));
   const payment = Object.assign(new Payment(), {
     id: 'original',
@@ -21,7 +50,7 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
     status: PaymentStatus.PAID,
     amount: 0.3,
     currency: 'CZK',
-    method: PaymentMethod.SIMULATED,
+    method: PaymentMethod.CARD,
     originalPaymentId: null,
     paidAt: new Date(),
     recordedBy: 'admin',
@@ -40,11 +69,15 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
       {
         provide: ReservationsService,
         useValue: {
-          getPaymentContext: async () => ({
-            currency: 'CZK',
-            totalPrice: 1,
-            canCollectPayment: true,
-          }),
+          getPaymentContext: async () => context,
+          getPaymentContextForCustomer: async (_id: string, customerUserId: string) => {
+            if (customerUserId !== context.customerUserId) {
+              throw new NotFoundException('Reservation not found');
+            }
+            return context;
+          },
+          calculateBalance: (input: typeof context, paidCents: number) =>
+            calculateReservationBalance({ ...input, paidCents }),
           getByCustomerId: async () => {
             throw new NotFoundException('Reservation not found');
           },
@@ -63,18 +96,23 @@ async function fixture(): Promise<{ service: PaymentsService; payment: Payment }
             createdAt: new Date(),
           }),
           rentalPaidCents: async () => 10,
-          insert: async (value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>) =>
-            Object.assign(new Payment(), value, {
+          ledgerTotalsCents: async () => options.ledger ?? { paidCents: 10, refundedCents: 0 },
+          insert: async (value: Omit<Payment, 'id' | 'createdAt' | 'updatedAt'>) => {
+            const created = Object.assign(new Payment(), value, {
               id: 'refund',
               createdAt: new Date(),
               updatedAt: new Date(),
-            }),
+            });
+            inserted.push(created);
+            return created;
+          },
         },
       },
       { provide: AuditService, useValue: { record: async () => undefined } },
+      { provide: UserWriteRateLimiter, useValue: { assertAllowed: async () => undefined } },
     ],
   }).compile();
-  return { service: module.get(PaymentsService), payment };
+  return { service: module.get(PaymentsService), payment, inserted };
 }
 describe('PaymentsService', () => {
   it('records an idempotent correction without mutating the paid refund', async () => {
@@ -130,7 +168,6 @@ describe('PaymentsService', () => {
       service.create(
         {
           reservationId: 'booking',
-          kind: PaymentKind.RENTAL,
           method: PaymentMethod.CASH,
           amount: 0.91,
         },
@@ -143,7 +180,6 @@ describe('PaymentsService', () => {
         await service.create(
           {
             reservationId: 'booking',
-            kind: PaymentKind.RENTAL,
             method: PaymentMethod.CASH,
             amount: 0.9,
           },
@@ -174,5 +210,79 @@ describe('PaymentsService', () => {
       }),
       NotFoundException,
     );
+  });
+  it('records received cash immediately as paid', async () => {
+    const { service, inserted } = await fixture();
+    const payment = await service.create(
+      { reservationId: 'booking', method: PaymentMethod.CASH, amount: 0.5 },
+      'admin',
+    );
+    assert.equal(payment.status, PaymentStatus.PAID);
+    assert.equal(inserted[0]?.kind, PaymentKind.RENTAL);
+    assert.ok(inserted[0]?.paidAt);
+  });
+  it('lets a customer pay exactly the remaining balance of their own booking by card', async () => {
+    const { service, inserted } = await fixture();
+    const payment = await service.recordCardPayment(
+      { reservationId: 'booking', amount: 0.9 },
+      CUSTOMER,
+    );
+    assert.equal(payment.method, PaymentMethod.CARD);
+    assert.equal(inserted[0]?.recordedBy, CUSTOMER.id);
+    await assert.rejects(
+      service.recordCardPayment({ reservationId: 'booking', amount: 0.5 }, CUSTOMER),
+      (error: unknown) =>
+        error instanceof ConflictException &&
+        (error.getResponse() as { code?: string }).code === 'PAYMENT_AMOUNT_CHANGED',
+    );
+  });
+  it('hides foreign bookings from customer card payments', async () => {
+    const { service } = await fixture({ customerUserId: 'someone-else' });
+    await assert.rejects(
+      service.recordCardPayment({ reservationId: 'booking', amount: 0.9 }, CUSTOMER),
+      NotFoundException,
+    );
+  });
+  it('rejects payments for a cancelled booking', async () => {
+    const { service } = await fixture({ status: ReservationStatus.CANCELLED });
+    await assert.rejects(
+      service.recordCardPayment({ reservationId: 'booking', amount: 0.9 }, CUSTOMER),
+      (error: unknown) =>
+        error instanceof ConflictException &&
+        (error.getResponse() as { code?: string }).code === 'PAYMENT_RESERVATION_CLOSED',
+    );
+  });
+  it('reports an overpayment after the price dropped', async () => {
+    const { service } = await fixture({ ledger: { paidCents: 150, refundedCents: 20 } });
+    const statement = await service.statement('booking', {
+      id: 'admin',
+      role: UserRole.ADMIN,
+      email: 'admin@example.com',
+      fullName: 'Admin',
+    });
+    assert.equal(statement.bookedPrice, 1.5);
+    assert.equal(statement.priceChange, -0.5);
+    assert.equal(statement.totalPaid, 1.5);
+    assert.equal(statement.totalRefunded, 0.2);
+    assert.equal(statement.paidAmount, 1.3);
+    assert.equal(statement.overpaidAmount, 0.3);
+    assert.equal(statement.remainingAmount, 0);
+    assert.equal(statement.paymentStatus, 'OVERPAID');
+    assert.equal(statement.canCollectPayment, false);
+  });
+  it('owes nothing for a cancelled booking, so every payment becomes refundable', async () => {
+    const { service } = await fixture({
+      status: ReservationStatus.CANCELLED,
+      ledger: { paidCents: 100, refundedCents: 0 },
+    });
+    const statement = await service.statement('booking', {
+      id: 'admin',
+      role: UserRole.ADMIN,
+      email: 'admin@example.com',
+      fullName: 'Admin',
+    });
+    assert.equal(statement.amountDue, 0);
+    assert.equal(statement.overpaidAmount, 1);
+    assert.equal(statement.paymentStatus, 'OVERPAID');
   });
 });

@@ -13,6 +13,8 @@ import { formatMoney } from '../../../shared/utils/money';
 import {
   changeReservation,
   quoteReservationChange,
+  type ChangeReservationInput,
+  type RentalWindowInput,
   type ReservationChangeQuote,
 } from '../api/reservations.api';
 
@@ -32,6 +34,9 @@ type ChangeDatesForm = z.infer<typeof changeDatesSchema>;
 interface ChangeReservationDatesFormProps {
   readonly reservation: Reservation;
   readonly onChanged: () => Promise<void>;
+  /** The rental office passes its own endpoints; the rules and two-step flow are identical. */
+  readonly quoteChange?: (id: string, input: RentalWindowInput) => Promise<ReservationChangeQuote>;
+  readonly applyChange?: (id: string, input: ChangeReservationInput) => Promise<Reservation>;
 }
 
 /**
@@ -41,6 +46,8 @@ interface ChangeReservationDatesFormProps {
 export function ChangeReservationDatesForm({
   reservation,
   onChanged,
+  quoteChange = quoteReservationChange,
+  applyChange = changeReservation,
 }: ChangeReservationDatesFormProps) {
   const tr = useT();
   // After pick-up only the return may move, so the start field is fixed.
@@ -56,7 +63,7 @@ export function ChangeReservationDatesForm({
 
   const quoteMutation = useMutation({
     mutationFn: (value: ChangeDatesForm) =>
-      quoteReservationChange(reservation.id, {
+      quoteChange(reservation.id, {
         startAt: new Date(isOnRental ? reservation.startAt : value.startAt).toISOString(),
         endAt: new Date(value.endAt).toISOString(),
       }),
@@ -64,7 +71,7 @@ export function ChangeReservationDatesForm({
 
   const confirmMutation = useMutation({
     mutationFn: (quote: ReservationChangeQuote) =>
-      changeReservation(reservation.id, {
+      applyChange(reservation.id, {
         startAt: quote.startAt,
         endAt: quote.endAt,
         quoteFingerprint: quote.fingerprint,
@@ -155,7 +162,9 @@ export function ChangeReservationDatesForm({
             </div>
           </dl>
           <p className="muted">
-            {tr('A lower total is not refunded automatically; the branch settles the difference.')}
+            {tr(
+              'Payments already made stay recorded: a higher total leaves a balance to pay, a lower one an overpayment the branch refunds.',
+            )}
           </p>
           <div className="wa-cluster wa-gap-s">
             <button

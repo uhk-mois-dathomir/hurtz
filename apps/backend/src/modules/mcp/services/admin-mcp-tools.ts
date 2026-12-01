@@ -13,6 +13,7 @@ import { AdminService } from '../../admin/services/admin.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { FleetService } from '../../fleet/services/fleet.service';
 import { ReservationStatus } from '../../reservations/entities/reservation.entity';
+import { AdminReservationView } from '../../reservations/domain/admin-reservation-view';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import {
   MAX_IMAGE_DESCRIPTION_LENGTH,
@@ -48,6 +49,8 @@ const reservationsListInput = z
     startFrom: z.iso.datetime({ offset: true }).optional(),
     startTo: z.iso.datetime({ offset: true }).optional(),
     order: z.enum(['ASC', 'DESC']).default('DESC'),
+    view: z.enum(AdminReservationView).optional(),
+    customerUserId: z.uuid().optional(),
   })
   .strict();
 
@@ -265,7 +268,7 @@ export class AdminMcpTools {
         name: 'admin_list_reservations',
         access: 'read',
         description:
-          'List all reservations with optional status, text query (customer name/e-mail, vehicle make/model) and pick-up time range. Ordered by pick-up time. Paginated.',
+          'List all reservations with optional status, text query (customer name/e-mail, vehicle make/model), pick-up time range, customer account and operational view (TODAY_PICKUPS, TODAY_RETURNS, UNPAID, OVERDUE, AWAITING_INSPECTION). Each item carries its payment balance. Ordered by pick-up time. Paginated.',
         inputSchema: reservationsListInput,
         run: async (input) =>
           jsonResult('reservations', await this.reservationsService.findForAdminPage(input)),

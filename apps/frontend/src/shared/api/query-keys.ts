@@ -3,6 +3,7 @@ export const queryKeys = {
   catalogueSummary: 'catalogue-summary',
   connectedApps: 'connected-apps',
   adminBranches: 'admin-branches',
+  adminCustomers: 'admin-customers',
   adminDashboard: 'admin-dashboard',
   adminOverdueRentals: 'admin-overdue-rentals',
   adminReservation: 'admin-reservation',

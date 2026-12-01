@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 
 import { PublicVehicleResponseDto } from '../../vehicles/dto/public-vehicle-response.dto';
 import { Reservation, ReservationStatus } from '../entities/reservation.entity';
+import { ReservationBalanceDto } from './reservation-balance.dto';
 
 export class ReservationResponseDto {
   id!: string;
@@ -26,6 +27,11 @@ export class ReservationResponseDto {
   currency!: string;
 
   totalPrice!: number;
+
+  @ApiProperty({ description: 'Price accepted when the reservation was booked.' })
+  bookedTotalPrice!: number;
+
+  balance!: ReservationBalanceDto;
 
   status!: ReservationStatus;
 
@@ -88,6 +94,8 @@ export class ReservationResponseDto {
       rentalDays: reservation.rentalDays,
       currency: reservation.currency,
       totalPrice: reservation.totalPrice,
+      bookedTotalPrice: reservation.bookedTotalPrice,
+      balance: ReservationBalanceDto.fromEntity(reservation),
       status: reservation.status,
       cancelledAt: reservation.cancelledAt,
       cancellationReason: reservation.cancellationReason,

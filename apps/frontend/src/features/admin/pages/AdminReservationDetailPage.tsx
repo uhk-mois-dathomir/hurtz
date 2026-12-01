@@ -4,12 +4,13 @@ import { queryKeys } from '../../../shared/api/query-keys';
 import { useT } from '../../../shared/i18n/translate';
 import { useLanguage } from '../../../shared/i18n/language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
-import { DropoffReport } from '../../reservations';
+import { ChangeReservationDatesForm, DropoffReport } from '../../reservations';
 import { BackLink } from '../../../shared/components/BackLink';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
+import { PaymentStatusTag } from '../../../shared/components/PaymentStatusTag';
 import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { StatusTag } from '../../../shared/components/StatusTag';
 import { Interval } from '../../../shared/components/Interval';
@@ -17,14 +18,20 @@ import { formatDateTime } from '../../../shared/utils/date';
 import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { formatMoney } from '../../../shared/utils/money';
 import { getCustomerProfile } from '../../customers/api/customers.api';
+import { getFleetVehicle } from '../../fleet/api/fleet.api';
 import {
+  cancelAdminReservation,
+  changeAdminReservation,
   getAdminReservation,
   getDriverVerification,
   markNoShow,
   pickupReservation,
+  quoteAdminReservationChange,
   returnReservation,
+  type AdminReservation,
 } from '../../reservations/api/reservation-admin.api';
 import { HandoverForm } from '../components/HandoverForm';
+import { HandoverReadiness } from '../components/HandoverReadiness';
 import { ReservationBilling } from '../components/ReservationBilling';
 import { PageHeader } from '../../../shared/components/PageHeader';
 
@@ -51,12 +58,33 @@ export function AdminReservationDetailPage() {
   // Taken from the reservation itself, not from the licence snapshot, so the
   // profile is reachable before the car is handed over.
   const customerUserId = reservation?.customerUserId ?? null;
+  const vehicleId = reservation?.vehicle.id ?? '';
 
   const profileQuery = useQuery({
     queryKey: [queryKeys.customerProfile, customerUserId],
     queryFn: () => getCustomerProfile(customerUserId ?? ''),
     enabled: customerUserId !== null,
   });
+  const isAwaitingPickup = reservation?.status === 'CONFIRMED' && reservation.pickupAt === null;
+  const isOnRental =
+    reservation?.status === 'CONFIRMED' &&
+    reservation.pickupAt !== null &&
+    reservation.returnAt === null;
+  // The last recorded odometer pre-fills the hand-over and shows whether the car is ready.
+  const vehicleQuery = useQuery({
+    queryKey: [queryKeys.fleetVehicle, vehicleId],
+    queryFn: () => getFleetVehicle(vehicleId),
+    enabled: isAwaitingPickup,
+  });
+
+  const { hash } = useLocation();
+  const hasReservation = reservation !== undefined;
+  // List actions link to a panel of this page; the browser cannot scroll to it
+  // until the reservation has rendered, so the scroll follows the data.
+  useEffect(() => {
+    if (!hasReservation || hash === '') return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hasReservation, hash]);
 
   const refresh = async (): Promise<void> => {
     await invalidateRentalData(queryClient);
@@ -68,11 +96,8 @@ export function AdminReservationDetailPage() {
     onError: (error: Error) => setActionError(error),
   });
 
-  const isAwaitingPickup = reservation?.status === 'CONFIRMED' && reservation.pickupAt === null;
-  const isOnRental =
-    reservation?.status === 'CONFIRMED' &&
-    reservation.pickupAt !== null &&
-    reservation.returnAt === null;
+  const format = (value: number | null | undefined) =>
+    value?.toLocaleString(language === 'cs' ? 'cs-CZ' : 'en-GB') ?? EMPTY_VALUE;
 
   return (
     <div className="wa-stack wa-gap-xl">
@@ -90,85 +115,105 @@ export function AdminReservationDetailPage() {
       >
         {reservation !== undefined && (
           <div className="detail-layout">
-            <wa-card>
-              <div className="wa-stack wa-gap-m">
-                <div className="wa-stack wa-gap-2xs wa-align-items-start">
-                  <h2>
-                    {reservation.vehicle.make} {reservation.vehicle.model}
-                  </h2>
-                  <StatusTag status={reservation.status} />
+            <div className="wa-stack wa-gap-xl">
+              <wa-card>
+                <div className="wa-stack wa-gap-m">
+                  <div className="wa-stack wa-gap-2xs wa-align-items-start">
+                    <h2>
+                      {reservation.vehicle.make} {reservation.vehicle.model}
+                    </h2>
+                    <div className="wa-cluster wa-gap-xs">
+                      <StatusTag status={reservation.status} />
+                      <PaymentStatusTag status={reservation.balance.paymentStatus} />
+                    </div>
+                  </div>
+                  <DropoffReport reservation={reservation} />
+                  <dl className="spec-grid">
+                    <div>
+                      <dt className="muted">{tr('Customer')}</dt>
+                      <dd>
+                        {customerUserId === null ? (
+                          reservation.customerName
+                        ) : (
+                          <Link to={`/admin/customers/${customerUserId}`}>
+                            {reservation.customerName}
+                          </Link>
+                        )}
+                        <br />
+                        <span className="muted">{reservation.customerEmail}</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="muted">{tr('Rental')}</dt>
+                      <dd>
+                        <Interval
+                          from={formatDateTime(reservation.startAt)}
+                          to={formatDateTime(reservation.endAt)}
+                        />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="muted">{tr('Branches')}</dt>
+                      <dd>
+                        <Interval
+                          from={reservation.pickupBranchNameSnapshot}
+                          to={reservation.returnBranchNameSnapshot}
+                        />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="muted">{tr('Price')}</dt>
+                      <dd>{formatMoney(reservation.totalPrice, reservation.currency)}</dd>
+                    </div>
+                  </dl>
+
+                  {reservation.pickupAt !== null && (
+                    <p className="muted">
+                      {tr('Picked up')} {formatDateTime(reservation.pickupAt)} ·{' '}
+                      {format(reservation.pickupOdometerKm)} km
+                      {reservation.pickupFuelPercent !== null &&
+                        ` · ${tr('Fuel')} ${reservation.pickupFuelPercent} %`}
+                      {reservation.pickupConditionNotes !== null &&
+                        ` · ${reservation.pickupConditionNotes}`}
+                    </p>
+                  )}
+                  {reservation.returnAt !== null && (
+                    <p className="muted">
+                      {tr('Returned')} {formatDateTime(reservation.returnAt)} ·{' '}
+                      {format(reservation.returnOdometerKm)} km
+                      {reservation.returnFuelPercent !== null &&
+                        ` · ${tr('Fuel')} ${reservation.returnFuelPercent} %`}
+                      {reservation.returnConditionNotes !== null &&
+                        ` · ${reservation.returnConditionNotes}`}
+                    </p>
+                  )}
                 </div>
-                <DropoffReport reservation={reservation} />
-                <dl className="spec-grid">
-                  <div>
-                    <dt className="muted">{tr('Customer')}</dt>
-                    <dd>
-                      {reservation.customerName}
-                      <br />
-                      <span className="muted">{reservation.customerEmail}</span>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="muted">{tr('Rental')}</dt>
-                    <dd>
-                      <Interval
-                        from={formatDateTime(reservation.startAt)}
-                        to={formatDateTime(reservation.endAt)}
-                      />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="muted">{tr('Branches')}</dt>
-                    <dd>
-                      <Interval
-                        from={reservation.pickupBranchNameSnapshot}
-                        to={reservation.returnBranchNameSnapshot}
-                      />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="muted">{tr('Base price')}</dt>
-                    <dd>{formatMoney(reservation.totalPrice, reservation.currency)}</dd>
-                  </div>
-                </dl>
+              </wa-card>
 
-                {reservation.pickupAt !== null && (
-                  <p className="muted">
-                    {tr('Picked up')} {formatDateTime(reservation.pickupAt)} ·{' '}
-                    {reservation.pickupOdometerKm?.toLocaleString(
-                      language === 'cs' ? 'cs-CZ' : 'en-GB',
-                    )}{' '}
-                    km
-                    {reservation.pickupConditionNotes !== null &&
-                      ` · ${reservation.pickupConditionNotes}`}
-                  </p>
-                )}
-                {reservation.returnAt !== null && (
-                  <p className="muted">
-                    {tr('Returned')} {formatDateTime(reservation.returnAt)} ·{' '}
-                    {reservation.returnOdometerKm?.toLocaleString(
-                      language === 'cs' ? 'cs-CZ' : 'en-GB',
-                    )}{' '}
-                    km
-                    {reservation.returnConditionNotes !== null &&
-                      ` · ${reservation.returnConditionNotes}`}
-                  </p>
-                )}
-
-                {isAwaitingPickup && (
-                  <>
+              {isAwaitingPickup && (
+                <wa-card id="handover">
+                  <div className="wa-stack wa-gap-m">
+                    <HandoverReadiness reservation={reservation} vehicle={vehicleQuery.data} />
                     <HandoverForm
+                      key={vehicleQuery.data?.odometerKm ?? 'unknown'}
+                      mode="pickup"
                       title={tr('Hand over the car')}
                       submitLabel={tr('Confirm pick-up')}
-                      odometerHint={0}
+                      odometerHint={vehicleQuery.data?.odometerKm ?? 0}
                       onSubmit={async (values) => {
                         setActionError(null);
                         await pickupReservation(reservationId, values);
                         await refresh();
                       }}
                     />
+                    <p className="muted">
+                      {tr(
+                        'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',
+                      )}
+                    </p>
+                    <wa-divider></wa-divider>
                     <button
-                      className="wa-neutral wa-outlined"
+                      className="wa-neutral wa-outlined wa-align-self-start"
                       type="button"
                       disabled={noShowMutation.isPending}
                       onClick={() => {
@@ -193,31 +238,38 @@ export function AdminReservationDetailPage() {
                         }}
                       />
                     )}
-                    <p className="muted">
-                      {tr(
-                        'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.',
-                      )}
-                    </p>
-                  </>
-                )}
+                  </div>
+                </wa-card>
+              )}
 
-                {isOnRental && (
+              {isOnRental && (
+                <wa-card id="handover">
                   <HandoverForm
+                    mode="return"
                     title={tr('Take the car back')}
                     submitLabel={tr('Confirm return')}
                     odometerHint={reservation.pickupOdometerKm ?? 0}
-                    minimumOdometerKm={reservation.pickupOdometerKm ?? 0}
+                    pickupOdometerKm={reservation.pickupOdometerKm ?? 0}
+                    pickupFuelPercent={reservation.pickupFuelPercent}
                     onSubmit={async (values) => {
                       setActionError(null);
                       await returnReservation(reservationId, values);
                       await refresh();
                     }}
                   />
-                )}
-              </div>
-            </wa-card>
+                </wa-card>
+              )}
+
+              <ReservationChanges reservation={reservation} onChanged={refresh} />
+            </div>
 
             <div className="wa-stack wa-gap-xl">
+              <ReservationBilling
+                id="billing"
+                reservationId={reservationId}
+                reservationNumber={reservation.reservationNumber}
+              />
+
               <wa-card>
                 <h2 slot="header">{tr('Driver licence')}</h2>
                 <QueryPanel
@@ -281,12 +333,95 @@ export function AdminReservationDetailPage() {
                   )}
                 </QueryPanel>
               </wa-card>
-
-              <ReservationBilling reservationId={reservationId} currency={reservation.currency} />
             </div>
           </div>
         )}
       </QueryPanel>
     </div>
+  );
+}
+
+interface ReservationChangesProps {
+  readonly reservation: AdminReservation;
+  readonly onChanged: () => Promise<void>;
+}
+
+/**
+ * Staff reschedule, extend or cancel a booking through the same server rules a
+ * customer is held to; the server only lifts the "not after the pick-up time"
+ * limit on cancellation, and every change lands in the audit trail.
+ */
+function ReservationChanges({ reservation, onChanged }: ReservationChangesProps) {
+  const tr = useT();
+  const [reason, setReason] = useState('');
+  const [isConfirmOpen, setConfirmOpen] = useState(false);
+  const cancelMutation = useMutation({
+    mutationFn: () =>
+      cancelAdminReservation(reservation.id, reason.trim() === '' ? undefined : reason.trim()),
+    onSuccess: onChanged,
+  });
+  const isOpen = reservation.status === 'CONFIRMED' && reservation.returnAt === null;
+  const canChangeDates =
+    isOpen &&
+    reservation.afterHoursReturnReportedAt === null &&
+    new Date(reservation.endAt).getTime() > Date.now() &&
+    (reservation.pickupAt !== null || new Date(reservation.startAt).getTime() > Date.now());
+  const canCancel = isOpen && reservation.pickupAt === null;
+
+  if (!canChangeDates && !canCancel) return null;
+
+  return (
+    <wa-card>
+      <h2 slot="header">{tr('Change or cancel')}</h2>
+      <div className="wa-stack wa-gap-l">
+        {canChangeDates && (
+          <ChangeReservationDatesForm
+            reservation={reservation}
+            onChanged={onChanged}
+            quoteChange={quoteAdminReservationChange}
+            applyChange={changeAdminReservation}
+          />
+        )}
+        {canChangeDates && canCancel && <wa-divider></wa-divider>}
+        {canCancel && (
+          <div className="wa-stack wa-gap-s">
+            <h3>{tr('Cancel reservation')}</h3>
+            <label>
+              {tr('Cancellation reason (optional)')}
+              <input
+                maxLength={500}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </label>
+            {cancelMutation.isError && <ErrorPanel error={cancelMutation.error} />}
+            <button
+              className="wa-danger wa-outlined wa-align-self-start"
+              type="button"
+              disabled={cancelMutation.isPending}
+              onClick={() => setConfirmOpen(true)}
+            >
+              <wa-icon name="ban"></wa-icon>
+              <span>{tr(cancelMutation.isPending ? 'Cancelling…' : 'Cancel reservation')}</span>
+            </button>
+            {isConfirmOpen && (
+              <ConfirmDialog
+                title="Cancel this reservation?"
+                subject={`${reservation.reservationNumber} · ${reservation.customerName}`}
+                description="The car is released for other bookings. Payments already received stay on record and can be refunded from the billing panel."
+                confirmLabel="Cancel reservation"
+                cancelLabel="Keep the reservation"
+                isPending={cancelMutation.isPending}
+                onCancel={() => setConfirmOpen(false)}
+                onConfirm={() => {
+                  setConfirmOpen(false);
+                  cancelMutation.mutate();
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </wa-card>
   );
 }

@@ -351,13 +351,20 @@ wa-brand-yellow wa-dark`).
 ### Simulated payment gateway
 
 `PaymentGatewayDialog` (`features/payments`) is a deliberately fake gateway for demonstrating the
-card flow without a payment provider.
+card flow without a payment provider. The simulation is how a card payment is taken, not a payment
+method of its own: the only methods are `CARD`, `CASH` and `BANK_TRANSFER`.
 
 - It must stay unmistakably labelled as a simulation wherever it is visible.
-- Card details never leave the component: only the amount and the method `SIMULATED` reach the
-  backend, through the same `POST /api/payments` endpoint the manual form uses.
-- Recording a payment is `ADMIN`-only, so the gateway lives in the admin billing panel. A
-  customer-facing variant would need a new backend endpoint; do not fake persistence instead.
+- Card details never leave the component: only the reservation and the amount reach
+  `POST /api/payments/card`, which records a paid `CARD` payment.
+- Customers may pay only their own booking by card (`CardPaymentButton`), and only the exact
+  remaining balance the server reported; a stale amount is rejected with `PAYMENT_AMOUNT_CHANGED`.
+  A declined or abandoned gateway records nothing.
+- Cash and bank transfers are confirmed by an `ADMIN` through `POST /api/payments`
+  (`OfficePaymentForm`), which records them as paid at once; staff may also take a card through the
+  same gateway for a partial amount.
+- Payment actions follow the server: show collection only when the statement's
+  `canCollectPayment` is true, and never let a customer record cash or transfers.
 - Specs do not register the custom elements, so an unregistered `wa-*` element renders its
   slotted light DOM and assertions read that. Drive `<wa-pagination>` through
   `src/test/pagination.ts`; React binds `onwa-*` props with `addEventListener`, so a test can
@@ -525,6 +532,10 @@ Adapt table/column names and the status condition to the actual model; cancelled
 - Generic fleet editing must never set or clear `RENTED`; only the reservation pick-up/return workflow may transition that state.
 - Pick-up/return updates spanning reservation and vehicle state must run in one database transaction with pessimistic locking.
 - Money uses explicit decimal-safe handling; do not rely on JavaScript floating-point arithmetic for financial calculations without deliberate conversion/rounding rules.
+- The server owns every balance. The net rental amount paid is defined once in PostgreSQL (`reservation_rental_paid()`); `reservations/domain/reservation-balance.ts` turns it into the amount due, remaining amount, overpayment and payment status. A cancelled or no-show booking owes no rent, so anything paid for it is an overpayment to refund. Clients render `PaymentStatementDto` and the reservation `balance` and never add up payments themselves.
+- `bookedTotalPrice` keeps the price accepted at booking and is immutable (trigger); `totalPrice` follows date changes, so the statement can show the price change.
+- The rental office books, reschedules and cancels on a customer's behalf through the same reservation services and rules as the customer (`createForAdmin`, `quoteChangeForAdmin`/`changeForAdmin`, `cancelForAdmin`); only cancellation after the planned pick-up time is additionally allowed for an uncollected booking. Every such write is audited with the administrator as actor.
+- Pick-up requires `documentsVerified: true`: staff confirm the physical licence check, because the driver profile only states that a licence exists. The pre-booking driver check (`GET /api/customers/me/driver-readiness`) informs the customer but the counter check stays authoritative.
 - Map/location functionality remains an admin fleet concern unless a feature requirement says otherwise.
 - Customer UI and admin UI must not bypass backend authorization once auth is present.
 

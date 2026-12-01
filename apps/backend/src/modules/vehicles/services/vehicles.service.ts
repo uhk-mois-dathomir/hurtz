@@ -12,7 +12,10 @@ import { DEFAULT_PAGE, MAX_PAGE_LIMIT } from '../../../common/dto/pagination';
 import { assertCoordinates } from '../../../common/validation/coordinates';
 import { FleetQueryDto } from '../dto/fleet-query.dto';
 import { FleetVehicleResponseDto } from '../dto/fleet-vehicle-response.dto';
-import { PublicVehicleListItemResponseDto } from '../dto/public-vehicle-list-item.dto';
+import {
+  PublicVehicleListItemResponseDto,
+  VehicleThumbnailDto,
+} from '../dto/public-vehicle-list-item.dto';
 import { PublicVehicleResponseDto } from '../dto/public-vehicle-response.dto';
 import { SearchVehiclesQueryDto } from '../dto/search-vehicles-query.dto';
 import { VehicleEventResponseDto } from '../dto/vehicle-event-response.dto';
@@ -26,7 +29,13 @@ import {
 } from '../entities/vehicle.entity';
 import { VehicleEventsRepository } from '../repositories/vehicle-events.repository';
 import { VehicleImagesRepository } from '../repositories/vehicle-images.repository';
-import { VehiclesRepository, type FleetStats } from '../repositories/vehicles.repository';
+import {
+  VehiclesRepository,
+  type AvailabilityInterval,
+  type FleetStats,
+} from '../repositories/vehicles.repository';
+
+export type { AvailabilityInterval };
 import { CreateFleetVehicleInput } from '../types/create-fleet-vehicle.input';
 import { normalizeVin } from '../validation/vin';
 
@@ -144,6 +153,17 @@ export class VehiclesService {
     return this.withThumbnails(await this.vehiclesRepository.search(query));
   }
 
+  /** First photo of each vehicle, batched for a page of reservations. */
+  async findThumbnails(vehicleIds: readonly string[]): Promise<Map<string, VehicleThumbnailDto>> {
+    if (vehicleIds.length === 0) return new Map();
+    const images = await this.vehicleImagesRepository.findPrimaryByVehicleIds([
+      ...new Set(vehicleIds),
+    ]);
+    return new Map(
+      images.map((image) => [image.vehicleId, { url: image.url, description: image.description }]),
+    );
+  }
+
   /** One extra query for the whole page keeps catalog listings free of per-card photo requests. */
   private async withThumbnails(
     vehicles: readonly Vehicle[],
@@ -158,16 +178,15 @@ export class VehiclesService {
     );
   }
 
-  countAvailable(query: SearchVehiclesQueryDto, startAt: Date, endAt: Date): Promise<number> {
-    return this.vehiclesRepository.countAvailable(query, startAt, endAt);
+  countAvailable(query: SearchVehiclesQueryDto, interval: AvailabilityInterval): Promise<number> {
+    return this.vehiclesRepository.countAvailable(query, interval);
   }
 
   async searchAvailable(
     query: SearchVehiclesQueryDto,
-    startAt: Date,
-    endAt: Date,
+    interval: AvailabilityInterval,
   ): Promise<PublicVehicleListItemResponseDto[]> {
-    return this.withThumbnails(await this.vehiclesRepository.findAvailable(query, startAt, endAt));
+    return this.withThumbnails(await this.vehiclesRepository.findAvailable(query, interval));
   }
 
   getReservationVehicle(id: string): Promise<ReservationVehicleSnapshot> {

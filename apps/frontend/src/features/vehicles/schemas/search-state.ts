@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { moneyInput } from '../../../shared/schemas/money-input';
 import { defaultRentalInterval, toDateTimeLocal } from '../../../shared/utils/date';
 import type { AvailabilityFilters } from '../api/vehicles.api';
+import { VEHICLE_SORTS } from './vehicle-sort';
 
 export const searchSchema = z
   .object({
@@ -13,7 +14,9 @@ export const searchSchema = z
     fuelType: z.enum(['', 'PETROL', 'DIESEL', 'HYBRID', 'ELECTRIC']),
     seats: z.string(),
     maxDailyRate: z.union([z.literal(''), moneyInput(0, 'Enter a valid daily rate')]),
+    maxTotalPrice: z.union([z.literal(''), moneyInput(0, 'Enter a valid total price')]),
     branch: z.string().max(120),
+    sort: z.enum(['', ...VEHICLE_SORTS]),
   })
   .superRefine((value, context) => {
     if (new Date(value.endAt).getTime() <= new Date(value.startAt).getTime()) {
@@ -47,8 +50,15 @@ function createDefaultValues(): SearchForm {
     fuelType: '',
     seats: '',
     maxDailyRate: '',
+    maxTotalPrice: '',
     branch: '',
+    sort: '',
   };
+}
+
+/** Keeps the chosen dates but drops every other filter and the sort order. */
+export function clearedSearchFor(filters: Pick<AvailabilityFilters, 'startAt' | 'endAt'>) {
+  return new URLSearchParams({ startAt: filters.startAt, endAt: filters.endAt });
 }
 
 export function toFilters(form: SearchForm): AvailabilityFilters {
@@ -61,7 +71,9 @@ export function toFilters(form: SearchForm): AvailabilityFilters {
     fuelType: form.fuelType === '' ? undefined : form.fuelType,
     seats: form.seats === '' ? undefined : Number(form.seats),
     maxDailyRate: form.maxDailyRate === '' ? undefined : Number(form.maxDailyRate),
+    maxTotalPrice: form.maxTotalPrice === '' ? undefined : Number(form.maxTotalPrice),
     branch: form.branch.trim() === '' ? undefined : form.branch.trim(),
+    sort: form.sort === '' ? undefined : form.sort,
   };
 }
 

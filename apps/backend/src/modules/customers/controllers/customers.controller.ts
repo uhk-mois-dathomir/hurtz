@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
@@ -9,6 +18,7 @@ import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { CustomerProfileResponseDto } from '../dto/customer-profile-response.dto';
+import { DriverReadinessQueryDto, DriverReadinessResponseDto } from '../dto/driver-readiness.dto';
 import { UpdateCustomerProfileDto } from '../dto/update-customer-profile.dto';
 import { CustomersService } from '../services/customers.service';
 
@@ -34,6 +44,30 @@ export class CustomersController {
     @Body() input: UpdateCustomerProfileDto,
   ): Promise<CustomerProfileResponseDto> {
     return this.customers.updateProfile(user.id, input);
+  }
+
+  @Get('me/driver-readiness')
+  @Roles(UserRole.CUSTOMER)
+  @ApiOkResponse({ type: DriverReadinessResponseDto })
+  async getMyDriverReadiness(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: DriverReadinessQueryDto,
+  ): Promise<DriverReadinessResponseDto> {
+    return DriverReadinessResponseDto.fromReadiness(
+      await this.customers.getDriverReadiness(user.id, query.startAt, query.endAt ?? query.startAt),
+    );
+  }
+
+  @Get(':userId/driver-readiness')
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: DriverReadinessResponseDto })
+  async getDriverReadiness(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query() query: DriverReadinessQueryDto,
+  ): Promise<DriverReadinessResponseDto> {
+    return DriverReadinessResponseDto.fromReadiness(
+      await this.customers.getDriverReadiness(userId, query.startAt, query.endAt ?? query.startAt),
+    );
   }
 
   @Get(':userId')
