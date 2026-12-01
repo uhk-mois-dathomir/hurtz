@@ -46,6 +46,7 @@ async function customer(request: APIRequestContext) {
   });
   const response = await request.patch('/api/customers/me', {
     data: {
+      phone: '+420 777 123 456',
       driverLicenseNumber: 'TEST12345',
       driverLicenseValidUntil: '2035-12-31',
       driverLicenseCategories: ['B'],
