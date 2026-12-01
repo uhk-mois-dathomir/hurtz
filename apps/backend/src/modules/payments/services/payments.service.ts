@@ -128,10 +128,14 @@ export class PaymentsService {
   }
 
   /** Records cash or a bank transfer the administrator has actually received. */
-  async create(input: CreatePaymentDto, actorUserId: string): Promise<PaymentResponseDto> {
+  async create(
+    input: CreatePaymentDto,
+    actorUserId: string,
+    source: AuditSource = AuditSource.REST,
+  ): Promise<PaymentResponseDto> {
     const amountCents = moneyToCents(input.amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
     return this.runPaymentWrite(() =>
-      this.recordReceivedPayment({ ...input, amountCents }, actorUserId, AuditSource.REST),
+      this.recordReceivedPayment({ ...input, amountCents }, actorUserId, source),
     );
   }
 
@@ -165,17 +169,28 @@ export class PaymentsService {
     );
   }
 
-  async refund(id: string, amount: number, actorUserId: string): Promise<PaymentResponseDto> {
+  async refund(
+    id: string,
+    amount: number,
+    actorUserId: string,
+    source: AuditSource = AuditSource.REST,
+  ): Promise<PaymentResponseDto> {
     const refundCents = moneyToCents(amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
     const { reservationId } = await this.findPaymentOrThrow(id);
     return this.runPaymentWrite(() =>
-      this.refundPayment(id, reservationId, amount, refundCents, actorUserId),
+      this.refundPayment(id, reservationId, amount, refundCents, actorUserId, source),
     );
   }
 
-  async voidRefund(id: string, actorUserId: string): Promise<PaymentResponseDto> {
+  async voidRefund(
+    id: string,
+    actorUserId: string,
+    source: AuditSource = AuditSource.REST,
+  ): Promise<PaymentResponseDto> {
     const { reservationId } = await this.findPaymentOrThrow(id);
-    return this.runPaymentWrite(() => this.recordRefundVoid(id, reservationId, actorUserId));
+    return this.runPaymentWrite(() =>
+      this.recordRefundVoid(id, reservationId, actorUserId, source),
+    );
   }
 
   @Transactional()
@@ -183,6 +198,7 @@ export class PaymentsService {
     id: string,
     reservationId: string,
     actorUserId: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<PaymentResponseDto> {
     const context = await this.reservations.getPaymentContext(reservationId);
     const payment = await this.findPaymentForUpdateOrThrow(id);
@@ -204,7 +220,7 @@ export class PaymentsService {
     const correction = await this.payments.insertVoid(id, actorUserId);
     await this.audit.record({
       actorUserId,
-      source: AuditSource.REST,
+      source,
       action: 'void_refund',
       entityType: 'payment',
       entityId: id,
@@ -320,6 +336,7 @@ export class PaymentsService {
     amount: number,
     refundCents: number,
     actorUserId: string,
+    source: AuditSource = AuditSource.REST,
   ): Promise<PaymentResponseDto> {
     // Lock order: reservation first, then the original payment row.
     await this.reservations.getPaymentContext(reservationId);
@@ -342,7 +359,7 @@ export class PaymentsService {
       paidAt: new Date(),
       recordedBy: actorUserId,
     });
-    await this.recordAudit(refundPayment, actorUserId, 'refund_payment');
+    await this.recordAudit(refundPayment, actorUserId, 'refund_payment', source);
     return PaymentResponseDto.fromEntity(refundPayment);
   }
 

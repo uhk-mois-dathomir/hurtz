@@ -18,7 +18,8 @@ async function fixture(): Promise<{ service: CustomersService; profile: Customer
   const manager = new EntityManager(new DataSource({ type: 'postgres' }));
   const profile = Object.assign(new CustomerProfile(), {
     userId: 'customer',
-    phone: null,
+    phone: '+420 777 123 456',
+    dateOfBirth: '1995-05-10',
     driverLicenseNumber: 'AB123456',
     driverLicenseValidUntil: '2030-12-31',
     driverLicenseCategories: [DriverLicenseCategory.B],
@@ -84,5 +85,25 @@ describe('CustomersService', () => {
     profile.driverLicenseCategories = [DriverLicenseCategory.A];
     await assert.rejects(service.assertCanDrive('customer', at), ConflictException);
     profile.driverLicenseCategories = [DriverLicenseCategory.B];
+  });
+
+  it('enforces phone, minimum age 18+ and licence validity through rental end at pickup', async () => {
+    const { service, profile } = await fixture();
+    const startAt = new Date('2026-10-10T10:00:00Z');
+    const endAt = new Date('2026-10-15T10:00:00Z');
+
+    profile.driverLicenseValidUntil = '2026-10-14';
+    await assert.rejects(service.assertCanDrive('customer', startAt, endAt), ConflictException);
+    profile.driverLicenseValidUntil = '2026-10-15';
+    await service.assertCanDrive('customer', startAt, endAt);
+
+    profile.phone = null;
+    await assert.rejects(service.assertCanDrive('customer', startAt, endAt), ConflictException);
+    profile.phone = '+420 777 123 456';
+
+    profile.dateOfBirth = '2010-01-01';
+    await assert.rejects(service.assertCanDrive('customer', startAt, endAt), ConflictException);
+    profile.dateOfBirth = '1995-05-10';
+    await service.assertCanDrive('customer', startAt, endAt);
   });
 });

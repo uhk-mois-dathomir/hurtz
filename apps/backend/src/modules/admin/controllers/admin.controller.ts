@@ -1,14 +1,26 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
+import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
+import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
 import { SWAGGER_SESSION_SECURITY_SCHEME } from '../../../openapi/swagger-document';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
-import { ApiPaginatedResponse } from '../../../common/dto/api-paginated-response.decorator';
-import type { PaginatedResponseDto } from '../../../common/dto/paginated-response.dto';
+import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import {
+  AdminCreateCustomerDto,
   AdminCustomerDetailDto,
   AdminCustomerListItemDto,
   AdminCustomersQueryDto,
@@ -36,6 +48,15 @@ export class AdminController {
     @Query() query: AdminCustomersQueryDto,
   ): Promise<PaginatedResponseDto<AdminCustomerListItemDto>> {
     return this.adminService.listCustomers(query);
+  }
+
+  @Post('customers')
+  @ApiCreatedResponse({ type: AdminCustomerDetailDto })
+  createCustomer(
+    @Body() dto: AdminCreateCustomerDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<AdminCustomerDetailDto> {
+    return this.adminService.createCustomer(dto, actor.id);
   }
 
   @Get('customers/:userId')

@@ -76,7 +76,7 @@ export class McpService implements OnModuleDestroy {
     }
 
     try {
-      if (isAdminTool) return await this.adminTools.execute(name, rawInput, user.id);
+      if (isAdminTool) return await this.adminTools.execute(name, rawInput, user);
       return await this.customerTools.execute(name, rawInput, user);
     } catch (error: unknown) {
       if (!(error instanceof WriteRateLimitException)) throw error;

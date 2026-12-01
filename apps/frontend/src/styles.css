@@ -1428,3 +1428,213 @@ button,
 }
 
 /* #endregion */
+
+/* #region Admin operational polish ~~~~~~~~~~ */
+
+/* Sticky header clearance for #handover and #billing anchor targets. */
+.anchor-section {
+  scroll-margin-top: 5.5rem;
+}
+
+/* Compact inline search bar shared by CustomerPicker and AdminCustomersPage. */
+.search-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--wa-space-s);
+}
+
+.search-inline-field {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+
+.customer-picker-toolbar {
+  flex-wrap: wrap;
+}
+
+.customer-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+}
+
+.customer-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+}
+
+.customer-identity-meta {
+  display: block;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: break-word;
+}
+
+.inline-panel {
+  padding: var(--wa-space-m);
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.readiness-details {
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.readiness-details summary {
+  cursor: pointer;
+  font-weight: var(--wa-font-weight-action);
+  color: var(--wa-color-text-normal);
+}
+
+.readiness-details-body {
+  margin-block-start: var(--wa-space-s);
+}
+
+/* Admin table cell polish: preserve horizontal scroll on narrow screens without breaking IDs. */
+.data-table .cell-code,
+.data-table .cell-nowrap,
+.data-table .cell-money {
+  white-space: nowrap;
+}
+
+.data-table .cell-primary {
+  display: block;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.data-table .cell-email {
+  display: block;
+  max-width: 26ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-table .cell-due {
+  color: var(--wa-color-warning-on-quiet);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.data-table .cell-overpaid {
+  color: var(--wa-color-danger-on-quiet);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.data-table .col-actions {
+  white-space: nowrap;
+}
+
+.table-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--wa-space-2xs);
+  align-items: center;
+}
+
+.table-actions .wa-button {
+  white-space: nowrap;
+}
+
+/* Handover checklist: wide columns with natural word wrapping, isolated from global .checkbox-grid. */
+.handover-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--wa-space-s) var(--wa-space-l);
+  margin: 0;
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  border-radius: var(--wa-border-radius-m);
+}
+
+.handover-documents {
+  display: grid;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  border: var(--wa-border-width-s) solid var(--wa-color-brand-border-normal);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.content-workspace form .handover-checklist label.handover-checklist-item,
+.content-workspace form .handover-documents label.handover-checklist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wa-space-s);
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.4;
+}
+
+.handover-checklist-item input[type='checkbox'] {
+  flex-shrink: 0;
+  margin-block-start: 0.2em;
+}
+
+.handover-checklist-item span {
+  min-width: 0;
+}
+
+/* Admin reservation vehicle picker cards. */
+.admin-vehicle-list {
+  display: grid;
+  gap: var(--wa-space-s);
+}
+
+.admin-vehicle-option {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  gap: var(--wa-space-m);
+  align-items: center;
+  padding: var(--wa-space-s);
+  border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  border-radius: var(--wa-border-radius-m);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.admin-vehicle-option.is-selected {
+  border-color: var(--wa-color-brand-border-loud);
+  background-color: var(--wa-color-brand-fill-quiet);
+}
+
+.admin-vehicle-thumb .vehicle-photo {
+  border-radius: var(--wa-border-radius-s);
+}
+
+.admin-vehicle-info {
+  display: grid;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.admin-vehicle-price {
+  display: grid;
+  justify-items: end;
+  gap: var(--wa-space-2xs);
+  white-space: nowrap;
+}
+
+@media (max-width: 48rem) {
+  .handover-checklist {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-vehicle-option {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .admin-vehicle-price {
+    justify-items: start;
+  }
+}
+
+/* #endregion */

@@ -142,6 +142,8 @@ async function verifyRentalLicense(customer: string): Promise<void> {
     method: 'PATCH',
     cookie: customer,
     body: {
+      phone: '+420 777 123 456',
+      dateOfBirth: '1995-05-10',
       driverLicenseNumber: 'AB123456',
       driverLicenseValidUntil: '2030-12-31',
       driverLicenseCategories: ['B'],
@@ -2017,7 +2019,7 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(customer.email, 'rental-customer@example.com');
     assert.equal(customer.reservationCount, 1);
     assert.equal(customer.unpaidCount, 1);
-    assert.equal(customer.isProfileComplete, false);
+    assert.equal(customer.isProfileComplete, true);
     const customerUserId = String(customer.userId);
     assert.equal(
       (await request('/admin/customers', { cookie: fixture.customer })).response.status,
@@ -2128,5 +2130,106 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(getObject(statement.body).amountDue, 0);
     assert.equal(getObject(statement.body).overpaidAmount, 2000);
     assert.equal(getObject(statement.body).canCollectPayment, false);
+  });
+
+  it('supports walk-in offline customers without login, phone search, admin profile completion and pickup readiness', async () => {
+    const fixture = await createRentalFixture();
+    const createdCustomer = await request('/admin/customers', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        fullName: 'Walk-in Driver',
+        email: 'WalkIn.Driver@example.com',
+        phone: '+420 777 888 999',
+      },
+    });
+    assert.equal(createdCustomer.response.status, 201);
+    const offlineUserId = getObject(createdCustomer.body).userId;
+    assert.ok(typeof offlineUserId === 'string');
+    assert.equal(getObject(createdCustomer.body).accountStatus, 'PENDING');
+    assert.equal(getObject(createdCustomer.body).phone, '+420 777 888 999');
+
+    // Offline customer cannot log in and public registration cannot take over the email.
+    const loginAttempt = await request('/auth/login', {
+      method: 'POST',
+      body: { email: 'walkin.driver@example.com', password: 'some-password' },
+    });
+    assert.equal(loginAttempt.response.status, 401);
+    const registerAttempt = await request('/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: 'Hijacker',
+        email: 'walkin.driver@example.com',
+        password: 'long-enough-password',
+      },
+    });
+    assert.equal(registerAttempt.response.status, 409);
+
+    // Phone search finds the offline customer.
+    const foundByPhone = await request('/admin/customers?query=888999', { cookie: fixture.admin });
+    assert.equal(foundByPhone.response.status, 200);
+    assert.equal(getArray(foundByPhone.body).length, 1);
+    assert.equal(getObject(getArray(foundByPhone.body)[0]).userId, offlineUserId);
+
+    // Book a future slot for the offline customer, then verify pickup readiness & admin profile edit.
+    const startAt = new Date(Date.now() + 7 * 86400000).toISOString();
+    const endAt = new Date(Date.now() + 9 * 86400000).toISOString();
+    const quote = await request('/reservations/quote', {
+      method: 'POST',
+      body: { vehicleId: fixture.vehicleId, startAt, endAt },
+    });
+    assert.equal(quote.response.status, 200);
+    const booking = await request('/reservations/admin', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        customerUserId: offlineUserId,
+        vehicleId: fixture.vehicleId,
+        startAt,
+        endAt,
+        quoteFingerprint: getObject(quote.body).fingerprint,
+      },
+    });
+    assert.equal(booking.response.status, 201);
+    const bookingId = getObject(booking.body).id;
+    assert.ok(typeof bookingId === 'string');
+
+    // Cancel the initial fixture booking so the vehicle is free for immediate pickup check.
+    const cancelledFixture = await request(`/reservations/admin/${fixture.reservationId}/cancel`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { reason: 'Free vehicle for offline customer test' },
+    });
+    assert.equal(cancelledFixture.response.status, 200);
+
+    // Move start into pickup window to verify server readiness blocks until driver profile is complete.
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 60000),
+      bookingId,
+    ]);
+    const readinessBefore = await request(`/reservations/admin/${bookingId}/pickup-readiness`, {
+      cookie: fixture.admin,
+    });
+    assert.equal(readinessBefore.response.status, 200);
+    assert.equal(getObject(readinessBefore.body).canPickup, false);
+
+    // Admin completes driver profile; readiness becomes true.
+    const updatedProfile = await request(`/customers/${offlineUserId}`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: {
+        dateOfBirth: '1992-03-15',
+        driverLicenseNumber: 'OF123456',
+        driverLicenseValidUntil: '2032-12-31',
+        driverLicenseCategories: ['B'],
+      },
+    });
+    assert.equal(updatedProfile.response.status, 200);
+
+    const readinessAfter = await request(`/reservations/admin/${bookingId}/pickup-readiness`, {
+      cookie: fixture.admin,
+    });
+    assert.equal(readinessAfter.response.status, 200);
+    assert.equal(getObject(readinessAfter.body).canPickup, true);
   });
 });

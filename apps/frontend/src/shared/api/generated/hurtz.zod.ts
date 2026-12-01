@@ -78,6 +78,39 @@ export const CustomersControllerGetProfileResponse = zod.object({
 })
 
 
+export const customersControllerUpdateProfileBodyDateOfBirthRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const customersControllerUpdateProfileBodyPhoneMax = 32;
+
+
+export const customersControllerUpdateProfileBodyPhoneRegExp = new RegExp('^\\+?[0-9][0-9 ()-]{5,30}[0-9]$');
+export const customersControllerUpdateProfileBodyDriverLicenseValidUntilRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const customersControllerUpdateProfileBodyDriverLicenseCategoriesMax = 16;
+
+export const customersControllerUpdateProfileBodyDriverLicenseNumberMin = 5;
+export const customersControllerUpdateProfileBodyDriverLicenseNumberMax = 40;
+
+
+export const customersControllerUpdateProfileBodyDriverLicenseNumberRegExp = new RegExp('^[A-Za-z0-9][A-Za-z0-9 -]{3,38}[A-Za-z0-9]$');
+
+
+export const CustomersControllerUpdateProfileBody = zod.object({
+  "dateOfBirth": zod.iso.date().regex(customersControllerUpdateProfileBodyDateOfBirthRegExp).nullish(),
+  "phone": zod.string().max(customersControllerUpdateProfileBodyPhoneMax).regex(customersControllerUpdateProfileBodyPhoneRegExp).nullish(),
+  "driverLicenseValidUntil": zod.iso.date().regex(customersControllerUpdateProfileBodyDriverLicenseValidUntilRegExp).nullish(),
+  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T'])).max(customersControllerUpdateProfileBodyDriverLicenseCategoriesMax).optional(),
+  "driverLicenseNumber": zod.string().min(customersControllerUpdateProfileBodyDriverLicenseNumberMin).max(customersControllerUpdateProfileBodyDriverLicenseNumberMax).regex(customersControllerUpdateProfileBodyDriverLicenseNumberRegExp).nullish()
+})
+
+export const CustomersControllerUpdateProfileResponse = zod.object({
+  "userId": zod.uuid(),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "driverLicenseValidUntil": zod.iso.date().nullable(),
+  "phone": zod.string().nullable(),
+  "driverLicenseNumber": zod.string().nullable(),
+  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T']))
+})
+
+
 export const authControllerRegisterBodyEmailMax = 254;
 
 export const authControllerRegisterBodyPasswordMin = 10;
@@ -677,6 +710,30 @@ export const ReservationsControllerGetDriverVerificationResponse = zod.object({
   "driverLicenseNumber": zod.string(),
   "driverLicenseCategories": zod.array(zod.string())
 }).nullable().describe('Immutable verification captured at pickup; null before pickup or for legacy rentals')
+})
+
+
+export const ReservationsControllerGetPickupReadinessResponse = zod.object({
+  "canPickup": zod.boolean().describe('True only when every server-side hard blocker passes.'),
+  "checks": zod.array(zod.object({
+  "code": zod.enum(['RESERVATION_STATUS', 'PICKUP_WINDOW', 'BRANCH_OPEN', 'VEHICLE_AVAILABLE', 'DRIVER_PROFILE']),
+  "reasonCode": zod.string().nullish(),
+  "detail": zod.string().nullish(),
+  "isOk": zod.boolean()
+})),
+  "driverReadiness": zod.object({
+  "checks": zod.array(zod.object({
+  "check": zod.enum(['CONTACT', 'AGE', 'LICENCE_NUMBER', 'LICENCE_CATEGORY_B', 'LICENCE_VALIDITY']),
+  "result": zod.enum(['OK', 'MISSING', 'INVALID'])
+})),
+  "isReady": zod.boolean()
+}).nullable(),
+  "payment": zod.object({
+  "paymentStatus": zod.enum(['UNPAID', 'PARTIALLY_PAID', 'PAID', 'OVERPAID', 'NOTHING_DUE']),
+  "isPaid": zod.boolean(),
+  "remainingAmount": zod.number(),
+  "currency": zod.string()
+}).describe('Informative payment status; unpaid rent does not block vehicle hand-over.')
 })
 
 
@@ -2213,6 +2270,7 @@ export const adminControllerListCustomersResponseTotalMin = 0;
 export const AdminControllerListCustomersResponse = zod.object({
   "items": zod.array(zod.object({
   "userId": zod.uuid(),
+  "accountStatus": zod.enum(['ENABLED', 'PENDING']).describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.').describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.'),
   "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
   "unpaidCount": zod.number().describe('Bookings that still owe rent.'),
   "lastReservationAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -2230,8 +2288,56 @@ export const AdminControllerListCustomersResponse = zod.object({
 })
 
 
+export const adminControllerCreateCustomerBodyFullNameMin = 2;
+export const adminControllerCreateCustomerBodyFullNameMax = 120;
+
+export const adminControllerCreateCustomerBodyEmailMax = 254;
+
+export const adminControllerCreateCustomerBodyPhoneMax = 32;
+
+
+export const adminControllerCreateCustomerBodyPhoneRegExp = new RegExp('^\\+?[0-9][0-9 ()-]{5,30}[0-9]$');
+
+
+export const AdminControllerCreateCustomerBody = zod.object({
+  "fullName": zod.string().min(adminControllerCreateCustomerBodyFullNameMin).max(adminControllerCreateCustomerBodyFullNameMax),
+  "email": zod.email().max(adminControllerCreateCustomerBodyEmailMax),
+  "phone": zod.string().max(adminControllerCreateCustomerBodyPhoneMax).regex(adminControllerCreateCustomerBodyPhoneRegExp)
+})
+
+export const AdminControllerCreateCustomerResponse = zod.object({
+  "userId": zod.uuid(),
+  "accountStatus": zod.enum(['ENABLED', 'PENDING']).describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.').describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.'),
+  "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
+  "unpaidCount": zod.number().describe('Bookings that still owe rent.'),
+  "lastReservationAt": zod.iso.datetime({"offset":true}).nullable(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "isActive": zod.boolean(),
+  "createdAt": zod.iso.datetime({"offset":true}),
+  "phone": zod.string().nullable(),
+  "reservationCount": zod.number(),
+  "profile": zod.object({
+  "userId": zod.uuid(),
+  "dateOfBirth": zod.iso.date().nullable(),
+  "driverLicenseValidUntil": zod.iso.date().nullable(),
+  "phone": zod.string().nullable(),
+  "driverLicenseNumber": zod.string().nullable(),
+  "driverLicenseCategories": zod.array(zod.enum(['AM', 'A1', 'A2', 'A', 'B1', 'B', 'BE', 'C1', 'C1E', 'C', 'CE', 'D1', 'D1E', 'D', 'DE', 'T']))
+}),
+  "readiness": zod.object({
+  "checks": zod.array(zod.object({
+  "check": zod.enum(['CONTACT', 'AGE', 'LICENCE_NUMBER', 'LICENCE_CATEGORY_B', 'LICENCE_VALIDITY']),
+  "result": zod.enum(['OK', 'MISSING', 'INVALID'])
+})),
+  "isReady": zod.boolean()
+})
+})
+
+
 export const AdminControllerGetCustomerResponse = zod.object({
   "userId": zod.uuid(),
+  "accountStatus": zod.enum(['ENABLED', 'PENDING']).describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.').describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.'),
   "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
   "unpaidCount": zod.number().describe('Bookings that still owe rent.'),
   "lastReservationAt": zod.iso.datetime({"offset":true}).nullable(),

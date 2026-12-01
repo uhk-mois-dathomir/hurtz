@@ -8,6 +8,7 @@ import {
   ReservationsControllerGetForAdminResponse,
   ReservationsControllerCreateMaintenanceBody,
   ReservationsControllerGetDriverVerificationResponse,
+  ReservationsControllerGetPickupReadinessResponse,
   ReservationsControllerListMaintenanceResponse,
   ReservationsControllerListMaintenanceResponseItem,
   ReservationsControllerPickupForAdminBody,
@@ -23,6 +24,7 @@ export type VehicleBlock = z.infer<typeof vehicleBlockSchema>;
 export type DriverVerification = z.infer<
   typeof ReservationsControllerGetDriverVerificationResponse
 >;
+export type PickupReadiness = z.infer<typeof ReservationsControllerGetPickupReadinessResponse>;
 export type HandoverInput = z.infer<typeof ReservationsControllerPickupForAdminBody>;
 export type ReturnInput = z.infer<typeof ReservationsControllerReturnForAdminBody>;
 export type AdminCreateReservationInput = z.infer<typeof ReservationsControllerCreateForAdminBody>;
@@ -59,9 +61,11 @@ export function returnReservation(id: string, input: ReturnInput): Promise<Reser
 /** Phone or walk-in booking: the server applies the same rules as a customer booking. */
 export function createReservationForCustomer(
   input: AdminCreateReservationInput,
+  idempotencyKey?: string,
 ): Promise<Reservation> {
   return apiFetch('/api/reservations/admin', reservationSchema, {
     method: 'POST',
+    headers: idempotencyKey === undefined ? undefined : { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(input),
   });
 }
@@ -106,6 +110,14 @@ export function getDriverVerification(id: string): Promise<DriverVerification> {
   return apiFetch(
     adminPath(id) + '/driver-verification',
     ReservationsControllerGetDriverVerificationResponse,
+  );
+}
+
+/** Authoritative server-side pickup readiness checks and informative payment status. */
+export function getPickupReadiness(id: string): Promise<PickupReadiness> {
+  return apiFetch(
+    adminPath(id) + '/pickup-readiness',
+    ReservationsControllerGetPickupReadinessResponse,
   );
 }
 

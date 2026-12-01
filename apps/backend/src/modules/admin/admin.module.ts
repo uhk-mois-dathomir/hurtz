@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { CustomersModule } from '../customers/customers.module';
 import { ReservationsModule } from '../reservations/reservations.module';
@@ -8,7 +9,7 @@ import { AdminController } from './controllers/admin.controller';
 import { AdminService } from './services/admin.service';
 
 @Module({
-  imports: [AuthModule, CustomersModule, VehiclesModule, ReservationsModule],
+  imports: [AuditModule, AuthModule, CustomersModule, VehiclesModule, ReservationsModule],
   controllers: [AdminController],
   providers: [AdminService],
   exports: [AdminService],

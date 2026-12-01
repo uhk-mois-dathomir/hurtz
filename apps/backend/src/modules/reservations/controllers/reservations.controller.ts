@@ -44,6 +44,7 @@ import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { CustomerReservationListItemDto } from '../dto/customer-reservation-list-item.dto';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
+import { PickupReadinessResponseDto } from '../dto/pickup-readiness-response.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
 import { ReservationQuoteResponseDto } from '../dto/reservation-quote-response.dto';
@@ -92,12 +93,19 @@ export class ReservationsController {
   @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'Unique client retry key, 1–128 printable ASCII characters. Matching retries return the original booking.',
+  })
   @ApiCreatedResponse({ type: ReservationResponseDto })
   createForAdmin(
     @Body() dto: AdminCreateReservationDto,
     @CurrentUser() user: AuthenticatedUser,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<ReservationResponseDto> {
-    return this.reservationsService.createForAdmin(dto, user.id);
+    return this.reservationsService.createForAdmin({ ...dto, idempotencyKey }, user.id);
   }
 
   @Post('admin/:id/change-quote')
@@ -161,6 +169,15 @@ export class ReservationsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<DriverVerificationResponseDto> {
     return this.reservationsService.getDriverVerificationForAdmin(id);
+  }
+
+  @Get('admin/:id/pickup-readiness')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: PickupReadinessResponseDto })
+  getPickupReadiness(@Param('id', ParseUUIDPipe) id: string): Promise<PickupReadinessResponseDto> {
+    return this.lifecycleService.getPickupReadiness(id);
   }
 
   @Get('admin/overdue')

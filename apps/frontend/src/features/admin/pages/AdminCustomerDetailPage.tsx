@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { queryKeys } from '../../../shared/api/query-keys';
@@ -13,12 +14,14 @@ import { formatDate, formatDateTime } from '../../../shared/utils/date';
 import { EMPTY_VALUE } from '../../../shared/utils/format';
 import { formatMoney } from '../../../shared/utils/money';
 import { getAdminCustomer, getAdminReservations } from '../api/admin.api';
+import { AdminCustomerProfileForm } from '../components/AdminCustomerProfileForm';
 
 const HISTORY_LIMIT = 10;
 
 export function AdminCustomerDetailPage() {
   const tr = useT();
   const { userId = '' } = useParams();
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
   const customerQuery = useQuery({
     queryKey: [queryKeys.adminCustomers, userId],
     queryFn: () => getAdminCustomer(userId),
@@ -55,49 +58,78 @@ export function AdminCustomerDetailPage() {
         {customer !== undefined && (
           <div className="detail-layout">
             <wa-card>
-              <h2 slot="header">{tr('Contact and licence')}</h2>
-              <dl className="spec-grid">
-                <div>
-                  <dt className="muted">{tr('E-mail')}</dt>
-                  <dd>{customer.email}</dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Phone')}</dt>
-                  <dd>{customer.phone ?? EMPTY_VALUE}</dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Date of birth')}</dt>
-                  <dd>
-                    {customer.profile.dateOfBirth === null
-                      ? EMPTY_VALUE
-                      : formatDate(customer.profile.dateOfBirth)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Licence number')}</dt>
-                  <dd>{customer.profile.driverLicenseNumber ?? EMPTY_VALUE}</dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Licence valid until')}</dt>
-                  <dd>
-                    {customer.profile.driverLicenseValidUntil === null
-                      ? EMPTY_VALUE
-                      : formatDate(customer.profile.driverLicenseValidUntil)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Categories')}</dt>
-                  <dd>
-                    {customer.profile.driverLicenseCategories.length === 0
-                      ? EMPTY_VALUE
-                      : customer.profile.driverLicenseCategories.join(', ')}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="muted">{tr('Account')}</dt>
-                  <dd>{tr(customer.isActive ? 'Active' : 'Deactivated')}</dd>
-                </div>
-              </dl>
+              <div slot="header" className="wa-split wa-align-items-center">
+                <h2>{tr('Contact and licence')}</h2>
+                <button
+                  className="wa-neutral wa-outlined wa-size-s"
+                  type="button"
+                  onClick={() => setIsEditingProfile((editing) => !editing)}
+                >
+                  <wa-icon name={isEditingProfile ? 'xmark' : 'pen'}></wa-icon>
+                  <span>{tr(isEditingProfile ? 'Cancel' : 'Edit details')}</span>
+                </button>
+              </div>
+              {isEditingProfile ? (
+                <AdminCustomerProfileForm
+                  userId={customer.userId}
+                  profile={customer.profile}
+                  onSaved={() => setIsEditingProfile(false)}
+                  onCancel={() => setIsEditingProfile(false)}
+                />
+              ) : (
+                <dl className="spec-grid">
+                  <div>
+                    <dt className="muted">{tr('E-mail')}</dt>
+                    <dd>{customer.email}</dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Phone')}</dt>
+                    <dd>{customer.phone ?? EMPTY_VALUE}</dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Date of birth')}</dt>
+                    <dd>
+                      {customer.profile.dateOfBirth === null
+                        ? EMPTY_VALUE
+                        : formatDate(customer.profile.dateOfBirth)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Licence number')}</dt>
+                    <dd>{customer.profile.driverLicenseNumber ?? EMPTY_VALUE}</dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Licence valid until')}</dt>
+                    <dd>
+                      {customer.profile.driverLicenseValidUntil === null
+                        ? EMPTY_VALUE
+                        : formatDate(customer.profile.driverLicenseValidUntil)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Categories')}</dt>
+                    <dd>
+                      {customer.profile.driverLicenseCategories.length === 0
+                        ? EMPTY_VALUE
+                        : customer.profile.driverLicenseCategories.join(', ')}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Account type')}</dt>
+                    <dd>
+                      {tr(
+                        customer.accountStatus === 'ENABLED'
+                          ? 'Online account'
+                          : 'Offline customer',
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="muted">{tr('Account')}</dt>
+                    <dd>{tr(customer.isActive ? 'Active' : 'Deactivated')}</dd>
+                  </div>
+                </dl>
+              )}
             </wa-card>
             <wa-card>
               <h2 slot="header">{tr('Driver profile')}</h2>

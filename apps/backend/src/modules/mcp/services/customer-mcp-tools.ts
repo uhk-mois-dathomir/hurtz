@@ -8,17 +8,20 @@ import {
   MAX_PAGE,
   MAX_PAGE_LIMIT,
 } from '../../../common/dto/pagination';
+import { MAX_MONEY_AMOUNT } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { PaymentsService } from '../../payments/services/payments.service';
+import { AfterHoursReturnsService } from '../../reservations/services/after-hours-returns.service';
 import { ReservationChangeService } from '../../reservations/services/reservation-change.service';
 import { ReservationQuoteService } from '../../reservations/services/reservation-quote.service';
 import {
   IDEMPOTENCY_KEY_PATTERN,
   ReservationsService,
 } from '../../reservations/services/reservations.service';
+import { VehicleSort } from '../../vehicles/dto/search-vehicles-query.dto';
 import { FuelType, Transmission, VehicleCategory } from '../../vehicles/entities/vehicle.entity';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { updateCustomerProfileInput } from '../schemas/customer-profile.schema';
@@ -67,10 +70,25 @@ const searchVehiclesInput = z.object({
   fuelType: z.enum(FuelType).optional(),
   seats: z.number().int().min(1).max(20).optional(),
   maxDailyRate: z.number().nonnegative().optional(),
+  maxTotalPrice: z.number().nonnegative().max(MAX_MONEY_AMOUNT).optional(),
   branch: z.string().min(1).max(120).optional(),
+  sort: z.enum(VehicleSort).optional(),
   page: z.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
   limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).default(20),
 });
+
+const driverReadinessInput = z
+  .object({
+    startAt: z.iso.datetime({ offset: true }).optional(),
+    endAt: z.iso.datetime({ offset: true }).optional(),
+  })
+  .strict();
+
+const reportAfterHoursReturnInput = reservationIdInput
+  .extend({
+    notes: z.string().max(500).optional(),
+  })
+  .strict();
 
 const approvedQuoteFields = {
   quoteFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
@@ -115,19 +133,19 @@ function defineCustomerTool<S extends CustomerTool['inputSchema']>(
 
 const CUSTOMER_INSTRUCTIONS =
   'Hurtz is a car-rental service. Use list_branches to discover valid pickup branches. ' +
-  'Use search_vehicles with explicit ISO 8601 startAt and endAt to find availability; ' +
+  'Use search_vehicles with explicit ISO 8601 startAt and endAt to find availability (supports sort and maxTotalPrice); ' +
   'get_vehicle_details only describes a car and does not prove date-specific availability. ' +
   'Use quote_reservation for the chosen vehicle and period, show the final rental price, dates and branches, ' +
   "then obtain the customer's explicit approval in the MCP host before calling create_reservation. " +
   'The host must confirm all write actions; tool annotations are not proof of user consent. ' +
   'Use list_my_reservations or get_reservation_details to identify an existing reservation before cancellation. ' +
-  'Use get_my_profile and update_my_profile for customer profile details; license details are checked on pickup. ' +
-  'Use get_reservation_statement and list_reservation_payments for billing; no online payment links are available. ' +
+  'Use get_my_profile, update_my_profile and get_my_driver_readiness for customer profile and pickup readiness; physical licence verification still happens at the counter. ' +
+  'Use get_reservation_statement and list_reservation_payments for billing; card payments are completed only in the Hurtz web demo gateway and never through MCP. ' +
+  'Never ask the customer for a card number, CVV, password, session token, or account ID: OAuth supplies identity. ' +
   'For date changes or extensions use quote_reservation_change, present all new terms, obtain explicit approval, then change_reservation. ' +
-  'Use get_rental_instructions for branch opening hours, key drop instructions and agreed pickup/return terms. ' +
+  'Use get_rental_instructions for branch opening hours, key drop instructions and agreed pickup/return terms, and report_after_hours_return after dropping off keys outside opening hours. ' +
   'A booking is confirmed only after create_reservation returns successfully. ' +
-  'If a tool returns RATE_LIMITED, wait retryAfterSeconds before retrying; do not immediately repeat the call. ' +
-  'Do not ask the customer for their password, session token, or account ID: the OAuth login supplies identity.';
+  'If a tool returns RATE_LIMITED, wait retryAfterSeconds before retrying; do not immediately repeat the call.';
 
 @Injectable()
 export class CustomerMcpTools {
@@ -137,6 +155,7 @@ export class CustomerMcpTools {
     private readonly reservationsService: ReservationsService,
     private readonly quoteService: ReservationQuoteService,
     private readonly changeService: ReservationChangeService,
+    private readonly afterHoursReturnsService: AfterHoursReturnsService,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
     private readonly customersService: CustomersService,
@@ -441,6 +460,38 @@ export class CustomerMcpTools {
                 startAt: new Date(input.startAt),
                 endAt: new Date(input.endAt),
               },
+              AuditSource.MCP,
+            ),
+          ),
+      }),
+      defineCustomerTool({
+        name: 'get_my_driver_readiness',
+        description:
+          'Check whether your driver profile is complete for a planned rental interval (optional startAt and endAt ISO 8601 datetimes; defaults to today). Read-only; physical licence inspection still happens at pickup.',
+        inputSchema: driverReadinessInput,
+        annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
+        run: async (input, user) => {
+          const startAt = input.startAt !== undefined ? new Date(input.startAt) : undefined;
+          const endAt = input.endAt !== undefined ? new Date(input.endAt) : startAt;
+          return jsonResult(
+            'readiness',
+            await this.customersService.getDriverReadiness(user.id, startAt, endAt),
+          );
+        },
+      }),
+      defineCustomerTool({
+        name: 'report_after_hours_return',
+        description:
+          'WRITE: Report that you dropped off the vehicle and keys outside opening hours for your own active picked-up rental. Obtain explicit customer confirmation first. Does not complete the rental; staff must still inspect and close it.',
+        inputSchema: reportAfterHoursReturnInput,
+        annotations: MCP_ANNOTATIONS.writeDestructiveIdempotent,
+        run: async ({ reservationId, notes }, user) =>
+          jsonResult(
+            'reservation',
+            await this.afterHoursReturnsService.report(
+              reservationId,
+              user.id,
+              { notes },
               AuditSource.MCP,
             ),
           ),
