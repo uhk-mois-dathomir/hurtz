@@ -1,8 +1,14 @@
 import { Transactional } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 
+import {
+  DEFAULT_BUSINESS_TIME_ZONE,
+  getLocalDate,
+  getLocalDayBounds,
+} from '../../../common/time/time-zone';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
+import type { BranchResponseDto } from '../../branches/dto/branch-response.dto';
 import { BranchesService } from '../../branches/services/branches.service';
 import { DriverReadinessResponseDto } from '../../customers/dto/driver-readiness.dto';
 import { CustomersService } from '../../customers/services/customers.service';
@@ -26,9 +32,6 @@ import { ReservationStatus, type Reservation } from '../entities/reservation.ent
 import { ReservationsRepository } from '../repositories/reservations.repository';
 import { VehicleBlocksRepository } from '../repositories/vehicle-blocks.repository';
 import { ReservationQuoteService } from './reservation-quote.service';
-
-const MAX_EARLY_PICKUP_HOURS = 12;
-const MAX_EARLY_PICKUP_MS = MAX_EARLY_PICKUP_HOURS * 60 * 60 * 1000;
 
 function extractErrorCode(error: unknown): string | null {
   if (error instanceof ConflictException || error instanceof BadRequestException) {
@@ -81,12 +84,16 @@ export class RentalLifecycleService {
       detail: null,
     });
 
-    // 2. Pickup time window & early-pickup conflicts
-    const windowCheck = await this.evaluatePickupWindowCheck(reservation, now);
-    checks.push(windowCheck);
+    // 2. Pickup branch opening hours & time zone (needed to evaluate the pickup calendar day)
+    const { branch: pickupBranch, check: branchCheck } = await this.evaluateBranchOpenCheck(
+      reservation.pickupBranchId,
+      now,
+    );
+    const pickupTimeZone = pickupBranch?.timeZone ?? DEFAULT_BUSINESS_TIME_ZONE;
 
-    // 3. Pickup branch opening hours
-    const branchCheck = await this.evaluateBranchOpenCheck(reservation.pickupBranchId, now);
+    // 3. Pickup time window & early-pickup conflicts
+    const windowCheck = await this.evaluatePickupWindowCheck(reservation, now, pickupTimeZone);
+    checks.push(windowCheck);
     checks.push(branchCheck);
 
     // 4. Vehicle availability & branch
@@ -143,11 +150,11 @@ export class RentalLifecycleService {
   ): Promise<ReservationResponseDto> {
     const reservation = await findReservationForUpdateOrThrow(this.reservationsRepository, id);
     const now = new Date();
-    await this.assertPickupAllowed(reservation, now);
-    this.branchesService.assertOpenAt(
-      await this.branchesService.getActiveById(reservation.pickupBranchId),
-      now,
-    );
+    this.assertPickupEligibleStatus(reservation);
+    const pickupBranch = await this.branchesService.getActiveById(reservation.pickupBranchId);
+    const pickupTimeZone = pickupBranch.timeZone ?? DEFAULT_BUSINESS_TIME_ZONE;
+    await this.assertPickupWindowAllowed(reservation, now, pickupTimeZone);
+    this.branchesService.assertOpenAt(pickupBranch, now);
     await this.customers.assertCanDrive(reservation.customerUserId, now, reservation.endAt);
     await this.vehiclesService.checkOutForRental(
       reservation.vehicleId,
@@ -267,6 +274,7 @@ export class RentalLifecycleService {
   private async evaluatePickupWindowCheck(
     reservation: Reservation,
     now: Date,
+    timeZone: string,
   ): Promise<PickupReadinessCheckDto> {
     if (now.getTime() >= reservation.endAt.getTime()) {
       return {
@@ -276,16 +284,28 @@ export class RentalLifecycleService {
         detail: reservation.endAt.toISOString(),
       };
     }
+    const { start: pickupDayStart, end: pickupDayEnd } = getLocalDayBounds(
+      reservation.startAt,
+      timeZone,
+    );
+    const scheduledPickupDate = getLocalDate(reservation.startAt, timeZone);
+    if (now.getTime() < pickupDayStart.getTime()) {
+      return {
+        code: PickupBlockerCode.PICKUP_WINDOW,
+        isOk: false,
+        reasonCode: 'PICKUP_TOO_EARLY',
+        detail: scheduledPickupDate,
+      };
+    }
+    if (now.getTime() >= pickupDayEnd.getTime()) {
+      return {
+        code: PickupBlockerCode.PICKUP_WINDOW,
+        isOk: false,
+        reasonCode: 'PICKUP_TOO_LATE',
+        detail: scheduledPickupDate,
+      };
+    }
     if (now.getTime() < reservation.startAt.getTime()) {
-      if (reservation.startAt.getTime() - now.getTime() > MAX_EARLY_PICKUP_MS) {
-        const opensAt = new Date(reservation.startAt.getTime() - MAX_EARLY_PICKUP_MS);
-        return {
-          code: PickupBlockerCode.PICKUP_WINDOW,
-          isOk: false,
-          reasonCode: 'PICKUP_TOO_EARLY',
-          detail: opensAt.toISOString(),
-        };
-      }
       if (
         await this.reservationsRepository.hasOverlap(
           reservation.vehicleId,
@@ -327,22 +347,32 @@ export class RentalLifecycleService {
   private async evaluateBranchOpenCheck(
     pickupBranchId: string,
     now: Date,
-  ): Promise<PickupReadinessCheckDto> {
+  ): Promise<{
+    readonly branch: BranchResponseDto | null;
+    readonly check: PickupReadinessCheckDto;
+  }> {
+    let branch: BranchResponseDto | null = null;
     try {
-      const branch = await this.branchesService.getActiveById(pickupBranchId);
+      branch = await this.branchesService.getActiveById(pickupBranchId);
       this.branchesService.assertOpenAt(branch, now);
       return {
-        code: PickupBlockerCode.BRANCH_OPEN,
-        isOk: true,
-        reasonCode: null,
-        detail: branch.name,
+        branch,
+        check: {
+          code: PickupBlockerCode.BRANCH_OPEN,
+          isOk: true,
+          reasonCode: null,
+          detail: branch.name,
+        },
       };
     } catch (error: unknown) {
       return {
-        code: PickupBlockerCode.BRANCH_OPEN,
-        isOk: false,
-        reasonCode: extractErrorCode(error) ?? 'BRANCH_CLOSED',
-        detail: error instanceof Error ? error.message : null,
+        branch,
+        check: {
+          code: PickupBlockerCode.BRANCH_OPEN,
+          isOk: false,
+          reasonCode: extractErrorCode(error) ?? 'BRANCH_CLOSED',
+          detail: error instanceof Error ? error.message : null,
+        },
       };
     }
   }
@@ -373,7 +403,7 @@ export class RentalLifecycleService {
     };
   }
 
-  private async assertPickupAllowed(reservation: Reservation, now: Date): Promise<void> {
+  private assertPickupEligibleStatus(reservation: Reservation): void {
     if (reservation.status !== ReservationStatus.CONFIRMED) {
       throw new ConflictException({
         message: 'Only confirmed reservations can be picked up.',
@@ -386,28 +416,50 @@ export class RentalLifecycleService {
         code: 'PICKUP_ALREADY_COMPLETED',
       });
     }
-    if (now.getTime() < reservation.startAt.getTime()) {
-      await this.assertEarlyPickupAllowed(reservation, now);
-    }
+  }
+
+  private async assertPickupWindowAllowed(
+    reservation: Reservation,
+    now: Date,
+    timeZone: string,
+  ): Promise<void> {
     if (now.getTime() >= reservation.endAt.getTime()) {
       throw new ConflictException({
         message: 'Pickup is not possible after the scheduled rental end.',
         code: 'PICKUP_AFTER_RENTAL_END',
       });
     }
-  }
-
-  private async assertEarlyPickupAllowed(reservation: Reservation, now: Date): Promise<void> {
-    if (reservation.startAt.getTime() - now.getTime() > MAX_EARLY_PICKUP_MS) {
+    const { start: pickupDayStart, end: pickupDayEnd } = getLocalDayBounds(
+      reservation.startAt,
+      timeZone,
+    );
+    const scheduledPickupDate = getLocalDate(reservation.startAt, timeZone);
+    if (now.getTime() < pickupDayStart.getTime()) {
       throw new ConflictException({
-        message: `Vehicle pickup is allowed at most ${MAX_EARLY_PICKUP_HOURS} hours before the scheduled start (${reservation.startAt.toISOString()}).`,
+        message: `Vehicle pickup is only allowed on the scheduled start day (${scheduledPickupDate}). Reschedule the reservation first.`,
         code: 'PICKUP_TOO_EARLY',
         params: {
-          maxHours: MAX_EARLY_PICKUP_HOURS,
+          scheduledPickupDate,
           plannedStartAt: reservation.startAt.toISOString(),
         },
       });
     }
+    if (now.getTime() >= pickupDayEnd.getTime()) {
+      throw new ConflictException({
+        message: `Scheduled pick-up day (${scheduledPickupDate}) has passed. Mark the reservation as no-show or cancel it and create a new reservation.`,
+        code: 'PICKUP_TOO_LATE',
+        params: {
+          scheduledPickupDate,
+          plannedStartAt: reservation.startAt.toISOString(),
+        },
+      });
+    }
+    if (now.getTime() < reservation.startAt.getTime()) {
+      await this.assertEarlyPickupConflicts(reservation, now);
+    }
+  }
+
+  private async assertEarlyPickupConflicts(reservation: Reservation, now: Date): Promise<void> {
     // Lock the vehicle before inspecting the free interval; reservation creation
     // also locks the vehicle, so a concurrent booking cannot claim this window.
     await this.vehiclesService.getReservationVehicleForUpdate(reservation.vehicleId);

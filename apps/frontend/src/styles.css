@@ -280,7 +280,8 @@ h4 {
 .form-grid > button,
 .search-primary > button {
   margin-block-start: calc(
-    var(--wa-font-size-m) * var(--wa-form-control-label-line-height) + var(--wa-space-3xs)
+    var(--wa-font-size-m) * var(--wa-form-control-label-line-height) +
+      var(--_field-label-gap, var(--wa-space-3xs))
   );
 }
 
@@ -1253,9 +1254,12 @@ button,
 .content-workspace .occupancy-table thead th {
   background: var(--wa-color-surface-raised);
 }
+.content-workspace form {
+  --_field-label-gap: var(--wa-space-xs);
+}
 .content-workspace form label:not(:has(input[type='checkbox'])) {
   display: grid;
-  gap: var(--wa-space-xs);
+  gap: var(--_field-label-gap);
   align-content: start;
   min-width: 0;
 }

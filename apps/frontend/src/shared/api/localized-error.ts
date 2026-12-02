@@ -33,17 +33,26 @@ export function localizedError(problem: LocalizableProblem): string {
       ? `Vrácení částky ${requested} překračuje zbývající částku ${remaining}.`
       : problem.detail;
   if (
-    problem.code === 'PICKUP_TOO_EARLY' &&
-    typeof p.maxHours === 'number' &&
-    typeof p.plannedStartAt === 'string' &&
-    Number.isFinite(new Date(p.plannedStartAt).getTime())
+    (problem.code === 'PICKUP_TOO_EARLY' || problem.code === 'PICKUP_TOO_LATE') &&
+    ((typeof p.scheduledPickupDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(p.scheduledPickupDate)) ||
+      (typeof p.plannedStartAt === 'string' &&
+        Number.isFinite(new Date(p.plannedStartAt).getTime())))
   ) {
+    const rawDate =
+      typeof p.scheduledPickupDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.scheduledPickupDate)
+        ? new Date(`${p.scheduledPickupDate}T12:00:00`)
+        : new Date(String(p.plannedStartAt));
     const date = new Intl.DateTimeFormat(cs ? 'cs-CZ' : 'en-GB', {
       dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(p.plannedStartAt));
+    }).format(rawDate);
+    if (problem.code === 'PICKUP_TOO_LATE') {
+      return cs
+        ? `Plánovaný den předání (${date}) již uplynul. Označte rezervaci jako nevyzvednutou nebo ji zrušte a vytvořte novou.`
+        : problem.detail;
+    }
     return cs
-      ? `Vozidlo lze předat nejvýše ${p.maxHours} hodin před plánovaným začátkem (${date}).`
+      ? `Vozidlo lze předat pouze v den plánovaného začátku pronájmu (${date}). Nejprve změňte termín rezervace.`
       : problem.detail;
   }
   const translations: Record<string, string> = {
@@ -105,7 +114,10 @@ export function localizedError(problem: LocalizableProblem): string {
       'Stav tachometru při vrácení nesmí být nižší než poslední záznam.',
     PAYMENT_EXCEEDS_REMAINING: 'Platba překračuje zbývající částku. Obnovte přehled plateb.',
     REFUND_EXCEEDS_REMAINING: 'Vrácení překračuje zbývající uhrazenou částku.',
-    PICKUP_TOO_EARLY: 'Na předání vozidla je příliš brzy. Zkontrolujte plánovaný začátek pronájmu.',
+    PICKUP_TOO_EARLY:
+      'Na předání vozidla je příliš brzy. Předání je možné pouze v den plánovaného začátku pronájmu — nejprve změňte termín rezervace.',
+    PICKUP_TOO_LATE:
+      'Plánovaný den předání již uplynul. Označte rezervaci jako nevyzvednutou nebo ji zrušte a vytvořte novou.',
     PAYMENT_RESERVATION_CLOSED: 'U zrušené nebo nevyzvednuté rezervace nelze přijmout platbu.',
     PAYMENT_NOT_FOUND: 'Platba nebyla nalezena.',
     PAYMENT_ALREADY_PROCESSED: 'Stav již zpracované platby nelze změnit.',

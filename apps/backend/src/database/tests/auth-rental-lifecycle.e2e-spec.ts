@@ -1291,7 +1291,8 @@ describe('authenticated rental lifecycle e2e', () => {
 
   it('keeps an early pickup unavailable before its planned start through REST and database writes', async () => {
     const fixture = await createRentalFixture();
-    const plannedStart = new Date(Date.now() + 3 * 3600000);
+    const { end: todayEnd } = getLocalDayBounds(new Date(), 'Europe/Prague');
+    const plannedStart = new Date(Math.min(Date.now() + 3 * 3600000, todayEnd.getTime() - 60000));
     await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
       plannedStart,
       fixture.reservationId,

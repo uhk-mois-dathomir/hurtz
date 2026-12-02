@@ -44,7 +44,7 @@ const RENTAL_CONDITIONS = [
   'A driving licence with category B, valid for the whole rental',
   'Minimum driver age 18',
   'An identity document; staff check both documents at pick-up',
-  'Pick-up during branch opening hours, at most 12 hours before the booked start',
+  'Pick-up on the scheduled start day during branch opening hours',
   'Return the car to the agreed branch by the booked return time',
 ] as const;
 

@@ -35,12 +35,14 @@ export function VehiclePhotoRow({
   return (
     <tr>
       <td>
-        {index + 1}
-        {index === 0 && (
-          <wa-tag variant="brand" size="s">
-            {tr('Main photo')}
-          </wa-tag>
-        )}
+        <div className="wa-cluster wa-gap-s">
+          <span>{index + 1}</span>
+          {index === 0 && (
+            <wa-tag variant="brand" size="s">
+              {tr('Main photo')}
+            </wa-tag>
+          )}
+        </div>
       </td>
       <td>
         <img className="image-thumb" src={image.url} alt={image.description} loading="lazy" />

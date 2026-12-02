@@ -238,7 +238,7 @@ export function AdminReservationDetailPage() {
                     />
                     <p className="muted">
                       {tr(
-                        'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a complete driver profile.',
+                        'Pick-up is only possible on the scheduled start day during branch opening hours if the car is free and the driver profile is complete. For another day, reschedule the reservation first.',
                       )}
                     </p>
                     <wa-divider></wa-divider>

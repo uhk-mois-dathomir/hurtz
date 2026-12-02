@@ -689,8 +689,6 @@ export const csText: Readonly<Record<string, string>> = {
   'No-show': 'Nevyzvednuto',
   to: 'do',
   'on rental': 'v pronájmu',
-  'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a valid category B licence.':
-    'Předání je možné až 12 hodin před začátkem pronájmu, pokud je vozidlo volné, v otevírací době pobočky a s platným oprávněním skupiny B.',
   "No licence snapshot yet. It is captured when the car is handed over, so the details below come from the customer's profile and are not proof of eligibility.":
     'Údaje průkazu se zaznamenají až při předání vozidla. Níže jsou aktuální údaje z profilu zákazníka, které samy o sobě nepotvrzují oprávnění k řízení.',
   'Valid until': 'Platnost do',
@@ -905,8 +903,8 @@ export const csText: Readonly<Record<string, string>> = {
   'Minimum driver age 18': 'Minimální věk řidiče 18 let',
   'An identity document; staff check both documents at pick-up':
     'Doklad totožnosti; oba doklady pracovník zkontroluje při předání',
-  'Pick-up during branch opening hours, at most 12 hours before the booked start':
-    'Převzetí v otevírací době pobočky, nejdříve 12 hodin před začátkem rezervace',
+  'Pick-up on the scheduled start day during branch opening hours':
+    'Převzetí v den plánovaného začátku pronájmu během otevírací doby pobočky',
   'Return the car to the agreed branch by the booked return time':
     'Vrácení na sjednanou pobočku do sjednaného času',
   'Online account': 'Online účet',
@@ -978,6 +976,11 @@ export const csText: Readonly<Record<string, string>> = {
     'Server nemohl ověřit připravenost k předání.',
   'Resolve the blocking checks above (e.g. driver details or opening hours) before confirming pick-up.':
     'Před potvrzením předání vyřešte blokující kontroly výše (např. údaje řidiče nebo otevírací dobu).',
-  'Pick-up is possible up to 12 hours before the rental starts if the car is free, within branch opening hours, and with a complete driver profile.':
-    'Předání je možné až 12 hodin před začátkem pronájmu, pokud je vozidlo volné, v otevírací době pobočky a profil řidiče je kompletní.',
+  'Pick-up only on': 'Předání pouze dne',
+  'Scheduled pick-up day passed': 'Plánovaný den předání uplynul',
+  'reschedule reservation first': 'nejprve změňte termín rezervace',
+  'mark as no-show or cancel and create a new reservation':
+    'označte jako nevyzvednutou nebo zrušte a vytvořte novou rezervaci',
+  'Pick-up is only possible on the scheduled start day during branch opening hours if the car is free and the driver profile is complete. For another day, reschedule the reservation first.':
+    'Předání je možné pouze v den plánovaného začátku pronájmu v otevírací době pobočky, pokud je vozidlo volné a profil řidiče je kompletní. Pro jiný den nejprve změňte termín rezervace.',
 };

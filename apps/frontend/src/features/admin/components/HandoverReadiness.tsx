@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { DriverReadinessList } from '../../../shared/components/DriverReadinessList';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
 import { useT } from '../../../shared/i18n/translate';
-import { formatDateTime } from '../../../shared/utils/date';
+import { formatDate, formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import type { CustomerProfile } from '../../customers/api/customers.api';
 import type { PickupReadiness } from '../../reservations/api/reservation-admin.api';
@@ -33,7 +33,16 @@ function describeCheckDetail(
   if (check.isOk) return tr('In order');
   const detail = check.detail ?? null;
   if (check.reasonCode === 'PICKUP_TOO_EARLY' && detail !== null) {
-    return `${tr('Pick-up opens at')} ${formatDateTime(detail)}`;
+    const formatted = /^\d{4}-\d{2}-\d{2}$/.test(detail)
+      ? formatDate(detail)
+      : formatDateTime(detail);
+    return `${tr('Pick-up only on')} ${formatted} (${tr('reschedule reservation first')})`;
+  }
+  if (check.reasonCode === 'PICKUP_TOO_LATE' && detail !== null) {
+    const formatted = /^\d{4}-\d{2}-\d{2}$/.test(detail)
+      ? formatDate(detail)
+      : formatDateTime(detail);
+    return `${tr('Scheduled pick-up day passed')}: ${formatted} (${tr('mark as no-show or cancel and create a new reservation')})`;
   }
   if (check.reasonCode === 'PICKUP_AFTER_RENTAL_END') {
     return tr('After scheduled rental end');

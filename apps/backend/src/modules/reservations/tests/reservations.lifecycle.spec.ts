@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { createTestTransactionHost } from '../../../common/testing/transaction-host';
+import { DEFAULT_BUSINESS_TIME_ZONE, getLocalDayBounds } from '../../../common/time/time-zone';
 import { AuditService } from '../../audit/services/audit.service';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
@@ -122,16 +123,29 @@ describe('ReservationsService rental lifecycle', () => {
     assert.ok(result.pickupAt instanceof Date);
   });
 
-  it('allows a 3-hour early pickup but rejects excessive lead time and blocked intervals', async () => {
+  it('allows same-day pickup before or after scheduled start, but rejects another day or blocked intervals', async () => {
+    const now = new Date();
+    const { start: todayStart, end: todayEnd } = getLocalDayBounds(now, DEFAULT_BUSINESS_TIME_ZONE);
+    const sameDayLater = new Date(
+      Math.min(now.getTime() + 3 * 60 * 60 * 1000, todayEnd.getTime() - 1000),
+    );
+    const sameDayEarlier = new Date(
+      Math.max(now.getTime() - 60 * 60 * 1000, todayStart.getTime() + 1000),
+    );
+    const nextDayStart = new Date(todayEnd.getTime() + 60 * 60 * 1000);
+    const previousDayStart = new Date(todayStart.getTime() - 60 * 60 * 1000);
     const cases = [
-      { hours: 3, overlap: false, maintenance: false, allowed: true },
-      { hours: 13, overlap: false, maintenance: false, allowed: false },
-      { hours: 3, overlap: true, maintenance: false, allowed: false },
-      { hours: 3, overlap: false, maintenance: true, allowed: false },
+      { startAt: sameDayLater, overlap: false, maintenance: false, allowed: true },
+      { startAt: sameDayEarlier, overlap: false, maintenance: false, allowed: true },
+      { startAt: nextDayStart, overlap: false, maintenance: false, allowed: false },
+      { startAt: previousDayStart, overlap: false, maintenance: false, allowed: false },
+      { startAt: sameDayLater, overlap: true, maintenance: false, allowed: false },
+      { startAt: sameDayLater, overlap: false, maintenance: true, allowed: false },
     ];
     for (const scenario of cases) {
       const reservation = createReservation();
-      reservation.startAt = new Date(Date.now() + scenario.hours * 60 * 60 * 1000);
+      reservation.startAt = scenario.startAt;
+      reservation.endAt = new Date(now.getTime() + 48 * 60 * 60 * 1000);
       let locked = false;
       let checkedOut = false;
       const moduleRef = await Test.createTestingModule({
@@ -144,7 +158,11 @@ describe('ReservationsService rental lifecycle', () => {
             provide: BranchesService,
             useValue: {
               assertOpenAt: () => undefined,
-              getActiveById: async () => ({ id: 'branch', name: 'Branch' }),
+              getActiveById: async () => ({
+                id: 'branch',
+                name: 'Branch',
+                timeZone: DEFAULT_BUSINESS_TIME_ZONE,
+              }),
             },
           },
           {
@@ -164,7 +182,9 @@ describe('ReservationsService rental lifecycle', () => {
                 locked = true;
               },
               checkOutForRental: async () => {
-                assert.equal(locked, true);
+                if (scenario.startAt.getTime() > now.getTime()) {
+                  assert.equal(locked, true);
+                }
                 checkedOut = true;
               },
             },

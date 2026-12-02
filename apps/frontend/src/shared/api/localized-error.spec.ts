@@ -61,9 +61,16 @@ it('uses a readable fallback when error parameters contain invalid dates or curr
     localizedError({
       code: 'PICKUP_TOO_EARLY',
       detail: 'Early',
-      params: { maxHours: 12, plannedStartAt: 'invalid-date' },
+      params: { scheduledPickupDate: 'invalid-date', plannedStartAt: 'invalid-date' },
     }),
   ).toContain('příliš brzy');
+  expect(
+    localizedError({
+      code: 'PICKUP_TOO_LATE',
+      detail: 'Late',
+      params: { scheduledPickupDate: '2026-12-10' },
+    }),
+  ).toContain('Označte rezervaci jako nevyzvednutou');
   expect(
     localizedError({
       code: 'PAYMENT_EXCEEDS_REMAINING',
