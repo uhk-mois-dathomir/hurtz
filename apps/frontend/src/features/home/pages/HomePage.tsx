@@ -1,7 +1,8 @@
 import { localizeBranchInstructions } from '../../../shared/i18n/branch-instructions';
 import { queryKeys } from '../../../shared/api/query-keys';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { BranchOpeningHours } from '../../../shared/components/BranchOpeningHours';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { ErrorPanel } from '../../../shared/components/ErrorPanel';
@@ -48,6 +49,7 @@ function branchPhoto(branchName: string, index: number): string {
 
 export function HomePage() {
   const tr = useT();
+  const { hash, key } = useLocation();
   const summary = useQuery({
     queryKey: [queryKeys.catalogueSummary],
     queryFn: getCatalogueSummary,
@@ -58,6 +60,15 @@ export function HomePage() {
     queryFn: getBranchDetails,
     staleTime: 300_000,
   });
+
+  useEffect(() => {
+    if (hash === '') return;
+    const targetId = hash.slice(1);
+    const frameId = requestAnimationFrame(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [hash, key]);
   return (
     <div className="home-page wa-stack wa-gap-3xl">
       <PageHeader title={tr('Welcome to Hurtz')} description={tr('Car rental. Simply online.')} />

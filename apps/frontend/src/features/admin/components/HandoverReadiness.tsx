@@ -113,22 +113,24 @@ export function HandoverReadiness({
         ))}
       </ul>
 
-      <wa-callout variant={payment.isPaid ? 'success' : 'neutral'} size="s">
-        <wa-icon slot="icon" name={payment.isPaid ? 'circle-check' : 'receipt'}></wa-icon>
-        <div className="wa-split wa-align-items-center wa-gap-m">
-          <span>
-            {payment.isPaid
-              ? tr('Rent is paid in full.')
-              : `${tr('Informative')}: ${tr('Remaining to pay')} ${formatMoney(payment.remainingAmount, payment.currency)} (${tr('does not block hand-over')}).`}
-          </span>
-          {!payment.isPaid && (
-            <a className="wa-button wa-neutral wa-outlined wa-size-s" href="#billing">
-              <wa-icon name="receipt"></wa-icon>
-              <span>{tr('Collect payment')}</span>
-            </a>
-          )}
-        </div>
-      </wa-callout>
+      {payment.paymentStatus !== 'NOTHING_DUE' && (
+        <wa-callout variant={payment.isPaid ? 'success' : 'neutral'} size="s">
+          <wa-icon slot="icon" name={payment.isPaid ? 'circle-check' : 'receipt'}></wa-icon>
+          <div className="wa-split wa-align-items-center wa-gap-m">
+            <span>
+              {payment.isPaid
+                ? tr('Rent is paid in full.')
+                : `${tr('Informative')}: ${tr('Remaining to pay')} ${formatMoney(payment.remainingAmount, payment.currency)} (${tr('does not block hand-over')}).`}
+            </span>
+            {!payment.isPaid && (
+              <a className="wa-button wa-neutral wa-outlined wa-size-s" href="#billing">
+                <wa-icon name="receipt"></wa-icon>
+                <span>{tr('Collect payment')}</span>
+              </a>
+            )}
+          </div>
+        </wa-callout>
+      )}
 
       {driverReadiness !== null && (
         <div className="wa-stack wa-gap-s">

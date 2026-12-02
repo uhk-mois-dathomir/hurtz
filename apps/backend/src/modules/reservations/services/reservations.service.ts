@@ -85,6 +85,8 @@ export interface ReservationPaymentContext {
   readonly id: string;
   readonly customerUserId: string | null;
   readonly status: ReservationStatus;
+  readonly pickupAt: Date | null;
+  readonly endAt: Date;
   readonly currency: string;
   readonly totalPrice: number;
   readonly bookedTotalPrice: number;
@@ -466,10 +468,12 @@ export class ReservationsService {
       id: reservation.id,
       customerUserId: reservation.customerUserId,
       status: reservation.status,
+      pickupAt: reservation.pickupAt,
+      endAt: reservation.endAt,
       currency: reservation.currency,
       totalPrice: reservation.totalPrice,
       bookedTotalPrice: reservation.bookedTotalPrice,
-      canCollectPayment: isRentDue(reservation.status),
+      canCollectPayment: isRentDue(reservation),
     };
   }
 
@@ -487,6 +491,8 @@ export class ReservationsService {
   calculateBalance(context: ReservationPaymentContext, paidCents: number): ReservationBalance {
     return calculateReservationBalance({
       status: context.status,
+      pickupAt: context.pickupAt,
+      endAt: context.endAt,
       totalPrice: context.totalPrice,
       paidCents,
     });

@@ -29,6 +29,8 @@ export class ReservationBalanceDto implements ReservationBalance {
       status: reservation.status,
       totalPrice: reservation.totalPrice,
       paidCents: reservation.rentalPaidCents ?? 0,
+      pickupAt: reservation.pickupAt,
+      endAt: reservation.endAt,
     });
   }
 }
