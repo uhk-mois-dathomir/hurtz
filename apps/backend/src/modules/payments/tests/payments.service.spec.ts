@@ -8,7 +8,10 @@ import { DataSource, EntityManager } from 'typeorm';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { ReservationStatus } from '../../reservations/entities/reservation.entity';
-import { calculateReservationBalance } from '../../reservations/domain/reservation-balance';
+import {
+  calculateReservationBalance,
+  isRentDue,
+} from '../../reservations/domain/reservation-balance';
 import { ReservationsService } from '../../reservations/services/reservations.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { Payment, PaymentKind, PaymentStatus, PaymentMethod } from '../entities/payment.entity';
@@ -17,6 +20,8 @@ import { PaymentsService } from '../services/payments.service';
 
 interface FixtureOptions {
   readonly status?: ReservationStatus;
+  readonly pickupAt?: Date | null;
+  readonly endAt?: Date;
   readonly customerUserId?: string;
   readonly ledger?: { paidCents: number; refundedCents: number };
 }
@@ -33,14 +38,18 @@ async function fixture(
 ): Promise<{ service: PaymentsService; payment: Payment; inserted: Payment[] }> {
   const inserted: Payment[] = [];
   const status = options.status ?? ReservationStatus.CONFIRMED;
+  const pickupAt = options.pickupAt ?? null;
+  const endAt = options.endAt ?? new Date(Date.now() + 86_400_000);
   const context = {
     id: 'booking',
     customerUserId: options.customerUserId ?? CUSTOMER.id,
     status,
+    pickupAt,
+    endAt,
     currency: 'CZK',
     totalPrice: 1,
     bookedTotalPrice: 1.5,
-    canCollectPayment: status === ReservationStatus.CONFIRMED,
+    canCollectPayment: isRentDue({ status, pickupAt, endAt }),
   };
   const manager = new EntityManager(new DataSource({ type: 'postgres' }));
   const payment = Object.assign(new Payment(), {
@@ -284,5 +293,34 @@ describe('PaymentsService', () => {
     assert.equal(statement.amountDue, 0);
     assert.equal(statement.overpaidAmount, 1);
     assert.equal(statement.paymentStatus, 'OVERPAID');
+  });
+  it('rejects payments for an expired booking that was never picked up', async () => {
+    const { service } = await fixture({
+      status: ReservationStatus.CONFIRMED,
+      pickupAt: null,
+      endAt: new Date(Date.now() - 86_400_000),
+      ledger: { paidCents: 0, refundedCents: 0 },
+    });
+    await assert.rejects(
+      service.create({ reservationId: 'booking', amount: 1, method: PaymentMethod.CASH }, 'admin'),
+      (error: unknown) =>
+        error instanceof ConflictException &&
+        (error.getResponse() as { code?: string }).code === 'PAYMENT_RESERVATION_CLOSED',
+    );
+    await assert.rejects(
+      service.recordCardPayment({ reservationId: 'booking', amount: 1 }, CUSTOMER),
+      (error: unknown) =>
+        error instanceof ConflictException &&
+        (error.getResponse() as { code?: string }).code === 'PAYMENT_RESERVATION_CLOSED',
+    );
+    const statement = await service.statement('booking', {
+      id: 'admin',
+      role: UserRole.ADMIN,
+      email: 'admin@example.com',
+      fullName: 'Admin',
+    });
+    assert.equal(statement.canCollectPayment, false);
+    assert.equal(statement.paymentStatus, 'NOTHING_DUE');
+    assert.equal(statement.amountDue, 0);
   });
 });

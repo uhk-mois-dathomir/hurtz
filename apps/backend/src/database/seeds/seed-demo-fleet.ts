@@ -145,7 +145,8 @@ export async function seedDemoFleet(
       const missingIds = new Set(missing.map((vehicle) => vehicle.id));
       const photos = DEMO_VEHICLE_IMAGES.filter((image) => missingIds.has(image.vehicleId));
       if (photos.length > 0) {
-        await imageRepository.insert(photos);
+        // TypeORM attaches generated IDs to inserted objects; keep seed fixtures immutable.
+        await imageRepository.insert(photos.map((photo) => ({ ...photo })));
       }
       await eventRepository.insert(
         missing.map((vehicle) => ({

@@ -79,7 +79,7 @@ const ACTIVE_STATUSES = [ReservationStatus.CONFIRMED] as const;
 /** Net rental amount paid, defined once in PostgreSQL (migration UnifyPaymentMethodsAndBalances). */
 const RENTAL_PAID_SQL = 'reservation_rental_paid(reservation.id)';
 /** Rent is still owed: the booking can take place and its price exceeds what was paid. */
-const UNPAID_SQL = `reservation.status NOT IN (:cancelledStatus, :noShowStatus) AND reservation."totalPrice" > ${RENTAL_PAID_SQL}`;
+const UNPAID_SQL = `reservation.status NOT IN (:cancelledStatus, :noShowStatus) AND NOT (reservation.status = :confirmedStatus AND reservation."pickupAt" IS NULL AND reservation."endAt" <= NOW()) AND reservation."totalPrice" > ${RENTAL_PAID_SQL}`;
 const AWAITING_INSPECTION_SQL =
   'reservation.status = :confirmedStatus AND reservation."afterHoursReturnReportedAt" IS NOT NULL AND reservation."returnAt" IS NULL';
 const STATUS_PARAMETERS = {

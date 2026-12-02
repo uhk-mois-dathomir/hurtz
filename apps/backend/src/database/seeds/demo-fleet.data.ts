@@ -50,6 +50,7 @@ interface DemoVehicleModel {
   readonly odometerKm: number;
   readonly branch: BranchKey;
   readonly status?: VehicleStatus;
+  readonly dailyRate?: number;
 }
 
 const weekdayHours = [1, 2, 3, 4, 5].map((dayOfWeek) => ({
@@ -484,6 +485,150 @@ const models: readonly DemoVehicleModel[] = [
     odometerKm: 25100,
     branch: MP,
   },
+  {
+    wmi: 'VF1',
+    make: 'Renault',
+    model: 'Clio 1.0 TCe',
+    category: VehicleCategory.ECONOMY,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.PETROL,
+    seats: 5,
+    odometerKm: 52600,
+    branch: K,
+    dailyRate: 830,
+  },
+  {
+    wmi: 'SJN',
+    make: 'Nissan',
+    model: 'Leaf 40 kWh',
+    category: VehicleCategory.COMPACT,
+    transmission: Transmission.AUTOMATIC,
+    fuelType: FuelType.ELECTRIC,
+    seats: 5,
+    odometerKm: 63200,
+    branch: K,
+    dailyRate: 1160,
+  },
+  {
+    wmi: 'UU1',
+    make: 'Dacia',
+    model: 'Duster 1.5 dCi',
+    category: VehicleCategory.SUV,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.DIESEL,
+    seats: 5,
+    odometerKm: 89400,
+    branch: K,
+    dailyRate: 1450,
+  },
+  {
+    wmi: 'JMZ',
+    make: 'Mazda',
+    model: 'MX-5 2.0 Skyactiv-G',
+    category: VehicleCategory.PREMIUM,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.PETROL,
+    seats: 2,
+    odometerKm: 47300,
+    branch: K,
+    dailyRate: 2560,
+  },
+  {
+    wmi: 'ZFA',
+    make: 'Fiat',
+    model: '500 1.2 Rockstar',
+    category: VehicleCategory.ECONOMY,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.PETROL,
+    seats: 4,
+    odometerKm: 41900,
+    branch: MP,
+    dailyRate: 830,
+  },
+  {
+    wmi: 'JHM',
+    make: 'Honda',
+    model: 'Jazz 1.5 e:HEV',
+    category: VehicleCategory.ECONOMY,
+    transmission: Transmission.AUTOMATIC,
+    fuelType: FuelType.HYBRID,
+    seats: 5,
+    odometerKm: 38600,
+    branch: MP,
+    dailyRate: 900,
+  },
+  {
+    wmi: 'TSM',
+    make: 'Suzuki',
+    model: 'Swift 1.2 SZ-L',
+    category: VehicleCategory.ECONOMY,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.PETROL,
+    seats: 4,
+    odometerKm: 72400,
+    branch: MP,
+    dailyRate: 690,
+  },
+  {
+    wmi: '5YJ',
+    make: 'Tesla',
+    model: 'Model 3',
+    category: VehicleCategory.PREMIUM,
+    transmission: Transmission.AUTOMATIC,
+    fuelType: FuelType.ELECTRIC,
+    seats: 5,
+    odometerKm: 21300,
+    branch: MP,
+    dailyRate: 2560,
+  },
+  {
+    wmi: 'VF7',
+    make: 'Citroën',
+    model: 'Berlingo 1.6 BlueHDi Van',
+    category: VehicleCategory.VAN,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.DIESEL,
+    seats: 3,
+    odometerKm: 87500,
+    branch: K,
+    dailyRate: 1990,
+  },
+  {
+    wmi: 'WDB',
+    make: 'Mercedes-Benz',
+    model: 'Sprinter 314 CDI Van',
+    category: VehicleCategory.VAN,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.DIESEL,
+    seats: 3,
+    odometerKm: 118400,
+    branch: K,
+    dailyRate: 2200,
+  },
+  {
+    wmi: 'WV1',
+    make: 'Volkswagen',
+    model: 'Transporter T6.1 2.0 TDI Van',
+    category: VehicleCategory.VAN,
+    transmission: Transmission.MANUAL,
+    fuelType: FuelType.DIESEL,
+    seats: 3,
+    odometerKm: 76800,
+    branch: MP,
+    dailyRate: 2130,
+  },
+  {
+    wmi: 'WF0',
+    make: 'Ford',
+    model: 'Transit Custom 2.0 EcoBlue Van',
+    category: VehicleCategory.VAN,
+    transmission: Transmission.AUTOMATIC,
+    fuelType: FuelType.DIESEL,
+    seats: 3,
+    odometerKm: 92400,
+    branch: MP,
+    dailyRate: 2200,
+  },
 ];
 
 const terms: Readonly<Record<VehicleCategory, Pick<DemoVehicle, 'dailyRate'>>> = {
@@ -495,7 +640,7 @@ const terms: Readonly<Record<VehicleCategory, Pick<DemoVehicle, 'dailyRate'>>> =
 };
 
 export const DEMO_VEHICLES: readonly DemoVehicle[] = models.map((model, index) => {
-  const { wmi, branch: branchKey, ...details } = model;
+  const { wmi, branch: branchKey, dailyRate, ...details } = model;
   const branch = DEMO_BRANCHES[branchKey];
   const status = model.status ?? VehicleStatus.AVAILABLE;
   const rentalTerms = terms[model.category];
@@ -507,7 +652,7 @@ export const DEMO_VEHICLES: readonly DemoVehicle[] = models.map((model, index) =
     // Fictional identifiers conform to the format constraints, but are not real vehicle identities.
     vin: wmi + '26HRTZ' + String(index + 1).padStart(8, '0'),
     registrationPlate: '1H0 ' + String(index + 101).padStart(4, '0'),
-    dailyRate: rentalTerms.dailyRate + (index % 4) * 70,
+    dailyRate: dailyRate ?? rentalTerms.dailyRate + (index % 4) * 70,
     currency: 'CZK',
     status,
     isActive: status !== VehicleStatus.INACTIVE,
@@ -518,7 +663,7 @@ export const DEMO_VEHICLES: readonly DemoVehicle[] = models.map((model, index) =
   };
 });
 
-// Exterior photo pairs per demo vehicle, in the same order as `models`.
+// Exterior galleries per demo vehicle, in the same order as `models`.
 // The images are hot-linked from Wikimedia Commons; `credit` carries the author and licence
 // that the licence requires us to display next to the photo.
 const photos: readonly (readonly (readonly [url: string, credit: string])[])[] = [
@@ -547,18 +692,10 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Skoda_Octavia_IV_liftback.jpg/1280px-Skoda_Octavia_IV_liftback.jpg',
       'Mike-fiesta (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Skoda_Octavia_IV_1X7A6024.jpg/1280px-Skoda_Octavia_IV_1X7A6024.jpg',
-      'Alexander Migl (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/%C5%A0koda_Superb_III_02.12.17_JM.jpg/1280px-%C5%A0koda_Superb_III_02.12.17_JM.jpg',
-      'Johannes Maximilian (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/%C5%A0koda_Superb_III_IAA_2019_JM_0792.jpg/1280px-%C5%A0koda_Superb_III_IAA_2019_JM_0792.jpg',
       'Johannes Maximilian (CC BY-SA 4.0)',
     ],
   ],
@@ -567,19 +704,11 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Skoda_Kamiq_%282019%29_Monte_Carlo_1X7A6165.jpg/1280px-Skoda_Kamiq_%282019%29_Monte_Carlo_1X7A6165.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/%C5%A0koda_Kamiq_Facelift_IMG_8638.jpg/1280px-%C5%A0koda_Kamiq_Facelift_IMG_8638.jpg',
-      'Alexander-93 (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/2018_Skoda_Karoq_SE_L_TDi_S-A_1.6_Front.jpg/1280px-2018_Skoda_Karoq_SE_L_TDi_S-A_1.6_Front.jpg',
       'Vauxford (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Skoda_Karoq_IMG_0613.jpg/1280px-Skoda_Karoq_IMG_0613.jpg',
-      'Alexander Migl (CC BY-SA 4.0)',
     ],
   ],
   [
@@ -594,10 +723,6 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
   ],
   [
     [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Volkswagen_Polo_VI_%282021%29_IMG_5322.jpg/1280px-Volkswagen_Polo_VI_%282021%29_IMG_5322.jpg',
-      'Alexander Migl (CC BY-SA 4.0)',
-    ],
-    [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Volkswagen_Polo_VI_Flash_Red_%281%29.jpg/1280px-Volkswagen_Polo_VI_Flash_Red_%281%29.jpg',
       'Damian B Oh (CC BY-SA 4.0)',
     ],
@@ -607,28 +732,16 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Volkswagen_Golf_VIII_1X7A0353.jpg/1280px-Volkswagen_Golf_VIII_1X7A0353.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Volkswagen_Golf_VIII_1X7A0164.jpg/1280px-Volkswagen_Golf_VIII_1X7A0164.jpg',
-      'Alexander Migl (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Volkswagen_Passat_%28B8%29_%E2%80%93_front_view_%282017%29.jpg/1280px-Volkswagen_Passat_%28B8%29_%E2%80%93_front_view_%282017%29.jpg',
       'Acgskup (CC BY 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/VOLKSWAGEN_PASSAT_VARIANT_%28B8%29_China.jpg/1280px-VOLKSWAGEN_PASSAT_VARIANT_%28B8%29_China.jpg',
-      'Dinkun Chen (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/2018_Volkswagen_T-Roc_Front_%282%29.jpg/1280px-2018_Volkswagen_T-Roc_Front_%282%29.jpg',
-      'Vauxford (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/2018_Volkswagen_T-Roc_SE_TSi_EVO_1.5_Front.jpg/1280px-2018_Volkswagen_T-Roc_SE_TSi_EVO_1.5_Front.jpg',
       'Vauxford (CC BY-SA 4.0)',
     ],
   ],
@@ -644,12 +757,8 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
   ],
   [
     [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Toyota_Corolla_Hybrid_CRI_11_2021_1902.jpg/1280px-Toyota_Corolla_Hybrid_CRI_11_2021_1902.jpg',
-      'Mariordo (Mario Roberto Durán Ortiz) (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Rear_Toyota_Corolla_Hybrid_CRI_09_2021_0780.jpg/1280px-Rear_Toyota_Corolla_Hybrid_CRI_09_2021_0780.jpg',
-      'Mariordo (Mario Roberto Durán Ortiz) (CC BY-SA 4.0)',
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/2019_Toyota_Corolla_Hybrid_Saloon.jpg/1280px-2019_Toyota_Corolla_Hybrid_Saloon.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
     ],
   ],
   [
@@ -657,19 +766,11 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/RAV4_Hybrid_CRI_01_2022_3454.jpg/1280px-RAV4_Hybrid_CRI_01_2022_3454.jpg',
       'Mariordo (Mario Roberto Durán Ortiz) (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Toyota_RAV4_Hybrid_CRI_04_2021_8338.jpg/1280px-Toyota_RAV4_Hybrid_CRI_04_2021_8338.jpg',
-      'Mariordo (Mario Roberto Durán Ortiz) (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/2024_Hyundai_i30_%28PD%29_DSC_8545.jpg/1280px-2024_Hyundai_i30_%28PD%29_DSC_8545.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Hyundai_i30_PD_Iron_Gray_%281%29.jpg/1280px-Hyundai_i30_PD_Iron_Gray_%281%29.jpg',
-      'Damian B Oh (CC BY-SA 4.0)',
     ],
   ],
   [
@@ -707,10 +808,6 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Skoda_Octavia_IV_Combi_IMG_3538.jpg/1280px-Skoda_Octavia_IV_Combi_IMG_3538.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/Skoda_Octavia_Combi_Selection_%28IV%2C_Facelift%29_%E2%80%93_h_13072025.jpg/1280px-Skoda_Octavia_Combi_Selection_%28IV%2C_Facelift%29_%E2%80%93_h_13072025.jpg',
-      '© M 93 (CC BY-SA 3.0 de)',
-    ],
   ],
   [
     [
@@ -727,28 +824,16 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/2020_Volkswagen_ID.3_1st_Front.jpg/1280px-2020_Volkswagen_ID.3_1st_Front.jpg',
       'Vauxford (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Volkswagen_ID.3_IMG_3484.jpg/1280px-Volkswagen_ID.3_IMG_3484.jpg',
-      'Alexander Migl (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/2020_Volkswagen_ID.4_Pro_%28Netherlands%29_front_view.jpg/1280px-2020_Volkswagen_ID.4_Pro_%28Netherlands%29_front_view.jpg',
       'Dennis Elzinga (CC BY 2.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/Volkswagen_ID.4_IMG_2085.jpg/1280px-Volkswagen_ID.4_IMG_2085.jpg',
-      'Alexander-93 (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Volkswagen_Tiguan_III_IMG_8388.jpg/1280px-Volkswagen_Tiguan_III_IMG_8388.jpg',
-      'Alexander-93 (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/Volkswagen_Tiguan_III_IMG_0410.jpg/1280px-Volkswagen_Tiguan_III_IMG_0410.jpg',
       'Alexander-93 (CC BY-SA 4.0)',
     ],
   ],
@@ -757,19 +842,11 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Toyota_Aygo_X_1X7A0063.jpg/1280px-Toyota_Aygo_X_1X7A0063.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Toyota_Aygo_X_Hybrid_IMG_5984.jpg/1280px-Toyota_Aygo_X_Hybrid_IMG_5984.jpg',
-      'Alexander Migl (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Toyota_C-HR_Hybrid_%28AX20%29_DSC_7239.jpg/1280px-Toyota_C-HR_Hybrid_%28AX20%29_DSC_7239.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/2024_Toyota_C-HR_2.0_HEV_Premiere_Edition_in_Sulfur_Bi-tone_color_%28Front%29.jpg/1280px-2024_Toyota_C-HR_2.0_HEV_Premiere_Edition_in_Sulfur_Bi-tone_color_%28Front%29.jpg',
-      'MoCars (CC0)',
     ],
   ],
   [
@@ -777,29 +854,17 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Hyundai_Tucson_%28NX4%2C_SWB%29_PHEV_1X7A1858.jpg/1280px-Hyundai_Tucson_%28NX4%2C_SWB%29_PHEV_1X7A1858.jpg',
       'Alexander-93 (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Hyundai_Tucson_%28NX4%2C_SWB%29_IMG_9135.jpg/1280px-Hyundai_Tucson_%28NX4%2C_SWB%29_IMG_9135.jpg',
-      'Alexander-93 (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/Hyundai_Kona_SX2_1.6_Premium_HEV_Atlas_White_03.jpg/1280px-Hyundai_Kona_SX2_1.6_Premium_HEV_Atlas_White_03.jpg',
-      'Ethan Llamas (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Hyundai_Kona_SX2_1.6_Premium_HEV_Atlas_White.jpg/1280px-Hyundai_Kona_SX2_1.6_Premium_HEV_Atlas_White.jpg',
-      'Ethan Llamas (CC BY-SA 4.0)',
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Hyundai_Kona_Electric_%28SX2%29_1X7A0862.jpg/1280px-Hyundai_Kona_Electric_%28SX2%29_1X7A0862.jpg',
+      'Alexander-93 (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
     ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Kia_Sportage_%28NQ5%3B_2021%29.jpg/1280px-Kia_Sportage_%28NQ5%3B_2021%29.jpg',
       'Jakub CA (CC BY 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Kia_Sportage_%28NQ5%29_Washington_DC_Metro_Area%2C_USA.jpg/1280px-Kia_Sportage_%28NQ5%29_Washington_DC_Metro_Area%2C_USA.jpg',
-      'OWS Photography (CC BY 4.0)',
     ],
   ],
   [
@@ -814,10 +879,6 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
   ],
   [
     [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/BMW_G20_%282022%29_IMG_7316.jpg/1280px-BMW_G20_%282022%29_IMG_7316.jpg',
-      'Alexander-93 (CC BY-SA 4.0)',
-    ],
-    [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/BMW_G20_%282022%29_1X7A6120.jpg/1280px-BMW_G20_%282022%29_1X7A6120.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
     ],
@@ -827,28 +888,16 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Mercedes-Benz_W206_IMG_6380.jpg/1280px-Mercedes-Benz_W206_IMG_6380.jpg',
       'Alexander Migl (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Mercedes-Benz_W206_IMG_5796.jpg/1280px-Mercedes-Benz_W206_IMG_5796.jpg',
-      'Alexander Migl (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Ford_Tourneo_Custom_%282023%29_Autofr%C3%BChling_Ulm_IMG_9354.jpg/1280px-Ford_Tourneo_Custom_%282023%29_Autofr%C3%BChling_Ulm_IMG_9354.jpg',
       'Alexander-93 (CC BY-SA 4.0)',
     ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Ford_Tourneo_Custom_%282023%29_IMG_9658.jpg/1280px-Ford_Tourneo_Custom_%282023%29_IMG_9658.jpg',
-      'Alexander-93 (CC BY-SA 4.0)',
-    ],
   ],
   [
     [
       'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/2022_-_Peugeot_308_III_%28C%29_-_196.jpg/1280px-2022_-_Peugeot_308_III_%28C%29_-_196.jpg',
-      'A.BourgeoisP (CC BY-SA 4.0)',
-    ],
-    [
-      'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/2022_-_Peugeot_308_III_%28C%29_-_142.jpg/1280px-2022_-_Peugeot_308_III_%28C%29_-_142.jpg',
       'A.BourgeoisP (CC BY-SA 4.0)',
     ],
   ],
@@ -862,10 +911,86 @@ const photos: readonly (readonly (readonly [url: string, credit: string])[])[] =
       'Jengtingchen (CC BY-SA 4.0)',
     ],
   ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/2019_Renault_Clio_Iconic_TCE_1.0_Front.jpg/1280px-2019_Renault_Clio_Iconic_TCE_1.0_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/2018_Nissan_Leaf_2.Zero_Front.jpg/1280px-2018_Nissan_Leaf_2.Zero_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/2018_Nissan_Leaf_2.Zero_Rear.jpg/1280px-2018_Nissan_Leaf_2.Zero_Rear.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/2017_Dacia_Duster_Ambiance_DCi_4X2_1.5_Front.jpg/1280px-2017_Dacia_Duster_Ambiance_DCi_4X2_1.5_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Mazda_MX-5_2.0_Skyactiv_G-160_%282019%29_%2853334142004%29.jpg/1280px-Mazda_MX-5_2.0_Skyactiv_G-160_%282019%29_%2853334142004%29.jpg',
+      'Charles (CC BY 2.0, https://creativecommons.org/licenses/by/2.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/2019_FIAT_500_Rockstar_-_1242cc_1.2_%2869PS%29_Petrol_-_White_-_06-2024%2C_Front.jpg/1280px-2019_FIAT_500_Rockstar_-_1242cc_1.2_%2869PS%29_Petrol_-_White_-_06-2024%2C_Front.jpg',
+      'Harvey Bold (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/2020_Honda_Jazz_SE_i-MMD_CVT_1.5_Front.jpg/1280px-2020_Honda_Jazz_SE_i-MMD_CVT_1.5_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/2017_Suzuki_Swift_SZ-L_1.2_Front.jpg/1280px-2017_Suzuki_Swift_SZ-L_1.2_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/2024_Tesla_Model_3.jpg/1280px-2024_Tesla_Model_3.jpg',
+      'Lcaa9 (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/2019_Citroen_Berlingo_1000_Enterprise_BlueHDi_1.6_Front.jpg/1280px-2019_Citroen_Berlingo_1000_Enterprise_BlueHDi_1.6_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/2018_Mercedes-Benz_Sprinter_314_CDi_2.1_Front.jpg/1280px-2018_Mercedes-Benz_Sprinter_314_CDi_2.1_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/2020_Volkswagen_Transporter_6.1_Highline_T28_TDi_2.0_Front.jpg/1280px-2020_Volkswagen_Transporter_6.1_Highline_T28_TDi_2.0_Front.jpg',
+      'Vauxford (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)',
+    ],
+  ],
+  [
+    [
+      'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Ford_Transit_Custom_2.0_TDCi_%282020%29_%2852097236339%29.jpg/1280px-Ford_Transit_Custom_2.0_TDCi_%282020%29_%2852097236339%29.jpg',
+      'Charles (CC BY 2.0, https://creativecommons.org/licenses/by/2.0/)',
+    ],
+  ],
 ];
 
-// The same rows are inserted by the AddDemoFleetPhotos migration for databases that were
-// seeded before photos existed. Keep both lists in sync when a photo is replaced.
+// Slots 1–34 include FixDemoFleetPhotos corrections; slots 35–46 match ExpandDemoFleet.
+// Deployment migrations retain their original data; new installations use these fixtures.
 export const DEMO_VEHICLE_IMAGES: readonly DemoVehicleImage[] = DEMO_VEHICLES.flatMap(
   (vehicle, index) =>
     (photos[index] ?? []).map(([url, credit], position) => ({

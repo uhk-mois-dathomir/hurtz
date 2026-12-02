@@ -40,7 +40,7 @@ export function VehicleGallery({ vehicleId }: { readonly vehicleId: string }) {
   const images = imagesQuery.data;
 
   return (
-    <section aria-label={tr('Vehicle photos')}>
+    <section className="vehicle-gallery" aria-label={tr('Vehicle photos')}>
       {imagesQuery.isPending && <LoadingPanel label={tr('Loading photos…')} />}
       {imagesQuery.isError && <p role="status">{tr('Photos are temporarily unavailable.')}</p>}
       {images?.length === 0 && <p className="muted">{tr('No photos available.')}</p>}

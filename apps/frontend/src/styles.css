@@ -103,6 +103,8 @@ wa-page [slot='navigation'] {
 
 .language-switch {
   width: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .sidebar-nav {
@@ -432,6 +434,24 @@ h4 {
 
 .price-large {
   font-size: var(--wa-font-size-2xl);
+}
+
+.vehicle-gallery wa-carousel {
+  --aspect-ratio: auto;
+}
+
+.vehicle-gallery wa-carousel-item figure {
+  display: grid;
+  gap: var(--wa-space-xs);
+  width: 100%;
+  margin: 0;
+}
+
+.vehicle-gallery wa-carousel-item figcaption {
+  font-size: var(--wa-font-size-s);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .gallery-image {
@@ -1067,7 +1087,7 @@ button,
     font-size: var(--wa-font-size-xl);
   }
   .language-switch {
-    max-width: var(--wa-hurtz-language-width);
+    max-width: none;
   }
   .app-header > div:last-child {
     gap: var(--wa-space-xs);
@@ -1537,7 +1557,7 @@ button,
 .table-actions {
   display: flex;
   flex-wrap: nowrap;
-  gap: var(--wa-space-2xs);
+  gap: var(--wa-space-s);
   align-items: center;
 }
 

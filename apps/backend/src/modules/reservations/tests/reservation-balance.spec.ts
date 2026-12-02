@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { calculateReservationBalance } from '../domain/reservation-balance';
+import { calculateReservationBalance, isRentDue } from '../domain/reservation-balance';
 import { ReservationStatus } from '../entities/reservation.entity';
 
 describe('reservation balance', () => {
@@ -39,5 +39,56 @@ describe('reservation balance', () => {
       assert.equal(paid.paymentStatus, 'OVERPAID');
       assert.equal(paid.overpaidAmount, 4500);
     }
+  });
+
+  it('owes no rent for a confirmed reservation past its end that was never picked up', () => {
+    const now = new Date('2026-12-02T12:00:00Z');
+    const pastEnd = new Date('2026-12-02T09:00:00Z');
+    assert.equal(
+      isRentDue({ status: ReservationStatus.CONFIRMED, pickupAt: null, endAt: pastEnd }, now),
+      false,
+    );
+    const unpaid = calculateReservationBalance({
+      status: ReservationStatus.CONFIRMED,
+      pickupAt: null,
+      endAt: pastEnd,
+      totalPrice: 4500,
+      paidCents: 0,
+      now,
+    });
+    assert.equal(unpaid.paymentStatus, 'NOTHING_DUE');
+    assert.equal(unpaid.amountDue, 0);
+    assert.equal(unpaid.remainingAmount, 0);
+
+    const prepaid = calculateReservationBalance({
+      status: ReservationStatus.CONFIRMED,
+      pickupAt: null,
+      endAt: pastEnd,
+      totalPrice: 4500,
+      paidCents: 450_000,
+      now,
+    });
+    assert.equal(prepaid.paymentStatus, 'OVERPAID');
+    assert.equal(prepaid.overpaidAmount, 4500);
+  });
+
+  it('keeps rent due for an overdue reservation that was picked up', () => {
+    const now = new Date('2026-12-02T12:00:00Z');
+    const pastEnd = new Date('2026-12-02T09:00:00Z');
+    const pickupAt = new Date('2026-11-29T10:00:00Z');
+    assert.equal(
+      isRentDue({ status: ReservationStatus.CONFIRMED, pickupAt, endAt: pastEnd }, now),
+      true,
+    );
+    const overdue = calculateReservationBalance({
+      status: ReservationStatus.CONFIRMED,
+      pickupAt,
+      endAt: pastEnd,
+      totalPrice: 4500,
+      paidCents: 0,
+      now,
+    });
+    assert.equal(overdue.paymentStatus, 'UNPAID');
+    assert.equal(overdue.remainingAmount, 4500);
   });
 });

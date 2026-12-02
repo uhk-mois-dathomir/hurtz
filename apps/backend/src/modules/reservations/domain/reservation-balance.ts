@@ -25,11 +25,43 @@ interface BalanceInput {
   readonly status: ReservationStatus;
   readonly totalPrice: number;
   readonly paidCents: number;
+  readonly pickupAt?: Date | null;
+  readonly endAt?: Date;
+  readonly now?: Date;
 }
 
-/** A cancelled or missed booking never turns into a rental, so no rent is owed for it. */
-export function isRentDue(status: ReservationStatus): boolean {
-  return status !== ReservationStatus.CANCELLED && status !== ReservationStatus.NO_SHOW;
+export interface RentEligibilityInput {
+  readonly status: ReservationStatus;
+  readonly pickupAt?: Date | null;
+  readonly endAt?: Date;
+}
+
+/**
+ * A confirmed booking whose scheduled rental window has already ended without
+ * ever being picked up can no longer be handed over or paid.
+ */
+export function isExpiredUncollectedReservation(
+  input: RentEligibilityInput,
+  now: Date = new Date(),
+): boolean {
+  return (
+    input.status === ReservationStatus.CONFIRMED &&
+    input.pickupAt === null &&
+    input.endAt !== undefined &&
+    input.endAt.getTime() <= now.getTime()
+  );
+}
+
+/** A cancelled, missed or expired uncollected booking never turns into a rental, so no rent is owed for it. */
+export function isRentDue(input: ReservationStatus | RentEligibilityInput, now?: Date): boolean {
+  if (typeof input === 'string') {
+    return input !== ReservationStatus.CANCELLED && input !== ReservationStatus.NO_SHOW;
+  }
+  return (
+    input.status !== ReservationStatus.CANCELLED &&
+    input.status !== ReservationStatus.NO_SHOW &&
+    !isExpiredUncollectedReservation(input, now)
+  );
 }
 
 function selectPaymentStatus(dueCents: number, paidCents: number): ReservationPaymentStatus {
@@ -43,7 +75,7 @@ function selectPaymentStatus(dueCents: number, paidCents: number): ReservationPa
 
 /** Works in whole cents so the balance never inherits floating-point rounding errors. */
 export function calculateReservationBalance(input: BalanceInput): ReservationBalance {
-  const dueCents = isRentDue(input.status) ? toMoneyCents(input.totalPrice) : 0;
+  const dueCents = isRentDue(input, input.now) ? toMoneyCents(input.totalPrice) : 0;
   const paidCents = Math.max(0, input.paidCents);
   return {
     amountDue: fromMoneyCents(dueCents),
