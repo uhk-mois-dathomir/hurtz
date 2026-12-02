@@ -4,8 +4,9 @@ import { after, before, describe, it } from 'node:test';
 import { DataSource } from 'typeorm';
 
 import { Vehicle } from '../../modules/vehicles/entities/vehicle.entity';
+import { VehicleImage } from '../../modules/vehicles/entities/vehicle-image.entity';
 import dataSource from '../data-source';
-import { DEMO_VEHICLES } from '../seeds/demo-fleet.data';
+import { DEMO_VEHICLES, DEMO_VEHICLE_IMAGES } from '../seeds/demo-fleet.data';
 import { assertSafeE2eDatabase } from './test-database.guard';
 
 describe('first development startup', () => {
@@ -33,10 +34,23 @@ describe('first development startup', () => {
       bootstrap({ port: 0, host: '127.0.0.1' }),
     ]);
     try {
-      assert.equal(await concurrent.get(DataSource).getRepository(Vehicle).count(), 34);
+      assert.equal(await concurrent.get(DataSource).getRepository(Vehicle).count(), 46);
       const source = first.get(DataSource);
       assert.equal(await source.showMigrations(), false);
-      assert.equal(await source.getRepository(Vehicle).count(), 34);
+      assert.equal(await source.getRepository(Vehicle).count(), 46);
+      const photos = await source
+        .getRepository(VehicleImage)
+        .find({ order: { vehicleId: 'ASC', position: 'ASC' } });
+      assert.equal(photos.length, 57);
+      assert.deepEqual(
+        photos.map(({ vehicleId, url, position, description }) => ({
+          vehicleId,
+          url,
+          position,
+          description,
+        })),
+        DEMO_VEHICLE_IMAGES,
+      );
       const history: unknown = await source.query('SELECT name FROM database_seeds');
       assert.deepEqual(history, [{ name: 'demo-fleet' }]);
       const response = await fetch(`${await first.getUrl()}/api/health`);
@@ -48,7 +62,7 @@ describe('first development startup', () => {
 
     const second = await bootstrap({ port: 0, host: '127.0.0.1' });
     try {
-      assert.equal(await second.get(DataSource).getRepository(Vehicle).count(), 33);
+      assert.equal(await second.get(DataSource).getRepository(Vehicle).count(), 45);
       const history: unknown = await second
         .get(DataSource)
         .query('SELECT name FROM database_seeds');

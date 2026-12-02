@@ -1221,6 +1221,28 @@ describe('authenticated rental lifecycle e2e', () => {
     assert.equal(items.length, 1);
   });
 
+  it('finds Citroën with and without diacritics through public, availability and admin APIs', async () => {
+    const fixture = await createRentalFixture();
+    await dataSource
+      .getRepository(Vehicle)
+      .update(fixture.vehicleId, { make: 'Citroën', model: 'Berlingo' });
+    const start = new Date(Date.now() + 10 * 86400000);
+    const end = new Date(start.getTime() + 86400000);
+    const dates = new URLSearchParams({ startAt: start.toISOString(), endAt: end.toISOString() });
+    for (const query of ['Citroën', 'Citroen', 'CITROËN', 'Citroe\u0308n', 'Citroen Berlingo']) {
+      for (const path of ['/vehicles?', `/reservations/availability?${dates}&`, '/fleet?']) {
+        const result = await request(`${path}query=${encodeURIComponent(query)}`, {
+          cookie: fixture.admin,
+        });
+        assert.equal(result.response.status, 200);
+        assert.deepEqual(
+          getArray(result.body).map((item) => getObject(item).id),
+          [fixture.vehicleId],
+        );
+      }
+    }
+  });
+
   it('returns an advisory quote while another transaction holds the vehicle write lock', async () => {
     const fixture = await createRentalFixture();
     const blocker = dataSource.createQueryRunner();

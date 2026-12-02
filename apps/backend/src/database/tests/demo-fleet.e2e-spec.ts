@@ -34,10 +34,10 @@ describe('demo fleet seed PostgreSQL regression', () => {
     if (dataSource.isInitialized) await dataSource.destroy();
   });
 
-  it('creates exactly two branches, 34 cars and their history only once', async () => {
+  it('creates exactly two branches, 46 cars and their history only once', async () => {
     assert.deepEqual(await seedDemoFleet(dataSource), {
       branchesCreated: 2,
-      vehiclesCreated: 34,
+      vehiclesCreated: 46,
     });
     assert.deepEqual(await seedDemoFleet(dataSource), {
       branchesCreated: 0,
@@ -48,8 +48,8 @@ describe('demo fleet seed PostgreSQL regression', () => {
     const events = await dataSource.getRepository(VehicleEvent).find();
 
     assert.equal(branches.length, 2);
-    assert.equal(vehicles.length, 34);
-    assert.equal(events.length, 34);
+    assert.equal(vehicles.length, 46);
+    assert.equal(events.length, 46);
     assert.ok(
       events.every(
         (event) =>
@@ -58,7 +58,7 @@ describe('demo fleet seed PostgreSQL regression', () => {
       ),
     );
     for (const branch of Object.values(DEMO_BRANCHES)) {
-      assert.equal(vehicles.filter((vehicle) => vehicle.branchId === branch.id).length, 17);
+      assert.equal(vehicles.filter((vehicle) => vehicle.branchId === branch.id).length, 23);
     }
   });
 
@@ -66,10 +66,10 @@ describe('demo fleet seed PostgreSQL regression', () => {
     const results = await Promise.all([seedDemoFleet(dataSource), seedDemoFleet(dataSource)]);
     assert.deepEqual(
       results.map((result) => result.vehiclesCreated).sort((a, b) => a - b),
-      [0, 34],
+      [0, 46],
     );
-    assert.equal(await dataSource.getRepository(Vehicle).count(), 34);
-    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 34);
+    assert.equal(await dataSource.getRepository(Vehicle).count(), 46);
+    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 46);
   });
 
   it('does not restore a deleted vehicle after the first successful run', async () => {
@@ -82,8 +82,8 @@ describe('demo fleet seed PostgreSQL regression', () => {
       branchesCreated: 0,
       vehiclesCreated: 0,
     });
-    assert.equal(await vehicles.count(), 33);
-    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 33);
+    assert.equal(await vehicles.count(), 45);
+    assert.equal(await dataSource.getRepository(VehicleEvent).count(), 45);
   });
 
   it('preserves manual changes to the vehicle VIN and odometer', async () => {
@@ -116,7 +116,7 @@ describe('demo fleet seed PostgreSQL regression', () => {
       branchesCreated: 0,
       vehiclesCreated: 0,
     });
-    assert.equal(await dataSource.getRepository(Vehicle).count(), 33);
+    assert.equal(await dataSource.getRepository(Vehicle).count(), 45);
   });
 
   it('does not mark a failed seed complete and allows a corrected retry', async () => {
@@ -130,7 +130,7 @@ describe('demo fleet seed PostgreSQL regression', () => {
     await dataSource.getRepository(Branch).delete(DEMO_BRANCHES.kukleny.id);
     assert.deepEqual(await seedDemoFleet(dataSource), {
       branchesCreated: 2,
-      vehiclesCreated: 34,
+      vehiclesCreated: 46,
     });
   });
 
@@ -144,7 +144,7 @@ describe('demo fleet seed PostgreSQL regression', () => {
       branchesCreated: 0,
       vehiclesCreated: 0,
     });
-    assert.equal(await dataSource.getRepository(Vehicle).count(), 33);
+    assert.equal(await dataSource.getRepository(Vehicle).count(), 45);
   });
 
   it('rejects a foreign branch that already uses a demo branch UUID', async () => {

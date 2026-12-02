@@ -8,6 +8,7 @@ import dataSource from '../data-source';
 import { AddDemoFleetPhotos1793617503000 } from '../migrations/1793617503000-AddDemoFleetPhotos';
 import { FixDemoFleetPhotos1796169600000 } from '../migrations/1796169600000-FixDemoFleetPhotos';
 import { seedDemoFleet } from '../seeds/seed-demo-fleet';
+import { DEMO_VEHICLE_IMAGES } from '../seeds/demo-fleet.data';
 import { assertSafeE2eDatabase } from './test-database.guard';
 
 const correctedVehicleNumbers = [
@@ -131,6 +132,20 @@ describe('demo fleet photo correction PostgreSQL migration', () => {
     assert.equal(
       corrected.length,
       original.length - (correctedVehicleNumbers.length - customIds.length),
+    );
+  });
+
+  it('gives clean installations the same corrected original photo URLs and positions', async () => {
+    await migration.up(runner);
+    const project = (image: Pick<VehicleImage, 'vehicleId' | 'url' | 'position'>) => ({
+      vehicleId: image.vehicleId,
+      url: image.url,
+      position: image.position,
+    });
+    const originalIds = new Set(Array.from({ length: 34 }, (_, index) => vehicleId(index + 1)));
+    assert.deepEqual(
+      (await images()).map(project),
+      DEMO_VEHICLE_IMAGES.filter((image) => originalIds.has(image.vehicleId)).map(project),
     );
   });
 
