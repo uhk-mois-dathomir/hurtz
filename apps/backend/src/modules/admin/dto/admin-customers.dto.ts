@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { AccountStatus } from '../../auth/entities/user.entity';
+import { AccountStatus, UserRole } from '../../auth/entities/user.entity';
 import { CustomerProfileResponseDto } from '../../customers/dto/customer-profile-response.dto';
 import { DriverReadinessResponseDto } from '../../customers/dto/driver-readiness.dto';
 import { CUSTOMER_PHONE_MAX_LENGTH } from '../../customers/dto/update-customer-profile.dto';
@@ -42,6 +42,9 @@ export class AdminCustomerListItemDto {
   fullName!: string;
 
   email!: string;
+
+  @ApiProperty({ enum: UserRole, enumName: 'UserRole' })
+  role!: UserRole;
 
   isActive!: boolean;
 

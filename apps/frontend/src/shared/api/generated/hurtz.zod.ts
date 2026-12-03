@@ -2270,6 +2270,7 @@ export const adminControllerListCustomersResponseTotalMin = 0;
 export const AdminControllerListCustomersResponse = zod.object({
   "items": zod.array(zod.object({
   "userId": zod.uuid(),
+  "role": zod.enum(['CUSTOMER', 'ADMIN']),
   "accountStatus": zod.enum(['ENABLED', 'PENDING']).describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.').describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.'),
   "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
   "unpaidCount": zod.number().describe('Bookings that still owe rent.'),
@@ -2307,6 +2308,7 @@ export const AdminControllerCreateCustomerBody = zod.object({
 
 export const AdminControllerCreateCustomerResponse = zod.object({
   "userId": zod.uuid(),
+  "role": zod.enum(['CUSTOMER', 'ADMIN']),
   "accountStatus": zod.enum(['ENABLED', 'PENDING']).describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.').describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.'),
   "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
   "unpaidCount": zod.number().describe('Bookings that still owe rent.'),
@@ -2337,6 +2339,7 @@ export const AdminControllerCreateCustomerResponse = zod.object({
 
 export const AdminControllerGetCustomerResponse = zod.object({
   "userId": zod.uuid(),
+  "role": zod.enum(['CUSTOMER', 'ADMIN']),
   "accountStatus": zod.enum(['ENABLED', 'PENDING']).describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.').describe('ENABLED for online accounts, PENDING for walk-in/phone customers without login.'),
   "isProfileComplete": zod.boolean().describe('The driver profile passes every pre-booking check for today.'),
   "unpaidCount": zod.number().describe('Bookings that still owe rent.'),

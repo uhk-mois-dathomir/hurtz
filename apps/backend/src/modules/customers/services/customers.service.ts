@@ -10,7 +10,6 @@ import { ConfigService } from '@nestjs/config';
 import { getBusinessTimeZone, getLocalDate } from '../../../common/time/time-zone';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
-import { UserRole } from '../../auth/entities/user.entity';
 import { AuthService } from '../../auth/services/auth.service';
 import {
   DriverReadinessCheck,
@@ -39,7 +38,7 @@ export class CustomersService {
         code: 'CUSTOMER_ACCOUNT_REQUIRED_FOR_PICKUP',
       });
     }
-    await this.requireCustomer(userId);
+    await this.requireActiveUser(userId);
     const profile = await this.profiles.lock(userId);
     const readiness = this.evaluateReadiness(profile, startAt, endAt);
     if (readiness.isReady) return;
@@ -62,9 +61,9 @@ export class CustomersService {
     });
   }
 
-  private async requireCustomer(userId: string): Promise<void> {
+  private async requireActiveUser(userId: string): Promise<void> {
     const user = await this.auth.findActiveUser(userId);
-    if (user === null || user.role !== UserRole.CUSTOMER) {
+    if (user === null) {
       throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
     }
   }
@@ -75,7 +74,7 @@ export class CustomersService {
     startAt: Date = new Date(),
     endAt: Date = startAt,
   ): Promise<DriverReadiness> {
-    await this.requireCustomer(userId);
+    await this.requireActiveUser(userId);
     return this.evaluateReadiness(await this.profiles.findByUserId(userId), startAt, endAt);
   }
 
@@ -123,7 +122,7 @@ export class CustomersService {
   }
 
   async getProfile(userId: string): Promise<CustomerProfileResponseDto> {
-    await this.requireCustomer(userId);
+    await this.requireActiveUser(userId);
     return CustomerProfileResponseDto.fromEntity(userId, await this.profiles.findByUserId(userId));
   }
 
@@ -133,7 +132,7 @@ export class CustomersService {
     source: AuditSource = AuditSource.REST,
     actorUserId: string = userId,
   ): Promise<CustomerProfileResponseDto> {
-    await this.requireCustomer(userId);
+    await this.requireActiveUser(userId);
     return this.saveProfile(userId, input, source, actorUserId);
   }
 

@@ -31,14 +31,14 @@ export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
 
   @Get('me')
-  @Roles(UserRole.CUSTOMER)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
   @ApiOkResponse({ type: CustomerProfileResponseDto })
   getMine(@CurrentUser() user: AuthenticatedUser): Promise<CustomerProfileResponseDto> {
     return this.customers.getProfile(user.id);
   }
 
   @Patch('me')
-  @Roles(UserRole.CUSTOMER)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
   @ApiOkResponse({ type: CustomerProfileResponseDto })
   updateMine(
     @CurrentUser() user: AuthenticatedUser,
@@ -48,7 +48,7 @@ export class CustomersController {
   }
 
   @Get('me/driver-readiness')
-  @Roles(UserRole.CUSTOMER)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
   @ApiOkResponse({ type: DriverReadinessResponseDto })
   async getMyDriverReadiness(
     @CurrentUser() user: AuthenticatedUser,

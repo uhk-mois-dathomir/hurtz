@@ -280,7 +280,8 @@ function defineAdminTool<S extends z.ZodType<Record<string, unknown>>>(definitio
 
 const ADMIN_INSTRUCTIONS =
   'Hurtz administrator tools for fleet, customer and rental-desk operations. ' +
-  'Use admin_list_customers / admin_get_customer to locate a customer or admin_create_customer for a walk-in/phone customer without online login. ' +
+  'Administrators may also use customer self-service tools (such as get_my_profile, update_my_profile, list_my_reservations and create_reservation) for their own personal account and bookings; customer tools are strictly scoped to the signed-in user. ' +
+  'Use admin_list_customers / admin_get_customer to locate a customer or administrator account, or admin_create_customer for a walk-in/phone customer without online login. ' +
   'Use admin_get_customer_driver_readiness and admin_update_customer_profile to check and complete driver details before pick-up. ' +
   'To create a booking: call admin_search_available_vehicles, then admin_quote_reservation, present the exact quote and customer, ' +
   'obtain explicit administrator approval in the host, and pass exact quoteFingerprint, quotedTotalPriceCents and quotedCurrency to admin_create_reservation. ' +
@@ -432,7 +433,7 @@ export class AdminMcpTools {
         access: 'read',
         annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
         description:
-          'Search and list customer records (both online accounts and offline walk-in customers) by name, e-mail or phone. Never lists administrators. Paginated.',
+          'Search and list customer and administrator records (both online accounts and offline walk-in customers) by name, e-mail or phone. Paginated.',
         inputSchema: customersListInput,
         run: async (input) => jsonResult('customers', await this.adminService.listCustomers(input)),
       }),
@@ -530,7 +531,7 @@ export class AdminMcpTools {
         access: 'write',
         annotations: MCP_ANNOTATIONS.writeCreate,
         description:
-          'WRITE: Create a reservation on behalf of a customer (online or offline PENDING record). ' +
+          'WRITE: Create a reservation on behalf of a customer or administrator account (online or offline PENDING record). ' +
           'First call admin_quote_reservation, verify customerUserId and obtain explicit administrator approval. ' +
           'Pass exact quoteFingerprint, quotedTotalPriceCents and quotedCurrency; server revalidates availability and pricing transactionally.',
         inputSchema: createAdminReservationInput,

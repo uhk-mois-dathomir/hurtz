@@ -510,17 +510,72 @@ describe('customer MCP account and billing tools', () => {
     assert.equal(writes, 0);
   });
 
-  it('does not expose customer tools as an administrator API', async () => {
+  it('allows an administrator to use customer self-service tools scoped to their own account and enforces ownership', async () => {
+    const adminUser = {
+      ...user,
+      id: '44444444-4444-4444-8444-444444444444',
+      role: UserRole.ADMIN,
+    };
+    const ownedReservationId = '55555555-5555-4555-8555-555555555555';
+    const foreignReservationId = '66666666-6666-4666-8666-666666666666';
+    const profileCalls: unknown[][] = [];
+    let statementCalls = 0;
+
     const { service } = await setup(
-      {},
+      {
+        getByCustomerId: async (id: string, ownerId: string) => {
+          if (id !== ownedReservationId || ownerId !== adminUser.id) {
+            throw new Error('Reservation not found');
+          }
+          return { id };
+        },
+      },
       {
         auth: {
           requireScope: () => undefined,
-          getRequired: () => ({ ...user, role: UserRole.ADMIN }),
+          getRequired: () => adminUser,
+        },
+        customers: {
+          getProfile: async (id: string) => {
+            assert.equal(id, adminUser.id);
+            return {
+              phone: '+420 777 000 111',
+              dateOfBirth: '1990-01-01',
+              driverLicenseNumber: 'AD123456',
+              driverLicenseValidUntil: '2031-01-01',
+              driverLicenseCategories: ['B'],
+            };
+          },
+          updateProfile: async (...args: unknown[]) => {
+            profileCalls.push(args);
+          },
+        },
+        payments: {
+          statement: async (id: string) => {
+            statementCalls += 1;
+            return { reservationId: id, remainingAmount: 0 };
+          },
+          list: async () => ({ items: [], total: 0, page: 1, limit: 20, hasMore: false }),
         },
       },
     );
-    await assert.rejects(() => service.executeTool('get_my_profile', {}), ForbiddenException);
+
+    const profileResult = await service.executeTool('get_my_profile', {});
+    assert.equal(profileResult.isError, undefined);
+    await service.executeTool('update_my_profile', { phone: '+420 777 000 222' });
+    assert.deepEqual(profileCalls, [
+      [adminUser.id, { phone: '+420 777 000 222' }, AuditSource.MCP],
+    ]);
+
+    await service.executeTool('get_reservation_statement', { reservationId: ownedReservationId });
+    assert.equal(statementCalls, 1);
+    await assert.rejects(() =>
+      service.executeTool('get_reservation_statement', { reservationId: foreignReservationId }),
+    );
+    await assert.rejects(() =>
+      service.executeTool('list_reservation_payments', { reservationId: foreignReservationId }),
+    );
+    assert.equal(statementCalls, 1);
   });
 
   it('requires a change quote, uses the authenticated owner and marks the change as MCP', async () => {

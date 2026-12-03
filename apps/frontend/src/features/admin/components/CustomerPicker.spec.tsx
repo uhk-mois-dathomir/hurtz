@@ -26,6 +26,7 @@ it('renders separated identity fields, disables inactive customers and supports 
         userId: '11111111-1111-4111-8111-111111111111',
         fullName: 'Franta Vomacka',
         email: 'franta@example.invalid',
+        role: 'CUSTOMER',
         isActive: true,
         accountStatus: 'ENABLED',
         createdAt: '2026-10-01T10:00:00Z',
@@ -39,6 +40,7 @@ it('renders separated identity fields, disables inactive customers and supports 
         userId: '22222222-2222-4222-8222-222222222222',
         fullName: 'Inactive User',
         email: 'inactive@example.invalid',
+        role: 'CUSTOMER',
         isActive: false,
         accountStatus: 'PENDING',
         createdAt: '2026-10-01T10:00:00Z',
@@ -48,8 +50,22 @@ it('renders separated identity fields, disables inactive customers and supports 
         unpaidCount: 0,
         lastReservationAt: null,
       },
+      {
+        userId: '33333333-3333-4333-8333-333333333333',
+        fullName: 'Admin Driver',
+        email: 'admin@example.invalid',
+        role: 'ADMIN',
+        isActive: true,
+        accountStatus: 'ENABLED',
+        createdAt: '2026-10-01T10:00:00Z',
+        phone: '+420 777 555 666',
+        isProfileComplete: true,
+        reservationCount: 2,
+        unpaidCount: 0,
+        lastReservationAt: null,
+      },
     ],
-    total: 2,
+    total: 3,
     page: 1,
     limit: 8,
     hasMore: false,
@@ -86,19 +102,27 @@ it('renders separated identity fields, disables inactive customers and supports 
 
   expect(getAdminCustomers).toHaveBeenCalledWith({ query: '777', page: 1, limit: 8 });
   const rows = container.querySelectorAll('.customer-picker-row');
-  expect(rows.length).toBe(2);
+  expect(rows.length).toBe(3);
   expect(rows[0]!.textContent).toContain('Franta Vomacka');
   expect(rows[0]!.textContent).toContain('franta@example.invalid');
   expect(rows[0]!.textContent).toContain('+420 777 111 222');
+  expect(rows[0]!.textContent).toContain('Zákazník');
+  expect(rows[2]!.textContent).toContain('Admin Driver');
+  expect(rows[2]!.textContent).toContain('Administrátor');
 
   const buttons = Array.from(container.querySelectorAll('.customer-picker-row button'));
   expect((buttons[0] as HTMLButtonElement).disabled).toBe(false);
   expect((buttons[1] as HTMLButtonElement).disabled).toBe(true);
+  expect((buttons[2] as HTMLButtonElement).disabled).toBe(false);
 
   act(() => {
     buttons[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   expect(onSelect).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111');
+  act(() => {
+    buttons[2]!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(onSelect).toHaveBeenCalledWith('33333333-3333-4333-8333-333333333333');
   expect(createAdminCustomer).not.toHaveBeenCalled();
 
   act(() => {

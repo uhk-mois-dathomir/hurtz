@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { Test } from '@nestjs/testing';
 
 import { AuditService } from '../../audit/services/audit.service';
-import { AccountStatus } from '../../auth/entities/user.entity';
+import { AccountStatus, UserRole } from '../../auth/entities/user.entity';
 import { AuthService } from '../../auth/services/auth.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { ReservationsService } from '../../reservations/services/reservations.service';
@@ -19,6 +19,7 @@ async function directoryFixture(): Promise<AdminService> {
       id: 'a',
       fullName: 'Jan Novák',
       email: 'jan@example.com',
+      role: UserRole.CUSTOMER,
       isActive: true,
       accountStatus: AccountStatus.ENABLED,
       createdAt: NOW,
@@ -27,8 +28,18 @@ async function directoryFixture(): Promise<AdminService> {
       id: 'b',
       fullName: 'Lucie Dvořáková',
       email: 'lucie@example.com',
+      role: UserRole.CUSTOMER,
       isActive: true,
       accountStatus: AccountStatus.PENDING,
+      createdAt: NOW,
+    },
+    {
+      id: 'c',
+      fullName: 'Správce Flotily',
+      email: 'admin@example.com',
+      role: UserRole.ADMIN,
+      isActive: true,
+      accountStatus: AccountStatus.ENABLED,
       createdAt: NOW,
     },
   ];
@@ -84,22 +95,25 @@ async function directoryFixture(): Promise<AdminService> {
 }
 
 describe('AdminService', () => {
-  it('lists customers with profile completeness and booking counters in one batch', async () => {
+  it('lists customers and administrators with roles, profile completeness and booking counters in one batch', async () => {
     const service = await directoryFixture();
     const page = await service.listCustomers({ page: 1, limit: 25, includeTotal: true });
-    assert.equal(page.total, 2);
+    assert.equal(page.total, 3);
     assert.deepEqual(
       page.items.map((item) => [
         item.userId,
+        item.role,
         item.reservationCount,
         item.unpaidCount,
         item.isProfileComplete,
       ]),
       [
-        ['a', 4, 1, true],
-        ['b', 0, 0, false],
+        ['a', UserRole.CUSTOMER, 4, 1, true],
+        ['b', UserRole.CUSTOMER, 0, 0, false],
+        ['c', UserRole.ADMIN, 0, 0, false],
       ],
     );
+    assert.equal((await service.getCustomer('c')).role, UserRole.ADMIN);
   });
 
   it('rejects an unknown customer account', async () => {

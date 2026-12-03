@@ -125,6 +125,7 @@ export function AdminCustomersPage() {
               <thead>
                 <tr>
                   <th className="col-customer">{tr('Customer')}</th>
+                  <th>{tr('Role')}</th>
                   <th>{tr('Account type')}</th>
                   <th>{tr('Phone')}</th>
                   <th>{tr('Reservations')}</th>
@@ -143,6 +144,15 @@ export function AdminCustomersPage() {
                       <span className="cell-sub cell-email" title={customer.email}>
                         {customer.email}
                       </span>
+                    </td>
+                    <td>
+                      <wa-tag
+                        variant={customer.role === 'ADMIN' ? 'brand' : 'neutral'}
+                        size="s"
+                        pill
+                      >
+                        {tr(customer.role)}
+                      </wa-tag>
                     </td>
                     <td>
                       <wa-tag

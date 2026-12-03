@@ -153,6 +153,7 @@ function toListItem(
     userId: account.id,
     fullName: account.fullName,
     email: account.email,
+    role: account.role,
     isActive: account.isActive,
     accountStatus: account.accountStatus,
     createdAt: account.createdAt,

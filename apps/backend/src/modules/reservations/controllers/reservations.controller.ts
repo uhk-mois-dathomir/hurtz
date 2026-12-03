@@ -297,7 +297,7 @@ export class ReservationsController {
   @Get(':id/return-branch')
   @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
-  @Roles(UserRole.CUSTOMER)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
   @ApiOkResponse({ type: BranchResponseDto })
   getReturnBranch(
     @Param('id', ParseUUIDPipe) id: string,
@@ -310,7 +310,7 @@ export class ReservationsController {
   @HttpCode(200)
   @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
   @UseGuards(AuthGuard, RolesGuard)
-  @Roles(UserRole.CUSTOMER)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
   @ApiOkResponse({ type: ReservationResponseDto })
   reportAfterHoursReturn(
     @Param('id', ParseUUIDPipe) id: string,

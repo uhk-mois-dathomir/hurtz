@@ -588,6 +588,7 @@ export const csText: Readonly<Record<string, string>> = {
   of: 'z',
   Page: 'Stránka',
   Register: 'Registrovat se',
+  Role: 'Role',
   'Role:': 'Role:',
   'Cancelling…': 'Rušení…',
   'Applying…': 'Provádění…',

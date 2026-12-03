@@ -1,3 +1,4 @@
+import { UserRole } from '../../auth/entities/user.entity';
 import { AuthService } from '../../auth/services/auth.service';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
@@ -447,6 +448,127 @@ describe('advisory reservation quote', () => {
     });
     assert.equal(quote.totalPriceCents, 129000);
     assert.equal(quote.currency, 'CZK');
+    await moduleRef.close();
+  });
+
+  it('allows createForAdmin to book for an administrator account and rejects inactive/unknown accounts', async () => {
+    const actorAdminId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const targetAdminId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const createdRecords: {
+      customerUserId: string;
+      customerName: string;
+      customerEmail: string;
+    }[] = [];
+    const startAt = new Date(Date.now() + 86_400_000);
+    const endAt = new Date(startAt.getTime() + 86_400_000);
+    const reservationId = '33333333-3333-4333-8333-333333333333';
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ReservationsService,
+        {
+          provide: AuthService,
+          useValue: {
+            findActiveUser: async (id: string) =>
+              id === targetAdminId
+                ? {
+                    id: targetAdminId,
+                    fullName: 'Other Admin',
+                    email: 'other-admin@example.com',
+                    role: UserRole.ADMIN,
+                  }
+                : null,
+          },
+        },
+        {
+          provide: ReservationQuoteService,
+          useValue: {
+            prepareQuote: async () => ({
+              vehicleId: firstVehicle.id,
+              pickupBranchId: firstVehicle.branchId,
+              returnBranchId: firstVehicle.branchId,
+              pickupBranchName: firstVehicle.branchName,
+              returnBranchName: firstVehicle.branchName,
+              vehicleSnapshot: { id: firstVehicle.id },
+              dailyRate: 1290,
+              rentalDays: 1,
+              currency: 'CZK',
+              totalPrice: 1290,
+              totalPriceCents: 129000,
+              fingerprint: 'a'.repeat(64),
+            }),
+          },
+        },
+        { provide: ConfigService, useValue: { getOrThrow: () => 'Europe/Prague' } },
+        { provide: AuditService, useValue: { record: async () => undefined } },
+        { provide: NestRateLimiter, useValue: new FixedWindowRateLimiter() },
+        UserWriteRateLimiter,
+        {
+          provide: TransactionHost,
+          useValue: createTestTransactionHost({
+            transaction: async (run: (manager: object) => Promise<unknown>) => run({}),
+          }),
+        },
+        { provide: VehiclesService, useValue: {} },
+        {
+          provide: ReservationsRepository,
+          useValue: {
+            create: async (input: {
+              customerUserId: string;
+              customerName: string;
+              customerEmail: string;
+            }) => {
+              createdRecords.push(input);
+              return { id: reservationId };
+            },
+            findById: async () => ({
+              id: reservationId,
+              reservationNumber: 'HRZ-1',
+              vehicle: firstVehicle,
+              customerUserId: targetAdminId,
+              customerName: 'Other Admin',
+              customerEmail: 'other-admin@example.com',
+              startAt,
+              endAt,
+              dailyRateSnapshot: 1290,
+              rentalDays: 1,
+              currency: 'CZK',
+              totalPrice: 1290,
+              bookedTotalPrice: 1290,
+              status: ReservationStatus.CONFIRMED,
+              pickupAt: null,
+              pickupOdometerKm: null,
+              returnAt: null,
+              returnOdometerKm: null,
+            }),
+          },
+        },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(ReservationsService);
+    const created = await service.createForAdmin(
+      { customerUserId: targetAdminId, vehicleId: firstVehicle.id, startAt, endAt },
+      actorAdminId,
+    );
+    assert.equal(created.id, reservationId);
+    assert.equal(createdRecords.length, 1);
+    assert.equal(createdRecords[0]?.customerUserId, targetAdminId);
+    assert.equal(createdRecords[0]?.customerEmail, 'other-admin@example.com');
+
+    await assert.rejects(
+      () =>
+        service.createForAdmin(
+          {
+            customerUserId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+            vehicleId: firstVehicle.id,
+            startAt,
+            endAt,
+          },
+          actorAdminId,
+        ),
+      NotFoundException,
+    );
     await moduleRef.close();
   });
 });

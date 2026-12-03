@@ -92,9 +92,6 @@ export class McpService implements OnModuleDestroy {
     if (isAdminTool && role !== UserRole.ADMIN) {
       throw new ForbiddenException('Admin MCP tools are available only to administrators');
     }
-    if (!isAdminTool && role !== UserRole.CUSTOMER) {
-      throw new ForbiddenException('Customer MCP tools are available only to customers');
-    }
   }
 
   /**
@@ -119,7 +116,9 @@ export class McpService implements OnModuleDestroy {
     const invokeTool = async (name: string, input: unknown) =>
       this.toProtocolResult(await this.executeTool(name, input));
     if (this.authContext.getRequired().role === UserRole.ADMIN) {
-      return this.adminTools.buildServer(invokeTool);
+      const server = this.adminTools.buildServer(invokeTool);
+      this.customerTools.registerTools(server, invokeTool);
+      return server;
     }
     return this.customerTools.buildServer(invokeTool);
   }

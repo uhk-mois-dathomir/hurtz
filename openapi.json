@@ -6985,6 +6985,13 @@
           "unpaidReservations"
         ]
       },
+      "UserRole": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "ADMIN"
+        ]
+      },
       "AccountStatus": {
         "type": "string",
         "enum": [
@@ -6999,6 +7006,13 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ]
           },
           "accountStatus": {
             "description": "ENABLED for online accounts, PENDING for walk-in/phone customers without login.",
@@ -7044,6 +7058,7 @@
         },
         "required": [
           "userId",
+          "role",
           "accountStatus",
           "isProfileComplete",
           "unpaidCount",
@@ -7090,6 +7105,13 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserRole"
+              }
+            ]
           },
           "accountStatus": {
             "description": "ENABLED for online accounts, PENDING for walk-in/phone customers without login.",
@@ -7141,6 +7163,7 @@
         },
         "required": [
           "userId",
+          "role",
           "accountStatus",
           "isProfileComplete",
           "unpaidCount",

@@ -93,9 +93,6 @@ export function App() {
           <Route element={<RequireAuth />}>
             <Route path="reservations" element={<MyReservationsPage />} />
             <Route path="reservations/:reservationId" element={<ReservationDetailPage />} />
-          </Route>
-
-          <Route element={<RequireAuth role="CUSTOMER" />}>
             <Route path="profile" element={<ProfilePage />} />
           </Route>
 

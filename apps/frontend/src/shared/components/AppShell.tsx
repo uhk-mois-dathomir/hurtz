@@ -10,7 +10,6 @@ function PrimaryNavigation() {
   const { t } = useLanguage();
   const tr = useT();
   const isSignedIn = userQuery.data !== undefined;
-  const isAdmin = userQuery.data?.role === 'ADMIN';
 
   return (
     <nav className="header-nav wa-cluster wa-gap-l" aria-label={t('navigation')}>
@@ -25,7 +24,7 @@ function PrimaryNavigation() {
           {t('reservations')}
         </NavLink>
       )}
-      {isSignedIn && !isAdmin && (
+      {isSignedIn && (
         <NavLink className="nav-link" to="/profile">
           {t('profile')}
         </NavLink>

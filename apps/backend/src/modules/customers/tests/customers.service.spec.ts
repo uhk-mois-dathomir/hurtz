@@ -14,7 +14,9 @@ import { CustomerProfile } from '../entities/customer-profile.entity';
 import { CustomerProfilesRepository } from '../repositories/customer-profiles.repository';
 import { CustomersService } from '../services/customers.service';
 
-async function fixture(): Promise<{ service: CustomersService; profile: CustomerProfile }> {
+async function fixture(
+  role: UserRole = UserRole.CUSTOMER,
+): Promise<{ service: CustomersService; profile: CustomerProfile }> {
   const manager = new EntityManager(new DataSource({ type: 'postgres' }));
   const profile = Object.assign(new CustomerProfile(), {
     userId: 'customer',
@@ -30,7 +32,7 @@ async function fixture(): Promise<{ service: CustomersService; profile: Customer
       CustomersService,
       {
         provide: AuthService,
-        useValue: { findActiveUser: async () => ({ role: UserRole.CUSTOMER }) },
+        useValue: { findActiveUser: async () => ({ role }) },
       },
       {
         provide: TransactionHost,
@@ -41,6 +43,7 @@ async function fixture(): Promise<{ service: CustomersService; profile: Customer
       {
         provide: CustomerProfilesRepository,
         useValue: {
+          findByUserId: async () => profile,
           lock: async () => profile,
           save: async (value: CustomerProfile) => value,
         },
@@ -105,5 +108,34 @@ describe('CustomersService', () => {
     await assert.rejects(service.assertCanDrive('customer', startAt, endAt), ConflictException);
     profile.dateOfBirth = '1995-05-10';
     await service.assertCanDrive('customer', startAt, endAt);
+  });
+
+  it('allows an administrator to manage their driver profile while enforcing category B pickup rules', async () => {
+    const { service, profile } = await fixture(UserRole.ADMIN);
+    const current = await service.getProfile('admin-user');
+    assert.equal(current.driverLicenseNumber, 'AB123456');
+
+    const updated = await service.updateProfile('admin-user', {
+      phone: '+420 601 222 333',
+      dateOfBirth: '1990-02-03',
+      driverLicenseNumber: 'ad987654',
+      driverLicenseValidUntil: '2031-06-30',
+      driverLicenseCategories: [DriverLicenseCategory.B, DriverLicenseCategory.A],
+    });
+    assert.equal(updated.driverLicenseNumber, 'AD987654');
+    assert.deepEqual(updated.driverLicenseCategories, [
+      DriverLicenseCategory.A,
+      DriverLicenseCategory.B,
+    ]);
+
+    const startAt = new Date('2026-10-10T10:00:00Z');
+    const endAt = new Date('2026-10-12T10:00:00Z');
+    assert.equal((await service.getDriverReadiness('admin-user', startAt, endAt)).isReady, true);
+    await service.assertCanDrive('admin-user', startAt, endAt);
+
+    // Administrator role must never bypass category B licence validation at pickup.
+    profile.driverLicenseCategories = [DriverLicenseCategory.A];
+    assert.equal((await service.getDriverReadiness('admin-user', startAt, endAt)).isReady, false);
+    await assert.rejects(service.assertCanDrive('admin-user', startAt, endAt), ConflictException);
   });
 });

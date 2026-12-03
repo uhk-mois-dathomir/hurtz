@@ -9,6 +9,7 @@ export interface CustomerAccount {
   readonly id: string;
   readonly fullName: string;
   readonly email: string;
+  readonly role: UserRole;
   readonly isActive: boolean;
   readonly accountStatus: AccountStatus;
   readonly createdAt: Date;
@@ -26,6 +27,7 @@ const CUSTOMER_ACCOUNT_COLUMNS = [
   'user.id',
   'user.fullName',
   'user.email',
+  'user.role',
   'user.isActive',
   'user.accountStatus',
   'user.createdAt',
@@ -86,9 +88,7 @@ export class UsersRepository {
     query?: string,
     matchingUserIds?: readonly string[],
   ): SelectQueryBuilder<User> {
-    const builder = this.repository
-      .createQueryBuilder('user')
-      .where('user.role = :role', { role: UserRole.CUSTOMER });
+    const builder = this.repository.createQueryBuilder('user');
     const searchText = query?.trim();
     if (searchText) {
       if (matchingUserIds !== undefined && matchingUserIds.length > 0) {

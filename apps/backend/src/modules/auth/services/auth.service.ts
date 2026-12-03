@@ -126,6 +126,7 @@ export class AuthService {
         id: created.id,
         fullName: created.fullName,
         email: created.email,
+        role: created.role,
         isActive: created.isActive,
         accountStatus: created.accountStatus,
         createdAt: created.createdAt,
@@ -142,7 +143,7 @@ export class AuthService {
     }
   }
 
-  /** Administrator directory of customer accounts; never lists administrators. */
+  /** Administrator directory of customer and administrator accounts. */
   findCustomerAccounts(filter: CustomerAccountFilter): Promise<CustomerAccount[]> {
     return this.usersRepository.findCustomers(filter);
   }

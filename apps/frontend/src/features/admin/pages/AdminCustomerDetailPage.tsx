@@ -115,6 +115,18 @@ export function AdminCustomerDetailPage() {
                     </dd>
                   </div>
                   <div>
+                    <dt className="muted">{tr('Role')}</dt>
+                    <dd>
+                      <wa-tag
+                        variant={customer.role === 'ADMIN' ? 'brand' : 'neutral'}
+                        size="s"
+                        pill
+                      >
+                        {tr(customer.role)}
+                      </wa-tag>
+                    </dd>
+                  </div>
+                  <div>
                     <dt className="muted">{tr('Account type')}</dt>
                     <dd>
                       {tr(

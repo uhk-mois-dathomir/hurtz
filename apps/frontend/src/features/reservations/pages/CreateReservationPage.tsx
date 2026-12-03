@@ -123,7 +123,7 @@ export function CreateReservationPage() {
   });
 
   const readinessQuery = useDriverReadiness(
-    quoteMutation.data !== undefined && userQuery.data?.role === 'CUSTOMER'
+    quoteMutation.data !== undefined && userQuery.data !== undefined
       ? quoteMutation.data
       : undefined,
   );
@@ -167,7 +167,6 @@ export function CreateReservationPage() {
     return <BookingConfirmation reservation={reservation} returnBranch={returnBranch} />;
   }
 
-  const isCustomer = userQuery.data?.role === 'CUSTOMER';
   const confirmButton = (isDriverReady: boolean, currentQuote: ReservationQuote) => (
     <div className="wa-stack wa-gap-s">
       <p className="muted">
@@ -203,11 +202,7 @@ export function CreateReservationPage() {
     </div>
   );
   const currentStep =
-    quote === undefined
-      ? 2
-      : isSignedIn && (!isCustomer || readinessQuery.data?.isReady === true)
-        ? 4
-        : 3;
+    quote === undefined ? 2 : isSignedIn && readinessQuery.data?.isReady === true ? 4 : 3;
 
   return (
     <div className="wa-stack wa-gap-l">
@@ -285,12 +280,12 @@ export function CreateReservationPage() {
                 <wa-icon name="calculator"></wa-icon>
                 <span>{tr(quoteMutation.isPending ? 'Checking price…' : 'Show price')}</span>
               </button>
-            ) : isCustomer ? (
+            ) : isSignedIn ? (
               <DriverCheck readinessQuery={readinessQuery} returnTo={signInRedirect}>
                 {(isDriverReady) => confirmButton(isDriverReady, quote)}
               </DriverCheck>
             ) : (
-              confirmButton(isSignedIn, quote)
+              confirmButton(false, quote)
             )}
           </form>
         </wa-card>

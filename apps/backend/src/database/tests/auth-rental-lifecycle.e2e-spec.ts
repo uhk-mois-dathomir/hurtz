@@ -285,7 +285,8 @@ describe('authenticated rental lifecycle e2e', () => {
       (await request(`${path}/after-hours-return`, { method: 'POST', body: {} })).response.status,
       401,
     );
-    assert.equal((await post(fixture.admin)).response.status, 403);
+    // Admin cannot report after-hours return on another customer's reservation (ownership check).
+    assert.equal((await post(fixture.admin)).response.status, 404);
     const other = await register('other-dropoff@example.com', 'Other Driver');
     assert.equal((await post(other)).response.status, 404);
     assert.equal((await request(`${path}/return-branch`, { cookie: other })).response.status, 404);
@@ -2254,5 +2255,181 @@ describe('authenticated rental lifecycle e2e', () => {
     });
     assert.equal(readinessAfter.response.status, 200);
     assert.equal(getObject(readinessAfter.body).canPickup, true);
+  });
+
+  it('allows an administrator to act as a customer while preserving role separation and licence checks', async () => {
+    const fixture = await createRentalFixture();
+
+    // Create a second administrator account to test admin-books-for-other-admin as well.
+    const secondAdminReg = await request('/auth/register', {
+      method: 'POST',
+      body: {
+        fullName: 'Second Admin',
+        email: 'second-admin@example.com',
+        password: 'password1234',
+      },
+    });
+    assert.equal(secondAdminReg.response.status, 201);
+    await dataSource
+      .getRepository(User)
+      .update({ email: 'second-admin@example.com' }, { role: UserRole.ADMIN });
+    const secondAdminId = getObject(secondAdminReg.body).id;
+    assert.ok(typeof secondAdminId === 'string');
+
+    // Admin appears in customer directory with role ADMIN.
+    const directory = await request('/admin/customers?query=rental-admin', {
+      cookie: fixture.admin,
+    });
+    assert.equal(directory.response.status, 200);
+    const adminEntry = getObject(getArray(directory.body)[0]);
+    const adminUserId = adminEntry.userId;
+    assert.ok(typeof adminUserId === 'string');
+    assert.equal(adminEntry.role, UserRole.ADMIN);
+
+    const detail = await request(`/admin/customers/${adminUserId}`, { cookie: fixture.admin });
+    assert.equal(detail.response.status, 200);
+    assert.equal(getObject(detail.body).role, UserRole.ADMIN);
+
+    // Admin views and updates own driver profile via /customers/me.
+    const initialProfile = await request('/customers/me', { cookie: fixture.admin });
+    assert.equal(initialProfile.response.status, 200);
+
+    const updatedWithoutB = await request('/customers/me', {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: {
+        phone: '+420 777 444 555',
+        dateOfBirth: '1988-05-20',
+        driverLicenseNumber: 'AD001122',
+        driverLicenseValidUntil: '2032-12-31',
+        driverLicenseCategories: ['A'],
+      },
+    });
+    assert.equal(updatedWithoutB.response.status, 200);
+
+    const readinessNoB = await request('/customers/me/driver-readiness', {
+      cookie: fixture.admin,
+    });
+    assert.equal(readinessNoB.response.status, 200);
+    assert.equal(getObject(readinessNoB.body).isReady, false);
+
+    // Admin creates a reservation for themselves via customer endpoint POST /reservations.
+    const startAt = new Date(Date.now() + 14 * 86400000).toISOString();
+    const endAt = new Date(Date.now() + 16 * 86400000).toISOString();
+    const selfQuote = await request('/reservations/quote', {
+      method: 'POST',
+      body: { vehicleId: fixture.vehicleId, startAt, endAt },
+    });
+    assert.equal(selfQuote.response.status, 200);
+    const selfBooking = await request('/reservations', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        vehicleId: fixture.vehicleId,
+        startAt,
+        endAt,
+        quoteFingerprint: getObject(selfQuote.body).fingerprint,
+      },
+    });
+    assert.equal(selfBooking.response.status, 201);
+    const selfBookingId = getObject(selfBooking.body).id;
+    assert.ok(typeof selfBookingId === 'string');
+
+    // Admin can view own reservation via /reservations/:id, but NOT a customer's reservation via /reservations/:id.
+    assert.equal(
+      (await request(`/reservations/${selfBookingId}`, { cookie: fixture.admin })).response.status,
+      200,
+    );
+    assert.equal(
+      (await request(`/reservations/${fixture.reservationId}`, { cookie: fixture.admin })).response
+        .status,
+      404,
+    );
+
+    // Admin can pay their own reservation via card gateway, change dates, and cancel it.
+    const selfStatement = await request(`/payments/reservations/${selfBookingId}/statement`, {
+      cookie: fixture.admin,
+    });
+    assert.equal(selfStatement.response.status, 200);
+    const remaining = getObject(selfStatement.body).remainingAmount;
+    const paid = await request('/payments/card', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { reservationId: selfBookingId, amount: remaining },
+    });
+    assert.equal(paid.response.status, 201);
+
+    const newEndAt = new Date(Date.now() + 17 * 86400000).toISOString();
+    const changeQuote = await request(`/reservations/${selfBookingId}/change-quote`, {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: { startAt, endAt: newEndAt },
+    });
+    assert.equal(changeQuote.response.status, 200);
+    const changed = await request(`/reservations/${selfBookingId}/change`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: {
+        startAt,
+        endAt: newEndAt,
+        quoteFingerprint: getObject(changeQuote.body).fingerprint,
+        quotedTotalPriceCents: getObject(changeQuote.body).totalPriceCents,
+        quotedCurrency: getObject(changeQuote.body).currency,
+      },
+    });
+    assert.equal(changed.response.status, 200);
+
+    // Move start into pickup window and verify pickup is REJECTED without category B licence!
+    await request(`/reservations/admin/${fixture.reservationId}/cancel`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { reason: 'Free vehicle for admin pickup test' },
+    });
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 60000),
+      selfBookingId,
+    ]);
+    const pickupWithoutB = await request(`/reservations/admin/${selfBookingId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { odometerKm: 12000, documentsVerified: true },
+    });
+    assert.equal(pickupWithoutB.response.status, 409);
+
+    // Restore future start so admin can cancel via customer endpoint.
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() + 14 * 86400000),
+      selfBookingId,
+    ]);
+    const cancelledSelf = await request(`/reservations/${selfBookingId}/cancel`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { reason: 'Admin cancelled own booking' },
+    });
+    assert.equal(cancelledSelf.response.status, 200);
+
+    // Admin creates a reservation for another admin via /reservations/admin.
+    const otherQuote = await request('/reservations/quote', {
+      method: 'POST',
+      body: { vehicleId: fixture.vehicleId, startAt, endAt },
+    });
+    const otherBooking = await request('/reservations/admin', {
+      method: 'POST',
+      cookie: fixture.admin,
+      body: {
+        customerUserId: secondAdminId,
+        vehicleId: fixture.vehicleId,
+        startAt,
+        endAt,
+        quoteFingerprint: getObject(otherQuote.body).fingerprint,
+      },
+    });
+    assert.equal(otherBooking.response.status, 201);
+
+    // Regular customer is still rejected from admin endpoints.
+    assert.equal(
+      (await request('/admin/customers', { cookie: fixture.customer })).response.status,
+      403,
+    );
   });
 });

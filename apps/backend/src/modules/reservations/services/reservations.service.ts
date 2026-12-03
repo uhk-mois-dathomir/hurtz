@@ -15,7 +15,6 @@ import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-l
 import { getBusinessTimeZone, getLocalDayBounds } from '../../../common/time/time-zone';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
-import { UserRole } from '../../auth/entities/user.entity';
 import { AuthService } from '../../auth/services/auth.service';
 import { PublicVehicleListItemResponseDto } from '../../vehicles/dto/public-vehicle-list-item.dto';
 import {
@@ -288,7 +287,7 @@ export class ReservationsService {
     source: AuditSource = AuditSource.REST,
   ): Promise<ReservationResponseDto> {
     const customer = await this.authService.findActiveUser(input.customerUserId);
-    if (customer === null || customer.role !== UserRole.CUSTOMER) {
+    if (customer === null) {
       throw new NotFoundException({ message: 'Customer not found', code: 'CUSTOMER_NOT_FOUND' });
     }
     return this.create(

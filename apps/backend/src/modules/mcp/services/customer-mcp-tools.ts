@@ -10,6 +10,7 @@ import {
 } from '../../../common/dto/pagination';
 import { MAX_MONEY_AMOUNT } from '../../../common/validation/money';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
+import { UserRole } from '../../auth/entities/user.entity';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
 import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
@@ -190,6 +191,14 @@ export class CustomerMcpTools {
       { instructions: CUSTOMER_INSTRUCTIONS },
     );
 
+    this.registerTools(server, callTool);
+    return server;
+  }
+
+  registerTools(
+    server: McpServer,
+    callTool: (name: string, input: unknown) => Promise<CallToolResult>,
+  ): void {
     for (const tool of this.tools.values()) {
       server.registerTool(
         tool.name,
@@ -201,7 +210,6 @@ export class CustomerMcpTools {
         (input) => callTool(tool.name, input),
       );
     }
-    return server;
   }
 
   private async getMyProfile(user: AuthenticatedUser): Promise<McpExecutionResult> {
@@ -405,8 +413,12 @@ export class CustomerMcpTools {
           'Read the billing statement for your own reservation: booked and current price, paid and refunded amounts, remaining balance or overpayment and payment status. Amounts are in major currency units. Does not collect payments or issue refunds.',
         inputSchema: reservationIdInput,
         annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
-        run: async ({ reservationId }, user) =>
-          jsonResult('statement', await this.paymentsService.statement(reservationId, user)),
+        run: async ({ reservationId }, user) => {
+          if (user.role === UserRole.ADMIN) {
+            await this.reservationsService.getByCustomerId(reservationId, user.id);
+          }
+          return jsonResult('statement', await this.paymentsService.statement(reservationId, user));
+        },
       }),
       defineCustomerTool({
         name: 'list_reservation_payments',
@@ -414,11 +426,15 @@ export class CustomerMcpTools {
           'Read payment and refund records for your own reservation, including status, method, amount and currency in major units. Does not initiate payment; Hurtz currently has no online payment-link provider.',
         inputSchema: reservationPaymentsInput,
         annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
-        run: async ({ reservationId, page, limit, includeTotal }, user) =>
-          jsonResult(
+        run: async ({ reservationId, page, limit, includeTotal }, user) => {
+          if (user.role === UserRole.ADMIN) {
+            await this.reservationsService.getByCustomerId(reservationId, user.id);
+          }
+          return jsonResult(
             'payments',
             await this.paymentsService.list(reservationId, user, page, limit, includeTotal),
-          ),
+          );
+        },
       }),
       defineCustomerTool({
         name: 'get_rental_instructions',

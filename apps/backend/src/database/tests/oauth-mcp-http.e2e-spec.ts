@@ -895,7 +895,9 @@ describe('real HTTP OAuth and MCP endpoints', () => {
         .tools.map((tool) => tool.name);
     const adminTools = await toolNames(adminToken);
     assert.ok(adminTools.includes('admin_set_vehicle_images'));
-    assert.ok(adminTools.every((name) => name.startsWith('admin_')));
+    assert.ok(adminTools.includes('get_my_profile'));
+    assert.ok(adminTools.includes('update_my_profile'));
+    assert.ok(adminTools.includes('create_reservation'));
     assert.ok((await toolNames(customerToken)).every((name) => !name.startsWith('admin_')));
 
     const call = async (token: string, name: string, args: Record<string, unknown>) =>
@@ -1052,5 +1054,63 @@ describe('real HTTP OAuth and MCP endpoints', () => {
       ['cancel_reservation', AuditSource.MCP],
       ['create_reservation', AuditSource.MCP],
     ]);
+
+    // Admin acting as customer over MCP: directory lists admin, profile updates work,
+    // admin can book for themselves, and customer tools still reject foreign bookings.
+    const adminList = z
+      .object({
+        items: z.array(z.object({ userId: z.uuid(), email: z.string(), role: z.string() })),
+      })
+      .parse(
+        (await call(adminToken, 'admin_list_customers', { query: adminEmail })).structuredContent
+          ?.customers,
+      );
+    const adminRecord = adminList.items.find((item) => item.email === adminEmail);
+    assert.ok(adminRecord !== undefined);
+    assert.equal(adminRecord.role, UserRole.ADMIN);
+
+    const selfUpdated = await call(adminToken, 'update_my_profile', {
+      phone: '+420 777 111 000',
+      dateOfBirth: '1989-07-15',
+      driverLicenseNumber: 'AD123456',
+      driverLicenseValidUntil: '2033-12-31',
+      driverLicenseCategories: ['B'],
+    });
+    assert.notEqual(selfUpdated.isError, true);
+
+    const adminReadiness = z.object({ isReady: z.boolean() }).parse(
+      (
+        await call(adminToken, 'admin_get_customer_driver_readiness', {
+          userId: adminRecord.userId,
+          startAt,
+          endAt,
+        })
+      ).structuredContent?.readiness,
+    );
+    assert.equal(adminReadiness.isReady, true);
+
+    const adminSelfBooking = z.object({ id: z.uuid() }).parse(
+      (
+        await call(adminToken, 'admin_create_reservation', {
+          customerUserId: adminRecord.userId,
+          vehicleId: chosenVehicleId,
+          startAt,
+          endAt,
+          quoteFingerprint: quote.fingerprint,
+          quotedTotalPriceCents: quote.totalPriceCents,
+          quotedCurrency: quote.currency,
+        })
+      ).structuredContent?.reservation,
+    );
+    assert.notEqual(
+      (await call(adminToken, 'get_reservation_statement', { reservationId: adminSelfBooking.id }))
+        .isError,
+      true,
+    );
+    // Customer billing tool must reject another user's reservation even for an admin.
+    assert.equal(
+      (await call(adminToken, 'get_reservation_statement', { reservationId: booking.id })).isError,
+      true,
+    );
   });
 });

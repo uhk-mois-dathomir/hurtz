@@ -133,6 +133,13 @@ export function CustomerPicker({ onSelect }: CustomerPickerProps) {
                       <div className="wa-cluster wa-gap-xs wa-align-items-center">
                         <strong>{customer.fullName}</strong>
                         <wa-tag
+                          variant={customer.role === 'ADMIN' ? 'brand' : 'neutral'}
+                          size="s"
+                          pill
+                        >
+                          {tr(customer.role)}
+                        </wa-tag>
+                        <wa-tag
                           variant={customer.accountStatus === 'ENABLED' ? 'neutral' : 'brand'}
                           size="s"
                           pill
