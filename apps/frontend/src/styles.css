@@ -1662,3 +1662,25 @@ button,
 }
 
 /* #endregion */
+
+/* Read-only customer hand-over report. */
+.handover-report-checklist {
+  display: grid;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.handover-report-checklist wa-icon[name='circle-check'] {
+  color: var(--wa-color-success-on-quiet);
+}
+
+.handover-report-checklist wa-icon[name='circle-xmark'] {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.handover-report-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

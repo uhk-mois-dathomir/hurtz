@@ -984,4 +984,47 @@ export const csText: Readonly<Record<string, string>> = {
     'označte jako nevyzvednutou nebo zrušte a vytvořte novou rezervaci',
   'Pick-up is only possible on the scheduled start day during branch opening hours if the car is free and the driver profile is complete. For another day, reschedule the reservation first.':
     'Předání je možné pouze v den plánovaného začátku pronájmu v otevírací době pobočky, pokud je vozidlo volné a profil řidiče je kompletní. Pro jiný den nejprve změňte termín rezervace.',
+  'Customer hand-over reports': 'Předávací protokoly zákazníka',
+  'Loading hand-over reports…': 'Načítání předávacích protokolů…',
+  'The customer has not sent a hand-over report.':
+    'Zákazník zatím žádný předávací protokol neodeslal.',
+  'Pay by card through Stripe (test mode)': 'Zaplatit kartou přes Stripe (testovací režim)',
+  'Stripe (test mode)': 'Stripe (testovací režim)',
+  'A refund of this payment is sent back to the card through Stripe.':
+    'Vratka této platby se odešle zpět na kartu přes Stripe.',
+  'Stripe payment gateway in test mode · pay with test card 4242 4242 4242 4242, no real money is charged':
+    'Platební brána Stripe v testovacím režimu · plaťte testovací kartou 4242 4242 4242 4242, žádné skutečné peníze se nestrhávají',
+  'Redirecting to the payment gateway…': 'Přesměrování na platební bránu…',
+  'Payment received. Thank you, your reservation is paid.':
+    'Platba byla přijata. Děkujeme, rezervace je uhrazena.',
+  'The payment has not been completed yet. Nothing was charged.':
+    'Platba zatím nebyla dokončena. Nic nebylo strženo.',
+  'The payment page expired before the payment was made. Start the payment again.':
+    'Platnost platební stránky vypršela dřív, než byla platba provedena. Zahajte platbu znovu.',
+  'The balance changed while you were paying, so the payment was sent back to your card. Check the updated amount below.':
+    'Během placení se změnila dlužná částka, proto byla platba vrácena zpět na kartu. Zkontrolujte níže aktuální částku.',
+  'The card payment was cancelled. Nothing was charged.':
+    'Platba kartou byla zrušena. Nic nebylo strženo.',
+  'Verifying the payment with the gateway…': 'Ověřování platby u platební brány…',
+  Dismiss: 'Zavřít',
+  'Send this hand-over report?': 'Odeslat tento předávací protokol?',
+  'The report is stored with your reservation and cannot be changed afterwards.':
+    'Protokol se uloží k rezervaci a později ho už nelze změnit.',
+  'Send report': 'Odeslat protokol',
+  'Fuel or charge level': 'Stav paliva nebo nabití',
+  'The reading differs from the staff record': 'Údaj se liší od záznamu obsluhy',
+  'Problem reported': 'Nahlášen problém',
+  'Vehicle hand-over reports': 'Předávací protokoly vozidla',
+  'No hand-over report was sent for this rental.':
+    'K tomuto pronájmu nebyl odeslán žádný předávací protokol.',
+  'Customer report at pick-up': 'Protokol zákazníka při převzetí vozidla',
+  'Customer report at return': 'Protokol zákazníka při vrácení vozidla',
+  'Report the car at pick-up': 'Protokol o převzetí vozidla',
+  'Report the car at return': 'Protokol o vrácení vozidla',
+  'Walk around the car before you drive off and record what you see. Your report is kept with the reservation.':
+    'Před odjezdem si vůz obejděte a zapište, co vidíte. Protokol zůstane uložený u rezervace.',
+  'Record the condition and the readings when you give the car back. Your report is kept with the reservation.':
+    'Při vracení vozu zapište jeho stav a údaje z přístrojů. Protokol zůstane uložený u rezervace.',
+  'Send pick-up report': 'Odeslat protokol o převzetí',
+  'Send return report': 'Odeslat protokol o vrácení',
 };

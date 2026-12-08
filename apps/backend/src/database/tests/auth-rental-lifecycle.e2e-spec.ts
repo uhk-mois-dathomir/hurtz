@@ -2432,4 +2432,101 @@ describe('authenticated rental lifecycle e2e', () => {
       403,
     );
   });
+
+  it('keeps one customer hand-over report per stage beside the staff record', async () => {
+    const fixture = await createRentalFixture();
+    const path = `/reservations/${fixture.reservationId}/handover-reports`;
+    const report = {
+      stage: 'PICKUP',
+      odometerKm: 105,
+      fuelPercent: 90,
+      checklist: ['INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS'],
+      conditionNotes: '  Scratch on the left rear door  ',
+    };
+    const send = (body: unknown, cookie = fixture.customer) =>
+      request(path, { method: 'POST', cookie, body });
+
+    const beforePickup = await send(report);
+    assert.equal(beforePickup.response.status, 409);
+    assert.equal(getObject(beforePickup.body).code, 'HANDOVER_REPORT_REQUIRES_PICKUP');
+    assert.deepEqual(
+      getObject((await request(path, { cookie: fixture.customer })).body).openStages,
+      [],
+    );
+
+    await dataSource.query('UPDATE reservations SET "startAt" = $1 WHERE id = $2', [
+      new Date(Date.now() - 1000),
+      fixture.reservationId,
+    ]);
+    const pickup = await request(`/reservations/admin/${fixture.reservationId}/pickup`, {
+      method: 'PATCH',
+      cookie: fixture.admin,
+      body: { documentsVerified: true, odometerKm: 100 },
+    });
+    assert.equal(pickup.response.status, 200);
+
+    const undescribed = await send({ ...report, conditionNotes: undefined });
+    assert.equal(undescribed.response.status, 400);
+    assert.equal(getObject(undescribed.body).code, 'HANDOVER_REPORT_NOTES_REQUIRED');
+    assert.equal((await send({ ...report, checklist: ['UNKNOWN'] })).response.status, 400);
+
+    const other = await register('other-reporter@example.com', 'Other Reporter');
+    assert.equal((await send(report, other)).response.status, 404);
+    assert.equal((await request(path, { cookie: other })).response.status, 404);
+
+    const [first, second] = await Promise.all([send(report), send(report)]);
+    assert.deepEqual([first.response.status, second.response.status].sort(), [201, 409]);
+    const created = getObject((first.response.status === 201 ? first : second).body);
+    assert.equal(created.conditionNotes, 'Scratch on the left rear door');
+    assert.equal(created.odometerKm, 105);
+
+    const mine = getObject((await request(path, { cookie: fixture.customer })).body);
+    assert.equal((mine.reports as unknown[]).length, 1);
+    assert.deepEqual(mine.openStages, ['RETURN']);
+
+    const returned = await send({ stage: 'RETURN', odometerKm: 480, checklist: [] });
+    assert.equal(returned.response.status, 400);
+    const returnReport = await send({
+      stage: 'RETURN',
+      odometerKm: 480,
+      checklist: ['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK'],
+      conditionNotes: 'Second key left in the glove box',
+    });
+    assert.equal(returnReport.response.status, 201);
+
+    // The report is evidence only: the rental stays open and the fleet reading is untouched.
+    const reservation = await dataSource
+      .getRepository(Reservation)
+      .findOneByOrFail({ id: fixture.reservationId });
+    assert.equal(reservation.status, 'CONFIRMED');
+    assert.equal(reservation.returnAt, null);
+    const vehicle = await dataSource.getRepository(Vehicle).findOneByOrFail({
+      id: fixture.vehicleId,
+    });
+    assert.equal(vehicle.odometerKm, 100);
+
+    const staffView = await request(
+      `/reservations/admin/${fixture.reservationId}/handover-reports`,
+      { cookie: fixture.admin },
+    );
+    assert.equal(staffView.response.status, 200);
+    assert.deepEqual(
+      (getObject(staffView.body).reports as { stage: string }[]).map((entry) => entry.stage),
+      ['PICKUP', 'RETURN'],
+    );
+    assert.equal(
+      (
+        await request(`/reservations/admin/${fixture.reservationId}/handover-reports`, {
+          cookie: fixture.customer,
+        })
+      ).response.status,
+      403,
+    );
+    assert.equal(
+      await dataSource
+        .getRepository(AuditLog)
+        .countBy({ action: 'submit_handover_report', entityId: fixture.reservationId }),
+      2,
+    );
+  });
 });

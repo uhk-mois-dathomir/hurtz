@@ -1,5 +1,6 @@
 import { AfterHoursReturnsService } from '../services/after-hours-returns.service';
 import { PaymentsController } from '../../payments/controllers/payments.controller';
+import { CardCheckoutService } from '../../payments/services/card-checkout.service';
 import { PaymentsService } from '../../payments/services/payments.service';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -17,6 +18,7 @@ import { FleetService } from '../../fleet/services/fleet.service';
 import { VehiclesController } from '../../vehicles/controllers/vehicles.controller';
 import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { ReservationsController } from '../controllers/reservations.controller';
+import { HandoverReportsService } from '../services/handover-reports.service';
 import { RentalLifecycleService } from '../services/rental-lifecycle.service';
 import { ReservationChangeService } from '../services/reservation-change.service';
 import { ReservationQuoteService } from '../services/reservation-quote.service';
@@ -35,7 +37,9 @@ describe('OpenAPI pagination contracts', () => {
       ],
       providers: [
         { provide: AfterHoursReturnsService, useValue: {} },
+        { provide: HandoverReportsService, useValue: {} },
         { provide: PaymentsService, useValue: {} },
+        { provide: CardCheckoutService, useValue: {} },
         { provide: VehiclesService, useValue: {} },
         { provide: FleetService, useValue: {} },
         { provide: FleetCalendarService, useValue: {} },

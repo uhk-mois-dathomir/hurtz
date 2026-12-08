@@ -20,6 +20,11 @@ export enum PaymentMethod {
   CARD = 'CARD',
 }
 
+/** External gateway that actually moved the money; null for payments staff confirm by hand. */
+export enum PaymentProvider {
+  STRIPE = 'STRIPE',
+}
+
 @Entity({ name: 'payments' })
 @Index('idx_payments_reservation_created', ['reservationId', 'createdAt'])
 @Index('idx_payments_original', ['originalPaymentId'])
@@ -38,7 +43,13 @@ export enum PaymentMethod {
   'chk_payment_not_self_refund',
   '(("originalPaymentId" IS NULL) OR ("originalPaymentId" <> id))',
 )
+@Check('chk_payment_provider', `"provider" IS NULL OR "provider" IN ('STRIPE')`)
+@Check(
+  'chk_payment_provider_reference',
+  `("provider" IS NULL) = ("providerReference" IS NULL) AND ("provider" IS NULL OR "method" = 'CARD')`,
+)
 @Index('idx_payments_recorder', { synchronize: false })
+@Index('uq_payments_provider_reference', { synchronize: false })
 export class Payment {
   /** Append-only correction loaded by the payments repository, never a mutable payment column. */
   voidRecord?: PaymentVoid | null;
@@ -78,6 +89,13 @@ export class Payment {
 
   @Column({ type: 'timestamptz', nullable: true })
   paidAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  provider!: PaymentProvider | null;
+
+  /** The gateway's own identifier (payment intent or refund); unique, so a replay records nothing. */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  providerReference!: string | null;
 
   @ForeignKey('users', 'id', {
     name: 'payments_recordedBy_fkey',

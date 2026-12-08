@@ -84,4 +84,21 @@ describe('database and proxy configuration', () => {
       assert.equal(environmentSchema.safeParse({ TRUST_PROXY_ADDRESSES: value }).success, false);
     }
   });
+
+  it('accepts only Stripe test-mode credentials', () => {
+    const parsed = environmentSchema.parse({
+      STRIPE_SECRET_KEY: 'sk_test_51Abc',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc123',
+    });
+    assert.equal(parsed.STRIPE_SECRET_KEY, 'sk_test_51Abc');
+    assert.equal(parsed.STRIPE_API_BASE_URL, 'https://api.stripe.com');
+    assert.equal(environmentSchema.parse({}).STRIPE_SECRET_KEY, undefined);
+    for (const input of [
+      { STRIPE_SECRET_KEY: 'sk_live_51Abc' },
+      { STRIPE_SECRET_KEY: 'pk_test_51Abc' },
+      { STRIPE_WEBHOOK_SECRET: 'whsec_abc123' },
+      { STRIPE_SECRET_KEY: 'sk_test_51Abc', STRIPE_WEBHOOK_SECRET: 'secret' },
+    ])
+      assert.equal(environmentSchema.safeParse(input).success, false);
+  });
 });

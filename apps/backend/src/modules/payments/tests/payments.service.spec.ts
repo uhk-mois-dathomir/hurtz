@@ -13,8 +13,15 @@ import {
   isRentDue,
 } from '../../reservations/domain/reservation-balance';
 import { ReservationsService } from '../../reservations/services/reservations.service';
+import { StripeCheckoutService } from '../../../integrations/stripe/services/stripe-checkout.service';
 import { UserRole } from '../../auth/entities/user.entity';
-import { Payment, PaymentKind, PaymentStatus, PaymentMethod } from '../entities/payment.entity';
+import {
+  Payment,
+  PaymentKind,
+  PaymentMethod,
+  PaymentProvider,
+  PaymentStatus,
+} from '../entities/payment.entity';
 import { PaymentsRepository } from '../repositories/payments.repository';
 import { PaymentsService } from '../services/payments.service';
 
@@ -24,6 +31,27 @@ interface FixtureOptions {
   readonly endAt?: Date;
   readonly customerUserId?: string;
   readonly ledger?: { paidCents: number; refundedCents: number };
+  readonly isStripeEnabled?: boolean;
+}
+
+interface GatewayRefundCall {
+  readonly paymentIntentId: string;
+  readonly amountCents: number;
+  readonly idempotencyKey: string;
+}
+
+interface Fixture {
+  readonly service: PaymentsService;
+  readonly payment: Payment;
+  readonly inserted: Payment[];
+  readonly gatewayRefunds: GatewayRefundCall[];
+}
+
+const ADMIN = { id: 'admin', role: UserRole.ADMIN, email: 'admin@example.com', fullName: 'Admin' };
+
+function hasCode(code: string): (error: unknown) => boolean {
+  return (error) =>
+    error instanceof ConflictException && (error.getResponse() as { code?: string }).code === code;
 }
 
 const CUSTOMER = {
@@ -33,15 +61,15 @@ const CUSTOMER = {
   fullName: 'Customer',
 };
 
-async function fixture(
-  options: FixtureOptions = {},
-): Promise<{ service: PaymentsService; payment: Payment; inserted: Payment[] }> {
+async function fixture(options: FixtureOptions = {}): Promise<Fixture> {
   const inserted: Payment[] = [];
+  const gatewayRefunds: GatewayRefundCall[] = [];
   const status = options.status ?? ReservationStatus.CONFIRMED;
   const pickupAt = options.pickupAt ?? null;
   const endAt = options.endAt ?? new Date(Date.now() + 86_400_000);
   const context = {
     id: 'booking',
+    reservationNumber: 'HZ-1',
     customerUserId: options.customerUserId ?? CUSTOMER.id,
     status,
     pickupAt,
@@ -63,6 +91,8 @@ async function fixture(
     originalPaymentId: null,
     paidAt: new Date(),
     recordedBy: 'admin',
+    provider: null,
+    providerReference: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   });
@@ -97,6 +127,8 @@ async function fixture(
         useValue: {
           findById: async () => payment,
           findForUpdate: async () => payment,
+          findByProviderReference: async (_provider: PaymentProvider, reference: string) =>
+            inserted.find((candidate) => candidate.providerReference === reference) ?? null,
           save: async (value: Payment) => value,
           refundedAmount: async () => 0.1,
           insertVoid: async (refundPaymentId: string, recordedBy: string) => ({
@@ -119,9 +151,23 @@ async function fixture(
       },
       { provide: AuditService, useValue: { record: async () => undefined } },
       { provide: UserWriteRateLimiter, useValue: { assertAllowed: async () => undefined } },
+      {
+        provide: StripeCheckoutService,
+        useValue: {
+          isEnabled: () => options.isStripeEnabled ?? false,
+          refundPayment: async (
+            paymentIntentId: string,
+            amountCents: number,
+            idempotencyKey: string,
+          ) => {
+            gatewayRefunds.push({ paymentIntentId, amountCents, idempotencyKey });
+            return `re_${gatewayRefunds.length}`;
+          },
+        },
+      },
     ],
   }).compile();
-  return { service: module.get(PaymentsService), payment, inserted };
+  return { service: module.get(PaymentsService), payment, inserted, gatewayRefunds };
 }
 describe('PaymentsService', () => {
   it('records an idempotent correction without mutating the paid refund', async () => {
@@ -322,5 +368,116 @@ describe('PaymentsService', () => {
     assert.equal(statement.canCollectPayment, false);
     assert.equal(statement.paymentStatus, 'NOTHING_DUE');
     assert.equal(statement.amountDue, 0);
+  });
+  it('refuses the simulated card once the real gateway is configured', async () => {
+    const { service, inserted } = await fixture({ isStripeEnabled: true });
+    for (const user of [CUSTOMER, ADMIN]) {
+      await assert.rejects(
+        service.recordCardPayment({ reservationId: 'booking', amount: 0.9 }, user),
+        hasCode('CARD_SIMULATION_DISABLED'),
+      );
+    }
+    assert.equal(inserted.length, 0);
+  });
+  it('lets a customer start a card checkout only for the exact remaining balance', async () => {
+    const { service } = await fixture({ isStripeEnabled: true });
+    const accepted = await service.assertCardPaymentCollectable(
+      { reservationId: 'booking', amount: 0.9 },
+      CUSTOMER,
+    );
+    assert.equal(accepted.amountCents, 90);
+    assert.equal(accepted.reservationNumber, 'HZ-1');
+    await assert.rejects(
+      service.assertCardPaymentCollectable({ reservationId: 'booking', amount: 0.5 }, CUSTOMER),
+      hasCode('PAYMENT_AMOUNT_CHANGED'),
+    );
+    // Staff may take a partial amount, but never more than is still owed.
+    await service.assertCardPaymentCollectable({ reservationId: 'booking', amount: 0.5 }, ADMIN);
+    await assert.rejects(
+      service.assertCardPaymentCollectable({ reservationId: 'booking', amount: 0.91 }, ADMIN),
+      hasCode('PAYMENT_EXCEEDS_REMAINING'),
+    );
+  });
+  it('books a gateway payment once however often its confirmation is replayed', async () => {
+    const { service, inserted } = await fixture({ isStripeEnabled: true });
+    const collected = {
+      reservationId: 'booking',
+      amountCents: 90,
+      currency: 'CZK',
+      provider: PaymentProvider.STRIPE,
+      providerReference: 'pi_1',
+      actorUserId: CUSTOMER.id,
+    };
+    const first = await service.recordGatewayPayment(collected);
+    const replay = await service.recordGatewayPayment(collected);
+    assert.equal(first.status, 'recorded');
+    assert.equal(replay.status, 'recorded');
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0]?.method, PaymentMethod.CARD);
+    assert.equal(inserted[0]?.status, PaymentStatus.PAID);
+    assert.equal(inserted[0]?.amount, 0.9);
+    assert.equal(inserted[0]?.provider, PaymentProvider.STRIPE);
+    assert.equal(inserted[0]?.providerReference, 'pi_1');
+    assert.equal(inserted[0]?.recordedBy, CUSTOMER.id);
+  });
+  it('rejects collected money that no longer fits the booking', async () => {
+    const collected = {
+      reservationId: 'booking',
+      amountCents: 91,
+      currency: 'CZK',
+      provider: PaymentProvider.STRIPE,
+      providerReference: 'pi_2',
+      actorUserId: CUSTOMER.id,
+    };
+    const overpaying = await fixture({ isStripeEnabled: true });
+    assert.deepEqual(await overpaying.service.recordGatewayPayment(collected), {
+      status: 'rejected',
+    });
+    assert.deepEqual(
+      await overpaying.service.recordGatewayPayment({
+        ...collected,
+        amountCents: 90,
+        currency: 'EUR',
+      }),
+      { status: 'rejected' },
+    );
+    const cancelled = await fixture({
+      isStripeEnabled: true,
+      status: ReservationStatus.CANCELLED,
+    });
+    assert.deepEqual(
+      await cancelled.service.recordGatewayPayment({ ...collected, amountCents: 90 }),
+      { status: 'rejected' },
+    );
+    assert.equal(overpaying.inserted.length + cancelled.inserted.length, 0);
+  });
+  it('sends a refund of a gateway payment back to the card before booking it', async () => {
+    const { service, payment, inserted, gatewayRefunds } = await fixture({
+      isStripeEnabled: true,
+    });
+    payment.provider = PaymentProvider.STRIPE;
+    payment.providerReference = 'pi_original';
+    const refund = await service.refund('original', 0.2, 'admin');
+    assert.deepEqual(gatewayRefunds, [
+      {
+        paymentIntentId: 'pi_original',
+        amountCents: 20,
+        idempotencyKey: 'hurtz-refund-original-10-20',
+      },
+    ]);
+    assert.equal(refund.kind, PaymentKind.REFUND);
+    assert.equal(refund.provider, PaymentProvider.STRIPE);
+    assert.equal(inserted[0]?.providerReference, 're_1');
+    // A refund that does not fit never reaches the gateway.
+    await assert.rejects(service.refund('original', 0.21, 'admin'), ConflictException);
+    assert.equal(gatewayRefunds.length, 1);
+  });
+  it('never voids a refund the gateway already sent to the card', async () => {
+    const { service, payment } = await fixture({ isStripeEnabled: true });
+    payment.kind = PaymentKind.REFUND;
+    payment.originalPaymentId = 'rental-original';
+    payment.provider = PaymentProvider.STRIPE;
+    payment.providerReference = 're_9';
+    await assert.rejects(service.voidRefund(payment.id, 'admin'), hasCode('REFUND_VOID_GATEWAY'));
   });
 });

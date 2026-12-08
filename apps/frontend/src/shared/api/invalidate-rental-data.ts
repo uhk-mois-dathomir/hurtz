@@ -5,7 +5,7 @@ import { queryKeys } from './query-keys';
 export async function invalidateRentalData(client: QueryClient): Promise<void> {
   await Promise.all(
     Object.values(queryKeys)
-      .filter((key) => !['auth-user', 'weather', 'connected-apps'].includes(key))
+      .filter((key) => !['auth-user', 'weather', 'connected-apps', 'card-gateway'].includes(key))
       .map((key) => client.invalidateQueries({ queryKey: [key] })),
   );
 }

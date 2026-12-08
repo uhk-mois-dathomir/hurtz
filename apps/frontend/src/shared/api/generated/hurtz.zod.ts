@@ -217,6 +217,50 @@ export const AuditControllerListResponse = zod.object({
 })
 
 
+export const PaymentsControllerGetCardGatewayResponse = zod.object({
+  "gateway": zod.enum(['STRIPE', 'SIMULATION'])
+})
+
+
+export const paymentsControllerCreateCheckoutSessionBodyReturnPathMax = 200;
+
+
+export const paymentsControllerCreateCheckoutSessionBodyReturnPathRegExp = new RegExp('^\\/(?!\\/)[A-Za-z0-9\\-._~/]*$');
+export const paymentsControllerCreateCheckoutSessionBodyAmountMin = 0.01;
+export const paymentsControllerCreateCheckoutSessionBodyAmountMax = 99999999.99;
+
+
+
+export const PaymentsControllerCreateCheckoutSessionBody = zod.object({
+  "returnPath": zod.string().max(paymentsControllerCreateCheckoutSessionBodyReturnPathMax).regex(paymentsControllerCreateCheckoutSessionBodyReturnPathRegExp),
+  "reservationId": zod.uuid(),
+  "amount": zod.number().min(paymentsControllerCreateCheckoutSessionBodyAmountMin).max(paymentsControllerCreateCheckoutSessionBodyAmountMax)
+})
+
+export const PaymentsControllerCreateCheckoutSessionResponse = zod.object({
+  "url": zod.url()
+})
+
+
+export const PaymentsControllerConfirmCheckoutSessionResponse = zod.object({
+  "status": zod.enum(['PAID', 'OPEN', 'EXPIRED', 'REFUNDED']),
+  "payment": zod.object({
+  "id": zod.uuid(),
+  "reservationId": zod.uuid(),
+  "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
+  "provider": zod.union([zod.enum(['STRIPE']),zod.null()]),
+  "originalPaymentId": zod.uuid().nullable(),
+  "kind": zod.enum(['RENTAL', 'REFUND']),
+  "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
+  "method": zod.enum(['CASH', 'BANK_TRANSFER', 'CARD']),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "paidAt": zod.iso.datetime({"offset":true}).nullable(),
+  "createdAt": zod.iso.datetime({"offset":true})
+}).nullable()
+})
+
+
 
 
 export const paymentsControllerListResponseTotalMin = 0;
@@ -228,6 +272,7 @@ export const PaymentsControllerListResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
+  "provider": zod.union([zod.enum(['STRIPE']),zod.null()]),
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -282,6 +327,7 @@ export const PaymentsControllerRecordCardPaymentResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
+  "provider": zod.union([zod.enum(['STRIPE']),zod.null()]),
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -308,6 +354,7 @@ export const PaymentsControllerCreateResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
+  "provider": zod.union([zod.enum(['STRIPE']),zod.null()]),
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -327,6 +374,7 @@ export const PaymentsControllerSetStatusResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
+  "provider": zod.union([zod.enum(['STRIPE']),zod.null()]),
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -342,6 +390,7 @@ export const PaymentsControllerVoidRefundResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
+  "provider": zod.union([zod.enum(['STRIPE']),zod.null()]),
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -366,6 +415,7 @@ export const PaymentsControllerRefundResponse = zod.object({
   "id": zod.uuid(),
   "reservationId": zod.uuid(),
   "status": zod.enum(['PENDING', 'PAID', 'FAILED', 'VOIDED']),
+  "provider": zod.union([zod.enum(['STRIPE']),zod.null()]),
   "originalPaymentId": zod.uuid().nullable(),
   "kind": zod.enum(['RENTAL', 'REFUND']),
   "voidedAt": zod.iso.datetime({"offset":true}).nullable(),
@@ -734,6 +784,20 @@ export const ReservationsControllerGetPickupReadinessResponse = zod.object({
   "remainingAmount": zod.number(),
   "currency": zod.string()
 }).describe('Informative payment status; unpaid rent does not block vehicle hand-over.')
+})
+
+
+export const ReservationsControllerGetHandoverReportsForAdminResponse = zod.object({
+  "reports": zod.array(zod.object({
+  "id": zod.uuid(),
+  "stage": zod.enum(['PICKUP', 'RETURN']),
+  "checklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS'])),
+  "fuelPercent": zod.number().nullable(),
+  "conditionNotes": zod.string().nullable(),
+  "odometerKm": zod.number(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "openStages": zod.array(zod.enum(['PICKUP', 'RETURN']))
 })
 
 
@@ -1190,6 +1254,49 @@ export const ReservationsControllerReportAfterHoursReturnResponse = zod.object({
 })
 
 
+export const ReservationsControllerGetHandoverReportsResponse = zod.object({
+  "reports": zod.array(zod.object({
+  "id": zod.uuid(),
+  "stage": zod.enum(['PICKUP', 'RETURN']),
+  "checklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS'])),
+  "fuelPercent": zod.number().nullable(),
+  "conditionNotes": zod.string().nullable(),
+  "odometerKm": zod.number(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})),
+  "openStages": zod.array(zod.enum(['PICKUP', 'RETURN']))
+})
+
+
+export const reservationsControllerSubmitHandoverReportBodyOdometerKmMin = 0;
+export const reservationsControllerSubmitHandoverReportBodyOdometerKmMax = 2147483647;
+
+export const reservationsControllerSubmitHandoverReportBodyFuelPercentMin = 0;
+export const reservationsControllerSubmitHandoverReportBodyFuelPercentMax = 100;
+
+export const reservationsControllerSubmitHandoverReportBodyConditionNotesMax = 2000;
+
+
+
+export const ReservationsControllerSubmitHandoverReportBody = zod.object({
+  "stage": zod.enum(['PICKUP', 'RETURN']),
+  "odometerKm": zod.number().min(reservationsControllerSubmitHandoverReportBodyOdometerKmMin).max(reservationsControllerSubmitHandoverReportBodyOdometerKmMax),
+  "checklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS'])).describe('Inspection items the customer confirms as fine.'),
+  "fuelPercent": zod.number().min(reservationsControllerSubmitHandoverReportBodyFuelPercentMin).max(reservationsControllerSubmitHandoverReportBodyFuelPercentMax).optional(),
+  "conditionNotes": zod.string().max(reservationsControllerSubmitHandoverReportBodyConditionNotesMax).optional()
+})
+
+export const ReservationsControllerSubmitHandoverReportResponse = zod.object({
+  "id": zod.uuid(),
+  "stage": zod.enum(['PICKUP', 'RETURN']),
+  "checklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS'])),
+  "fuelPercent": zod.number().nullable(),
+  "conditionNotes": zod.string().nullable(),
+  "odometerKm": zod.number(),
+  "createdAt": zod.iso.datetime({"offset":true})
+})
+
+
 export const ReservationsControllerQuoteChangeBody = zod.object({
   "startAt": zod.iso.datetime({"offset":true}),
   "endAt": zod.iso.datetime({"offset":true})
@@ -1305,7 +1412,7 @@ export const reservationsControllerPickupForAdminBodyConditionNotesMax = 2000;
 
 export const ReservationsControllerPickupForAdminBody = zod.object({
   "fuelPercent": zod.number().min(reservationsControllerPickupForAdminBodyFuelPercentMin).max(reservationsControllerPickupForAdminBodyFuelPercentMax).optional().describe('Fuel or battery level in percent.'),
-  "inspectionChecklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS']).describe('Inspection items confirmed as fine; recorded in the audit trail.')).optional().describe('Inspection items confirmed as fine; recorded in the audit trail.'),
+  "inspectionChecklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS'])).optional().describe('Inspection items confirmed as fine; recorded in the audit trail.'),
   "odometerKm": zod.number().min(reservationsControllerPickupForAdminBodyOdometerKmMin),
   "documentsVerified": zod.literal(true).describe('Staff confirm they checked the physical driving licence and identity document.'),
   "conditionNotes": zod.string().max(reservationsControllerPickupForAdminBodyConditionNotesMax).optional()
@@ -1374,7 +1481,7 @@ export const reservationsControllerReturnForAdminBodyConditionNotesMax = 2000;
 
 export const ReservationsControllerReturnForAdminBody = zod.object({
   "fuelPercent": zod.number().min(reservationsControllerReturnForAdminBodyFuelPercentMin).max(reservationsControllerReturnForAdminBodyFuelPercentMax).optional().describe('Fuel or battery level in percent.'),
-  "inspectionChecklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS']).describe('Inspection items confirmed as fine; recorded in the audit trail.')).optional().describe('Inspection items confirmed as fine; recorded in the audit trail.'),
+  "inspectionChecklist": zod.array(zod.enum(['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN', 'LIGHTS_AND_TYRES_OK', 'KEYS_AND_DOCUMENTS'])).optional().describe('Inspection items confirmed as fine; recorded in the audit trail.'),
   "odometerKm": zod.number().min(reservationsControllerReturnForAdminBodyOdometerKmMin),
   "conditionNotes": zod.string().max(reservationsControllerReturnForAdminBodyConditionNotesMax).optional()
 })

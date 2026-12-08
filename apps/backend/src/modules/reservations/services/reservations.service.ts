@@ -82,6 +82,7 @@ export type AdminCreateReservationInput = Omit<
 
 export interface ReservationPaymentContext {
   readonly id: string;
+  readonly reservationNumber: string;
   readonly customerUserId: string | null;
   readonly status: ReservationStatus;
   readonly pickupAt: Date | null;
@@ -465,6 +466,7 @@ export class ReservationsService {
     }
     return {
       id: reservation.id,
+      reservationNumber: reservation.reservationNumber,
       customerUserId: reservation.customerUserId,
       status: reservation.status,
       pickupAt: reservation.pickupAt,

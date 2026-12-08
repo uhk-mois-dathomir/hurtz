@@ -26,6 +26,9 @@ vi.mock('../../reservations/api/reservation-admin.api', () => ({
   markNoShow: vi.fn(),
 }));
 vi.mock('../components/ReservationBilling', () => ({ ReservationBilling: () => null }));
+vi.mock('../components/CustomerHandoverReports', () => ({
+  CustomerHandoverReports: () => null,
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();

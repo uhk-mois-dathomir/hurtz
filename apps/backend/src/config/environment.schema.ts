@@ -75,6 +75,17 @@ export const environmentSchema = z
     MCP_PUBLIC_URL: z.url().optional(),
     MCP_OAUTH_ISSUER: z.url().optional(),
     DATA_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    // Only Stripe test-mode keys are accepted, so this deployment can never charge a real card.
+    STRIPE_SECRET_KEY: z
+      .string()
+      .regex(/^(sk|rk)_test_[A-Za-z0-9]+$/, 'STRIPE_SECRET_KEY must be a Stripe test-mode key')
+      .optional(),
+    STRIPE_WEBHOOK_SECRET: z
+      .string()
+      .regex(/^whsec_[A-Za-z0-9+/=_-]+$/, 'STRIPE_WEBHOOK_SECRET must be a Stripe signing secret')
+      .optional(),
+    STRIPE_API_BASE_URL: z.url().default('https://api.stripe.com'),
+    STRIPE_TIMEOUT_MS: z.coerce.number().int().positive().max(30000).default(10000),
   })
   .superRefine((environment, ctx) => {
     if (environment.DB_LOCK_TIMEOUT_MS >= environment.DB_STATEMENT_TIMEOUT_MS) {
@@ -92,6 +103,16 @@ export const environmentSchema = z
         code: 'custom',
         path: ['MCP_PUBLIC_URL'],
         message: 'Configure both MCP_PUBLIC_URL and MCP_OAUTH_ISSUER together',
+      });
+    }
+    if (
+      environment.STRIPE_WEBHOOK_SECRET !== undefined &&
+      environment.STRIPE_SECRET_KEY === undefined
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STRIPE_WEBHOOK_SECRET'],
+        message: 'A Stripe webhook secret requires STRIPE_SECRET_KEY',
       });
     }
     if (environment.MCP_PUBLIC_URL !== undefined && environment.MCP_OAUTH_ISSUER !== undefined) {

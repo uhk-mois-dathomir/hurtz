@@ -7,7 +7,7 @@ import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { useT } from '../../../shared/i18n/translate';
 import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
-import { CardPaymentButton, useReservationStatement } from '../../payments';
+import { CardGatewayNote, CardPaymentButton, useReservationStatement } from '../../payments';
 import { BookingSteps } from './BookingSteps';
 import { ReturnInstructions } from './ReturnInstructions';
 
@@ -98,11 +98,7 @@ export function BookingConfirmation({ reservation, returnBranch }: BookingConfir
                         <span>{tr('Pay later')}</span>
                       </Link>
                     </div>
-                    <small className="muted">
-                      {tr(
-                        'Demo payment gateway HurtzPay · no real money is charged. You can pay later from the reservation detail.',
-                      )}
-                    </small>
+                    <CardGatewayNote suffix="You can pay later from the reservation detail." />
                   </>
                 )}
               </div>

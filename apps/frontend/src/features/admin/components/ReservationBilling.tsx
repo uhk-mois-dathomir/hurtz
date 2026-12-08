@@ -11,6 +11,7 @@ import { formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
 import {
   BillingSummary,
+  CheckoutReturnNotice,
   getReservationPayments,
   setPaymentStatus,
   useReservationStatement,
@@ -58,6 +59,7 @@ export function ReservationBilling({
     <wa-card id={id}>
       <h2 slot="header">{tr('Payments')}</h2>
       <div className="wa-stack wa-gap-m">
+        <CheckoutReturnNotice />
         <QueryPanel
           isPending={statementQuery.isPending}
           error={statementQuery.error}
@@ -106,7 +108,10 @@ export function ReservationBilling({
                     <dl className="spec-grid">
                       <div>
                         <dt>{tr('Method')}</dt>
-                        <dd>{tr(payment.method)}</dd>
+                        <dd>
+                          {tr(payment.method)}
+                          {payment.provider === 'STRIPE' && ` · ${tr('Stripe (test mode)')}`}
+                        </dd>
                       </div>
                       <div>
                         <dt>{tr('Status')}</dt>
@@ -149,11 +154,23 @@ export function ReservationBilling({
                       </div>
                     )}
                     {payment.status === 'PAID' && payment.kind === 'RENTAL' && (
-                      <RefundPaymentForm payment={payment} onRefunded={refresh} />
+                      <>
+                        {payment.provider !== null && (
+                          <small className="muted">
+                            {tr(
+                              'A refund of this payment is sent back to the card through Stripe.',
+                            )}
+                          </small>
+                        )}
+                        <RefundPaymentForm payment={payment} onRefunded={refresh} />
+                      </>
                     )}
-                    {payment.status === 'PAID' && payment.kind === 'REFUND' && (
-                      <VoidRefundButton payment={payment} onVoided={refresh} />
-                    )}
+                    {/* Money the gateway already returned to the card cannot be taken back. */}
+                    {payment.status === 'PAID' &&
+                      payment.kind === 'REFUND' &&
+                      payment.provider === null && (
+                        <VoidRefundButton payment={payment} onVoided={refresh} />
+                      )}
                   </div>
                 </wa-card>
               ))}

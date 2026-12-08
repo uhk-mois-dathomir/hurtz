@@ -10,6 +10,8 @@ import { formatMoney } from '../../../shared/utils/money';
 import {
   PaymentGatewayDialog,
   recordCardPayment,
+  useCardGateway,
+  useStripeCheckout,
   recordOfficePayment,
   type OfficePaymentMethod,
   type PaymentStatement,
@@ -26,7 +28,8 @@ const CENTS_PER_UNIT = 100;
 /**
  * One form for every way the rental office collects rent. The amount starts at
  * the outstanding balance and may be lowered for a partial payment; staff confirm
- * cash or a transfer they actually received, or run the card through the demo gateway.
+ * cash or a transfer they actually received, or run the card through Stripe in test
+ * mode (the built-in demo gateway when Stripe is not configured).
  */
 export function OfficePaymentForm({ statement, reference, onRecorded }: OfficePaymentFormProps) {
   const tr = useT();
@@ -59,9 +62,22 @@ export function OfficePaymentForm({ statement, reference, onRecorded }: OfficePa
       }
     });
 
+  const gateway = useCardGateway();
+  const checkout = useStripeCheckout();
+  const isStripe = gateway.data === 'STRIPE';
+
   const openGateway = form.handleSubmit(({ amount }) => {
     setError(null);
-    setCardAmount(Number(amount));
+    if (!isStripe) {
+      setCardAmount(Number(amount));
+      return;
+    }
+    // Stripe returns to this reservation, where the server verifies the payment.
+    checkout.mutate({
+      reservationId: statement.reservationId,
+      amount: Number(amount),
+      returnPath: `/admin/reservations/${statement.reservationId}`,
+    });
   });
 
   // The gateway renders its own <form>, so it stays outside this one: nested
@@ -104,14 +120,24 @@ export function OfficePaymentForm({ statement, reference, onRecorded }: OfficePa
           <button
             className="wa-neutral wa-outlined"
             type="button"
-            disabled={form.formState.isSubmitting}
+            disabled={
+              form.formState.isSubmitting ||
+              gateway.data === undefined ||
+              checkout.isPending ||
+              checkout.isSuccess
+            }
             onClick={() => void openGateway()}
           >
             <wa-icon name="credit-card"></wa-icon>
-            <span>{tr('Open demo payment gateway')}</span>
+            <span>
+              {tr(
+                isStripe ? 'Pay by card through Stripe (test mode)' : 'Open demo payment gateway',
+              )}
+            </span>
           </button>
         </div>
         {error !== null && <ErrorPanel error={error} />}
+        {checkout.isError && <ErrorPanel error={checkout.error} />}
       </form>
       {cardAmount !== undefined && (
         <PaymentGatewayDialog

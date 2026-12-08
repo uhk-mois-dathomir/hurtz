@@ -44,6 +44,11 @@ import { CreateReservationDto } from '../dto/create-reservation.dto';
 import { CreateVehicleBlockDto } from '../dto/create-vehicle-block.dto';
 import { CustomerReservationListItemDto } from '../dto/customer-reservation-list-item.dto';
 import { DriverVerificationResponseDto } from '../dto/driver-verification-response.dto';
+import {
+  HandoverReportResponseDto,
+  HandoverReportsResponseDto,
+  SubmitHandoverReportDto,
+} from '../dto/handover-report.dto';
 import { PickupReadinessResponseDto } from '../dto/pickup-readiness-response.dto';
 import { PickupReservationDto } from '../dto/pickup-reservation.dto';
 import { ReservationChangeQuoteResponseDto } from '../dto/reservation-change-quote-response.dto';
@@ -52,6 +57,7 @@ import { ReservationResponseDto } from '../dto/reservation-response.dto';
 import { ReservationsPageQueryDto } from '../dto/reservations-page-query.dto';
 import { ReturnReservationDto } from '../dto/return-reservation.dto';
 import { VehicleBlockResponseDto } from '../dto/vehicle-block-response.dto';
+import { HandoverReportsService } from '../services/handover-reports.service';
 import { RentalLifecycleService } from '../services/rental-lifecycle.service';
 import { ReservationChangeService } from '../services/reservation-change.service';
 import { ReservationQuoteService } from '../services/reservation-quote.service';
@@ -68,6 +74,7 @@ export class ReservationsController {
     private readonly lifecycleService: RentalLifecycleService,
     private readonly vehicleBlocksService: VehicleBlocksService,
     private readonly afterHoursReturns: AfterHoursReturnsService,
+    private readonly handoverReports: HandoverReportsService,
   ) {}
 
   @Get('availability')
@@ -178,6 +185,18 @@ export class ReservationsController {
   @ApiOkResponse({ type: PickupReadinessResponseDto })
   getPickupReadiness(@Param('id', ParseUUIDPipe) id: string): Promise<PickupReadinessResponseDto> {
     return this.lifecycleService.getPickupReadiness(id);
+  }
+
+  /** The customer's own hand-over reports, shown to staff beside their record. */
+  @Get('admin/:id/handover-reports')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOkResponse({ type: HandoverReportsResponseDto })
+  getHandoverReportsForAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<HandoverReportsResponseDto> {
+    return this.handoverReports.listForAdmin(id);
   }
 
   @Get('admin/overdue')
@@ -318,6 +337,32 @@ export class ReservationsController {
     @Body() input: ReportAfterHoursReturnDto,
   ): Promise<ReservationResponseDto> {
     return this.afterHoursReturns.report(id, user.id, input);
+  }
+
+  @Get(':id/handover-reports')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
+  @ApiOkResponse({ type: HandoverReportsResponseDto })
+  getHandoverReports(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<HandoverReportsResponseDto> {
+    return this.handoverReports.listForCustomer(id, user.id);
+  }
+
+  /** The customer records the checklist, readings and notes for a pick-up or a return. */
+  @Post(':id/handover-reports')
+  @ApiCookieAuth(SWAGGER_SESSION_SECURITY_SCHEME)
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER, UserRole.ADMIN)
+  @ApiCreatedResponse({ type: HandoverReportResponseDto })
+  submitHandoverReport(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() input: SubmitHandoverReportDto,
+  ): Promise<HandoverReportResponseDto> {
+    return this.handoverReports.submit(id, user.id, input);
   }
 
   @Post(':id/change-quote')

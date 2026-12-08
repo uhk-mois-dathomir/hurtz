@@ -2,7 +2,11 @@ import type { z } from 'zod';
 
 import { apiFetch } from '../../../shared/api/http';
 import {
+  PaymentsControllerConfirmCheckoutSessionResponse,
   PaymentsControllerCreateBody,
+  PaymentsControllerCreateCheckoutSessionBody,
+  PaymentsControllerCreateCheckoutSessionResponse,
+  PaymentsControllerGetCardGatewayResponse,
   PaymentsControllerRecordCardPaymentBody,
   PaymentsControllerRefundableResponse,
   PaymentsControllerListResponse,
@@ -80,4 +84,38 @@ export function voidRefund(id: string): Promise<Payment> {
   return apiFetch(`/api/payments/${encodeURIComponent(id)}/void-refund`, paymentSchema, {
     method: 'POST',
   });
+}
+
+export type CardGateway = z.infer<typeof PaymentsControllerGetCardGatewayResponse>['gateway'];
+export type CheckoutSessionInput = z.infer<typeof PaymentsControllerCreateCheckoutSessionBody>;
+export type CheckoutSessionResult = z.infer<
+  typeof PaymentsControllerConfirmCheckoutSessionResponse
+>;
+
+/** Whether cards go through Stripe in test mode or through the built-in simulation. */
+export async function getCardGateway(): Promise<CardGateway> {
+  const response = await apiFetch(
+    '/api/payments/card-gateway',
+    PaymentsControllerGetCardGatewayResponse,
+  );
+  return response.gateway;
+}
+
+/** Opens a hosted Stripe Checkout page and returns its address. */
+export async function createCheckoutSession(input: CheckoutSessionInput): Promise<string> {
+  const session = await apiFetch(
+    '/api/payments/checkout-sessions',
+    PaymentsControllerCreateCheckoutSessionResponse,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  return session.url;
+}
+
+/** Asks the server to verify a finished checkout with Stripe; safe to repeat. */
+export function confirmCheckoutSession(sessionId: string): Promise<CheckoutSessionResult> {
+  return apiFetch(
+    `/api/payments/checkout-sessions/${encodeURIComponent(sessionId)}/confirm`,
+    PaymentsControllerConfirmCheckoutSessionResponse,
+    { method: 'POST' },
+  );
 }

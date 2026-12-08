@@ -5,7 +5,7 @@ import type { Repository } from 'typeorm';
 import { z } from 'zod';
 
 import { PaymentVoid } from '../entities/payment-void.entity';
-import { Payment, PaymentKind, PaymentStatus } from '../entities/payment.entity';
+import { Payment, PaymentKind, PaymentProvider, PaymentStatus } from '../entities/payment.entity';
 
 @Injectable()
 export class PaymentsRepository {
@@ -23,6 +23,16 @@ export class PaymentsRepository {
     return this.withVoids()
       .where('payment.id = :id', { id })
       .setLock('pessimistic_write', undefined, ['payment'])
+      .getOne();
+  }
+
+  findByProviderReference(
+    provider: PaymentProvider,
+    providerReference: string,
+  ): Promise<Payment | null> {
+    return this.withVoids()
+      .where('payment.provider = :provider', { provider })
+      .andWhere('payment.providerReference = :providerReference', { providerReference })
       .getOne();
   }
 

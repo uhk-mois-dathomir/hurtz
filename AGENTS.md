@@ -212,7 +212,7 @@ External MCP client -> MCP tools -> Domain services -> Repositories -> PostgreSQ
 - Validate tool input with Zod, reusing domain validation constants and patterns from DTOs so REST and MCP enforce identical limits, and derive customer identity from the authenticated server context.
 - Publish read-only `list_branches`, `get_vehicle_details`, `search_vehicles`, `quote_reservation`, `list_my_reservations`, `get_reservation_details`, `get_my_profile`, `get_my_driver_readiness`, `get_reservation_statement`, `list_reservation_payments`, `get_rental_instructions` and `quote_reservation_change` separately from write tools (`create_reservation`, `cancel_reservation`, `update_my_profile`, `change_reservation`, `report_after_hours_return`).
 - Do not expose administrator-only vehicle GPS, mileage, operational status or other fleet-private fields in public MCP responses.
-- Administrator MCP tools (`admin_*`, `modules/mcp/services/admin-mcp-tools.ts`) are listed and executed only for `ADMIN` accounts; customer self-service tools are available to both `CUSTOMER` and `ADMIN` accounts (strictly scoped to the caller's own account and reservations). They call the same exported services as the admin REST controllers (covering dashboard, fleet, photos, customers, driver profiles/readiness, vehicle availability, quotes, reservations, changes, cancellations, pick-up/return/no-show, billing reads and staff-confirmed cash/bank-transfer payments) and pass `AuditSource.MCP` to every write. Card payments remain in the web demo gateway and refunds/refund-voids remain web-only for safety; never request card numbers, CVV, passwords or tokens over MCP.
+- Administrator MCP tools (`admin_*`, `modules/mcp/services/admin-mcp-tools.ts`) are listed and executed only for `ADMIN` accounts; customer self-service tools are available to both `CUSTOMER` and `ADMIN` accounts (strictly scoped to the caller's own account and reservations). They call the same exported services as the admin REST controllers (covering dashboard, fleet, photos, customers, driver profiles/readiness, vehicle availability, quotes, reservations, changes, cancellations, pick-up/return/no-show, billing reads and staff-confirmed cash/bank-transfer payments) and pass `AuditSource.MCP` to every write. Card payments (Stripe Checkout or the demo gateway) and refunds/refund-voids remain web-only for safety; never request card numbers, CVV, passwords or tokens over MCP.
 - Reservation detail/list queries must derive ownership from the authenticated customer and return no foreign bookings.
 - Mark write tools accurately for MCP-host approval; clients must obtain explicit user consent before calling them.
 - Never trust a model-supplied boolean confirmation as proof of user consent.
@@ -348,21 +348,43 @@ wa-brand-yellow wa-dark`).
   reserves one line of height to stop the layout jumping. A form's submit button belongs outside
   the field grid, on a row of its own.
 
-### Simulated payment gateway
+### Card payments: Stripe test mode and the simulated fallback
 
-`PaymentGatewayDialog` (`features/payments`) is a deliberately fake gateway for demonstrating the
-card flow without a payment provider. The simulation is how a card payment is taken, not a payment
-method of its own: the only methods are `CARD`, `CASH` and `BANK_TRANSFER`.
+Cards are a way to take a `CARD` payment, not a payment method of their own: the only methods are
+`CARD`, `CASH` and `BANK_TRANSFER`. `GET /api/payments/card-gateway` tells the client which of two
+gateways is active.
 
-- It must stay unmistakably labelled as a simulation wherever it is visible.
-- Card details never leave the component: only the reservation and the amount reach
-  `POST /api/payments/card`, which records a paid `CARD` payment.
-- Customers may pay only their own booking by card (`CardPaymentButton`), and only the exact
-  remaining balance the server reported; a stale amount is rejected with `PAYMENT_AMOUNT_CHANGED`.
-  A declined or abandoned gateway records nothing.
+- **Stripe Checkout (test mode)** is used when `STRIPE_SECRET_KEY` is set. Environment validation
+  accepts only `sk_test_`/`rk_test_` keys, so a deployment can never charge a real card. The vendor
+  adapter lives in `integrations/stripe` (`StripeClient` transport, `StripeCheckoutService` with
+  Zod-validated responses and webhook signature verification); `CardCheckoutService`
+  (`modules/payments`) owns the flow.
+- `POST /api/payments/checkout-sessions` validates the amount against the ledger, then opens a hosted
+  payment page. The return address is built from the configured `CORS_ORIGIN` list plus a local
+  `returnPath`; never accept a caller-supplied host.
+- A payment is recorded only after Stripe confirms it, read back from the Stripe API: on the browser
+  return (`POST /api/payments/checkout-sessions/:sessionId/confirm`, rendered by
+  `CheckoutReturnNotice`) and, when `STRIPE_WEBHOOK_SECRET` is set, from the signed webhook
+  `POST /api/payments/stripe/webhook`. Never trust an amount, status or reservation from the browser
+  or from an unverified event body.
+- `payments.provider`/`providerReference` hold the gateway reference under a unique index, so the
+  browser return and the webhook book one checkout exactly once.
+- Money that can no longer be booked (balance settled meanwhile, price changed, booking closed) is
+  refunded at Stripe and reported as `REFUNDED`, never silently kept.
+- Refunding a gateway payment sends the money back through Stripe first (outside the database
+  transaction, with an idempotency key) and books the ledger refund second. Such a refund cannot be
+  voided (`REFUND_VOID_GATEWAY`).
+- **Simulation fallback:** without a Stripe key, `PaymentGatewayDialog` (`features/payments`) is a
+  deliberately fake gateway. It must stay unmistakably labelled as a simulation, card details never
+  leave the component, and only the reservation and the amount reach `POST /api/payments/card`.
+  Once Stripe is configured that endpoint is refused (`CARD_SIMULATION_DISABLED`), otherwise a
+  booking could be marked as paid without money moving.
+- In both modes customers may pay only their own booking by card (`CardPaymentButton`), and only the
+  exact remaining balance the server reported; a stale amount is rejected with
+  `PAYMENT_AMOUNT_CHANGED`. A declined, cancelled or abandoned gateway records nothing.
 - Cash and bank transfers are confirmed by an `ADMIN` through `POST /api/payments`
   (`OfficePaymentForm`), which records them as paid at once; staff may also take a card through the
-  same gateway for a partial amount.
+  active gateway for a partial amount.
 - Payment actions follow the server: show collection only when the statement's
   `canCollectPayment` is true, and never let a customer record cash or transfers.
 - Specs do not register the custom elements, so an unregistered `wa-*` element renders its
@@ -536,6 +558,7 @@ Adapt table/column names and the status condition to the actual model; cancelled
 - `bookedTotalPrice` keeps the price accepted at booking and is immutable (trigger); `totalPrice` follows date changes, so the statement can show the price change.
 - The rental office books, reschedules and cancels on a customer's behalf through the same reservation services and rules as the customer (`createForAdmin`, `quoteChangeForAdmin`/`changeForAdmin`, `cancelForAdmin`); only cancellation after the planned pick-up time is additionally allowed for an uncollected booking. Walk-in/phone customers without an online login are stored in `users` with `accountStatus = 'PENDING'` and `passwordHash = NULL` (`POST /api/admin/customers`), cannot sign in or obtain OAuth grants, and can have their driver profile edited by staff (`PATCH /api/customers/:userId`). Every such write is audited with the administrator as actor.
 - Pick-up requires `documentsVerified: true` and passes all five `driver-readiness` checks (contact phone, age 18+, licence number, category B, validity through rental end) plus branch opening hours, vehicle availability and the 12-hour early pick-up window (`GET /api/reservations/admin/:id/pickup-readiness` exposes the authoritative server decision). Unpaid rent is shown as informative context and does not block pick-up.
+- Customers may add their own hand-over report for pick-up and for return (`HandoverReportsService`, `GET`/`POST /api/reservations/:id/handover-reports`): an inspection checklist, odometer and fuel readings and condition notes. A report is evidence kept beside the staff record: it never completes the rental and never changes vehicle or fleet state. There is one immutable report per stage, an unticked checklist item requires notes, and the reporting window (`reservations/domain/handover-report-policy.ts`: from the hand-over until 24 hours after it) is decided by the server through `openStages`. Staff read the reports through `GET /api/reservations/admin/:id/handover-reports`.
 - Map/location functionality remains an admin fleet concern unless a feature requirement says otherwise.
 - Customer UI and admin UI must not bypass backend authorization once auth is present.
 

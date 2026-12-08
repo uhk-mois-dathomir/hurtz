@@ -5,26 +5,11 @@ import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
 import { EMPTY_VALUE } from '../../../shared/utils/format';
+import { INSPECTION_ITEMS, INSPECTION_LABELS, type InspectionItem } from '../../reservations';
 import {
   splitServerFieldErrors,
   summarizeServerError,
 } from '../../../shared/api/server-field-errors';
-
-export const INSPECTION_ITEMS = [
-  'EXTERIOR_WITHOUT_DAMAGE',
-  'INTERIOR_CLEAN',
-  'LIGHTS_AND_TYRES_OK',
-  'KEYS_AND_DOCUMENTS',
-] as const;
-
-export type InspectionItem = (typeof INSPECTION_ITEMS)[number];
-
-const INSPECTION_LABELS: Readonly<Record<InspectionItem, string>> = {
-  EXTERIOR_WITHOUT_DAMAGE: 'Bodywork without visible damage',
-  INTERIOR_CLEAN: 'Interior clean and undamaged',
-  LIGHTS_AND_TYRES_OK: 'Lights and tyres in order',
-  KEYS_AND_DOCUMENTS: 'Keys and vehicle documents present',
-};
 
 const wholeNumber = (message: string) =>
   z.string().refine((value) => value === '' || Number.isInteger(Number(value)), message);

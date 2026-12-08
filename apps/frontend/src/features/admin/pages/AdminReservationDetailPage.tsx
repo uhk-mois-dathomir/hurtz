@@ -31,6 +31,7 @@ import {
   returnReservation,
   type AdminReservation,
 } from '../../reservations/api/reservation-admin.api';
+import { CustomerHandoverReports } from '../components/CustomerHandoverReports';
 import { HandoverForm } from '../components/HandoverForm';
 import { HandoverReadiness } from '../components/HandoverReadiness';
 import { ReservationBilling } from '../components/ReservationBilling';
@@ -292,6 +293,14 @@ export function AdminReservationDetailPage() {
               )}
 
               <ReservationChanges reservation={reservation} onChanged={refresh} />
+
+              {reservation.pickupAt !== null && (
+                <CustomerHandoverReports
+                  reservationId={reservationId}
+                  pickupOdometerKm={reservation.pickupOdometerKm}
+                  returnOdometerKm={reservation.returnOdometerKm}
+                />
+              )}
             </div>
 
             <div className="wa-stack wa-gap-xl">

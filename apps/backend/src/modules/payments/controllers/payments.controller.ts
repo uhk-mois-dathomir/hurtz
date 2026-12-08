@@ -3,6 +3,7 @@ import {
   HttpCode,
   Controller,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -22,12 +23,20 @@ import { UserRole } from '../../auth/entities/user.entity';
 import { AuthGuard } from '../../auth/guards/auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user';
+import {
+  CardGatewayResponseDto,
+  CheckoutSessionParamsDto,
+  CheckoutSessionResponseDto,
+  CheckoutSessionStatusDto,
+  CreateCheckoutSessionDto,
+} from '../dto/card-checkout.dto';
 import { CreateCardPaymentDto, CreatePaymentDto } from '../dto/create-payment.dto';
 import { RefundablePaymentResponseDto } from '../dto/refundable-payment-response.dto';
 import { PaymentResponseDto } from '../dto/payment-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
 import { RefundPaymentDto } from '../dto/refund-payment.dto';
 import { UpdatePaymentStatusDto } from '../dto/update-payment-status.dto';
+import { CardCheckoutService } from '../services/card-checkout.service';
 import { PaymentsService } from '../services/payments.service';
 
 @ApiTags('payments')
@@ -35,7 +44,41 @@ import { PaymentsService } from '../services/payments.service';
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(
+    private readonly payments: PaymentsService,
+    private readonly checkout: CardCheckoutService,
+  ) {}
+
+  /** Tells the client whether cards go through Stripe (test mode) or the built-in simulation. */
+  @Get('card-gateway')
+  @ApiOkResponse({ type: CardGatewayResponseDto })
+  getCardGateway(): CardGatewayResponseDto {
+    return this.checkout.getGateway();
+  }
+
+  /** Opens a hosted Stripe Checkout page; customers may pay only their own exact balance. */
+  @Post('checkout-sessions')
+  @Roles(UserRole.ADMIN, UserRole.CUSTOMER)
+  @ApiCreatedResponse({ type: CheckoutSessionResponseDto })
+  createCheckoutSession(
+    @Body() input: CreateCheckoutSessionDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<CheckoutSessionResponseDto> {
+    return this.checkout.createSession(input, user, origin);
+  }
+
+  /** Verifies a finished checkout with Stripe and records the payment exactly once. */
+  @Post('checkout-sessions/:sessionId/confirm')
+  @HttpCode(200)
+  @Roles(UserRole.ADMIN, UserRole.CUSTOMER)
+  @ApiOkResponse({ type: CheckoutSessionStatusDto })
+  confirmCheckoutSession(
+    @Param() params: CheckoutSessionParamsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<CheckoutSessionStatusDto> {
+    return this.checkout.confirm(params.sessionId, user);
+  }
 
   @Get('reservations/:reservationId')
   @ApiPaginatedResponse(PaymentResponseDto)

@@ -25,6 +25,7 @@ it('shows customer payments, refunds and dates with pagination', async () => {
     amount: 100,
     currency: 'CZK',
     voidedAt: null,
+    provider: null,
     originalPaymentId: null,
     createdAt: '2026-10-30T12:00:00Z',
     paidAt: '2026-10-30T12:00:00Z',

@@ -573,6 +573,105 @@
         ]
       }
     },
+    "/payments/card-gateway": {
+      "get": {
+        "operationId": "PaymentsController_getCardGateway",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardGatewayResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/checkout-sessions": {
+      "post": {
+        "operationId": "PaymentsController_createCheckoutSession",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCheckoutSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutSessionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/checkout-sessions/{sessionId}/confirm": {
+      "post": {
+        "operationId": "PaymentsController_confirmCheckoutSession",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "pattern": "^cs_test_[A-Za-z0-9]{1,200}$",
+              "example": "cs_test_a1B2c3",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutSessionStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "payments"
+        ]
+      }
+    },
     "/payments/reservations/{reservationId}": {
       "get": {
         "operationId": "PaymentsController_list",
@@ -1561,6 +1660,41 @@
         ]
       }
     },
+    "/reservations/admin/{id}/handover-reports": {
+      "get": {
+        "operationId": "ReservationsController_getHandoverReportsForAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverReportsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
     "/reservations/admin/overdue": {
       "get": {
         "operationId": "ReservationsController_findOverdueRentalsForAdmin",
@@ -2102,6 +2236,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReservationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/handover-reports": {
+      "get": {
+        "operationId": "ReservationsController_getHandoverReports",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverReportsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "hurtz-session": []
+          }
+        ],
+        "tags": [
+          "reservations"
+        ]
+      },
+      "post": {
+        "operationId": "ReservationsController_submitHandoverReport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitHandoverReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverReportResponseDto"
                 }
               }
             }
@@ -4461,6 +4673,80 @@
           "createdAt"
         ]
       },
+      "CardGateway": {
+        "type": "string",
+        "enum": [
+          "STRIPE",
+          "SIMULATION"
+        ]
+      },
+      "CardGatewayResponseDto": {
+        "type": "object",
+        "properties": {
+          "gateway": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CardGateway"
+              }
+            ]
+          }
+        },
+        "required": [
+          "gateway"
+        ]
+      },
+      "CreateCheckoutSessionDto": {
+        "type": "object",
+        "properties": {
+          "returnPath": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^\\/(?!\\/)[A-Za-z0-9\\-._~/]*$",
+            "example": "/reservations/3f0c5a52-7a43-4a0f-9a55-0d6f1c6f4d11"
+          },
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 99999999.99
+          }
+        },
+        "required": [
+          "returnPath",
+          "reservationId",
+          "amount"
+        ]
+      },
+      "CheckoutSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "CheckoutSessionStatus": {
+        "type": "string",
+        "enum": [
+          "PAID",
+          "OPEN",
+          "EXPIRED",
+          "REFUNDED"
+        ]
+      },
+      "PaymentProvider": {
+        "type": "string",
+        "enum": [
+          "STRIPE"
+        ]
+      },
       "PaymentResponseDto": {
         "type": "object",
         "properties": {
@@ -4479,6 +4765,14 @@
               "PAID",
               "FAILED",
               "VOIDED"
+            ]
+          },
+          "provider": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentProvider"
+              }
             ]
           },
           "originalPaymentId": {
@@ -4526,6 +4820,7 @@
           "id",
           "reservationId",
           "status",
+          "provider",
           "originalPaymentId",
           "kind",
           "voidedAt",
@@ -4534,6 +4829,31 @@
           "currency",
           "paidAt",
           "createdAt"
+        ]
+      },
+      "CheckoutSessionStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutSessionStatus"
+              }
+            ]
+          },
+          "payment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "payment"
         ]
       },
       "ReservationPaymentStatus": {
@@ -5424,6 +5744,89 @@
           "payment"
         ]
       },
+      "HandoverStage": {
+        "type": "string",
+        "enum": [
+          "PICKUP",
+          "RETURN"
+        ]
+      },
+      "VehicleInspectionItem": {
+        "type": "string",
+        "enum": [
+          "EXTERIOR_WITHOUT_DAMAGE",
+          "INTERIOR_CLEAN",
+          "LIGHTS_AND_TYRES_OK",
+          "KEYS_AND_DOCUMENTS"
+        ]
+      },
+      "HandoverReportResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverStage"
+              }
+            ]
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleInspectionItem"
+            }
+          },
+          "fuelPercent": {
+            "type": "number",
+            "nullable": true
+          },
+          "conditionNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "odometerKm": {
+            "type": "number"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "checklist",
+          "fuelPercent",
+          "conditionNotes",
+          "odometerKm",
+          "createdAt"
+        ]
+      },
+      "HandoverReportsResponseDto": {
+        "type": "object",
+        "properties": {
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverReportResponseDto"
+            }
+          },
+          "openStages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverStage"
+            }
+          }
+        },
+        "required": [
+          "reports",
+          "openStages"
+        ]
+      },
       "AdminReservationResponseDto": {
         "type": "object",
         "properties": {
@@ -6031,15 +6434,45 @@
           }
         }
       },
-      "VehicleInspectionItem": {
-        "type": "string",
-        "enum": [
-          "EXTERIOR_WITHOUT_DAMAGE",
-          "INTERIOR_CLEAN",
-          "LIGHTS_AND_TYRES_OK",
-          "KEYS_AND_DOCUMENTS"
-        ],
-        "description": "Inspection items confirmed as fine; recorded in the audit trail."
+      "SubmitHandoverReportDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HandoverStage"
+              }
+            ]
+          },
+          "odometerKm": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "example": 42500
+          },
+          "checklist": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleInspectionItem"
+            },
+            "description": "Inspection items the customer confirms as fine."
+          },
+          "fuelPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "conditionNotes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "stage",
+          "odometerKm",
+          "checklist"
+        ]
       },
       "PickupReservationDto": {
         "type": "object",

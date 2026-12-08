@@ -14,6 +14,7 @@ import { OAuthClient } from '../modules/oauth/entities/oauth-client.entity';
 import { OAuthGrant } from '../modules/oauth/entities/oauth-grant.entity';
 import { PaymentVoid } from '../modules/payments/entities/payment-void.entity';
 import { Payment } from '../modules/payments/entities/payment.entity';
+import { HandoverReport } from '../modules/reservations/entities/handover-report.entity';
 import { ReservationIdempotency } from '../modules/reservations/entities/reservation-idempotency.entity';
 import { Reservation } from '../modules/reservations/entities/reservation.entity';
 import { VehicleBlock } from '../modules/reservations/entities/vehicle-block.entity';
@@ -46,6 +47,7 @@ const dataSource = new DataSource({
     Reservation,
     ReservationIdempotency,
     VehicleBlock,
+    HandoverReport,
     User,
     AuthSession,
     AuditLog,

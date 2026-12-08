@@ -29,7 +29,8 @@ import { API_PREFIX, buildSwaggerDocument } from './openapi/swagger-document';
 export async function bootstrap(
   options: { readonly port?: number; readonly host?: string } = {},
 ): Promise<INestApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // The untouched request body is kept so payment webhook signatures can be verified.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
   const logger = new Logger('HTTP');
   const nodeEnv = config.getOrThrow<string>('NODE_ENV');

@@ -15,12 +15,15 @@ import { QueryPanel } from '../../../shared/components/QueryPanel';
 import { formatDateTime } from '../../../shared/utils/date';
 import {
   BillingSummary,
+  CardGatewayNote,
   CardPaymentButton,
+  CheckoutReturnNotice,
   PaymentHistory,
   useReservationStatement,
 } from '../../payments';
 import { cancelReservation, getMyReservation } from '../api/reservations.api';
 import { ChangeReservationDatesForm } from '../components/ChangeReservationDatesForm';
+import { HandoverReportsPanel } from '../components/HandoverReportsPanel';
 import { formatMoney } from '../../../shared/utils/money';
 import { PaymentStatusTag } from '../../../shared/components/PaymentStatusTag';
 import { PageHeader } from '../../../shared/components/PageHeader';
@@ -159,6 +162,7 @@ export function ReservationDetailPage() {
                       </p>
                     )}
 
+                    <HandoverReportsPanel reservation={reservation} />
                     <AfterHoursReturnPanel key={reservation.id} reservation={reservation} />
                     {canCancel && (
                       <div className="wa-stack wa-gap-s">
@@ -209,6 +213,7 @@ export function ReservationDetailPage() {
                 <wa-card>
                   <h2 slot="header">{tr('Billing')}</h2>
                   <div className="wa-stack wa-gap-m">
+                    <CheckoutReturnNotice />
                     <QueryPanel
                       isPending={statementQuery.isPending}
                       error={statementQuery.error}
@@ -225,9 +230,7 @@ export function ReservationDetailPage() {
                                 amount={statementQuery.data.remainingAmount}
                                 currency={statementQuery.data.currency}
                               />
-                              <small className="muted">
-                                {tr('Demo payment gateway HurtzPay · no real money is charged')}
-                              </small>
+                              <CardGatewayNote />
                             </div>
                           )}
                           {statementQuery.data.overpaidAmount > 0 && (

@@ -8,6 +8,7 @@ import {
   ReservationsControllerGetForAdminResponse,
   ReservationsControllerCreateMaintenanceBody,
   ReservationsControllerGetDriverVerificationResponse,
+  ReservationsControllerGetHandoverReportsForAdminResponse,
   ReservationsControllerGetPickupReadinessResponse,
   ReservationsControllerListMaintenanceResponse,
   ReservationsControllerListMaintenanceResponseItem,
@@ -142,4 +143,12 @@ export function deleteVehicleBlock(vehicleId: string, blockId: string): Promise<
   return apiSend(`${maintenancePath(vehicleId)}/${encodeURIComponent(blockId)}`, {
     method: 'DELETE',
   });
+}
+
+/** Hand-over reports written by the customer, for comparison with the staff record. */
+export function getAdminHandoverReports(id: string) {
+  return apiFetch(
+    adminPath(id) + '/handover-reports',
+    ReservationsControllerGetHandoverReportsForAdminResponse,
+  );
 }

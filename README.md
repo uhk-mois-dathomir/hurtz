@@ -28,6 +28,21 @@ cp .env.example .env
 
 Kořenový `.env` sdílí backend, migrace i seed skripty. Výchozí DB údaje v `.env.example` odpovídají `docker-compose.yml` a slouží pouze pro lokální vývoj.
 
+#### Platební brána Stripe (testovací režim)
+
+Platby kartou jdou přes hostovanou stránku **Stripe Checkout v testovacím režimu**. Bez klíče aplikace použije vestavěnou simulovanou bránu HurtzPay, takže lokální vývoj funguje i bez účtu u Stripe.
+
+1. V [Stripe Dashboardu](https://dashboard.stripe.com/test/apikeys) (přepnutém do _Test mode_) zkopírujte tajný klíč `sk_test_…`.
+2. Do kořenového `.env` doplňte `STRIPE_SECRET_KEY=sk_test_…` a restartujte backend. Ostré klíče (`sk_live_…`) aplikace při startu odmítne.
+3. Plaťte testovací kartou `4242 4242 4242 4242`, libovolné budoucí datum a CVC. Žádné skutečné peníze se nestrhávají.
+
+Platba se do Hurtz zapíše po návratu z platební stránky, kdy si ji backend ověří přímo u Stripe. Volitelně lze zapnout i webhook (zapíše platbu, i když se prohlížeč nevrátí):
+
+```bash
+stripe listen --forward-to localhost:3000/api/payments/stripe/webhook
+# vypsaný podpisový klíč uložte do .env jako STRIPE_WEBHOOK_SECRET=whsec_…
+```
+
 ### 3. Databáze a migrace
 
 ```bash

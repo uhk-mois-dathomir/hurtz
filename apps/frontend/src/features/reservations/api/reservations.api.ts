@@ -3,6 +3,9 @@ import type { z } from 'zod';
 import { apiFetch } from '../../../shared/api/http';
 import {
   ReservationsControllerChangeBody,
+  ReservationsControllerGetHandoverReportsResponse,
+  ReservationsControllerSubmitHandoverReportBody,
+  ReservationsControllerSubmitHandoverReportResponse,
   ReservationsControllerQuoteChangeResponse,
 } from '../../../shared/api/generated/hurtz.zod';
 import {
@@ -114,4 +117,28 @@ export function reportAfterHoursReturn(id: string, notes?: string): Promise<Rese
     reservationSchema,
     { method: 'POST', body: JSON.stringify({ notes }) },
   );
+}
+
+export const handoverReportsSchema = ReservationsControllerGetHandoverReportsResponse;
+export type HandoverReports = z.infer<typeof handoverReportsSchema>;
+export type HandoverReport = HandoverReports['reports'][number];
+export type HandoverStage = HandoverReport['stage'];
+export type HandoverReportInput = z.infer<typeof ReservationsControllerSubmitHandoverReportBody>;
+
+const handoverReportsPath = (id: string): string =>
+  `/api/reservations/${encodeURIComponent(id)}/handover-reports`;
+
+/** The customer's own hand-over reports and the stages still open for reporting. */
+export function getHandoverReports(id: string): Promise<HandoverReports> {
+  return apiFetch(handoverReportsPath(id), handoverReportsSchema);
+}
+
+export function submitHandoverReport(
+  id: string,
+  input: HandoverReportInput,
+): Promise<HandoverReport> {
+  return apiFetch(handoverReportsPath(id), ReservationsControllerSubmitHandoverReportResponse, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }

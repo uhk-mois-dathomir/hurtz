@@ -6,6 +6,7 @@ import { loadPage, type PaginatedResponseDto } from '../../../common/dto/paginat
 import { DEFAULT_PAGE, DEFAULT_PAGE_LIMIT } from '../../../common/dto/pagination';
 import { UserWriteRateLimiter } from '../../../common/security/user-write-rate-limiter';
 import { fromMoneyCents, moneyToCents, toMoneyCents } from '../../../common/validation/money';
+import { StripeCheckoutService } from '../../../integrations/stripe/services/stripe-checkout.service';
 import { AuditSource } from '../../audit/entities/audit-log.entity';
 import { AuditService } from '../../audit/services/audit.service';
 import { UserRole } from '../../auth/entities/user.entity';
@@ -18,7 +19,13 @@ import { CreateCardPaymentDto, CreatePaymentDto } from '../dto/create-payment.dt
 import { PaymentResponseDto } from '../dto/payment-response.dto';
 import { RefundablePaymentResponseDto } from '../dto/refundable-payment-response.dto';
 import { PaymentStatementDto } from '../dto/payment-statement.dto';
-import { Payment, PaymentKind, PaymentMethod, PaymentStatus } from '../entities/payment.entity';
+import {
+  Payment,
+  PaymentKind,
+  PaymentMethod,
+  PaymentProvider,
+  PaymentStatus,
+} from '../entities/payment.entity';
 import { PaymentsRepository } from '../repositories/payments.repository';
 
 const PAYMENT_INVALID_AMOUNT_ERROR = {
@@ -63,12 +70,47 @@ function calculateRemainingRentalCents(totalPrice: number, paidCents: number): n
   return Math.max(0, toMoneyCents(totalPrice) - paidCents);
 }
 
+/** Identifies the gateway object (payment intent or refund) behind a ledger entry. */
+interface GatewayReference {
+  readonly provider: PaymentProvider;
+  readonly reference: string;
+}
+
+interface RefundTerms {
+  readonly id: string;
+  readonly reservationId: string;
+  readonly amount: number;
+  readonly refundCents: number;
+  readonly actorUserId: string;
+  readonly source: AuditSource;
+}
+
 interface NewRentalPayment {
   readonly reservationId: string;
   readonly method: PaymentMethod;
   readonly amount: number;
   readonly amountCents: number;
+  readonly gateway?: GatewayReference;
 }
+
+/** A card payment the gateway has already collected and Hurtz still has to book. */
+export interface CollectedGatewayPayment {
+  readonly reservationId: string;
+  readonly amountCents: number;
+  readonly currency: string;
+  readonly provider: PaymentProvider;
+  readonly providerReference: string;
+  /** The signed-in user who started the checkout. */
+  readonly actorUserId: string;
+}
+
+/**
+ * `rejected` means the money can no longer be booked (the balance was settled
+ * another way, the price changed or the booking closed) and must be sent back.
+ */
+export type GatewayPaymentResult =
+  | { readonly status: 'recorded'; readonly payment: PaymentResponseDto }
+  | { readonly status: 'rejected' };
 
 function formatMoney(cents: number, currency: string): string {
   const amount = fromMoneyCents(cents).toLocaleString('en-GB', {
@@ -85,6 +127,7 @@ export class PaymentsService {
     private readonly reservations: ReservationsService,
     private readonly audit: AuditService,
     private readonly writeLimiter: UserWriteRateLimiter,
+    private readonly stripe: StripeCheckoutService,
   ) {}
 
   async list(
@@ -143,11 +186,19 @@ export class PaymentsService {
    * Records a card payment approved by the demo gateway. The card details never
    * reach the server; a customer may only settle the exact remaining balance of
    * their own booking, so a stale page cannot charge a different amount.
+   * Once a real gateway is configured the simulation is refused, otherwise a
+   * booking could be marked as paid without any money moving.
    */
   async recordCardPayment(
     input: CreateCardPaymentDto,
     user: AuthenticatedUser,
   ): Promise<PaymentResponseDto> {
+    if (this.stripe.isEnabled()) {
+      throw new ConflictException({
+        message: 'Card payments are taken through the payment gateway checkout.',
+        code: 'CARD_SIMULATION_DISABLED',
+      });
+    }
     const amountCents = moneyToCents(input.amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
     const payment: NewRentalPayment = { ...input, method: PaymentMethod.CARD, amountCents };
     if (user.role !== UserRole.ADMIN) await this.writeLimiter.assertAllowed(user.id);
@@ -156,6 +207,45 @@ export class PaymentsService {
         ? this.recordReceivedPayment(payment, user.id, AuditSource.REST)
         : this.recordCustomerCardPayment(payment, user.id),
     );
+  }
+
+  /**
+   * Checks, before the customer is sent to the gateway, that the card payment
+   * could be recorded right now: a customer pays exactly the remaining balance of
+   * their own booking, an administrator any amount that still fits.
+   */
+  @Transactional()
+  async assertCardPaymentCollectable(
+    input: CreateCardPaymentDto,
+    user: AuthenticatedUser,
+  ): Promise<ReservationPaymentContext & { readonly amountCents: number }> {
+    const amountCents = moneyToCents(input.amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
+    const isAdmin = user.role === UserRole.ADMIN;
+    const reservation = isAdmin
+      ? await this.reservations.getPaymentContext(input.reservationId)
+      : await this.reservations.getPaymentContextForCustomer(input.reservationId, user.id);
+    this.assertReservationAcceptsPayment(reservation);
+    if (isAdmin) {
+      await this.assertRentalPaymentFits(input.reservationId, amountCents, reservation);
+    } else {
+      await this.assertExactRemainingBalance(input.reservationId, amountCents, reservation);
+    }
+    return { ...reservation, amountCents };
+  }
+
+  /**
+   * Books money the gateway has collected. Replaying the same gateway reference
+   * returns the payment already recorded, so the browser return and the webhook
+   * may both report one checkout.
+   */
+  async recordGatewayPayment(collected: CollectedGatewayPayment): Promise<GatewayPaymentResult> {
+    try {
+      return await this.insertGatewayPayment(collected);
+    } catch (error: unknown) {
+      // The trigger is the last line of defence against a concurrent ledger change.
+      if (findPaymentConstraintMessage(error) !== undefined) return { status: 'rejected' };
+      throw error;
+    }
   }
 
   async setStatus(
@@ -176,9 +266,36 @@ export class PaymentsService {
     source: AuditSource = AuditSource.REST,
   ): Promise<PaymentResponseDto> {
     const refundCents = moneyToCents(amount, false, PAYMENT_INVALID_AMOUNT_ERROR);
-    const { reservationId } = await this.findPaymentOrThrow(id);
+    const original = await this.findPaymentOrThrow(id);
+    const { reservationId } = original;
+    const terms = { id, reservationId, amount, refundCents, actorUserId, source };
+    if (original.provider === null || original.providerReference === null) {
+      return this.runPaymentWrite(() => this.refundPayment(terms));
+    }
+    return this.refundThroughGateway(terms, original.provider, original.providerReference);
+  }
+
+  /**
+   * A gateway payment is refunded to the card first and booked second, because
+   * the gateway call must not run inside the database transaction. The
+   * idempotency key is derived from the refundable state, so retrying after a
+   * failed ledger write reuses the same gateway refund instead of sending a second one.
+   */
+  private async refundThroughGateway(
+    terms: RefundTerms,
+    provider: PaymentProvider,
+    paymentReference: string,
+  ): Promise<PaymentResponseDto> {
+    const alreadyRefundedCents = await this.runPaymentWrite(() =>
+      this.readRefundedCentsForRefund(terms),
+    );
+    const refundReference = await this.stripe.refundPayment(
+      paymentReference,
+      terms.refundCents,
+      `hurtz-refund-${terms.id}-${alreadyRefundedCents}-${terms.refundCents}`,
+    );
     return this.runPaymentWrite(() =>
-      this.refundPayment(id, reservationId, amount, refundCents, actorUserId, source),
+      this.refundPayment(terms, { provider, reference: refundReference }),
     );
   }
 
@@ -203,6 +320,12 @@ export class PaymentsService {
     const context = await this.reservations.getPaymentContext(reservationId);
     const payment = await this.findPaymentForUpdateOrThrow(id);
     if (payment.voidRecord) return PaymentResponseDto.fromEntity(payment);
+    if (payment.provider !== null) {
+      throw new ConflictException({
+        code: 'REFUND_VOID_GATEWAY',
+        message: 'A refund already sent to the card by the payment gateway cannot be voided.',
+      });
+    }
     if (payment.kind !== PaymentKind.REFUND || payment.status !== PaymentStatus.PAID) {
       throw new ConflictException({
         code: 'REFUND_VOID_SOURCE_INVALID',
@@ -246,16 +369,46 @@ export class PaymentsService {
       customerUserId,
     );
     this.assertReservationAcceptsPayment(reservation);
-    const paidCents = await this.payments.rentalPaidCents(payment.reservationId);
-    const remainingCents = calculateRemainingRentalCents(reservation.totalPrice, paidCents);
-    if (payment.amountCents !== remainingCents) {
-      throw new ConflictException({
-        message: `The amount to pay is now ${formatMoney(remainingCents, reservation.currency)}. Review the updated balance before paying.`,
-        code: 'PAYMENT_AMOUNT_CHANGED',
-        params: { remainingCents, currency: reservation.currency },
-      });
-    }
+    await this.assertExactRemainingBalance(payment.reservationId, payment.amountCents, reservation);
     return this.insertPaidRentalPayment(payment, reservation, customerUserId, AuditSource.REST);
+  }
+
+  @Transactional()
+  private async insertGatewayPayment(
+    collected: CollectedGatewayPayment,
+  ): Promise<GatewayPaymentResult> {
+    // Locks the reservation, so two confirmations of one checkout run one after the other.
+    const reservation = await this.reservations.getPaymentContext(collected.reservationId);
+    const existing = await this.payments.findByProviderReference(
+      collected.provider,
+      collected.providerReference,
+    );
+    if (existing !== null) {
+      return { status: 'recorded', payment: PaymentResponseDto.fromEntity(existing) };
+    }
+    const paidCents = await this.payments.rentalPaidCents(collected.reservationId);
+    const remainingCents = calculateRemainingRentalCents(reservation.totalPrice, paidCents);
+    if (
+      !reservation.canCollectPayment ||
+      collected.currency !== reservation.currency ||
+      collected.amountCents <= 0 ||
+      collected.amountCents > remainingCents
+    ) {
+      return { status: 'rejected' };
+    }
+    const payment = await this.insertPaidRentalPayment(
+      {
+        reservationId: collected.reservationId,
+        method: PaymentMethod.CARD,
+        amount: fromMoneyCents(collected.amountCents),
+        amountCents: collected.amountCents,
+        gateway: { provider: collected.provider, reference: collected.providerReference },
+      },
+      reservation,
+      collected.actorUserId,
+      AuditSource.REST,
+    );
+    return { status: 'recorded', payment };
   }
 
   @Transactional()
@@ -286,6 +439,8 @@ export class PaymentsService {
       originalPaymentId: null,
       paidAt: new Date(),
       recordedBy: actorUserId,
+      provider: payment.gateway?.provider ?? null,
+      providerReference: payment.gateway?.reference ?? null,
     });
     await this.recordAudit(recorded, actorUserId, 'record_payment', source);
     return PaymentResponseDto.fromEntity(recorded);
@@ -331,36 +486,52 @@ export class PaymentsService {
 
   @Transactional()
   private async refundPayment(
-    id: string,
-    reservationId: string,
-    amount: number,
-    refundCents: number,
-    actorUserId: string,
-    source: AuditSource = AuditSource.REST,
+    terms: RefundTerms,
+    gateway?: GatewayReference,
   ): Promise<PaymentResponseDto> {
+    if (gateway !== undefined) {
+      const booked = await this.payments.findByProviderReference(
+        gateway.provider,
+        gateway.reference,
+      );
+      if (booked !== null) return PaymentResponseDto.fromEntity(booked);
+    }
+    const original = await this.lockRefundSource(terms);
+    await this.readRefundedCentsWithin(original, terms.refundCents);
+    const refundPayment = await this.payments.insert({
+      reservationId: original.reservationId,
+      kind: PaymentKind.REFUND,
+      status: PaymentStatus.PAID,
+      amount: terms.amount,
+      currency: original.currency,
+      method: original.method,
+      originalPaymentId: original.id,
+      paidAt: new Date(),
+      recordedBy: terms.actorUserId,
+      provider: gateway?.provider ?? null,
+      providerReference: gateway?.reference ?? null,
+    });
+    await this.recordAudit(refundPayment, terms.actorUserId, 'refund_payment', terms.source);
+    return PaymentResponseDto.fromEntity(refundPayment);
+  }
+
+  /** Validates a refund before the gateway is asked to send the money back. */
+  @Transactional()
+  private async readRefundedCentsForRefund(terms: RefundTerms): Promise<number> {
+    return this.readRefundedCentsWithin(await this.lockRefundSource(terms), terms.refundCents);
+  }
+
+  private async lockRefundSource(terms: RefundTerms): Promise<Payment> {
     // Lock order: reservation first, then the original payment row.
-    await this.reservations.getPaymentContext(reservationId);
-    const original = await this.findPaymentForUpdateOrThrow(id);
+    await this.reservations.getPaymentContext(terms.reservationId);
+    const original = await this.findPaymentForUpdateOrThrow(terms.id);
     if (original.status !== PaymentStatus.PAID || original.kind === PaymentKind.REFUND) {
       throw new ConflictException({
         message: 'Only a paid rental payment can be refunded.',
         code: 'PAYMENT_REFUND_SOURCE_INVALID',
       });
     }
-    await this.assertRefundFits(original, refundCents);
-    const refundPayment = await this.payments.insert({
-      reservationId: original.reservationId,
-      kind: PaymentKind.REFUND,
-      status: PaymentStatus.PAID,
-      amount,
-      currency: original.currency,
-      method: original.method,
-      originalPaymentId: original.id,
-      paidAt: new Date(),
-      recordedBy: actorUserId,
-    });
-    await this.recordAudit(refundPayment, actorUserId, 'refund_payment', source);
-    return PaymentResponseDto.fromEntity(refundPayment);
+    return original;
   }
 
   /** Administrators may read any ledger; customers only the ledger of their own reservation. */
@@ -416,10 +587,26 @@ export class PaymentsService {
     });
   }
 
-  private async assertRefundFits(original: Payment, refundCents: number): Promise<void> {
-    const alreadyRefunded = await this.payments.refundedAmount(original.id);
-    const remainingCents = toMoneyCents(original.amount) - toMoneyCents(alreadyRefunded);
-    if (refundCents <= remainingCents) return;
+  private async assertExactRemainingBalance(
+    reservationId: string,
+    amountCents: number,
+    reservation: Pick<ReservationPaymentContext, 'totalPrice' | 'currency'>,
+  ): Promise<void> {
+    const paidCents = await this.payments.rentalPaidCents(reservationId);
+    const remainingCents = calculateRemainingRentalCents(reservation.totalPrice, paidCents);
+    if (amountCents === remainingCents) return;
+    throw new ConflictException({
+      message: `The amount to pay is now ${formatMoney(remainingCents, reservation.currency)}. Review the updated balance before paying.`,
+      code: 'PAYMENT_AMOUNT_CHANGED',
+      params: { remainingCents, currency: reservation.currency },
+    });
+  }
+
+  /** Returns what was already refunded from the payment once the new refund is known to fit. */
+  private async readRefundedCentsWithin(original: Payment, refundCents: number): Promise<number> {
+    const alreadyRefundedCents = toMoneyCents(await this.payments.refundedAmount(original.id));
+    const remainingCents = toMoneyCents(original.amount) - alreadyRefundedCents;
+    if (refundCents <= remainingCents) return alreadyRefundedCents;
 
     const { currency } = original;
     throw new ConflictException({
@@ -459,6 +646,8 @@ export class PaymentsService {
         amount: payment.amount,
         currency: payment.currency,
         status: payment.status,
+        provider: payment.provider,
+        providerReference: payment.providerReference,
       },
     });
   }

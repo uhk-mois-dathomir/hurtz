@@ -36,6 +36,7 @@ export function PaymentHistory({ reservationId }: { readonly reservationId: stri
               </div>
               <span className="muted">
                 {tr(payment.status)} · {tr(payment.method)}
+                {payment.provider === 'STRIPE' && ` · ${tr('Stripe (test mode)')}`}
               </span>
               <span className="muted">
                 {tr('Created')}: {formatDateTime(payment.createdAt)}
