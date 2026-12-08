@@ -91,11 +91,32 @@ jobs:
             --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Deploy
+        env:
+          # Optional Stripe test-mode credentials; without them the backend keeps the simulated gateway.
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
         run: |
           tag="sha-${GITHUB_SHA::7}"
+          # Secrets go through a private values file so they never appear in process arguments.
+          # An unset secret is left out entirely: an empty value would fail environment validation.
+          umask 077
+          secret_values="$RUNNER_TEMP/hurtz-secret-values.yaml"
+          trap 'rm -f "$secret_values"' EXIT
+          {
+            echo 'backend:'
+            echo '  env:'
+            echo '    BUSINESS_TIME_ZONE: Europe/Prague'
+            if [ -n "$STRIPE_SECRET_KEY" ]; then
+              printf '    STRIPE_SECRET_KEY: "%s"\n' "$STRIPE_SECRET_KEY"
+            fi
+            if [ -n "$STRIPE_SECRET_KEY" ] && [ -n "$STRIPE_WEBHOOK_SECRET" ]; then
+              printf '    STRIPE_WEBHOOK_SECRET: "%s"\n' "$STRIPE_WEBHOOK_SECRET"
+            fi
+          } > "$secret_values"
           helm repo add uhk-mois-dathomir https://uhk-mois-dathomir.github.io/helm-charts --force-update
           helm upgrade --install hurtz uhk-mois-dathomir/hurtz \
             --namespace hurtz \
+            --values "$secret_values" \
             --set 'imagePullSecrets[0].name=ghcr-pull' \
             --set backend.image.tag="$tag" \
             --set frontend.image.tag="$tag" \
