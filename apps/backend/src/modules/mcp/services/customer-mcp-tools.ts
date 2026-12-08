@@ -16,6 +16,9 @@ import { BranchesService } from '../../branches/services/branches.service';
 import { CustomersService } from '../../customers/services/customers.service';
 import { PaymentsService } from '../../payments/services/payments.service';
 import { AfterHoursReturnsService } from '../../reservations/services/after-hours-returns.service';
+import { VehicleInspectionItem } from '../../reservations/dto/vehicle-handover.dto';
+import { HandoverStage } from '../../reservations/entities/handover-report.entity';
+import { HandoverReportsService } from '../../reservations/services/handover-reports.service';
 import { ReservationChangeService } from '../../reservations/services/reservation-change.service';
 import { ReservationQuoteService } from '../../reservations/services/reservation-quote.service';
 import {
@@ -91,6 +94,18 @@ const reportAfterHoursReturnInput = reservationIdInput
   })
   .strict();
 
+const submitHandoverReportInput = reservationIdInput
+  .extend({
+    stage: z.enum(HandoverStage),
+    odometerKm: z.number().int().min(0).max(2_147_483_647),
+    fuelPercent: z.number().int().min(0).max(100).optional(),
+    checklist: z
+      .array(z.enum(VehicleInspectionItem))
+      .refine((values) => new Set(values).size === values.length, 'Checklist items must be unique'),
+    conditionNotes: z.string().max(2000).optional(),
+  })
+  .strict();
+
 const approvedQuoteFields = {
   quoteFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
   quotedTotalPriceCents: z.number().int().nonnegative(),
@@ -141,10 +156,11 @@ const CUSTOMER_INSTRUCTIONS =
   'The host must confirm all write actions; tool annotations are not proof of user consent. ' +
   'Use list_my_reservations or get_reservation_details to identify an existing reservation before cancellation. ' +
   'Use get_my_profile, update_my_profile and get_my_driver_readiness for customer profile and pickup readiness; physical licence verification still happens at the counter. ' +
-  'Use get_reservation_statement and list_reservation_payments for billing; card payments are completed only in the Hurtz web demo gateway and never through MCP. ' +
+  'Use get_reservation_statement and list_reservation_payments for billing; card payments (Stripe Checkout or the web demo gateway) are completed only in the Hurtz web app and never through MCP. ' +
   'Never ask the customer for a card number, CVV, password, session token, or account ID: OAuth supplies identity. ' +
   'For date changes or extensions use quote_reservation_change, present all new terms, obtain explicit approval, then change_reservation. ' +
   'Use get_rental_instructions for branch opening hours, key drop instructions and agreed pickup/return terms, and report_after_hours_return after dropping off keys outside opening hours. ' +
+  'Use list_handover_reports to check submitted customer hand-over reports and open stages, and submit_handover_report (after explicit customer approval) to record a pick-up or return checklist, odometer, fuel level and condition notes. ' +
   'A booking is confirmed only after create_reservation returns successfully. ' +
   'If a tool returns RATE_LIMITED, wait retryAfterSeconds before retrying; do not immediately repeat the call.';
 
@@ -157,6 +173,7 @@ export class CustomerMcpTools {
     private readonly quoteService: ReservationQuoteService,
     private readonly changeService: ReservationChangeService,
     private readonly afterHoursReturnsService: AfterHoursReturnsService,
+    private readonly handoverReportsService: HandoverReportsService,
     private readonly vehiclesService: VehiclesService,
     private readonly branchesService: BranchesService,
     private readonly customersService: CustomersService,
@@ -423,7 +440,7 @@ export class CustomerMcpTools {
       defineCustomerTool({
         name: 'list_reservation_payments',
         description:
-          'Read payment and refund records for your own reservation, including status, method, amount and currency in major units. Does not initiate payment; Hurtz currently has no online payment-link provider.',
+          'Read payment and refund records for your own reservation, including status, method, provider, amount and currency in major units. Does not initiate payment; card payments (Stripe Checkout or the demo gateway) are completed only in the Hurtz web app.',
         inputSchema: reservationPaymentsInput,
         annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
         run: async ({ reservationId, page, limit, includeTotal }, user) => {
@@ -508,6 +525,36 @@ export class CustomerMcpTools {
               reservationId,
               user.id,
               { notes },
+              AuditSource.MCP,
+            ),
+          ),
+      }),
+      defineCustomerTool({
+        name: 'list_handover_reports',
+        description:
+          'Read your own submitted hand-over reports (PICKUP / RETURN checklist, odometer, fuel level and condition notes) and which stages are currently open for reporting. Read-only.',
+        inputSchema: reservationIdInput,
+        annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
+        run: async ({ reservationId }, user) =>
+          jsonResult(
+            'handoverReports',
+            await this.handoverReportsService.listForCustomer(reservationId, user.id),
+          ),
+      }),
+      defineCustomerTool({
+        name: 'submit_handover_report',
+        description:
+          'WRITE: Submit your own immutable hand-over report (PICKUP or RETURN) with inspection checklist, odometer reading, optional fuel percent and condition notes for your own reservation after explicit customer approval. ' +
+          'Each stage can be submitted once within the reporting window; conditionNotes is required whenever any inspection item is left unticked. Does not complete the rental or change vehicle state.',
+        inputSchema: submitHandoverReportInput,
+        annotations: MCP_ANNOTATIONS.writeCreate,
+        run: async ({ reservationId, ...input }, user) =>
+          jsonResult(
+            'handoverReport',
+            await this.handoverReportsService.submit(
+              reservationId,
+              user.id,
+              input,
               AuditSource.MCP,
             ),
           ),

@@ -25,6 +25,7 @@ import { AdminReservationView } from '../../reservations/domain/admin-reservatio
 import { MAX_CANCELLATION_REASON_LENGTH } from '../../reservations/domain/reservation-helpers';
 import { VehicleInspectionItem } from '../../reservations/dto/vehicle-handover.dto';
 import { ReservationStatus } from '../../reservations/entities/reservation.entity';
+import { HandoverReportsService } from '../../reservations/services/handover-reports.service';
 import { RentalLifecycleService } from '../../reservations/services/rental-lifecycle.service';
 import { ReservationChangeService } from '../../reservations/services/reservation-change.service';
 import { ReservationQuoteService } from '../../reservations/services/reservation-quote.service';
@@ -287,8 +288,9 @@ const ADMIN_INSTRUCTIONS =
   'obtain explicit administrator approval in the host, and pass exact quoteFingerprint, quotedTotalPriceCents and quotedCurrency to admin_create_reservation. ' +
   'For date changes call admin_quote_reservation_change before admin_change_reservation. ' +
   'Before pick-up call admin_get_pickup_readiness; admin_pickup_reservation requires physical document verification (documentsVerified: true) and full driver readiness. ' +
+  'Use admin_list_handover_reports to inspect customer-submitted pick-up and return hand-over reports alongside the staff record. ' +
   'Use admin_get_reservation_statement and admin_list_reservation_payments to inspect balances; admin_record_payment records only staff-confirmed CASH or BANK_TRANSFER payments. ' +
-  'Card payments remain in the Hurtz web demo gateway and refunds/voids remain web-only for safety; never ask for card numbers, CVV, passwords or tokens. ' +
+  'Card payments (Stripe Checkout or the demo gateway) and refunds/voids remain web-only for safety; never ask for card numbers, CVV, passwords or tokens. ' +
   'The host must obtain explicit administrator approval before every WRITE tool; tool annotations are not consent. ' +
   'RENTED status, pick-up and return are managed only by the rental-desk workflow. ' +
   'If a tool returns RATE_LIMITED, wait retryAfterSeconds before retrying.';
@@ -311,6 +313,7 @@ export class AdminMcpTools {
     private readonly quoteService: ReservationQuoteService,
     private readonly changeService: ReservationChangeService,
     private readonly lifecycleService: RentalLifecycleService,
+    private readonly handoverReportsService: HandoverReportsService,
     private readonly paymentsService: PaymentsService,
   ) {
     this.tools = new Map(this.defineTools().map((tool) => [tool.name, tool]));
@@ -676,6 +679,19 @@ export class AdminMcpTools {
           jsonResult('readiness', await this.lifecycleService.getPickupReadiness(reservationId)),
       }),
       defineAdminTool({
+        name: 'admin_list_handover_reports',
+        access: 'read',
+        annotations: MCP_ANNOTATIONS.readOnlyIdempotent,
+        description:
+          'Read the customer-submitted pick-up and return hand-over reports (checklist, odometer, fuel level, condition notes) and open reporting stages for any reservation. Read-only.',
+        inputSchema: reservationIdInput,
+        run: async ({ reservationId }) =>
+          jsonResult(
+            'handoverReports',
+            await this.handoverReportsService.listForAdmin(reservationId),
+          ),
+      }),
+      defineAdminTool({
         name: 'admin_pickup_reservation',
         access: 'write',
         annotations: MCP_ANNOTATIONS.writeDestructive,
@@ -758,7 +774,7 @@ export class AdminMcpTools {
         annotations: MCP_ANNOTATIONS.writeCreate,
         description:
           'WRITE: Record a CASH or BANK_TRANSFER payment actually received by the rental office after explicit administrator approval. ' +
-          'Never use for CARD payments (those stay in the web demo gateway) and never exceed the remaining balance.',
+          'Never use for CARD payments (those stay in the web app via Stripe Checkout or the demo gateway) and never exceed the remaining balance.',
         inputSchema: recordOfficePaymentInput,
         run: async (input, actor) =>
           jsonResult(

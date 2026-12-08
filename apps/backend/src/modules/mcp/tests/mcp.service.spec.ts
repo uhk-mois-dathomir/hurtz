@@ -18,6 +18,7 @@ import { VehiclesService } from '../../vehicles/services/vehicles.service';
 import { RequestAuthContextService } from '../../auth/services/request-auth-context.service';
 import { UserRole } from '../../auth/entities/user.entity';
 import { AfterHoursReturnsService } from '../../reservations/services/after-hours-returns.service';
+import { HandoverReportsService } from '../../reservations/services/handover-reports.service';
 import { RentalLifecycleService } from '../../reservations/services/rental-lifecycle.service';
 import { ReservationChangeService } from '../../reservations/services/reservation-change.service';
 import { ReservationQuoteService } from '../../reservations/services/reservation-quote.service';
@@ -57,6 +58,7 @@ async function setup(
     images?: Record<string, unknown>;
     lifecycle?: Record<string, unknown>;
     afterHours?: Record<string, unknown>;
+    handoverReports?: Record<string, unknown>;
   } = {},
 ) {
   const moduleRef = await Test.createTestingModule({
@@ -75,6 +77,7 @@ async function setup(
       { provide: ReservationChangeService, useValue: reservations },
       { provide: RentalLifecycleService, useValue: options.lifecycle ?? {} },
       { provide: AfterHoursReturnsService, useValue: options.afterHours ?? {} },
+      { provide: HandoverReportsService, useValue: options.handoverReports ?? {} },
       { provide: BranchesService, useValue: options.branches ?? {} },
       { provide: VehiclesService, useValue: options.vehicles ?? {} },
       {
@@ -613,6 +616,91 @@ describe('customer MCP account and billing tools', () => {
     });
     assert.equal(writes, 1);
   });
+
+  it('lists and submits customer hand-over reports with validation and AuditSource.MCP', async () => {
+    const calls: unknown[][] = [];
+    const expectedList = { reports: [], openStages: ['PICKUP'] };
+    const expectedReport = {
+      id: '77777777-7777-4777-8777-777777777777',
+      stage: 'PICKUP',
+      odometerKm: 42500,
+      fuelPercent: 80,
+      checklist: ['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN'],
+      conditionNotes: 'Minor scuff on rear bumper',
+    };
+    const { service } = await setup(
+      {},
+      {
+        handoverReports: {
+          listForCustomer: async (...args: unknown[]) => {
+            calls.push(['listForCustomer', ...args]);
+            return expectedList;
+          },
+          submit: async (...args: unknown[]) => {
+            calls.push(['submit', ...args]);
+            return expectedReport;
+          },
+        },
+      },
+    );
+
+    const listed = await service.executeTool('list_handover_reports', { reservationId });
+    assert.deepEqual(listed.structuredContent?.handoverReports, expectedList);
+
+    const submitted = await service.executeTool('submit_handover_report', {
+      reservationId,
+      stage: 'PICKUP',
+      odometerKm: 42500,
+      fuelPercent: 80,
+      checklist: ['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN'],
+      conditionNotes: 'Minor scuff on rear bumper',
+    });
+    assert.deepEqual(submitted.structuredContent?.handoverReport, expectedReport);
+
+    // Reject duplicate checklist items, invalid fuel percent and unknown stage before service call.
+    await assert.rejects(() =>
+      service.executeTool('submit_handover_report', {
+        reservationId,
+        stage: 'PICKUP',
+        odometerKm: 42500,
+        checklist: ['INTERIOR_CLEAN', 'INTERIOR_CLEAN'],
+      }),
+    );
+    await assert.rejects(() =>
+      service.executeTool('submit_handover_report', {
+        reservationId,
+        stage: 'PICKUP',
+        odometerKm: 42500,
+        fuelPercent: 101,
+        checklist: [],
+      }),
+    );
+    await assert.rejects(() =>
+      service.executeTool('submit_handover_report', {
+        reservationId,
+        stage: 'INVALID',
+        odometerKm: 42500,
+        checklist: [],
+      }),
+    );
+
+    assert.deepEqual(calls, [
+      ['listForCustomer', reservationId, user.id],
+      [
+        'submit',
+        reservationId,
+        user.id,
+        {
+          stage: 'PICKUP',
+          odometerKm: 42500,
+          fuelPercent: 80,
+          checklist: ['EXTERIOR_WITHOUT_DAMAGE', 'INTERIOR_CLEAN'],
+          conditionNotes: 'Minor scuff on rear bumper',
+        },
+        AuditSource.MCP,
+      ],
+    ]);
+  });
 });
 
 describe('administrator MCP tools', () => {
@@ -843,5 +931,28 @@ describe('administrator MCP tools', () => {
     assert.equal(calls[3]?.at(-1), AuditSource.MCP);
     assert.equal(calls[4]?.at(-1), AuditSource.MCP);
     assert.equal(calls[5]?.at(-1), AuditSource.MCP);
+  });
+
+  it('reads customer hand-over reports for admins and refuses customers', async () => {
+    const reservationId = '55555555-5555-4555-8555-555555555555';
+    const expected = { reports: [], openStages: ['RETURN'] };
+    let calls = 0;
+    const handoverReports = {
+      listForAdmin: async (id: string) => {
+        calls += 1;
+        assert.equal(id, reservationId);
+        return expected;
+      },
+    };
+    const { service: adminService } = await setup({}, { auth: adminAuth, handoverReports });
+    const result = await adminService.executeTool('admin_list_handover_reports', { reservationId });
+    assert.deepEqual(result.structuredContent?.handoverReports, expected);
+
+    const { service: customerService } = await setup({}, { handoverReports });
+    await assert.rejects(
+      () => customerService.executeTool('admin_list_handover_reports', { reservationId }),
+      ForbiddenException,
+    );
+    assert.equal(calls, 1);
   });
 });

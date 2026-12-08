@@ -616,6 +616,8 @@ describe('real HTTP OAuth and MCP endpoints', () => {
         'list_reservation_payments',
         'get_rental_instructions',
         'report_after_hours_return',
+        'list_handover_reports',
+        'submit_handover_report',
         'quote_reservation_change',
         'change_reservation',
       ].sort(),
@@ -628,6 +630,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
           'cancel_reservation',
           'update_my_profile',
           'report_after_hours_return',
+          'submit_handover_report',
           'change_reservation',
         ].includes(tool.name),
       );
@@ -895,6 +898,7 @@ describe('real HTTP OAuth and MCP endpoints', () => {
         .tools.map((tool) => tool.name);
     const adminTools = await toolNames(adminToken);
     assert.ok(adminTools.includes('admin_set_vehicle_images'));
+    assert.ok(adminTools.includes('admin_list_handover_reports'));
     assert.ok(adminTools.includes('get_my_profile'));
     assert.ok(adminTools.includes('update_my_profile'));
     assert.ok(adminTools.includes('create_reservation'));
